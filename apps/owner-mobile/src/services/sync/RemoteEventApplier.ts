@@ -265,21 +265,21 @@ export class RemoteEventApplier {
       if (hasLocal) {
         await tx.execute(
           `UPDATE member_memberships SET
-            status = ?, start_date = ?, end_date = ?,
+            status = ?, start_date = ?, end_date = ?, updated_at = ?,
             server_version = ?, sync_status = 'SYNCED'
            WHERE id = ? AND gym_id = ?;`,
-          [status, startDate, endDate, serverSequence, entityId, gymId]
+          [status, startDate, endDate, now, serverSequence, entityId, gymId]
         );
       } else if (memberId && planId) {
         await tx.execute(
           `INSERT INTO member_memberships (
             id, gym_id, member_id, plan_id, start_date, end_date,
-            status, price_at_purchase_minor_units, created_at,
+            status, price_at_purchase_minor_units, created_at, updated_at,
             server_version, sync_status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SYNCED');`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SYNCED');`,
           [
             entityId, gymId, memberId, planId, startDate, endDate,
-            status, priceMinorUnits, now, serverSequence,
+            status, priceMinorUnits, now, now, serverSequence,
           ]
         );
       }
@@ -287,9 +287,9 @@ export class RemoteEventApplier {
       if (hasLocal) {
         await tx.execute(
           `UPDATE member_memberships SET
-            status = 'CANCELLED', deleted_at = ?, server_version = ?, sync_status = 'SYNCED'
+            status = 'CANCELLED', deleted_at = ?, updated_at = ?, server_version = ?, sync_status = 'SYNCED'
            WHERE id = ? AND gym_id = ?;`,
-          [now, serverSequence, entityId, gymId]
+          [now, now, serverSequence, entityId, gymId]
         );
       }
     }

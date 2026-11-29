@@ -2694,7 +2694,7 @@ SPEC CHECKSUMS:
   ExpoKeepAwake: fd18a5d233329013c578030ad399d8e10b252b5f
   ExpoLinking: c4c98c2c889e183ab2cdd95c5d0739a3e187e6c0
   ExpoLogBox: 624d64042d73abe0dc230a24b1a9f835adb2cec9
-  ExpoModulesCore: a517dfdb0d52040cc02ac72cb2af3e4bbc261fff
+  ExpoModulesCore: 8598e34b11df284c6a8fdd19c07fdc4daa216605
   ExpoModulesJSI: 0c41d2327b3002cc736e81465a3e5e55b6d93b94
   ExpoModulesWorklets: e010ffcda2ad799980848396501c9cd2bea18ef5
   ExpoModulesWorkletsAdapter: bcfe693bc9b103f9d18151678e67061127e04fbc

@@ -1,51 +1,40 @@
 /**
- * GymDeck Owner Mobile - High-Speed Financial Operations Workspace
+ * GymDeck Owner Mobile - Unified Finance Screen
  *
- * Phase 08 — Finance & Billing Redesign
- * Principles: SEE -> UNDERSTAND -> COLLECT -> VERIFY
- * Real transactional ledger metrics, pending dues, fast collections, and digital receipts.
+ * Preserves the exact top header portion (Blinkit context header, search bar,
+ * and horizontal category buttons rail) identically to the home page, while
+ * rendering the complete, high-performance financial command experience
+ * in the operations through recent admissions section.
  */
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  FlatList,
-  ScrollView,
   TouchableOpacity,
   RefreshControl,
   ActivityIndicator,
   Alert,
+  Animated,
+  useWindowDimensions,
+  Platform,
+  Easing,
+  DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useTheme } from '../../src/theme';
-import { OwnerBillingService } from '../../src/services/api/ownerBillingService';
-import { OwnerAnalyticsService } from '../../src/services/api/ownerAnalyticsService';
-import { OwnerMembersService } from '../../src/services/api/ownerMembersService';
-import { useLocalTransactions } from '../../src/hooks/useLocalTransactions';
-import { useLocalMembers } from '../../src/hooks/useLocalMembers';
-import { OfflineBanner } from '../../src/components/ui/ConnectivityBanner';
-import { useAuthStore } from '../../src/store/authStore';
-import { formatCurrency } from '../../src/utils/currency';
-import { TransactionRow, TransactionRowItem } from '../../src/components/TransactionRow';
-import { PendingDueRow, PendingDueItem } from '../../src/components/PendingDueRow';
-import { CollectPaymentModal } from '../../src/components/CollectPaymentModal';
-import { ReceiptModal } from '../../src/components/ReceiptModal';
-import { RenewMembershipModal } from '../../src/components/RenewMembershipModal';
-import { FilterPills } from '../../src/components/FilterPills';
-import { StatusBadge } from '../../src/components/StatusBadge';
-import { EmptyState } from '../../src/components/ui/EmptyState';
-import { ErrorState } from '../../src/components/ui/ErrorState';
-import { ConfirmationDialog } from '../../src/components/ui/ConfirmationDialog';
+import { useQuery } from '@tanstack/react-query';
+import Svg, {
+  Path,
+  Rect,
+  Circle,
+  Defs,
+  LinearGradient,
+  Stop,
+} from 'react-native-svg';
 import {
-  MetricCardSkeleton,
-  TransactionRowSkeleton,
-  PendingDueRowSkeleton,
-} from '../../src/components/ui/LoadingSkeleton';
-import {
+  ChevronDown,
   Wallet,
   Plus,
   RotateCw,
@@ -53,981 +42,1967 @@ import {
   AlertCircle,
   Receipt,
   CheckCircle2,
-  Calendar,
   CreditCard,
   ArrowDownLeft,
-  Search,
   ShieldCheck,
   XCircle,
+  Banknote,
+  Clock,
+  ChevronRight,
+  Eye,
+  ArrowUpRight,
+  Users,
+  DollarSign,
+  UserCheck,
+  UserMinus,
+  PauseCircle,
+  Calendar,
+  Award,
+  UserCog,
+  Dumbbell,
+  Video,
+  Package,
 } from 'lucide-react-native';
 
+import { useTheme } from '../../src/theme';
+import { useAuthStore } from '../../src/store/authStore';
+import { OwnerBillingService } from '../../src/services/api/ownerBillingService';
+import { OwnerAnalyticsService } from '../../src/services/api/ownerAnalyticsService';
+import { OwnerMembersService } from '../../src/services/api/ownerMembersService';
+import { ownerNotificationService } from '../../src/services/api/ownerNotificationService';
+import { useLocalTransactions } from '../../src/hooks/useLocalTransactions';
+import { useLocalMembers } from '../../src/hooks/useLocalMembers';
+import { formatCurrency } from '../../src/utils/currency';
+import { TransactionRow, TransactionRowItem } from '../../src/components/TransactionRow';
+import { PendingDueRow, PendingDueItem } from '../../src/components/PendingDueRow';
+import { CollectPaymentModal } from '../../src/components/CollectPaymentModal';
+import { ReceiptModal } from '../../src/components/ReceiptModal';
+import { RenewMembershipModal } from '../../src/components/RenewMembershipModal';
+import {
+  TransactionRowSkeleton,
+  PendingDueRowSkeleton,
+} from '../../src/components/ui/LoadingSkeleton';
+import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
+import { SearchBar, StatusBadge, Avatar } from '../../src/components/ui';
+import { WhatsAppHubView } from '../../src/components/WhatsAppHubView';
+import EmailHubView from '../../src/components/EmailHubView';
+import { InPlaceMembersView } from '../../src/components/InPlaceMembersView';
+import { InPlacePlansView } from '../../src/components/InPlacePlansView';
+import { InPlacePastMembersView } from '../../src/components/InPlacePastMembersView';
+import { InPlaceExpiringMembersView } from '../../src/components/InPlaceExpiringMembersView';
+import { MonetaryCollectFeesView } from '../../src/components/MonetaryCollectFeesView';
+import { MonetaryPaymentHistoryView } from '../../src/components/MonetaryPaymentHistoryView';
+import { GymMemberSummary, ReceiptData } from '../../src/types';
+
+// Professional QR Code Vector Icon matching uploaded reference image (Scanner brackets + QR matrix)
+function ModernRoundedQrIcon({ size = 25, color = '#1E293B' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
+      {/* 4 Outer Viewfinder Brackets with smooth rounded corners */}
+      {/* Top-Left */}
+      <Path
+        d="M 24 5 H 12 C 8.1 5 5 8.1 5 12 V 24"
+        stroke={color}
+        strokeWidth="6.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Top-Right */}
+      <Path
+        d="M 76 5 H 88 C 91.9 5 95 8.1 95 12 V 24"
+        stroke={color}
+        strokeWidth="6.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Bottom-Left */}
+      <Path
+        d="M 5 76 V 88 C 5 91.9 8.1 95 12 95 H 24"
+        stroke={color}
+        strokeWidth="6.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Bottom-Right */}
+      <Path
+        d="M 95 76 V 88 C 95 91.9 91.9 95 88 95 H 76"
+        stroke={color}
+        strokeWidth="6.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Top-Left Finder Box */}
+      <Rect x="18" y="18" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
+
+      {/* Top-Right Finder Box */}
+      <Rect x="64" y="18" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
+
+      {/* Bottom-Left Finder Box */}
+      <Rect x="18" y="64" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
+
+      {/* Bottom-Right Finder Box */}
+      <Rect x="64" y="64" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
+
+      {/* Middle Top-Left & Center Stepped Connection Track */}
+      <Path
+        d="M 54 18 V 34 H 45 V 50 H 37"
+        stroke={color}
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Middle Horizontal Pill */}
+      <Path
+        d="M 18 50 H 24"
+        stroke={color}
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+
+      {/* Right Stepped Track */}
+      <Path
+        d="M 61 44 H 71 V 54 H 82"
+        stroke={color}
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Bottom Center Stepped Track */}
+      <Path
+        d="M 54 57 V 73 H 45 V 82"
+        stroke={color}
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+const renderMembersCategoryIcon = (isDark: boolean, active: boolean) => {
+  const strokeColor = isDark ? '#F8FAFC' : '#000000';
+  if (active) {
+    return (
+      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+        <Path d="M16.5 3.3a3.8 3.8 0 0 1 0 7.4" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" />
+        <Path d="M16 14.5a4.2 4.2 0 0 1 4.5 4.5v1.5" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" />
+        <Circle cx="8.5" cy="7" r="3.8" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} />
+        <Path d="M3.5 20.5v-.5a4.8 4.8 0 0 1 4.8-4.8h.4a4.8 4.8 0 0 1 4.8 4.8v.5H3.5z" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+      <Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+      <Circle cx="9" cy="7" r="4" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M22 21v-2a4 4 0 0 0-3-3.87" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M16 3.13a4 4 0 0 1 0 7.75" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+};
+
+const renderAttendanceCategoryIcon = (isDark: boolean, active: boolean) => {
+  const strokeColor = isDark ? '#F8FAFC' : '#000000';
+  if (active) {
+    return (
+      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+        <Rect x="3" y="4" width="18" height="17" rx="3.5" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" />
+        <Path d="M8 2v4M16 2v4" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" />
+        <Path d="M3 9.5h18" stroke={strokeColor} strokeWidth={1.4} />
+        <Path d="M8 15.2l2.8 2.8 5.2-5.4" stroke={strokeColor} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+      <Rect x="3" y="4" width="18" height="17" rx="3.5" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M8 2v4M16 2v4" stroke={strokeColor} strokeWidth={1.4} strokeLinecap="round" />
+      <Path d="M3 9.5h18" stroke={strokeColor} strokeWidth={1.4} />
+      <Path d="M8.5 15l2.5 2.5 5-5" stroke={strokeColor} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+};
+
+const renderPlansCategoryIcon = (isDark: boolean, active: boolean) => {
+  const strokeColor = isDark ? '#F8FAFC' : '#000000';
+  if (active) {
+    return (
+      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+        <Rect x="2.5" y="5" width="19" height="14" rx="3.5" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" />
+        <Path d="M2.5 9.5h19" stroke={strokeColor} strokeWidth={1.4} />
+        <Rect x="5.5" y="12.5" width="4.5" height="3.5" rx="1" fill={strokeColor} />
+        <Path d="M13 14.5h5.5" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+      <Rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M2.5 9.5h19" stroke={strokeColor} strokeWidth={1.4} />
+      <Rect x="5.5" y="12.5" width="4.5" height="3.5" rx="1" stroke={strokeColor} strokeWidth={1.2} />
+      <Path d="M13 14.5h5.5" stroke={strokeColor} strokeWidth={1.4} strokeLinecap="round" />
+    </Svg>
+  );
+};
+
+const renderTrainersCategoryIcon = (isDark: boolean, active: boolean) => {
+  const strokeColor = isDark ? '#F8FAFC' : '#000000';
+  if (active) {
+    return (
+      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+        <Path d="M8.5 14.5l-2 7 5.5-3 5.5 3-2-7" fill="#FACC15" stroke={strokeColor} strokeWidth={1.4} strokeLinejoin="round" strokeLinecap="round" />
+        <Circle cx="12" cy="9" r="6" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} />
+        <Circle cx="12" cy="9" r="2.2" fill={strokeColor} />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+      <Path d="M8.5 14.5l-2 7 5.5-3 5.5 3-2-7" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+      <Circle cx="12" cy="9" r="6" stroke={strokeColor} strokeWidth={1.5} />
+      <Circle cx="12" cy="9" r="2.2" stroke={strokeColor} strokeWidth={1.3} />
+    </Svg>
+  );
+};
+
+const renderCategoryLucideIcon = (
+  IconComponent: any,
+  isDark: boolean,
+  active: boolean
+) => {
+  const strokeColor = active
+    ? isDark
+      ? '#F8FAFC'
+      : '#000000'
+    : isDark
+    ? '#CBD5E1'
+    : '#0F172A';
+  return (
+    <IconComponent
+      size={22}
+      color={strokeColor}
+      strokeWidth={active ? 2.3 : 1.8}
+    />
+  );
+};
+
+const CATEGORIES = [
+  { id: 'members', label: 'Members', renderIcon: renderMembersCategoryIcon },
+  { id: 'past-members', label: 'Past Members', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(UserMinus, isDark, active) },
+  { id: 'plans', label: 'Plans', renderIcon: renderPlansCategoryIcon },
+  { id: 'expiring-memberships', label: 'Expiring', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Clock, isDark, active) },
+  { id: 'freeze-pause', label: 'Freeze', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(PauseCircle, isDark, active) },
+  { id: 'daily-checkin', label: 'Check-in', renderIcon: renderAttendanceCategoryIcon },
+  { id: 'trainers', label: 'Trainers', renderIcon: renderTrainersCategoryIcon },
+  { id: 'staff-roles', label: 'Staff Roles', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(UserCog, isDark, active) },
+  { id: 'assign-trainer', label: 'PT Clients', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Award, isDark, active) },
+  { id: 'pt-packages', label: 'PT Packages', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Dumbbell, isDark, active) },
+  { id: 'cctv', label: 'CCTV', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Video, isDark, active) },
+  { id: 'inventory', label: 'Inventory', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Package, isDark, active) },
+];
+
+// ── Types ───────────────────────────────────────────────────────────────────
 type PeriodFilter = 'today' | 'this_week' | 'this_month';
-type TransactionStatusFilter = 'ALL' | 'COMPLETED' | 'REFUNDED';
+type TxFilter = 'ALL' | 'COMPLETED' | 'REFUNDED';
 
 export default function FinanceScreen() {
   const router = useRouter();
-  const { colors, typography, radii, shadows, layout } = useTheme();
-  const queryClient = useQueryClient();
-  const user = useAuthStore((state) => state.user);
+  const { user } = useAuthStore();
+  const { colors, typography, radii, shadows, layout, isDark } = useTheme();
 
-  // Filter States
-  const [selectedPeriod, setSelectedPeriod] = useState<PeriodFilter>('today');
-  const [selectedStatusFilter, setSelectedStatusFilter] = useState<TransactionStatusFilter>('ALL');
+  const isAuthed = Boolean(user?.gymId);
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const mainScrollRef = useRef<any>(null);
 
-  // Modal States
-  const [collectModalVisible, setCollectModalVisible] = useState(false);
-  const [selectedMemberForCollect, setSelectedMemberForCollect] = useState<{
+  // Period & Filter state
+  const [period, setPeriod] = useState<PeriodFilter>('today');
+  const [txFilter, setTxFilter] = useState<TxFilter>('ALL');
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  // Cycle period: today -> this_week -> this_month -> today
+  const cyclePeriod = () => {
+    setPeriod((prev) => {
+      if (prev === 'today') return 'this_week';
+      if (prev === 'this_week') return 'this_month';
+      return 'today';
+    });
+  };
+
+  // Modals state
+  const [collectVisible, setCollectVisible] = useState(false);
+  const [collectMember, setCollectMember] = useState<{
     id: string;
     fullName: string;
     memberCode: string;
     amount?: number;
   } | null>(null);
+  const [renewVisible, setRenewVisible] = useState(false);
+  const [renewMemberId, setRenewMemberId] = useState<string | null>(null);
+  const [receiptVisible, setReceiptVisible] = useState(false);
+  const [receiptData, setReceiptData] = useState<any | null>(null);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
 
-  const [renewModalVisible, setRenewModalVisible] = useState(false);
-  const [selectedMemberForRenew, setSelectedMemberForRenew] = useState<string | null>(null);
-
-  const [receiptModalVisible, setReceiptModalVisible] = useState(false);
-  const [activeReceiptData, setActiveReceiptData] = useState<any | null>(null);
-  const [receiptLoading, setReceiptLoading] = useState(false);
-
-  // ==============================================================================
-  // 1. Authoritative Backend Queries
-  // ==============================================================================
-
-  const isAuthed = Boolean(user?.gymId);
-
-  // A. Executive Analytics Overview (Authoritative Financial Metrics)
-  const {
-    data: overview,
-    isLoading: overviewLoading,
-    error: overviewError,
-    refetch: refetchOverview,
-  } = useQuery({
-    queryKey: ['owner-analytics-overview', selectedPeriod],
-    queryFn: () => OwnerAnalyticsService.getOverview(selectedPeriod),
+  // 1. Unread notifications count
+  const { data: unreadCount = 0 } = useQuery({
+    queryKey: ['owner-unread-notifications'],
+    queryFn: () => ownerNotificationService.getUnreadCount(),
     refetchInterval: 30000,
     enabled: isAuthed,
   });
 
-  // B. Financial Dashboard (Today Revenue, Month Revenue, Expiring Counts)
+  // 2. Search query for Instant Search Results
+  const { data: searchResults, isFetching: isSearching } = useQuery({
+    queryKey: ['owner-finance-member-search', searchQuery],
+    queryFn: () => OwnerMembersService.getMembers(searchQuery, 'ALL', 4),
+    enabled: isAuthed && searchQuery.trim().length >= 2,
+  });
+
+  // 3. Analytics overview
   const {
-    data: financialDashboard,
-    isLoading: dashboardLoading,
-    refetch: refetchDashboard,
+    data: overview,
+    isLoading: overviewLoading,
+    refetch: refetchOverview,
   } = useQuery({
-    queryKey: ['owner-financial-dashboard'],
+    queryKey: ['owner-analytics-overview', user?.gymId, period],
+    queryFn: () => OwnerAnalyticsService.getOverview(period),
+    refetchInterval: 30000,
+    enabled: isAuthed,
+  });
+
+  // 4. Financial dashboard metrics
+  const {
+    data: dashboard,
+    isLoading: dashLoading,
+    refetch: refetchDash,
+  } = useQuery({
+    queryKey: ['fin-dashboard', user?.gymId],
     queryFn: () => OwnerBillingService.getFinancialDashboard(),
     refetchInterval: 30000,
     enabled: isAuthed,
   });
 
-  // C. Local-First Gym Members Directory (For Dues Identification)
+  // 5. Pending reconciliations
+  const {
+    data: pendingRec = [],
+    refetch: refetchPending,
+  } = useQuery({
+    queryKey: ['fin-pending-rec', user?.gymId],
+    queryFn: () => OwnerBillingService.getPendingReconciliations(),
+    enabled: isAuthed,
+  });
+
+  // 6. Local members database
   const {
     members: localMembers = [],
     isLoading: membersLoading,
     refetch: refetchMembers,
   } = useLocalMembers();
 
-  // D. Local-First Gym Transactions Feed (SQLCipher via PaymentRepository)
+  // 7. Local transactions ledger
   const {
     transactions = [],
     revenueAmount,
-    isLoading: transactionsLoading,
-    isOffline,
-    refetch: refetchTransactions,
-  } = useLocalTransactions({
-    period: selectedPeriod,
-    status: selectedStatusFilter,
-  });
+    isLoading: txLoading,
+    refetch: refetchTx,
+  } = useLocalTransactions({ period, status: txFilter });
 
-  // E. Pending Online Payment Verifications (Payments V2)
-  const {
-    data: pendingReconciliations = [],
-    isLoading: pendingLoading,
-    refetch: refetchPending,
-  } = useQuery({
-    queryKey: ['owner', 'pending-reconciliations'],
-    queryFn: () => OwnerBillingService.getPendingReconciliations(),
-    enabled: isAuthed,
-  });
-
-  const [verifyingId, setVerifyingId] = useState<string | null>(null);
-
-  const handleVerifySubmission = async (submissionId: string) => {
-    Alert.alert(
-      'Verify Bank Credit',
-      'Confirm that you have verified this credit in your bank statement. Verifying will activate the membership and issue an official receipt.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Verify & Settle',
-          style: 'default',
-          onPress: async () => {
-            try {
-              setVerifyingId(submissionId);
-              await OwnerBillingService.verifyOnlinePayment(submissionId);
-              Alert.alert('Verified', 'Payment verified and settled successfully.');
-              await Promise.all([refetchPending(), handleRefresh()]);
-            } catch (err: any) {
-              Alert.alert('Verification Error', err?.message || 'Failed to verify payment.');
-            } finally {
-              setVerifyingId(null);
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const handleRejectSubmission = async (submissionId: string) => {
-    Alert.alert(
-      'Reject Submission',
-      'Reject this submission as not found on bank statement?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reject',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              setVerifyingId(submissionId);
-              await OwnerBillingService.rejectOnlinePayment(
-                submissionId,
-                'Payment not reflected on bank statement.'
-              );
-              Alert.alert('Rejected', 'Submission rejected.');
-              await Promise.all([refetchPending(), handleRefresh()]);
-            } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Failed to reject submission.');
-            } finally {
-              setVerifyingId(null);
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  // ==============================================================================
-  // 2. Computed Metrics & Data Transformations
-  // ==============================================================================
-
-  const [refreshing, setRefreshing] = useState(false);
-  const handleRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await Promise.all([
-      refetchOverview().catch(() => {}),
-      refetchDashboard().catch(() => {}),
-      refetchPending().catch(() => {}),
-      refetchMembers(),
-      refetchTransactions(),
-    ]);
-    setRefreshing(false);
-  }, [refetchOverview, refetchDashboard, refetchPending, refetchMembers, refetchTransactions]);
-
-  // Sourced KPI metrics from real endpoints or local calculated revenue
-  const totalCollected = useMemo(() => {
-    if (overview?.metrics?.financial?.netPaid !== undefined) {
-      return overview.metrics.financial.netPaid;
-    }
-    if (financialDashboard?.todayRevenue !== undefined && selectedPeriod === 'today') {
-      return financialDashboard.todayRevenue;
-    }
-    if (financialDashboard?.monthRevenue !== undefined && selectedPeriod === 'this_month') {
-      return financialDashboard.monthRevenue;
-    }
-    return revenueAmount;
-  }, [overview, financialDashboard, selectedPeriod, revenueAmount]);
-
-  const transactionCount = overview?.metrics?.financial?.transactionCount ?? transactions.length;
-  const totalRefunds = overview?.metrics?.financial?.refunds ?? 0;
-  const expiringCount = financialDashboard?.expiringSoonCount ?? (overview?.metrics?.memberships?.expiringSoon ?? 0);
-
-  // Pending Dues & Expired Subscriptions
-  const pendingDuesList: PendingDueItem[] = useMemo(() => {
-    return localMembers
-      .filter((m) => m.membershipStatus === 'EXPIRED' || m.membershipStatus === 'INACTIVE')
-      .map((m) => ({
-        id: m.id,
-        fullName: m.fullName,
-        memberCode: m.memberCode,
-        phone: m.phone,
-        membershipStatus: m.membershipStatus,
-        outstandingBalance: 0,
-        expiresAt: m.expiresAt,
-      }));
-  }, [localMembers]);
-
-  // Filtered Transactions
-  const filteredTransactions = useMemo(() => {
-    if (selectedStatusFilter === 'ALL') return transactions;
-    if (selectedStatusFilter === 'REFUNDED') {
-      return transactions.filter(
-        (t) => t.type === 'REFUND' || t.status === 'REFUNDED' || Number(t.amount) < 0
-      );
-    }
-    return transactions.filter(
-      (t) => t.status === 'COMPLETED' && t.type !== 'REFUND' && Number(t.amount) >= 0
-    );
-  }, [transactions, selectedStatusFilter]);
-
-  // ==============================================================================
-  // 3. User Handlers
-  // ==============================================================================
-
-  const handleOpenReceipt = async (item: TransactionRowItem) => {
+  // Refresh handler
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
     try {
-      setReceiptLoading(true);
-      const receipt = await OwnerBillingService.getReceipt(item.id);
-      setActiveReceiptData(receipt);
-      setReceiptModalVisible(true);
-    } catch (err: any) {
-      Alert.alert('Receipt Notice', 'Unable to retrieve official digital receipt for this transaction.');
+      await Promise.all([
+        refetchOverview(),
+        refetchDash(),
+        refetchPending(),
+        refetchMembers(),
+        refetchTx(),
+      ]);
     } finally {
-      setReceiptLoading(false);
+      setIsRefreshing(false);
     }
   };
 
-  const handleCollectForDue = (item: PendingDueItem) => {
-    setSelectedMemberForCollect({
-      id: item.id,
-      fullName: item.fullName,
-      memberCode: item.memberCode,
-      amount: item.outstandingBalance || undefined,
-    });
-    setCollectModalVisible(true);
-  };
+  // KPI Calculations
+  const kpiLoading = overviewLoading || dashLoading;
+  const totalCollected = useMemo(() => {
+    if (overview?.metrics?.financial?.netPaid !== undefined) return overview.metrics.financial.netPaid;
+    if (dashboard?.todayRevenue !== undefined && period === 'today') return dashboard.todayRevenue;
+    if (dashboard?.monthRevenue !== undefined && period === 'this_month') return dashboard.monthRevenue;
+    return revenueAmount ?? 0;
+  }, [overview, dashboard, period, revenueAmount]);
 
-  const handleOpenGlobalCollect = () => {
-    setSelectedMemberForCollect(null);
-    setCollectModalVisible(true);
-  };
+  const txCount = overview?.metrics?.financial?.transactionCount ?? transactions.length;
+  const totalRefunds = overview?.metrics?.financial?.refunds ?? 0;
+  const expiringCount = dashboard?.expiringSoonCount ?? overview?.metrics?.memberships?.expiringSoon ?? 0;
 
-  // Period Filter Pills
-  const periodPillItems = useMemo(
-    () => [
-      { label: 'Today', value: 'today' },
-      { label: 'This Week', value: 'this_week' },
-      { label: 'This Month', value: 'this_month' },
-    ],
-    []
+  const pendingDues: PendingDueItem[] = useMemo(
+    () =>
+      localMembers
+        .filter((m) => m.membershipStatus === 'EXPIRED' || m.membershipStatus === 'INACTIVE')
+        .map((m) => ({
+          id: m.id,
+          fullName: m.fullName,
+          memberCode: m.memberCode,
+          phone: m.phone,
+          membershipStatus: m.membershipStatus,
+          expiresAt: m.expiresAt,
+        })),
+    [localMembers]
   );
 
-  // Transaction Filter Pills
-  const statusPillItems = useMemo(
-    () => [
-      { label: 'All', value: 'ALL', count: transactions.length },
+  const filteredTx = useMemo(() => {
+    if (txFilter === 'ALL') return transactions;
+    if (txFilter === 'REFUNDED') return transactions.filter((t) => t.type === 'REFUND' || t.status === 'REFUNDED');
+    return transactions.filter((t) => t.status === 'COMPLETED' && t.type !== 'REFUND');
+  }, [transactions, txFilter]);
+
+  // Handlers
+  const openReceipt = async (item: TransactionRowItem) => {
+    try {
+      const r = await OwnerBillingService.getReceipt(item.id);
+      setReceiptData(r);
+      setReceiptVisible(true);
+    } catch {
+      Alert.alert('Error', 'Could not load receipt.');
+    }
+  };
+
+  const openCollect = (member?: { id: string; fullName: string; memberCode: string }) => {
+    setCollectMember(member ?? null);
+    setCollectVisible(true);
+  };
+
+  const handleVerify = async (id: string) => {
+    Alert.alert('Verify Bank Credit', "Confirm you've verified this credit in your bank statement.", [
+      { text: 'Cancel', style: 'cancel' },
       {
-        label: 'Completed',
-        value: 'COMPLETED',
-        count: transactions.filter((t) => t.status === 'COMPLETED' && t.type !== 'REFUND').length,
+        text: 'Verify & Settle',
+        onPress: async () => {
+          try {
+            setVerifyingId(id);
+            await OwnerBillingService.verifyOnlinePayment(id);
+            Alert.alert('Verified ✓', 'Payment verified and settled.');
+            await Promise.all([refetchPending(), handleRefresh()]);
+          } catch (e: any) {
+            Alert.alert('Error', e?.message || 'Verification failed.');
+          } finally {
+            setVerifyingId(null);
+          }
+        },
       },
+    ]);
+  };
+
+  const handleReject = async (id: string) => {
+    Alert.alert('Reject Submission', 'Mark this as not found on your bank statement?', [
+      { text: 'Cancel', style: 'cancel' },
       {
-        label: 'Refunds',
-        value: 'REFUNDED',
-        count: transactions.filter((t) => t.type === 'REFUND' || t.status === 'REFUNDED').length,
+        text: 'Reject',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            setVerifyingId(id);
+            await OwnerBillingService.rejectOnlinePayment(id, 'Not reflected on bank statement.');
+            Alert.alert('Rejected', 'Submission rejected.');
+            await Promise.all([refetchPending(), handleRefresh()]);
+          } catch (e: any) {
+            Alert.alert('Error', e?.message || 'Rejection failed.');
+          } finally {
+            setVerifyingId(null);
+          }
+        },
       },
-    ],
-    [transactions]
-  );
+    ]);
+  };
 
-  // Initial Loading Screen
-  const isInitialLoading =
-    (overviewLoading || dashboardLoading) && !overview && !financialDashboard;
+  const handleCategoryPress = (catId: string) => {
+    if (activeCategory === catId) {
+      setActiveCategory(null);
+      return;
+    }
+    setActiveCategory(catId);
+    switch (catId) {
+      case 'freeze-pause':
+        router.push('/members' as any);
+        break;
+      case 'daily-checkin':
+        router.push('/attendance' as any);
+        break;
+      case 'trainers':
+      case 'staff-roles':
+        router.push('/trainers' as any);
+        break;
+      case 'assign-trainer':
+      case 'pt-packages':
+        router.push('/pt' as any);
+        break;
+      case 'cctv':
+        router.push('/security' as any);
+        break;
+      case 'inventory':
+        router.push('/more' as any);
+        break;
+      default:
+        break;
+    }
+  };
 
-  if (isInitialLoading) {
-    return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
-        <View style={[styles.screenHeader, { borderBottomColor: colors.borderSubtle }]}>
-          <View style={styles.headerTextGroup}>
-            <Text style={[typography.screenTitle, { color: colors.textPrimary }]}>Finance</Text>
-            <Text style={[typography.caption, { color: colors.textSecondary }]}>
-              Loading financial operations...
-            </Text>
-          </View>
-        </View>
+  const periodLabel = period === 'today' ? 'Today' : period === 'this_week' ? 'This Week' : 'This Month';
 
-        <View style={styles.loadingContainer}>
-          <View style={styles.skeletonKpiRow}>
-            <MetricCardSkeleton />
-            <MetricCardSkeleton />
-          </View>
-          <View style={[styles.skeletonKpiRow, { marginTop: 8 }]}>
-            <MetricCardSkeleton />
-            <MetricCardSkeleton />
-          </View>
-          <View style={{ marginTop: 20 }}>
-            <PendingDueRowSkeleton />
-            <PendingDueRowSkeleton />
-          </View>
-          <View style={{ marginTop: 20 }}>
-            <TransactionRowSkeleton />
-            <TransactionRowSkeleton />
-            <TransactionRowSkeleton />
-          </View>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  // Smooth Real-Time Header Collapsing (GPU Accelerated via useNativeDriver: true)
+  const HEADER_COLLAPSE_DIST = 68;
+  const headerTranslateY = scrollY.interpolate({
+    inputRange: [0, HEADER_COLLAPSE_DIST],
+    outputRange: [0, -HEADER_COLLAPSE_DIST],
+    extrapolate: 'clamp',
+  });
 
-  // Error Screen (Only shown when online and everything fails, or offline with zero cached transactions)
-  if (!isOffline && overviewError && !overview && !financialDashboard && transactions.length === 0) {
-    return (
-      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
-        <View style={styles.errorContainer}>
-          <ErrorState
-            title="Couldn't load financial information"
-            message="Please verify your connection and tap retry to load the financial ledger."
-            onRetry={handleRefresh}
-          />
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const topRowOpacity = scrollY.interpolate({
+    inputRange: [0, HEADER_COLLAPSE_DIST * 0.75],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
 
-  // ==============================================================================
-  // 4. Header Component (Overview, Hero, KPIs, Dues)
-  // ==============================================================================
+  // Minimizing scale down animation while scrolling up (1.0 -> 0.72)
+  const topRowScale = scrollY.interpolate({
+    inputRange: [0, HEADER_COLLAPSE_DIST],
+    outputRange: [1, 0.72],
+    extrapolate: 'clamp',
+  });
 
-  const renderHeader = () => (
-    <View style={styles.listHeaderArea}>
-      {/* 1. Period Selector Chips */}
-      <View style={styles.periodRow}>
-        <FilterPills
-          options={periodPillItems}
-          selectedStatus={selectedPeriod}
-          onSelect={(id) => setSelectedPeriod(id as PeriodFilter)}
-        />
-      </View>
-
-      {/* 2. Open Collections Hero (Phase 15-R2: Continuous Canvas, Dominant Numbers) */}
-      <View style={styles.collectionsHero}>
-        <Text style={[typography.captionBold, { color: colors.textSecondary, letterSpacing: 0.6 }]}>
-          {selectedPeriod === 'today'
-            ? "TODAY'S COLLECTIONS"
-            : selectedPeriod === 'this_week'
-            ? 'THIS WEEK COLLECTIONS'
-            : 'MONTHLY COLLECTIONS'}
-        </Text>
-
-        <Text
+  return (
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: isDark ? '#0F172A' : '#E6F8F9' }]}
+      edges={['top']}
+    >
+      <View style={[styles.outerScreen, { backgroundColor: isDark ? '#0F172A' : '#E6F8F9' }]}>
+        {/* ============================================================ */}
+        {/* 1. TOP CONTEXT HEADER (GPU-Driven Real-Time Sync on Scroll)  */}
+        {/* ============================================================ */}
+        <Animated.View
           style={[
-            typography.display,
-            styles.collectionsDisplayAmount,
-            { color: colors.textPrimary },
+            styles.blinkitHeader,
+            {
+              backgroundColor: isDark ? '#0F172A' : '#E6F8F9',
+              borderBottomColor: isDark ? '#1E293B' : '#CBD5E1',
+              transform: [{ translateY: headerTranslateY }],
+            },
           ]}
-          numberOfLines={1}
         >
-          {formatCurrency(totalCollected)}
-        </Text>
-
-        <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
-          {transactionCount} transactions recorded in authoritative ledger
-        </Text>
-
-        {/* Inline Secondary Metrics (No boxed cards) */}
-        <View style={[styles.inlineFinanceStats, { borderColor: colors.borderSubtle }]}>
-          <View style={styles.inlineFinanceStatItem}>
-            <Text style={[typography.cardTitle, styles.inlineStatValue, { color: colors.textPrimary }]}>
-              {transactionCount}
-            </Text>
-            <Text style={[typography.caption, { color: colors.textSecondary }]}>Transactions</Text>
-          </View>
-
-          <View style={[styles.inlineStatDivider, { backgroundColor: colors.borderSubtle }]} />
-
-          <View style={styles.inlineFinanceStatItem}>
-            <Text style={[typography.cardTitle, styles.inlineStatValue, { color: totalRefunds > 0 ? colors.danger : colors.textMuted }]}>
-              {formatCurrency(totalRefunds)}
-            </Text>
-            <Text style={[typography.caption, { color: colors.textSecondary }]}>Refunds</Text>
-          </View>
-
-          <View style={[styles.inlineStatDivider, { backgroundColor: colors.borderSubtle }]} />
-
-          <View style={styles.inlineFinanceStatItem}>
-            <Text style={[typography.cardTitle, styles.inlineStatValue, { color: expiringCount > 0 ? colors.warningText : colors.textMuted }]}>
-              {expiringCount}
-            </Text>
-            <Text style={[typography.caption, { color: colors.textSecondary }]}>Expiring Soon</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* 3. Action Rail */}
-      <View style={styles.actionRailContainer}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.actionRailContent}
-        >
-          <TouchableOpacity
+          <Animated.View
             style={[
-              styles.actionRailItem,
-              { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder },
-            ]}
-            onPress={handleOpenGlobalCollect}
-            activeOpacity={0.7}
-          >
-            <Plus size={15} color={colors.primary} style={{ marginRight: 6 }} />
-            <Text style={[typography.captionBold, { color: colors.primary }]}>Collect Fees</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.actionRailItem,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
-            ]}
-            onPress={() => router.push('/members' as any)}
-            activeOpacity={0.7}
-          >
-            <RotateCw size={14} color={colors.textPrimary} style={{ marginRight: 6 }} />
-            <Text style={[typography.captionBold, { color: colors.textPrimary }]}>Renewals</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.actionRailItem,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
-            ]}
-            onPress={() => router.push('/reports' as any)}
-            activeOpacity={0.7}
-          >
-            <Receipt size={14} color={colors.textPrimary} style={{ marginRight: 6 }} />
-            <Text style={[typography.captionBold, { color: colors.textPrimary }]}>Financial Reports</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-
-      {/* 3.5. Pending Online Payment Verifications (Payments V2 Direct Transfers) */}
-      {pendingReconciliations.length > 0 && (
-        <View style={styles.sectionArea}>
-          <View style={styles.sectionHeaderRow}>
-            <View>
-              <Text style={[typography.sectionTitle, { color: colors.textPrimary }]}>
-                Pending Online Verifications
-              </Text>
-              <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
-                Member-submitted UTR references awaiting bank credit confirmation
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.countBadge,
-                { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' },
-              ]}
-            >
-              <Text style={[typography.captionBold, { color: '#B45309' }]}>
-                {pendingReconciliations.length} PENDING
-              </Text>
-            </View>
-          </View>
-
-          <View style={{ gap: 10, marginTop: 4 }}>
-            {pendingReconciliations.map((item: any) => (
-              <View
-                key={item.attemptId}
-                style={[
-                  styles.reconciliationCard,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.borderSubtle,
-                    borderRadius: radii.md,
-                  },
-                ]}
-              >
-                <View style={styles.reconciliationTopRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[typography.cardTitle, { color: colors.textPrimary }]}>
-                      {item.member?.name || 'Member'}
-                    </Text>
-                    <Text style={[typography.caption, { color: colors.textSecondary }]}>
-                      {item.member?.code || ''} · Invoice {item.invoice?.number || ''}
-                    </Text>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={[typography.cardTitle, { color: colors.textPrimary, fontWeight: '800' }]}>
-                      {formatCurrency(item.amount)}
-                    </Text>
-                    <Text style={[typography.caption, { color: colors.textMuted }]}>
-                      Claimed via UPI
-                    </Text>
-                  </View>
-                </View>
-
-                {item.submission?.utr && (
-                  <View style={[styles.utrBadgeRow, { backgroundColor: colors.surfaceSubtle }]}>
-                    <Text style={[typography.captionBold, { color: colors.textPrimary, letterSpacing: 0.5 }]}>
-                      UTR: {item.submission.utr}
-                    </Text>
-                    <Text style={[typography.caption, { color: colors.textMuted, fontSize: 10 }]}>
-                      {new Date(item.submission.submittedAt || item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </Text>
-                  </View>
-                )}
-
-                <View style={styles.reconciliationActionRow}>
-                  <TouchableOpacity
-                    style={[styles.rejectBtn, { borderColor: colors.dangerBorder }]}
-                    onPress={() => handleRejectSubmission(item.attemptId)}
-                    disabled={verifyingId === item.attemptId}
-                  >
-                    <XCircle size={14} color={colors.danger} />
-                    <Text style={[typography.captionBold, { color: colors.danger }]}>Reject</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.verifyBtn, { backgroundColor: colors.primary }]}
-                    onPress={() => handleVerifySubmission(item.attemptId)}
-                    disabled={verifyingId === item.attemptId}
-                  >
-                    {verifyingId === item.attemptId ? (
-                      <ActivityIndicator size="small" color="#FFF" />
-                    ) : (
-                      <>
-                        <ShieldCheck size={14} color="#FFF" />
-                        <Text style={[typography.captionBold, { color: '#FFF' }]}>Verify Bank Credit</Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
-
-      {/* 4. Pending Dues & Expiring Section */}
-      <View style={styles.sectionArea}>
-        <View style={styles.sectionHeaderRow}>
-          <View>
-            <Text style={[typography.sectionTitle, { color: colors.textPrimary }]}>
-              Pending Dues & Expiring
-            </Text>
-            <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
-              Members requiring renewal or outstanding fee collection
-            </Text>
-          </View>
-          {pendingDuesList.length > 0 && (
-            <View
-              style={[
-                styles.countBadge,
-                { backgroundColor: colors.dangerBg, borderColor: colors.dangerBorder },
-              ]}
-            >
-              <Text style={[typography.captionBold, { color: colors.dangerText }]}>
-                {pendingDuesList.length}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {pendingDuesList.length > 0 ? (
-          <View style={styles.duesContainer}>
-            {pendingDuesList.slice(0, 4).map((item) => (
-              <PendingDueRow
-                key={item.id}
-                item={item}
-                onPressMember={(id) => router.push(`/members/${id}` as any)}
-                onCollect={handleCollectForDue}
-              />
-            ))}
-            {pendingDuesList.length > 4 && (
-              <TouchableOpacity
-                style={[
-                  styles.viewAllDuesBtn,
-                  { borderBottomColor: colors.borderSubtle },
-                ]}
-                onPress={() => router.push('/members' as any)}
-                activeOpacity={0.7}
-              >
-                <Text style={[typography.captionBold, { color: colors.primary }]}>
-                  View All {pendingDuesList.length} Expired Members in Directory →
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        ) : (
-          <View
-            style={[
-              styles.allCaughtUpBanner,
+              styles.blinkitHeaderTopRow,
               {
-                backgroundColor: colors.surfaceSubtle,
-                borderColor: colors.borderSubtle,
-                borderRadius: radii.md,
+                opacity: topRowOpacity,
+                transform: [
+                  { scale: topRowScale },
+                ],
               },
             ]}
           >
-            <CheckCircle2 size={18} color={colors.success} style={{ marginRight: 8 }} />
-            <Text style={[typography.caption, { color: colors.textSecondary, flex: 1 }]}>
-              All caught up · No overdue or expiring memberships requiring immediate attention.
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {/* 5. Recent Transactions Section Header & Filters */}
-      <View style={[styles.sectionArea, { marginTop: 20 }]}>
-        <View style={styles.sectionHeaderRow}>
-          <View>
-            <Text style={[typography.sectionTitle, { color: colors.textPrimary }]}>
-              Recent Transactions
-            </Text>
-            <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
-              Authoritative ledger feed of completed receipts and refunds
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.transactionFiltersRow}>
-          <FilterPills
-            options={statusPillItems}
-            selectedStatus={selectedStatusFilter}
-            onSelect={(id) => setSelectedStatusFilter(id as TransactionStatusFilter)}
-          />
-        </View>
-      </View>
-    </View>
-  );
-
-  return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
-      {/* Screen Header */}
-      <View style={[styles.screenHeader, { borderBottomColor: colors.borderSubtle }]}>
-        <View style={styles.headerTextGroup}>
-          <Text style={[typography.screenTitle, { color: colors.textPrimary, letterSpacing: -0.5 }]}>
-            Finance
-          </Text>
-          <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 2 }]}>
-            {user?.gymName || 'GymDeck'} · Authoritative Ledger
-          </Text>
-        </View>
-
-        <View style={styles.headerActionsGroup}>
-          <TouchableOpacity
-            style={[
-              styles.iconPillBtn,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle, borderRadius: radii.full },
-            ]}
-            onPress={handleRefresh}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Refresh financial feed"
-          >
-            <RotateCw size={14} color={colors.textSecondary} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.primaryHeaderBtn,
-              { backgroundColor: colors.primary, borderRadius: radii.full },
-            ]}
-            onPress={handleOpenGlobalCollect}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Collect Payment"
-          >
-            <Plus size={15} color={colors.textOnPrimary} style={{ marginRight: 4 }} />
-            <Text style={[typography.buttonSmall, { color: colors.textOnPrimary }]}>Collect</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <OfflineBanner isOffline={isOffline} />
-
-      {/* Virtualized Transactions Feed */}
-      <FlatList
-        data={filteredTransactions}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <TransactionRow
-            item={item}
-            onPressReceipt={handleOpenReceipt}
-            onPressMember={(memberId) => router.push(`/members/${memberId}` as any)}
-          />
-        )}
-        ListHeaderComponent={renderHeader}
-        ListEmptyComponent={
-          transactionsLoading ? (
-            <View style={styles.emptyContainer}>
-              <TransactionRowSkeleton />
-              <TransactionRowSkeleton />
+            {/* Left: Gym Name & Owner Name */}
+            <View style={[styles.headerTitleCol, { flex: 1 }]}>
+              <Text style={styles.headerSubtitleText}>GymDeck in</Text>
+              <Text style={styles.headerMainTitle} numberOfLines={1}>
+                {user?.gymName || 'My Gym'}
+              </Text>
+              <TouchableOpacity
+                style={styles.locationSelectorRow}
+                onPress={() => router.push('/account' as any)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.locationSelectorText}>
+                  {user?.fullName || 'Gym Owner'}
+                </Text>
+                <ChevronDown size={14} color="#0F172A" style={{ marginLeft: 2 }} />
+              </TouchableOpacity>
             </View>
-          ) : (
-            <EmptyState
-              icon={<Receipt size={32} color={colors.textMuted} />}
-              title={
-                selectedStatusFilter === 'REFUNDED'
-                  ? 'No refunds recorded'
-                  : 'No transactions yet'
-              }
-              description={
-                selectedStatusFilter === 'REFUNDED'
-                  ? 'No refund reversals have been recorded in the financial ledger.'
-                  : 'Fee collections and memberships purchased for this gym will appear here.'
-              }
-              actionLabel={selectedStatusFilter !== 'REFUNDED' ? '+ Collect Payment' : undefined}
-              onActionPress={selectedStatusFilter !== 'REFUNDED' ? handleOpenGlobalCollect : undefined}
+
+            {/* Right: Profile Avatar Button */}
+            <View style={styles.headerRightActions}>
+              <TouchableOpacity
+                style={styles.headerProfileBtn}
+                onPress={() => router.push('/account' as any)}
+                activeOpacity={0.75}
+              >
+                <View style={styles.profileAvatarCircle}>
+                  <Text style={styles.profileAvatarInitial}>
+                    {(user?.fullName || 'Owner').charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                {unreadCount > 0 && <View style={styles.profileUnreadDot} />}
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+
+          {/* Search Bar & External Modern QR Scanner Button */}
+          <View style={styles.searchBarWrapper}>
+            <View style={styles.searchRow}>
+              <View style={{ flex: 1 }}>
+                <SearchBar
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  placeholder='Search "Rahul", "phone", "GD-101"...'
+                  onClear={() => setSearchQuery('')}
+                />
+              </View>
+              <TouchableOpacity
+                style={styles.headerQrScanBtn}
+                onPress={() => router.push('/attendance' as any)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Scan QR pass"
+              >
+                <ModernRoundedQrIcon size={24} color={isDark ? '#F8FAFC' : '#1E293B'} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Instant Search Results Dropdown Overlay */}
+            {searchQuery.trim().length >= 2 && (
+              <View
+                style={[
+                  styles.searchDropdown,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    borderRadius: radii.md,
+                  },
+                  shadows.medium,
+                ]}
+              >
+                {isSearching ? (
+                  <Text style={[typography.caption, { color: colors.textSecondary, padding: 14 }]}>
+                    Searching member directory...
+                  </Text>
+                ) : searchResults?.members && searchResults.members.length > 0 ? (
+                  <>
+                    {searchResults.members.map((m: GymMemberSummary) => (
+                      <TouchableOpacity
+                        key={m.id}
+                        style={[styles.searchResultRow, { borderBottomColor: colors.borderSubtle }]}
+                        onPress={() => {
+                          setSearchQuery('');
+                          router.push(`/members/${m.id}` as any);
+                        }}
+                        activeOpacity={0.7}
+                      >
+                        <Avatar name={m.fullName} size="sm" />
+                        <View style={{ flex: 1, marginLeft: 10 }}>
+                          <Text style={[typography.cardTitle, { color: colors.textPrimary }]}>{m.fullName}</Text>
+                          <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 1 }]}>
+                            {m.memberCode} · {m.phone}
+                          </Text>
+                        </View>
+                        <StatusBadge status={m.membershipStatus} />
+                      </TouchableOpacity>
+                    ))}
+                    <TouchableOpacity
+                      style={styles.searchViewAllBtn}
+                      onPress={() => {
+                        setSearchQuery('');
+                        router.push('/members' as any);
+                      }}
+                    >
+                      <Text style={[typography.buttonSmall, { color: colors.primary }]}>
+                        View all in Member Directory →
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <Text style={[typography.caption, { color: colors.textMuted, padding: 14, textAlign: 'center' }]}>
+                    No members found matching "{searchQuery}"
+                  </Text>
+                )}
+              </View>
+            )}
+          </View>
+
+          {/* Horizontal Category Rail */}
+          <View style={styles.categoryRailWrapper}>
+            <Animated.ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.categoryRailScroll}
+            >
+              {CATEGORIES.map((cat) => {
+                const isActive = activeCategory === cat.id;
+                return (
+                  <TouchableOpacity
+                    key={cat.id}
+                    style={styles.categoryTabItem}
+                    onPress={() => handleCategoryPress(cat.id)}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.categoryIconWrap}>
+                      {cat.renderIcon(isDark, isActive)}
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                      style={[
+                        styles.categoryTabText,
+                        isActive
+                          ? [styles.categoryTabTextActive, { color: isDark ? '#F8FAFC' : '#000000' }]
+                          : { color: isDark ? '#CBD5E1' : '#0F172A' },
+                      ]}
+                    >
+                      {cat.label}
+                    </Text>
+                    {isActive && (
+                      <View
+                        style={[
+                          styles.categoryActiveUnderline,
+                          { backgroundColor: isDark ? '#38BDF8' : '#000000' },
+                        ]}
+                      />
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </Animated.ScrollView>
+          </View>
+        </Animated.View>
+
+        {/* ============================================================ */}
+        {/* 2. SCROLLABLE BODY (Scrolls Underneath Collapsible Header)    */}
+        {/* ============================================================ */}
+        <Animated.ScrollView
+          ref={mainScrollRef}
+          style={[styles.container, { backgroundColor: isDark ? '#090D16' : '#F4F7FB' }]}
+          contentContainerStyle={[styles.scrollContent, { paddingTop: 182 }]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: true }
+          )}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={isDark ? '#34D399' : '#059669'}
+              colors={[isDark ? '#34D399' : '#059669']}
+              progressViewOffset={182}
             />
-          )
-        }
-        contentContainerStyle={[
-          styles.listContent,
-          { paddingBottom: layout.bottomNavHeight + 52 },
-        ]}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
-          />
-        }
-        initialNumToRender={10}
-        windowSize={5}
-        maxToRenderPerBatch={10}
-        showsVerticalScrollIndicator={false}
-        showsHorizontalScrollIndicator={false}
-      />
-
-      {/* Collect Payment Modal (BottomSheet) */}
-      <CollectPaymentModal
-        visible={collectModalVisible}
-        memberId={selectedMemberForCollect?.id}
-        memberName={selectedMemberForCollect?.fullName}
-        memberCode={selectedMemberForCollect?.memberCode}
-        defaultAmount={selectedMemberForCollect?.amount}
-        onClose={() => {
-          setCollectModalVisible(false);
-          setSelectedMemberForCollect(null);
-        }}
-        onSuccess={(payment) => {
-          handleRefresh();
-          if (payment?.id) {
-            // Auto open receipt on successful collection
-            OwnerBillingService.getReceipt(payment.id)
-              .then((receipt) => {
-                setActiveReceiptData(receipt);
-                setReceiptModalVisible(true);
-              })
-              .catch(() => {});
           }
-        }}
-      />
+        >
+        {activeCategory === 'payments' ? (
+          <MonetaryCollectFeesView
+            isDark={isDark}
+            onPaymentSuccess={(r) => {
+              setReceiptData(r);
+              setReceiptVisible(true);
+              handleRefresh();
+            }}
+            onCancel={() => setActiveCategory(null)}
+          />
+        ) : activeCategory === 'payment-history' ? (
+          <MonetaryPaymentHistoryView
+            isDark={isDark}
+            onOpenReceipt={(r) => {
+              setReceiptData(r);
+              setReceiptVisible(true);
+            }}
+            onClose={() => setActiveCategory(null)}
+          />
+        ) : activeCategory === 'whatsapp-hub' ? (
+          <WhatsAppHubView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : activeCategory === 'email-hub' ? (
+          <EmailHubView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : activeCategory === 'members' ? (
+          <InPlaceMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : activeCategory === 'plans' ? (
+          <InPlacePlansView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : activeCategory === 'past-members' ? (
+          <InPlacePastMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : activeCategory === 'expiring-memberships' ? (
+          <InPlaceExpiringMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : (
+          <>
+            {/* ════════════════════════════════════════════════════
+                EXECUTIVE TREASURY & REVENUE COMMAND HERO
+                ════════════════════════════════════════════════════ */}
+            <View
+              style={[
+                styles.curatedHeroContainer,
+                { backgroundColor: isDark ? '#090D16' : '#F4F7FB' },
+              ]}
+            >
+              {/* Executive Header Row: Context Label */}
+              <View style={styles.curatedHeaderRow}>
+                <View>
+                  <View style={styles.vaultHeaderTagRow}>
+                    <ShieldCheck size={13} color={isDark ? '#34D399' : '#047857'} strokeWidth={2.4} />
+                    <Text style={[styles.curatedOverline, { color: isDark ? '#34D399' : '#047857' }]}>
+                      FINANCIAL DESK · AUDITED REAL-TIME
+                    </Text>
+                  </View>
+                  <Text style={[styles.curatedTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                    Revenue & Ledger
+                  </Text>
+                </View>
+              </View>
 
-      {/* Official Receipt Modal */}
-      <ReceiptModal
-        visible={receiptModalVisible}
-        receipt={activeReceiptData}
+              {/* ── High-End Executive Balance Card (Stripe / Apple Wallet Tier) ── */}
+              <View
+                style={[
+                  styles.executiveCard,
+                  {
+                    backgroundColor: isDark ? '#0F172A' : '#0B192C',
+                    borderColor: isDark ? '#1E293B' : '#1E293B',
+                  },
+                ]}
+              >
+                {/* Subtle Geometric Background Overlay */}
+                <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                  <Svg width="100%" height="100%">
+                    <Defs>
+                      <LinearGradient id="heroGradient" x1="0" y1="0" x2="1" y2="1">
+                        <Stop offset="0%" stopColor="#0F172A" stopOpacity={1} />
+                        <Stop offset="50%" stopColor="#1E293B" stopOpacity={0.9} />
+                        <Stop offset="100%" stopColor="#042F2E" stopOpacity={0.95} />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect width="100%" height="100%" fill="url(#heroGradient)" rx={18} />
+                    <Circle cx="90%" cy="10%" r="90" fill="none" stroke="rgba(52,211,153,0.06)" strokeWidth={1.5} />
+                    <Circle cx="90%" cy="10%" r="55" fill="none" stroke="rgba(52,211,153,0.04)" strokeWidth={1} />
+                  </Svg>
+                </View>
+
+                {/* Top Status & Currency Indicator */}
+                <View style={styles.execCardTop}>
+                  <View style={styles.execStatusBadge}>
+                    <View style={styles.execLivePulse} />
+                    <Text style={styles.execStatusText}>
+                      NET COLLECTED INFLOW
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.execPeriodBadge}
+                    onPress={cyclePeriod}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Change period: currently ${period === 'today' ? 'Today' : period === 'this_week' ? 'Week' : 'Month'}`}
+                  >
+                    <Calendar size={11} color="#34D399" />
+                    <Text style={[styles.execPeriodText, { color: '#34D399' }]}>
+                      {period === 'today' ? 'Today' : period === 'this_week' ? 'Week' : 'Month'}
+                    </Text>
+                    <RotateCw size={10} color="#34D399" style={{ marginLeft: 2 }} />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Authority Rupee Amount Display */}
+                <View style={styles.execAmountRow}>
+                  <Text style={styles.execCurrencySymbol}>₹</Text>
+                  <Text style={styles.execAmountMain} numberOfLines={1}>
+                    {kpiLoading ? '—' : formatCurrency(totalCollected).replace('₹', '').trim()}
+                  </Text>
+                </View>
+
+                {/* Quick Fiscal Metrics Sub-Strip */}
+                <View style={styles.execMetricsStrip}>
+                  <View style={styles.execMetricCol}>
+                    <Text style={styles.execMetricLabel}>PAID RECEIPTS</Text>
+                    <Text style={styles.execMetricValue}>
+                      {kpiLoading ? '—' : `${txCount} Completed`}
+                    </Text>
+                  </View>
+                  <View style={styles.execMetricDivider} />
+                  <View style={styles.execMetricCol}>
+                    <Text style={styles.execMetricLabel}>UNPAID DUES</Text>
+                    <Text style={[styles.execMetricValue, { color: '#F87171' }]}>
+                      {membersLoading ? '—' : `${pendingDues.length} Members`}
+                    </Text>
+                  </View>
+                  <View style={styles.execMetricDivider} />
+                  <View style={styles.execMetricCol}>
+                    <Text style={styles.execMetricLabel}>REFUNDS</Text>
+                    <Text style={[styles.execMetricValue, { color: totalRefunds > 0 ? '#FCA5A5' : '#94A3B8' }]}>
+                      {kpiLoading ? '—' : formatCurrency(totalRefunds)}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Direct Command Actions: Collect Fees & Open Ledger */}
+                <View style={styles.execActionsRow}>
+                  <TouchableOpacity
+                    style={[styles.execPrimaryBtn, { backgroundColor: '#10B981' }]}
+                    onPress={() => setActiveCategory('payments')}
+                    activeOpacity={0.85}
+                  >
+                    <Plus size={16} color="#FFFFFF" strokeWidth={2.5} />
+                    <Text style={styles.execPrimaryBtnText}>Collect Fees</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.execSecondaryBtn, { borderColor: 'rgba(255,255,255,0.18)' }]}
+                    onPress={() => setActiveCategory('payment-history')}
+                    activeOpacity={0.8}
+                  >
+                    <Receipt size={15} color="#F8FAFC" strokeWidth={2.2} />
+                    <Text style={styles.execSecondaryBtnText}>Payment Ledger</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* ── Sub-Ledger Pulse Cards: Defaulter Watchlist & Renewals Due ── */}
+              <View style={styles.subStatsRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.subStatCard,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                    shadows.low,
+                  ]}
+                  onPress={() => router.push('/members' as any)}
+                  activeOpacity={0.8}
+                >
+                  <View style={[styles.subStatIconCircle, { backgroundColor: isDark ? 'rgba(239,68,68,0.18)' : '#FEE2E2' }]}>
+                    <AlertCircle size={16} color="#DC2626" strokeWidth={2.4} />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={[styles.subStatTitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Defaulter Roster</Text>
+                    <Text style={[styles.subStatValue, { color: isDark ? '#F87171' : '#DC2626' }]}>
+                      {membersLoading ? '—' : `${pendingDues.length} Outstanding`}
+                    </Text>
+                  </View>
+                  <ChevronRight size={14} color={isDark ? '#64748B' : '#94A3B8'} />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.subStatCard,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                    shadows.low,
+                  ]}
+                  onPress={() => router.push('/members' as any)}
+                  activeOpacity={0.8}
+                >
+                  <View style={[styles.subStatIconCircle, { backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#DCFCE7' }]}>
+                    <Clock size={16} color="#16A34A" strokeWidth={2.4} />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={[styles.subStatTitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Due Renewals</Text>
+                    <Text style={[styles.subStatValue, { color: isDark ? '#34D399' : '#15803D' }]}>
+                      {kpiLoading ? '—' : `${expiringCount} in 72h`}
+                    </Text>
+                  </View>
+                  <ChevronRight size={14} color={isDark ? '#64748B' : '#94A3B8'} />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* ════════════════════════════════════════════════════
+                MAIN BODY SECTIONS
+                ════════════════════════════════════════════════════ */}
+            <View
+              style={[
+                styles.mainBodyContainer,
+                {
+                  backgroundColor: isDark ? '#090D16' : '#F4F7FB',
+                  paddingBottom: layout.bottomNavHeight + 52,
+                },
+              ]}
+            >
+              {/* ── 1. Pending Verifications (if any) ── */}
+              {(pendingRec as any[]).length > 0 && (
+                <View style={styles.sectionBlock}>
+                  <View style={styles.sectionHeaderRow}>
+                    <View>
+                      <Text style={styles.sectionMainTitle}>Pending Verifications</Text>
+                      <Text style={styles.sectionSubtitle}>Confirm bank credits before settling</Text>
+                    </View>
+                    <View style={styles.countBadgePill}>
+                      <ShieldCheck size={12} color="#B45309" strokeWidth={2.4} />
+                      <Text style={styles.countBadgeText}>{(pendingRec as any[]).length}</Text>
+                    </View>
+                  </View>
+
+                  <View style={{ gap: 10 }}>
+                    {(pendingRec as any[]).map((sub: any) => (
+                      <View
+                        key={sub.id}
+                        style={[
+                          styles.verifyCard,
+                          { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
+                          shadows.low,
+                        ]}
+                      >
+                        <View style={styles.verifyCardTop}>
+                          <View style={styles.verifyIconBox}>
+                            <Wallet size={18} color="#B45309" strokeWidth={2} />
+                          </View>
+                          <View style={{ flex: 1, marginLeft: 12 }}>
+                            <Text style={[styles.verifyMemberName, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                              {sub.memberName || 'Member'}
+                            </Text>
+                            <Text style={styles.verifyMeta}>Online Payment · Awaiting verification</Text>
+                          </View>
+                          <Text style={[styles.verifyAmount, { color: isDark ? '#34D399' : '#065F46' }]}>
+                            {formatCurrency(sub.amount || 0)}
+                          </Text>
+                        </View>
+                        <View style={styles.verifyActions}>
+                          <TouchableOpacity
+                            style={styles.verifyBtn}
+                            onPress={() => handleVerify(sub.id)}
+                            disabled={verifyingId === sub.id}
+                            activeOpacity={0.8}
+                          >
+                            {verifyingId === sub.id ? (
+                              <ActivityIndicator size={12} color="#10B981" />
+                            ) : (
+                              <CheckCircle2 size={13} color="#065F46" strokeWidth={2.5} />
+                            )}
+                            <Text style={styles.verifyBtnText}>Verify & Settle</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.rejectBtn}
+                            onPress={() => handleReject(sub.id)}
+                            disabled={verifyingId === sub.id}
+                            activeOpacity={0.8}
+                          >
+                            <XCircle size={13} color="#DC2626" strokeWidth={2.5} />
+                            <Text style={styles.rejectBtnText}>Reject</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {/* ── 2. Pending Dues ── */}
+              <View style={styles.sectionBlock}>
+                <View style={styles.sectionHeaderRow}>
+                  <View>
+                    <Text style={styles.sectionMainTitle}>Pending Dues</Text>
+                    <Text style={styles.sectionSubtitle}>Expired & inactive memberships</Text>
+                  </View>
+                  {pendingDues.length > 0 && (
+                    <View style={[styles.countBadgePill, { backgroundColor: isDark ? 'rgba(239,68,68,0.2)' : '#FEE2E2' }]}>
+                      <AlertCircle size={12} color="#DC2626" strokeWidth={2.4} />
+                      <Text style={[styles.countBadgeText, { color: '#DC2626' }]}>{pendingDues.length}</Text>
+                    </View>
+                  )}
+                </View>
+
+                {membersLoading ? (
+                  <>
+                    <PendingDueRowSkeleton />
+                    <PendingDueRowSkeleton />
+                  </>
+                ) : pendingDues.length === 0 ? (
+                  <View style={[styles.emptyCard, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                    <CheckCircle2 size={20} color="#10B981" strokeWidth={2} />
+                    <Text style={[styles.emptyCardText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      All member dues are completely cleared.
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={{ gap: 8 }}>
+                    {pendingDues.slice(0, 5).map((item) => (
+                      <PendingDueRow
+                        key={item.id}
+                        item={item}
+                        onCollect={() => openCollect({ id: item.id, fullName: item.fullName, memberCode: item.memberCode })}
+                        onPressMember={(id) => router.push(`/members/${id}` as any)}
+                      />
+                    ))}
+                    {pendingDues.length > 5 && (
+                      <TouchableOpacity
+                        style={[styles.viewMoreBtn, { borderColor: isDark ? '#334155' : '#E2E8F0' }]}
+                        onPress={() => router.push('/members' as any)}
+                        activeOpacity={0.75}
+                      >
+                        <Text style={[styles.viewMoreText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                          View {pendingDues.length - 5} more defaulters
+                        </Text>
+                        <ChevronRight size={14} color={isDark ? '#64748B' : '#94A3B8'} strokeWidth={2} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+              </View>
+
+              {/* ── 3. Fiscal Settlement Ledger (Detailed Monetary Transactions) ── */}
+              <View style={[styles.sectionBlock, { marginTop: 24 }]}>
+                <View style={styles.sectionHeaderRow}>
+                  <View>
+                    <Text style={styles.sectionMainTitle}>Settlement Ledger</Text>
+                    <Text style={styles.sectionSubtitle}>Audited incoming payments & fee statements</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setActiveCategory('payment-history')}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Text style={styles.sectionActionLink}>Full Ledger →</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Filter Row */}
+                <View style={styles.txFilterRow}>
+                  {(['ALL', 'COMPLETED', 'REFUNDED'] as TxFilter[]).map((f) => {
+                    const lbl = f === 'ALL' ? 'All' : f === 'COMPLETED' ? 'Completed' : 'Refunds';
+                    const cnt =
+                      f === 'ALL'
+                        ? transactions.length
+                        : f === 'COMPLETED'
+                        ? transactions.filter((t) => t.status === 'COMPLETED' && t.type !== 'REFUND').length
+                        : transactions.filter((t) => t.type === 'REFUND' || t.status === 'REFUNDED').length;
+                    const on = txFilter === f;
+                    return (
+                      <TouchableOpacity
+                        key={f}
+                        style={[
+                          styles.txFilterPill,
+                          on
+                            ? { backgroundColor: isDark ? '#059669' : '#0F291E' }
+                            : { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderWidth: 1, borderColor: isDark ? '#334155' : '#E2E8F0' },
+                        ]}
+                        onPress={() => setTxFilter(f)}
+                        activeOpacity={0.75}
+                      >
+                        <Text style={[styles.txFilterPillText, { color: on ? '#FFFFFF' : (isDark ? '#94A3B8' : '#64748B') }]}>
+                          {lbl}
+                        </Text>
+                        {cnt > 0 && (
+                          <View
+                            style={[
+                              styles.txFilterCountBadge,
+                              { backgroundColor: on ? (isDark ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.25)') : (isDark ? '#334155' : '#F1F5F9') },
+                            ]}
+                          >
+                            <Text style={[styles.txFilterCountText, { color: on ? '#FFFFFF' : (isDark ? '#94A3B8' : '#64748B') }]}>
+                              {cnt}
+                            </Text>
+                          </View>
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Transactions Ledger Feed */}
+                {txLoading ? (
+                  <>
+                    <TransactionRowSkeleton />
+                    <TransactionRowSkeleton />
+                    <TransactionRowSkeleton />
+                  </>
+                ) : filteredTx.length === 0 ? (
+                  <View style={[styles.emptyCard, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                    <Receipt size={20} color="#64748B" strokeWidth={1.8} />
+                    <Text style={[styles.emptyCardText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      {txFilter === 'REFUNDED' ? 'No refunds recorded in this period.' : 'No transactions recorded yet.'}
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={[styles.txFeedContainer, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                    {filteredTx.slice(0, 5).map((item, idx) => (
+                      <View
+                        key={item.id}
+                        style={[
+                          idx < Math.min(filteredTx.length, 5) - 1 && styles.txRowDivider,
+                          { borderBottomColor: isDark ? '#334155' : '#F1F5F9' },
+                        ]}
+                      >
+                        <TransactionRow
+                          item={item}
+                          onPressReceipt={openReceipt}
+                          onPressMember={(mid) => router.push(`/members/${mid}` as any)}
+                        />
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
+
+              {/* ── 5. Brand Signature Footer ── */}
+              <BrandSignatureFooter isDark={isDark} />
+            </View>
+          </>
+        )}
+      </Animated.ScrollView>
+
+      {/* ════════════════════════════════════════════════════
+          MODALS
+          ════════════════════════════════════════════════════ */}
+      <CollectPaymentModal
+        visible={collectVisible}
+        memberId={collectMember?.id}
+        memberName={collectMember?.fullName}
+        memberCode={collectMember?.memberCode}
+        defaultAmount={collectMember?.amount}
         onClose={() => {
-          setReceiptModalVisible(false);
-          setActiveReceiptData(null);
+          setCollectVisible(false);
+          setCollectMember(null);
+        }}
+        onSuccess={async (rd) => {
+          setCollectVisible(false);
+          setCollectMember(null);
+          if (rd) {
+            setReceiptData(rd);
+            setReceiptVisible(true);
+          }
+          await handleRefresh();
         }}
       />
 
-      {/* Renew Membership Modal */}
-      {selectedMemberForRenew && (
+      <ReceiptModal
+        visible={receiptVisible}
+        receipt={receiptData}
+        onClose={() => {
+          setReceiptVisible(false);
+          setReceiptData(null);
+        }}
+      />
+
+      {renewMemberId && (
         <RenewMembershipModal
-          visible={renewModalVisible}
-          memberId={selectedMemberForRenew}
+          visible={renewVisible}
+          memberId={renewMemberId}
           onClose={() => {
-            setRenewModalVisible(false);
-            setSelectedMemberForRenew(null);
+            setRenewVisible(false);
+            setRenewMemberId(null);
           }}
-          onSuccess={() => handleRefresh()}
+          onSuccess={async () => {
+            setRenewVisible(false);
+            setRenewMemberId(null);
+            await handleRefresh();
+          }}
         />
       )}
+      </View>
     </SafeAreaView>
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Styles: Identical to index.tsx for Complete Uniformity & Visual Harmony
+// ─────────────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  screenHeader: {
+  outerScreen: {
+    flex: 1,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingBottom: 0,
+  },
+  mainBodyContainer: {
+    flex: 1,
+  },
+
+  /* 1. Blinkit Top Context Header (Unified Upper Portion) */
+  blinkitHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: '#E6F8F9', // Consistent Blinkit signature mint wash
+    paddingTop: 8,
+    paddingHorizontal: 0,
+    paddingBottom: 0,
+    borderBottomWidth: 1.5,
+    zIndex: 50,
+  },
+  blinkitHeaderTopRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+    marginBottom: 12,
   },
-  headerTextGroup: {
+  headerTitleCol: {
     flex: 1,
-    marginRight: 8,
   },
-  headerActionsGroup: {
+  headerSubtitleText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+    letterSpacing: -0.2,
+  },
+  headerMainTitle: {
+    fontSize: 21,
+    lineHeight: 26,
+    fontWeight: '900',
+    color: '#0F172A',
+    letterSpacing: -0.4,
+    marginTop: 1,
+  },
+  locationSelectorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 3,
+  },
+  locationSelectorText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  headerRightActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginTop: 2,
   },
-  iconPillBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  cashWalletPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DCFCE7',
+    borderRadius: 20,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  cashIconCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#DCFCE7',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
+    marginRight: 5,
   },
-  primaryHeaderBtn: {
+  cashAmountText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  headerProfileBtn: {
+    position: 'relative',
+  },
+  profileAvatarCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileAvatarInitial: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  profileUnreadDot: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#EA4303',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+
+  /* Search Bar Wrapper */
+  searchBarWrapper: {
+    position: 'relative',
+    paddingHorizontal: 16,
+    marginBottom: 8,
+    zIndex: 20,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  headerQrScanBtn: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 2,
+  },
+  searchDropdown: {
+    position: 'absolute',
+    top: 52,
+    left: 16,
+    right: 74,
+    borderWidth: 1,
+    zIndex: 30,
+    overflow: 'hidden',
+  },
+  searchResultRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 7,
-    minHeight: 34,
-  },
-  listHeaderArea: {
-    paddingTop: 12,
-  },
-  periodRow: {
-    marginBottom: 12,
-  },
-  collectionsHero: {
-    backgroundColor: '#FFFBEB',
-    borderRadius: 20,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    marginBottom: 16,
-  },
-  collectionsDisplayAmount: {
-    fontSize: 32,
-    lineHeight: 38,
-    letterSpacing: -0.5,
-    marginTop: 4,
-  },
-  inlineFinanceStats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
     paddingVertical: 10,
-    marginTop: 14,
+    borderBottomWidth: 1,
   },
-  inlineFinanceStatItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  inlineStatValue: {
-    fontSize: 17,
-    lineHeight: 22,
-    marginBottom: 2,
-  },
-  inlineStatDivider: {
-    width: 1,
-    height: 24,
-  },
-  actionRailContainer: {
-    marginBottom: 18,
-  },
-  actionRailContent: {
-    gap: 8,
-    paddingVertical: 2,
-  },
-  actionRailItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 9999,
-    borderWidth: 1,
-  },
-  sectionArea: {
-    marginBottom: 12,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  countBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 9999,
-    borderWidth: 1,
-  },
-  duesContainer: {
-    marginTop: 2,
-  },
-  viewAllDuesBtn: {
+  searchViewAllBtn: {
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    borderBottomWidth: 1,
   },
-  allCaughtUpBanner: {
+
+  /* Category Horizontal Rail */
+  categoryRailWrapper: {
+    marginTop: 6,
+    marginBottom: 0,
+    width: '100%',
+  },
+  categoryRailScroll: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    paddingTop: 4,
+    paddingBottom: 0,
+    paddingHorizontal: 16,
+  },
+  categoryTabItem: {
+    alignItems: 'center',
+    paddingBottom: 7,
+    width: 68,
+    position: 'relative',
+  },
+  categoryIconWrap: {
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 3,
+  },
+  categoryTabText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  categoryTabTextActive: {
+    fontWeight: '900',
+    color: '#000000',
+  },
+  categoryActiveUnderline: {
+    position: 'absolute',
+    bottom: 0,
+    left: 2,
+    right: 2,
+    height: 3,
+    backgroundColor: '#000000',
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  },
+
+  /* 2. Curated Hero & Indian Currency Note */
+  curatedHeroContainer: {
+    paddingHorizontal: 16,
+    paddingTop: 36,
+    paddingBottom: 16,
+  },
+  curatedHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  curatedOverline: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    color: '#00838F',
+  },
+  curatedTitle: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#006064',
+    letterSpacing: -0.4,
+  },
+  periodPillRow: {
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+  },
+  periodPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+  },
+  periodPillText: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: -0.1,
+  },
+
+  vaultHeaderTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+
+  /* Executive Financial Command Hero Card */
+  executiveCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
+    position: 'relative',
+    overflow: 'hidden',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    elevation: 4,
+  },
+  execCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 2,
+    marginBottom: 6,
+  },
+  execStatusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  execLivePulse: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#34D399',
+  },
+  execStatusText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#34D399',
+    letterSpacing: 0.8,
+  },
+  execPeriodBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: 'rgba(52,211,153,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(52,211,153,0.25)',
+  },
+  execPeriodText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#94A3B8',
+  },
+  execAmountRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginVertical: 10,
+    zIndex: 2,
+  },
+  execCurrencySymbol: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#34D399',
+    marginTop: 2,
+    marginRight: 4,
+  },
+  execAmountMain: {
+    fontSize: 38,
+    lineHeight: 44,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -1.2,
+  },
+  execMetricsStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    marginVertical: 4,
+    zIndex: 2,
+  },
+  execMetricCol: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  execMetricDivider: {
+    width: 1,
+    height: 20,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  execMetricLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.6,
+  },
+  execMetricValue: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#F8FAFC',
+    marginTop: 2,
+  },
+  execActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 14,
+    zIndex: 2,
+  },
+  execPrimaryBtn: {
+    flex: 1.1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 12,
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  execPrimaryBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.2,
+  },
+  execSecondaryBtn: {
+    flex: 1.1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+  },
+  execSecondaryBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#F8FAFC',
+    letterSpacing: -0.2,
+  },
+
+  /* Secondary Sub Stats Row */
+  subStatsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 10,
+  },
+  subStatCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  subStatIconCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subStatTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  subStatValue: {
+    fontSize: 13,
+    fontWeight: '900',
+    marginTop: 1,
+  },
+
+  /* 3. Section Common */
+  sectionBlock: {
+    marginTop: 22,
+    paddingHorizontal: 16,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  sectionMainTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.4,
+  },
+  sectionSubtitle: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+    marginTop: 1,
+  },
+  sectionActionLink: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#EA4303',
+  },
+  countBadgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 20,
+    backgroundColor: '#FEF3C7',
+    gap: 4,
+  },
+  countBadgeText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#B45309',
+  },
+  collectActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0F172A',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    gap: 4,
+  },
+  collectActionPillText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+
+  /* Verification Cards */
+  verifyCard: {
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    gap: 10,
+  },
+  verifyCardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  verifyIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  verifyMemberName: {
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  verifyMeta: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#64748B',
+    marginTop: 1,
+  },
+  verifyAmount: {
+    fontSize: 15,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+  },
+  verifyActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  verifyBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#D1FAE5',
+    borderWidth: 1,
+    borderColor: '#6EE7B7',
+    gap: 5,
+  },
+  verifyBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#065F46',
+  },
+  rejectBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    gap: 5,
+  },
+  rejectBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#DC2626',
+  },
+
+  /* Empty Card */
+  emptyCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 10,
+  },
+  emptyCardText: {
+    fontSize: 13,
+    fontWeight: '500',
+    flex: 1,
+  },
+
+  /* View More Button */
+  viewMoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    gap: 4,
+    marginTop: 4,
+  },
+  viewMoreText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+
+  /* Transaction Filter Pills */
+  txFilterRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  txFilterPill: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 1,
-  },
-  reconciliationCard: {
-    borderWidth: 1,
-    padding: 12,
-    gap: 8,
-  },
-  reconciliationTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  utrBadgeRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: 20,
+    gap: 5,
   },
-  reconciliationActionRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 4,
+  txFilterPillText: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: -0.1,
   },
-  rejectBtn: {
-    flex: 1,
-    flexDirection: 'row',
+  txFilterCountBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 10,
+    minWidth: 20,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: 8,
+  },
+  txFilterCountText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
+
+  /* Transaction Feed */
+  txFeedContainer: {
+    borderRadius: 16,
     borderWidth: 1,
+    overflow: 'hidden',
   },
-  verifyBtn: {
-    flex: 2,
+  txRowDivider: {
+    borderBottomWidth: 1,
+  },
+
+  /* 4. Recent Admissions Feed (Direct match to index.tsx) */
+  activityFeedList: {
+    borderRadius: 18,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 14,
+    paddingBottom: 4,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  activityFeedRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingVertical: 13,
   },
-  transactionFiltersRow: {
-    marginTop: 8,
-    marginBottom: 6,
+  activityRowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
-  listContent: {
-    paddingHorizontal: 16,
+  activityTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.2,
   },
-  loadingContainer: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 16,
+  activityMeta: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 2,
+    fontWeight: '500',
   },
-  skeletonKpiRow: {
+  activityViewBtn: {
     flexDirection: 'row',
-    gap: 8,
+    alignItems: 'center',
+    backgroundColor: '#0F172A',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 5,
+    gap: 5,
   },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 20,
+  activityViewBtnText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
   },
-  emptyContainer: {
-    paddingVertical: 16,
+  emptyActivityRow: {
+    paddingVertical: 20,
+    alignItems: 'center',
+  },
+  emptyActivityText: {
+    fontSize: 12,
+    color: '#94A3B8',
   },
 });

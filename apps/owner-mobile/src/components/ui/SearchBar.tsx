@@ -13,7 +13,7 @@ import {
   StyleSheet,
   ViewStyle,
 } from 'react-native';
-import { Search, X, QrCode } from 'lucide-react-native';
+import { Search, X, QrCode, Mic } from 'lucide-react-native';
 import { useTheme } from '../../theme';
 
 interface SearchBarProps {
@@ -22,6 +22,7 @@ interface SearchBarProps {
   placeholder?: string;
   onClear?: () => void;
   onScanPress?: () => void;
+  onMicPress?: () => void;
   autoFocus?: boolean;
   style?: ViewStyle;
 }
@@ -32,6 +33,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   placeholder = 'Search members, phone, code...',
   onClear,
   onScanPress,
+  onMicPress,
   autoFocus = false,
   style,
 }) => {
@@ -49,7 +51,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         {
           backgroundColor: colors.surface,
           borderColor: colors.border,
-          borderRadius: radii.full,
+          borderRadius: 10,
         },
         style,
       ]}
@@ -89,6 +91,18 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         </TouchableOpacity>
       )}
 
+      {/* Modern Microphone Icon inside right side of search bar */}
+      <TouchableOpacity
+        style={styles.micBtn}
+        onPress={onMicPress}
+        activeOpacity={0.65}
+        accessibilityRole="button"
+        accessibilityLabel="Voice search"
+        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      >
+        <Mic size={18} color="#0F172A" strokeWidth={2} />
+      </TouchableOpacity>
+
       {onScanPress && (
         <TouchableOpacity
           style={[styles.scanBtn, { borderLeftColor: colors.border }]}
@@ -109,9 +123,9 @@ const styles = StyleSheet.create({
     height: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     borderWidth: 1,
-    borderRadius: 24,
+    borderRadius: 10,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -129,12 +143,18 @@ const styles = StyleSheet.create({
   },
   clearBtn: {
     padding: 4,
-    marginLeft: 4,
+    marginLeft: 2,
   },
   clearCircle: {
     width: 20,
     height: 20,
     borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micBtn: {
+    padding: 6,
+    marginLeft: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },

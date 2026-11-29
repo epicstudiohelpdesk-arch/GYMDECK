@@ -586,7 +586,94 @@ function TwinRingsRefreshSpinner({
   );
 }
 
-// Official WhatsApp vector icon
+// Professional QR Code Vector Icon matching uploaded reference image (Scanner brackets + QR matrix)
+function ModernRoundedQrIcon({ size = 25, color = '#1E293B' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
+      {/* 4 Outer Viewfinder Brackets with smooth rounded corners */}
+      {/* Top-Left */}
+      <Path
+        d="M 24 5 H 12 C 8.1 5 5 8.1 5 12 V 24"
+        stroke={color}
+        strokeWidth="6.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Top-Right */}
+      <Path
+        d="M 76 5 H 88 C 91.9 5 95 8.1 95 12 V 24"
+        stroke={color}
+        strokeWidth="6.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Bottom-Left */}
+      <Path
+        d="M 5 76 V 88 C 5 91.9 8.1 95 12 95 H 24"
+        stroke={color}
+        strokeWidth="6.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Bottom-Right */}
+      <Path
+        d="M 95 76 V 88 C 95 91.9 91.9 95 88 95 H 76"
+        stroke={color}
+        strokeWidth="6.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Top-Left Finder Box */}
+      <Rect x="18" y="18" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
+
+      {/* Top-Right Finder Box */}
+      <Rect x="64" y="18" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
+
+      {/* Bottom-Left Finder Box */}
+      <Rect x="18" y="64" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
+
+      {/* Bottom-Right Finder Box */}
+      <Rect x="64" y="64" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
+
+      {/* Middle Top-Left & Center Stepped Connection Track */}
+      <Path
+        d="M 54 18 V 34 H 45 V 50 H 37"
+        stroke={color}
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Middle Horizontal Pill */}
+      <Path
+        d="M 18 50 H 24"
+        stroke={color}
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+
+      {/* Right Stepped Track */}
+      <Path
+        d="M 61 44 H 71 V 54 H 82"
+        stroke={color}
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+
+      {/* Bottom Center Stepped Track */}
+      <Path
+        d="M 54 57 V 73 H 45 V 82"
+        stroke={color}
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 function OfficialWhatsAppIcon({ size = 20, color = '#FFFFFF' }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -828,6 +915,27 @@ export default function OwnerHomeScreen() {
     }
   };
 
+  // Smooth Real-Time Header Collapsing (GPU Accelerated via useNativeDriver: true)
+  const HEADER_COLLAPSE_DIST = 68;
+  const headerTranslateY = scrollY.interpolate({
+    inputRange: [0, HEADER_COLLAPSE_DIST],
+    outputRange: [0, -HEADER_COLLAPSE_DIST],
+    extrapolate: 'clamp',
+  });
+
+  const topRowOpacity = scrollY.interpolate({
+    inputRange: [0, HEADER_COLLAPSE_DIST * 0.75],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
+
+  // Minimizing scale down animation while scrolling up (1.0 -> 0.72)
+  const topRowScale = scrollY.interpolate({
+    inputRange: [0, HEADER_COLLAPSE_DIST],
+    outputRange: [1, 0.72],
+    extrapolate: 'clamp',
+  });
+
   return (
     <SafeAreaView
       style={[
@@ -836,67 +944,91 @@ export default function OwnerHomeScreen() {
       ]}
       edges={['top']}
     >
-      {/* ============================================================ */}
-      {/* 1. FIXED BLINKIT-STYLE TOP CONTEXT HEADER (Remains 100% Intact) */}
-      {/* ============================================================ */}
-      <View
-        style={[
-          styles.blinkitHeader,
-          {
-            backgroundColor: isDark ? '#0F172A' : '#E6F8F9',
-            borderBottomColor: isDark ? '#334155' : '#CBD5E1',
-          },
-        ]}
-      >
-        <View style={styles.blinkitHeaderTopRow}>
-          {/* Left: Gym Name & Owner Name */}
-          <View style={[styles.headerTitleCol, { flex: 1 }]}>
-            <Text style={styles.headerSubtitleText}>GymDeck in</Text>
-            <Text style={styles.headerMainTitle} numberOfLines={1}>
-              {user?.gymName || 'My Gym'}
-            </Text>
-            <TouchableOpacity
-              style={styles.locationSelectorRow}
-              onPress={() => router.push('/account' as any)}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.locationSelectorText}>
-                {user?.fullName || 'Gym Owner'}
+      <View style={styles.outerScreen}>
+        {/* ============================================================ */}
+        {/* 1. TOP CONTEXT HEADER (GPU-Driven Real-Time Sync on Scroll)  */}
+        {/* ============================================================ */}
+        <Animated.View
+          style={[
+            styles.blinkitHeader,
+            {
+              backgroundColor: isDark ? '#0F172A' : '#E6F8F9',
+              borderBottomColor: isDark ? '#1E293B' : '#CBD5E1',
+              transform: [{ translateY: headerTranslateY }],
+            },
+          ]}
+        >
+          <Animated.View
+            style={[
+              styles.blinkitHeaderTopRow,
+              {
+                opacity: topRowOpacity,
+                transform: [
+                  { scale: topRowScale },
+                ],
+              },
+            ]}
+          >
+            {/* Left: Gym Name & Owner Name */}
+            <View style={[styles.headerTitleCol, { flex: 1 }]}>
+              <Text style={styles.headerSubtitleText}>GymDeck in</Text>
+              <Text style={styles.headerMainTitle} numberOfLines={1}>
+                {user?.gymName || 'My Gym'}
               </Text>
-              <ChevronDown size={14} color="#0F172A" style={{ marginLeft: 2 }} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Right: Profile Avatar Button (Positioned & fixed on top right) */}
-          <View style={styles.headerRightActions}>
-            <TouchableOpacity
-              style={styles.headerProfileBtn}
-              onPress={() => router.push('/account' as any)}
-              activeOpacity={0.75}
-              accessibilityRole="button"
-              accessibilityLabel="Account and profile settings"
-            >
-              <View style={styles.profileAvatarCircle}>
-                <Text style={styles.profileAvatarInitial}>
-                  {(user?.fullName || 'Owner').charAt(0).toUpperCase()}
+              <TouchableOpacity
+                style={styles.locationSelectorRow}
+                onPress={() => router.push('/account' as any)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.locationSelectorText}>
+                  {user?.fullName || 'Gym Owner'}
                 </Text>
-              </View>
-              {unreadCount > 0 && (
-                <View style={styles.profileUnreadDot} />
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
+                <ChevronDown size={14} color="#0F172A" style={{ marginLeft: 2 }} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Right: Profile Avatar Button (Positioned & fixed on top right) */}
+            <View style={styles.headerRightActions}>
+              <TouchableOpacity
+                style={styles.headerProfileBtn}
+                onPress={() => router.push('/account' as any)}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel="Account and profile settings"
+              >
+                <View style={styles.profileAvatarCircle}>
+                  <Text style={styles.profileAvatarInitial}>
+                    {(user?.fullName || 'Owner').charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                {unreadCount > 0 && (
+                  <View style={styles.profileUnreadDot} />
+                )}
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
 
           {/* Blinkit Search Bar Capsule */}
           <View style={styles.searchBarWrapper}>
-            <SearchBar
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder='Search "Rahul", "phone", "GD-101"...'
-              onScanPress={() => router.push('/attendance' as any)}
-              onClear={() => setSearchQuery('')}
-            />
+            <View style={styles.searchRow}>
+              <View style={{ flex: 1 }}>
+                <SearchBar
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  placeholder='Search "Rahul", "phone", "GD-101"...'
+                  onClear={() => setSearchQuery('')}
+                />
+              </View>
+              <TouchableOpacity
+                style={styles.headerQrScanBtn}
+                onPress={() => router.push('/attendance' as any)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Scan QR pass"
+              >
+                <ModernRoundedQrIcon size={24} color={isDark ? '#F8FAFC' : '#1E293B'} />
+              </TouchableOpacity>
+            </View>
 
             {/* Instant Search Results Dropdown Overlay */}
             {searchQuery.trim().length >= 2 && (
@@ -1006,7 +1138,7 @@ export default function OwnerHomeScreen() {
               })}
             </ScrollView>
           </View>
-        </View>
+        </Animated.View>
 
         {/* ============================================================ */}
         {/* SCROLLABLE BODY (Pull-to-refresh starts below fixed header)  */}
@@ -1017,7 +1149,7 @@ export default function OwnerHomeScreen() {
             styles.container,
             { backgroundColor: isDark ? '#0F172A' : '#E6F8F9' },
           ]}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { paddingTop: 182 }]}
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -1034,6 +1166,7 @@ export default function OwnerHomeScreen() {
               colors={['transparent']}
               progressBackgroundColor="transparent"
               style={{ backgroundColor: 'transparent' }}
+              progressViewOffset={182}
             />
           }
         >
@@ -1393,6 +1526,7 @@ export default function OwnerHomeScreen() {
         </>
       )}
       </Animated.ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -1400,6 +1534,11 @@ export default function OwnerHomeScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
+  },
+  outerScreen: {
+    flex: 1,
+    position: 'relative',
+    overflow: 'hidden',
   },
   ringSlot: {
     position: 'absolute',
@@ -1429,12 +1568,15 @@ const styles = StyleSheet.create({
 
   /* 1. Blinkit Top Context Header (Unified Upper Portion) */
   blinkitHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     backgroundColor: '#E6F8F9', // Blinkit fresh cyan/mint wash
     paddingTop: 8,
     paddingHorizontal: 0,
     paddingBottom: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: '#CBD5E1',
+    borderBottomWidth: 1.5,
     zIndex: 50,
   },
   blinkitHeaderTopRow: {
@@ -1543,11 +1685,23 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     zIndex: 20,
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  headerQrScanBtn: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 2,
+  },
   searchDropdown: {
     position: 'absolute',
     top: 52,
     left: 16,
-    right: 16,
+    right: 74,
     borderWidth: 1,
     zIndex: 30,
     overflow: 'hidden',
