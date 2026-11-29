@@ -62,6 +62,8 @@ import {
   Dumbbell,
   Video,
   Package,
+  UserX,
+  CalendarClock,
 } from 'lucide-react-native';
 
 import { useTheme } from '../../src/theme';
@@ -850,156 +852,271 @@ export default function FinanceScreen() {
               </View>
 
               {/* ── High-End Executive Balance Card (Stripe / Apple Wallet Tier) ── */}
-              <View
-                style={[
-                  styles.executiveCard,
-                  {
-                    backgroundColor: isDark ? '#0F172A' : '#0B192C',
-                    borderColor: isDark ? '#1E293B' : '#1E293B',
-                  },
-                ]}
-              >
-                {/* Subtle Geometric Background Overlay */}
-                <View style={StyleSheet.absoluteFill} pointerEvents="none">
-                  <Svg width="100%" height="100%">
-                    <Defs>
-                      <LinearGradient id="heroGradient" x1="0" y1="0" x2="1" y2="1">
-                        <Stop offset="0%" stopColor="#0F172A" stopOpacity={1} />
-                        <Stop offset="50%" stopColor="#1E293B" stopOpacity={0.9} />
-                        <Stop offset="100%" stopColor="#042F2E" stopOpacity={0.95} />
-                      </LinearGradient>
-                    </Defs>
-                    <Rect width="100%" height="100%" fill="url(#heroGradient)" rx={18} />
-                    <Circle cx="90%" cy="10%" r="90" fill="none" stroke="rgba(52,211,153,0.06)" strokeWidth={1.5} />
-                    <Circle cx="90%" cy="10%" r="55" fill="none" stroke="rgba(52,211,153,0.04)" strokeWidth={1} />
-                  </Svg>
-                </View>
+              <View style={styles.execCardWrapper}>
+                {/* Precision Sculpted Top Cutout Notch & Seamlessly Integrated Period Button */}
+                <View style={styles.execTopCutoutWrapper}>
+                  {/* Background Cutout Notch */}
+                  <View
+                    style={[
+                      styles.execTopCutoutNotch,
+                      {
+                        backgroundColor: isDark ? '#080E14' : '#F8FAFC',
+                      },
+                    ]}
+                  />
 
-                {/* Top Status & Currency Indicator */}
-                <View style={styles.execCardTop}>
-                  <View style={styles.execStatusBadge}>
-                    <View style={styles.execLivePulse} />
-                    <Text style={styles.execStatusText}>
-                      NET COLLECTED INFLOW
-                    </Text>
-                  </View>
+                  {/* Period Switcher (Clean, non-tabular, black text & icon) */}
                   <TouchableOpacity
-                    style={styles.execPeriodBadge}
+                    style={styles.execPeriodBadgeNotch}
                     onPress={cyclePeriod}
-                    activeOpacity={0.7}
+                    activeOpacity={0.65}
                     accessibilityRole="button"
                     accessibilityLabel={`Change period: currently ${period === 'today' ? 'Today' : period === 'this_week' ? 'Week' : 'Month'}`}
                   >
-                    <Calendar size={11} color="#34D399" />
-                    <Text style={[styles.execPeriodText, { color: '#34D399' }]}>
+                    <Calendar size={12} color="#000000" strokeWidth={2.4} />
+                    <Text style={styles.execPeriodText}>
                       {period === 'today' ? 'Today' : period === 'this_week' ? 'Week' : 'Month'}
                     </Text>
-                    <RotateCw size={10} color="#34D399" style={{ marginLeft: 2 }} />
                   </TouchableOpacity>
                 </View>
 
-                {/* Authority Rupee Amount Display */}
-                <View style={styles.execAmountRow}>
-                  <Text style={styles.execCurrencySymbol}>₹</Text>
-                  <Text style={styles.execAmountMain} numberOfLines={1}>
-                    {kpiLoading ? '—' : formatCurrency(totalCollected).replace('₹', '').trim()}
-                  </Text>
+                <View
+                  style={[
+                    styles.executiveCard,
+                    {
+                      backgroundColor: isDark ? '#0F172A' : '#0B192C',
+                      borderColor: isDark ? '#1E293B' : '#1E293B',
+                    },
+                  ]}
+                >
+                  {/* Subtle Geometric Background Overlay */}
+                  <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                    <Svg width="100%" height="100%">
+                      <Defs>
+                        <LinearGradient id="heroGradient" x1="0" y1="0" x2="1" y2="1">
+                          <Stop offset="0%" stopColor="#0F172A" stopOpacity={1} />
+                          <Stop offset="50%" stopColor="#1E293B" stopOpacity={0.9} />
+                          <Stop offset="100%" stopColor="#042F2E" stopOpacity={0.95} />
+                        </LinearGradient>
+                      </Defs>
+                      <Rect width="100%" height="100%" fill="url(#heroGradient)" rx={18} />
+                      <Circle cx="90%" cy="10%" r="90" fill="none" stroke="rgba(52,211,153,0.06)" strokeWidth={1.5} />
+                      <Circle cx="90%" cy="10%" r="55" fill="none" stroke="rgba(52,211,153,0.04)" strokeWidth={1} />
+                    </Svg>
+                  </View>
+
+                  {/* Top Status & Currency Indicator */}
+                  <View style={styles.execCardTop}>
+                    <View style={styles.execStatusBadge}>
+                      <Text style={styles.execStatusText}>
+                        NET COLLECTED INFLOW
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Authority Rupee Amount Display */}
+                  <View style={styles.execAmountRow}>
+                    <Text style={styles.execCurrencySymbol}>₹</Text>
+                    <Text style={styles.execAmountMain} numberOfLines={1}>
+                      {kpiLoading ? '—' : formatCurrency(totalCollected).replace('₹', '').trim()}
+                    </Text>
+                  </View>
+
+                  {/* Quick Fiscal Metrics Sub-Strip */}
+                  <View style={styles.execMetricsStrip}>
+                    <View style={styles.execMetricCol}>
+                      <Text style={styles.execMetricLabel}>PAID RECEIPTS</Text>
+                      <Text style={styles.execMetricValue}>
+                        {kpiLoading ? '—' : `${txCount} Completed`}
+                      </Text>
+                    </View>
+                    <View style={styles.execMetricDivider} />
+                    <View style={styles.execMetricCol}>
+                      <Text style={styles.execMetricLabel}>UNPAID DUES</Text>
+                      <Text style={[styles.execMetricValue, { color: '#F87171' }]}>
+                        {membersLoading ? '—' : `${pendingDues.length} Members`}
+                      </Text>
+                    </View>
+                    <View style={styles.execMetricDivider} />
+                    <View style={styles.execMetricCol}>
+                      <Text style={styles.execMetricLabel}>REFUNDS</Text>
+                      <Text style={[styles.execMetricValue, { color: totalRefunds > 0 ? '#FCA5A5' : '#94A3B8' }]}>
+                        {kpiLoading ? '—' : formatCurrency(totalRefunds)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Direct Command Actions: Collect Fees & Open Ledger */}
+                  <View style={styles.execActionsRow}>
+                    <TouchableOpacity
+                      style={[styles.execPrimaryBtn, { backgroundColor: '#10B981' }]}
+                      onPress={() => setActiveCategory('payments')}
+                      activeOpacity={0.85}
+                    >
+                      <Plus size={16} color="#FFFFFF" strokeWidth={2.5} />
+                      <Text style={styles.execPrimaryBtnText}>Collect Fees</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.execSecondaryBtn, { borderColor: 'rgba(255,255,255,0.18)' }]}
+                      onPress={() => setActiveCategory('payment-history')}
+                      activeOpacity={0.8}
+                    >
+                      <Receipt size={15} color="#F8FAFC" strokeWidth={2.2} />
+                      <Text style={styles.execSecondaryBtnText}>Payment Ledger</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
-                {/* Quick Fiscal Metrics Sub-Strip */}
-                <View style={styles.execMetricsStrip}>
-                  <View style={styles.execMetricCol}>
-                    <Text style={styles.execMetricLabel}>PAID RECEIPTS</Text>
-                    <Text style={styles.execMetricValue}>
-                      {kpiLoading ? '—' : `${txCount} Completed`}
-                    </Text>
-                  </View>
-                  <View style={styles.execMetricDivider} />
-                  <View style={styles.execMetricCol}>
-                    <Text style={styles.execMetricLabel}>UNPAID DUES</Text>
-                    <Text style={[styles.execMetricValue, { color: '#F87171' }]}>
-                      {membersLoading ? '—' : `${pendingDues.length} Members`}
-                    </Text>
-                  </View>
-                  <View style={styles.execMetricDivider} />
-                  <View style={styles.execMetricCol}>
-                    <Text style={styles.execMetricLabel}>REFUNDS</Text>
-                    <Text style={[styles.execMetricValue, { color: totalRefunds > 0 ? '#FCA5A5' : '#94A3B8' }]}>
-                      {kpiLoading ? '—' : formatCurrency(totalRefunds)}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Direct Command Actions: Collect Fees & Open Ledger */}
-                <View style={styles.execActionsRow}>
-                  <TouchableOpacity
-                    style={[styles.execPrimaryBtn, { backgroundColor: '#10B981' }]}
-                    onPress={() => setActiveCategory('payments')}
-                    activeOpacity={0.85}
-                  >
-                    <Plus size={16} color="#FFFFFF" strokeWidth={2.5} />
-                    <Text style={styles.execPrimaryBtnText}>Collect Fees</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.execSecondaryBtn, { borderColor: 'rgba(255,255,255,0.18)' }]}
-                    onPress={() => setActiveCategory('payment-history')}
-                    activeOpacity={0.8}
-                  >
-                    <Receipt size={15} color="#F8FAFC" strokeWidth={2.2} />
-                    <Text style={styles.execSecondaryBtnText}>Payment Ledger</Text>
-                  </TouchableOpacity>
+                {/* Precision Sculpted Bottom Center Cutout Notch */}
+                <View style={styles.execBottomCutoutWrapper} pointerEvents="none">
+                  <View
+                    style={[
+                      styles.execBottomCutoutNotch,
+                      {
+                        backgroundColor: isDark ? '#080E14' : '#F8FAFC',
+                      },
+                    ]}
+                  />
                 </View>
               </View>
 
               {/* ── Sub-Ledger Pulse Cards: Defaulter Watchlist & Renewals Due ── */}
               <View style={styles.subStatsRow}>
+                {/* Defaulter Roster Card */}
                 <TouchableOpacity
                   style={[
                     styles.subStatCard,
                     {
-                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                      borderColor: isDark ? '#1E293B' : '#E2E8F0',
                     },
-                    shadows.low,
                   ]}
                   onPress={() => router.push('/members' as any)}
-                  activeOpacity={0.8}
+                  activeOpacity={0.78}
+                  accessibilityRole="button"
+                  accessibilityLabel="View defaulter roster"
                 >
-                  <View style={[styles.subStatIconCircle, { backgroundColor: isDark ? 'rgba(239,68,68,0.18)' : '#FEE2E2' }]}>
-                    <AlertCircle size={16} color="#DC2626" strokeWidth={2.4} />
+                  <View style={styles.subStatTopRow}>
+                    <View
+                      style={[
+                        styles.subStatIconEnclosure,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                        },
+                      ]}
+                    >
+                      <UserX size={15} color={isDark ? '#F87171' : '#DC2626'} strokeWidth={2.2} />
+                    </View>
+                    <View
+                      style={[
+                        styles.subStatStatusPill,
+                        {
+                          backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2',
+                          borderColor: isDark ? 'rgba(239, 68, 68, 0.28)' : '#FCA5A5',
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.subStatStatusPillText,
+                          { color: isDark ? '#F87171' : '#DC2626' },
+                        ]}
+                      >
+                        OVERDUE
+                      </Text>
+                    </View>
                   </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[styles.subStatTitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Defaulter Roster</Text>
-                    <Text style={[styles.subStatValue, { color: isDark ? '#F87171' : '#DC2626' }]}>
-                      {membersLoading ? '—' : `${pendingDues.length} Outstanding`}
+
+                  <View style={styles.subStatContentBody}>
+                    <Text style={[styles.subStatTitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      Defaulter Roster
                     </Text>
+                    <View style={styles.subStatValueRow}>
+                      <Text style={[styles.subStatValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                        {membersLoading ? '—' : pendingDues.length}
+                      </Text>
+                      <Text style={[styles.subStatUnitText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                        Members
+                      </Text>
+                    </View>
                   </View>
-                  <ChevronRight size={14} color={isDark ? '#64748B' : '#94A3B8'} />
+
+                  <View style={styles.subStatActionFooter}>
+                    <Text style={[styles.subStatActionLink, { color: isDark ? '#F87171' : '#DC2626' }]}>
+                      Resolve dues
+                    </Text>
+                    <ArrowUpRight size={12} color={isDark ? '#F87171' : '#DC2626'} strokeWidth={2.2} />
+                  </View>
                 </TouchableOpacity>
 
+                {/* Due Renewals Button Card */}
                 <TouchableOpacity
                   style={[
                     styles.subStatCard,
                     {
-                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                      borderColor: isDark ? '#1E293B' : '#E2E8F0',
                     },
-                    shadows.low,
                   ]}
                   onPress={() => router.push('/members' as any)}
-                  activeOpacity={0.8}
+                  activeOpacity={0.78}
+                  accessibilityRole="button"
+                  accessibilityLabel="View due renewals"
                 >
-                  <View style={[styles.subStatIconCircle, { backgroundColor: isDark ? 'rgba(16,185,129,0.18)' : '#DCFCE7' }]}>
-                    <Clock size={16} color="#16A34A" strokeWidth={2.4} />
+                  <View style={styles.subStatTopRow}>
+                    <View
+                      style={[
+                        styles.subStatIconEnclosure,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                        },
+                      ]}
+                    >
+                      <CalendarClock size={15} color={isDark ? '#34D399' : '#059669'} strokeWidth={2.2} />
+                    </View>
+                    <View
+                      style={[
+                        styles.subStatStatusPill,
+                        {
+                          backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5',
+                          borderColor: isDark ? 'rgba(16, 185, 129, 0.28)' : '#A7F3D0',
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.subStatStatusPillText,
+                          { color: isDark ? '#34D399' : '#059669' },
+                        ]}
+                      >
+                        NEXT 72H
+                      </Text>
+                    </View>
                   </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[styles.subStatTitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Due Renewals</Text>
-                    <Text style={[styles.subStatValue, { color: isDark ? '#34D399' : '#15803D' }]}>
-                      {kpiLoading ? '—' : `${expiringCount} in 72h`}
+
+                  <View style={styles.subStatContentBody}>
+                    <Text style={[styles.subStatTitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      Due Renewals
                     </Text>
+                    <View style={styles.subStatValueRow}>
+                      <Text style={[styles.subStatValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                        {kpiLoading ? '—' : expiringCount}
+                      </Text>
+                      <Text style={[styles.subStatUnitText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                        Expiring
+                      </Text>
+                    </View>
                   </View>
-                  <ChevronRight size={14} color={isDark ? '#64748B' : '#94A3B8'} />
+
+                  <View style={styles.subStatActionFooter}>
+                    <Text style={[styles.subStatActionLink, { color: isDark ? '#34D399' : '#059669' }]}>
+                      Review roster
+                    </Text>
+                    <ArrowUpRight size={12} color={isDark ? '#34D399' : '#059669'} strokeWidth={2.2} />
+                  </View>
                 </TouchableOpacity>
               </View>
             </View>
@@ -1562,6 +1679,54 @@ const styles = StyleSheet.create({
   },
 
   /* Executive Financial Command Hero Card */
+  execCardWrapper: {
+    position: 'relative',
+    width: '100%',
+    paddingTop: 10,
+  },
+  execTopCutoutWrapper: {
+    position: 'absolute',
+    top: 9,
+    right: 24,
+    zIndex: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 82,
+    height: 22,
+  },
+  execTopCutoutNotch: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderBottomLeftRadius: 9,
+    borderBottomRightRadius: 9,
+  },
+  execPeriodBadgeNotch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4.5,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    zIndex: 2,
+  },
+  execBottomCutoutWrapper: {
+    position: 'absolute',
+    bottom: -1,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  execBottomCutoutNotch: {
+    width: 140,
+    height: 9,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+  },
   executiveCard: {
     borderRadius: 20,
     borderWidth: 1,
@@ -1580,11 +1745,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     zIndex: 2,
     marginBottom: 6,
+    paddingRight: 110,
   },
   execStatusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
   },
   execLivePulse: {
     width: 7,
@@ -1610,9 +1775,10 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(52,211,153,0.25)',
   },
   execPeriodText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#000000',
+    letterSpacing: -0.2,
   },
   execAmountRow: {
     flexDirection: 'row',
@@ -1714,36 +1880,79 @@ const styles = StyleSheet.create({
   subStatsRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 10,
+    marginTop: 12,
   },
   subStatCard: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 10,
-    borderRadius: 14,
+    padding: 13,
+    borderRadius: 16,
     borderWidth: 1,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
+    shadowRadius: 5,
+    elevation: 2,
   },
-  subStatIconCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+  subStatTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  subStatIconEnclosure: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  subStatStatusPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+    borderWidth: 0.8,
+  },
+  subStatStatusPillText: {
+    fontSize: 8.5,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  subStatContentBody: {
+    marginBottom: 8,
   },
   subStatTitle: {
     fontSize: 11,
     fontWeight: '700',
+    letterSpacing: -0.1,
+  },
+  subStatValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 5,
+    marginTop: 2,
   },
   subStatValue: {
-    fontSize: 13,
+    fontSize: 18,
     fontWeight: '900',
-    marginTop: 1,
+    letterSpacing: -0.5,
+  },
+  subStatUnitText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  subStatActionFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(148, 163, 184, 0.12)',
+  },
+  subStatActionLink: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: -0.1,
   },
 
   /* 3. Section Common */
