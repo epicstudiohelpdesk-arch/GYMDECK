@@ -70,6 +70,14 @@ import { InPlaceMembersView } from '../../src/components/InPlaceMembersView';
 import { InPlacePlansView } from '../../src/components/InPlacePlansView';
 import { InPlacePastMembersView } from '../../src/components/InPlacePastMembersView';
 import { InPlaceExpiringMembersView } from '../../src/components/InPlaceExpiringMembersView';
+import { InPlaceFreezeView } from '../../src/components/InPlaceFreezeView';
+import { InPlaceTrainersView } from '../../src/components/InPlaceTrainersView';
+import { InPlaceStaffRolesView } from '../../src/components/InPlaceStaffRolesView';
+import { InPlacePTClientsView } from '../../src/components/InPlacePTClientsView';
+import { InPlacePTPackagesView } from '../../src/components/InPlacePTPackagesView';
+import { InPlaceCCTVView } from '../../src/components/InPlaceCCTVView';
+import { InPlaceInventoryView } from '../../src/components/InPlaceInventoryView';
+import { QrScannerModal } from '../../src/components/QrScannerModal';
 
 import {
   SearchBar,
@@ -729,6 +737,7 @@ export default function OwnerHomeScreen() {
 
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const mainScrollRef = useRef<any>(null);
 
   // When Home button in the bottom navbar is clicked, redirect cleanly to root Home screen
@@ -864,7 +873,7 @@ export default function OwnerHomeScreen() {
         // Display in-place directly below the horizontal categories rail, keeping header & bottom bar fixed
         break;
       case 'freeze-pause':
-        router.push('/members' as any);
+        // Display in-place directly below the horizontal categories rail, keeping header & bottom bar fixed
         break;
       case 'plans':
         // Display in-place directly below the horizontal categories rail, keeping header & bottom bar fixed
@@ -885,11 +894,11 @@ export default function OwnerHomeScreen() {
         break;
       case 'trainers':
       case 'staff-roles':
-        router.push('/trainers' as any);
-        break;
       case 'assign-trainer':
       case 'pt-packages':
-        router.push('/pt' as any);
+      case 'cctv':
+      case 'inventory':
+        // Display in-place on homepage directly below horizontal category rail
         break;
       case 'whatsapp-hub':
       case 'email-hub':
@@ -898,14 +907,8 @@ export default function OwnerHomeScreen() {
       case 'sms-hub':
         router.push('/notifications' as any);
         break;
-      case 'cctv':
-        router.push('/security' as any);
-        break;
       case 'gym-profile':
         router.push('/settings' as any);
-        break;
-      case 'inventory':
-        router.push('/more' as any);
         break;
       case 'account':
         router.push('/account' as any);
@@ -1020,13 +1023,19 @@ export default function OwnerHomeScreen() {
                 />
               </View>
               <TouchableOpacity
-                style={styles.headerQrScanBtn}
-                onPress={() => router.push('/attendance' as any)}
-                activeOpacity={0.7}
+                style={[
+                  styles.headerQrScanBtn,
+                  {
+                    backgroundColor: isDark ? '#0284C7' : '#0F172A',
+                    borderColor: isDark ? '#38BDF8' : '#1E293B',
+                  },
+                ]}
+                onPress={() => setIsQrScannerOpen(true)}
+                activeOpacity={0.75}
                 accessibilityRole="button"
                 accessibilityLabel="Scan QR pass"
               >
-                <ModernRoundedQrIcon size={24} color={isDark ? '#F8FAFC' : '#1E293B'} />
+                <ModernRoundedQrIcon size={24} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
 
@@ -1197,6 +1206,27 @@ export default function OwnerHomeScreen() {
           ) : activeCategory === 'expiring-memberships' ? (
             /* In-place Expiring Memberships & Retention Command View */
             <InPlaceExpiringMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+          ) : activeCategory === 'freeze-pause' ? (
+            /* In-place Freeze & Pause Membership Retention Command View */
+            <InPlaceFreezeView isDark={isDark} onClose={() => setActiveCategory(null)} />
+          ) : activeCategory === 'trainers' ? (
+            /* In-place Trainers & Coaching Staff Command View */
+            <InPlaceTrainersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+          ) : activeCategory === 'staff-roles' ? (
+            /* In-place Staff Roles & Access Governance View */
+            <InPlaceStaffRolesView isDark={isDark} onClose={() => setActiveCategory(null)} />
+          ) : activeCategory === 'assign-trainer' ? (
+            /* In-place Personal Training Clients & Coaching Roster */
+            <InPlacePTClientsView isDark={isDark} onClose={() => setActiveCategory(null)} />
+          ) : activeCategory === 'pt-packages' ? (
+            /* In-place PT Packages & Tier Pricing Portfolio */
+            <InPlacePTPackagesView isDark={isDark} onClose={() => setActiveCategory(null)} />
+          ) : activeCategory === 'cctv' ? (
+            /* In-place CCTV Surveillance & Security Streams */
+            <InPlaceCCTVView isDark={isDark} onClose={() => setActiveCategory(null)} />
+          ) : activeCategory === 'inventory' ? (
+            /* In-place Pro-Shop Inventory & Supply Chain Command */
+            <InPlaceInventoryView isDark={isDark} onClose={() => setActiveCategory(null)} />
           ) : (
             <>
               {/* ============================================================ */}
@@ -1527,6 +1557,18 @@ export default function OwnerHomeScreen() {
       )}
       </Animated.ScrollView>
       </View>
+      {/* QR Scanner Camera Modal */}
+      <QrScannerModal
+        visible={isQrScannerOpen}
+        onClose={() => setIsQrScannerOpen(false)}
+        isDark={isDark}
+        onScanResult={(data) => {
+          // If valid member code e.g. GD-101 or member id, navigate directly
+          if (data.startsWith('GD-') || data.startsWith('mem-')) {
+            router.push('/attendance' as any);
+          }
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -1691,11 +1733,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerQrScanBtn: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
+    borderRadius: 5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 2,
   },
   searchDropdown: {
     position: 'absolute',

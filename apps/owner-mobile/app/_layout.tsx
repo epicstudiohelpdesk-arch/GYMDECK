@@ -185,8 +185,12 @@ function RootNavigation() {
         <Stack.Screen name="members/edit" options={{ headerShown: false }} />
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
         <Stack.Screen name="trainers" options={{ headerShown: false }} />
+        <Stack.Screen name="staff-roles" options={{ headerShown: false }} />
         <Stack.Screen name="pt" options={{ headerShown: false }} />
+        <Stack.Screen name="cctv" options={{ headerShown: false }} />
+        <Stack.Screen name="inventory" options={{ headerShown: false }} />
         <Stack.Screen name="plans" options={{ headerShown: false }} />
+        <Stack.Screen name="freeze" options={{ headerShown: false }} />
         <Stack.Screen name="reports" options={{ headerShown: false }} />
         <Stack.Screen name="sync" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ headerShown: false }} />

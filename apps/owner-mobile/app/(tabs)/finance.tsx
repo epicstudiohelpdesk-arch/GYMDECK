@@ -92,8 +92,16 @@ import { InPlaceMembersView } from '../../src/components/InPlaceMembersView';
 import { InPlacePlansView } from '../../src/components/InPlacePlansView';
 import { InPlacePastMembersView } from '../../src/components/InPlacePastMembersView';
 import { InPlaceExpiringMembersView } from '../../src/components/InPlaceExpiringMembersView';
+import { InPlaceFreezeView } from '../../src/components/InPlaceFreezeView';
+import { InPlaceTrainersView } from '../../src/components/InPlaceTrainersView';
+import { InPlaceStaffRolesView } from '../../src/components/InPlaceStaffRolesView';
+import { InPlacePTClientsView } from '../../src/components/InPlacePTClientsView';
+import { InPlacePTPackagesView } from '../../src/components/InPlacePTPackagesView';
+import { InPlaceCCTVView } from '../../src/components/InPlaceCCTVView';
+import { InPlaceInventoryView } from '../../src/components/InPlaceInventoryView';
 import { MonetaryCollectFeesView } from '../../src/components/MonetaryCollectFeesView';
 import { MonetaryPaymentHistoryView } from '../../src/components/MonetaryPaymentHistoryView';
+import { QrScannerModal } from '../../src/components/QrScannerModal';
 import { GymMemberSummary, ReceiptData } from '../../src/types';
 
 // Professional QR Code Vector Icon matching uploaded reference image (Scanner brackets + QR matrix)
@@ -317,6 +325,7 @@ export default function FinanceScreen() {
   const isAuthed = Boolean(user?.gymId);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const mainScrollRef = useRef<any>(null);
 
   // Period & Filter state
@@ -529,24 +538,13 @@ export default function FinanceScreen() {
     setActiveCategory(catId);
     switch (catId) {
       case 'freeze-pause':
-        router.push('/members' as any);
-        break;
-      case 'daily-checkin':
-        router.push('/attendance' as any);
-        break;
       case 'trainers':
       case 'staff-roles':
-        router.push('/trainers' as any);
-        break;
       case 'assign-trainer':
       case 'pt-packages':
-        router.push('/pt' as any);
-        break;
       case 'cctv':
-        router.push('/security' as any);
-        break;
       case 'inventory':
-        router.push('/more' as any);
+        // Display in-place directly below horizontal categories rail
         break;
       default:
         break;
@@ -653,13 +651,19 @@ export default function FinanceScreen() {
                 />
               </View>
               <TouchableOpacity
-                style={styles.headerQrScanBtn}
-                onPress={() => router.push('/attendance' as any)}
-                activeOpacity={0.7}
+                style={[
+                  styles.headerQrScanBtn,
+                  {
+                    backgroundColor: isDark ? '#0284C7' : '#0F172A',
+                    borderColor: isDark ? '#38BDF8' : '#1E293B',
+                  },
+                ]}
+                onPress={() => setIsQrScannerOpen(true)}
+                activeOpacity={0.75}
                 accessibilityRole="button"
                 accessibilityLabel="Scan QR pass"
               >
-                <ModernRoundedQrIcon size={24} color={isDark ? '#F8FAFC' : '#1E293B'} />
+                <ModernRoundedQrIcon size={24} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
 
@@ -825,6 +829,20 @@ export default function FinanceScreen() {
           <InPlacePastMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
         ) : activeCategory === 'expiring-memberships' ? (
           <InPlaceExpiringMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : activeCategory === 'freeze-pause' ? (
+          <InPlaceFreezeView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : activeCategory === 'trainers' ? (
+          <InPlaceTrainersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : activeCategory === 'staff-roles' ? (
+          <InPlaceStaffRolesView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : activeCategory === 'assign-trainer' ? (
+          <InPlacePTClientsView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : activeCategory === 'pt-packages' ? (
+          <InPlacePTPackagesView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : activeCategory === 'cctv' ? (
+          <InPlaceCCTVView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : activeCategory === 'inventory' ? (
+          <InPlaceInventoryView isDark={isDark} onClose={() => setActiveCategory(null)} />
         ) : (
           <>
             {/* ════════════════════════════════════════════════════
@@ -1402,6 +1420,17 @@ export default function FinanceScreen() {
           }}
         />
       )}
+      {/* QR Scanner Camera Modal */}
+      <QrScannerModal
+        visible={isQrScannerOpen}
+        onClose={() => setIsQrScannerOpen(false)}
+        isDark={isDark}
+        onScanResult={(data) => {
+          if (data.startsWith('GD-') || data.startsWith('mem-')) {
+            router.push('/attendance' as any);
+          }
+        }}
+      />
       </View>
     </SafeAreaView>
   );
@@ -1555,11 +1584,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerQrScanBtn: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
+    borderRadius: 5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 2,
   },
   searchDropdown: {
     position: 'absolute',
