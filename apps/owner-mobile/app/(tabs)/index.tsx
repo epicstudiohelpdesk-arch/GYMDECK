@@ -30,7 +30,6 @@ import {
   RotateCcw,
   Clock,
   AlertCircle,
-  Bell,
   CheckCircle2,
   ChevronRight,
   ChevronDown,
@@ -49,7 +48,6 @@ import {
   UserCog,
   MessageSquare,
   Mail,
-  Smartphone,
   Video,
   Building,
   Package,
@@ -64,7 +62,7 @@ import { OwnerMembersService } from '../../src/services/api/ownerMembersService'
 import { AttendanceItem, GymMemberSummary } from '../../src/types';
 import { formatCurrency } from '../../src/utils/currency';
 import { runMobileConvergenceAudit } from '../../src/utils/auditConvergence';
-import Svg, { Path, Rect, Circle, Line, Defs, LinearGradient, Stop, Pattern } from 'react-native-svg';
+import Svg, { Path, Rect, Circle, Line, Defs, LinearGradient, RadialGradient, Stop, Pattern } from 'react-native-svg';
 import { WhatsAppHubView } from '../../src/components/WhatsAppHubView';
 import EmailHubView from '../../src/components/EmailHubView';
 import { InPlaceMembersView } from '../../src/components/InPlaceMembersView';
@@ -90,6 +88,7 @@ import {
   AnimatedCategoryTab,
   HomeDashboardWireframe,
   FlutedHeaderBackground,
+  useFlutedBackdropSync,
 } from '../../src/components/ui';
 import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
 
@@ -312,79 +311,275 @@ const renderPlansCategoryIcon = (isDark: boolean, active: boolean) => {
 function CuratedSectionBottomDivider({ isDark }: { isDark: boolean }) {
   const { width } = useWindowDimensions();
   const cx = width / 2;
-  const height = 24;
-  const baseY = 5;
-  const dipY = 16;
+  const height = 34;
+  const baseY = 12;
+  const dipY = 26;
 
-  const washColor = isDark ? '#0B0F19' : '#F8FAFC';
   const bodyColor = isDark ? '#0B0F19' : '#F8FAFC';
-  const accentColor = isDark ? '#38BDF8' : '#EA580C';
 
-  // Arch notch geometry
-  const notchLeft = cx - 55;
-  const notchRight = cx + 55;
-  const flatLeft = cx - 15;
-  const flatRight = cx + 15;
-  const cpLeft = cx - 35;
-  const cpRight = cx + 35;
-
-  // Closed path for the color wash area
-  const washFillPath = `M 0,0 L ${width},0 L ${width},${baseY} L ${notchRight},${baseY} C ${cpRight},${baseY} ${cpRight},${dipY} ${flatRight},${dipY} L ${flatLeft},${dipY} C ${cpLeft},${dipY} ${cpLeft},${baseY} ${notchLeft},${baseY} L 0,${baseY} Z`;
+  // Pronounced Airbnb-style arch notch geometry
+  const notchLeft = cx - 64;
+  const notchRight = cx + 64;
+  const flatLeft = cx - 18;
+  const flatRight = cx + 18;
+  const cpLeft = cx - 40;
+  const cpRight = cx + 40;
 
   // Continuous stroke line tracing the architectural boundary
   const strokePath = `M 0,${baseY} L ${notchLeft},${baseY} C ${cpLeft},${baseY} ${cpLeft},${dipY} ${flatLeft},${dipY} L ${flatRight},${dipY} C ${cpRight},${dipY} ${cpRight},${baseY} ${notchRight},${baseY} L ${width},${baseY}`;
 
+  // Lower body cutout mask below the arch line (upper region stays transparent so the fluted bg shows through every corner & notch)
+  const bodyCutoutPath = `${strokePath} L ${width},${height} L 0,${height} Z`;
+
   return (
-    <View style={{ width, height }}>
+    <View style={{ width, height }} pointerEvents="none">
       <Svg width={width} height={height}>
         <Defs>
-          {/* Subtle gradient fading the arch border stroke softly at the screen edges */}
+          {/* Outer warm-white glow gradient */}
+          <LinearGradient id="archOuterGlowGradient" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0%" stopColor="#FED7AA" stopOpacity="0.06" />
+            <Stop offset="10%" stopColor="#FED7AA" stopOpacity="0.22" />
+            <Stop offset="30%" stopColor="#FFEDD5" stopOpacity="0.44" />
+            <Stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.65" />
+            <Stop offset="70%" stopColor="#FFEDD5" stopOpacity="0.44" />
+            <Stop offset="90%" stopColor="#FED7AA" stopOpacity="0.22" />
+            <Stop offset="100%" stopColor="#FED7AA" stopOpacity="0.06" />
+          </LinearGradient>
+
+          {/* Crisp pure white core line gradient */}
           <LinearGradient id="archBorderGradient" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0%" stopColor={accentColor} stopOpacity="0" />
-            <Stop offset="8%" stopColor={accentColor} stopOpacity="0.15" />
-            <Stop offset="25%" stopColor={accentColor} stopOpacity="0.45" />
-            <Stop offset="50%" stopColor={accentColor} stopOpacity="0.8" />
-            <Stop offset="75%" stopColor={accentColor} stopOpacity="0.45" />
-            <Stop offset="92%" stopColor={accentColor} stopOpacity="0.15" />
-            <Stop offset="100%" stopColor={accentColor} stopOpacity="0" />
+            <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.28" />
+            <Stop offset="10%" stopColor="#FFFFFF" stopOpacity="0.70" />
+            <Stop offset="28%" stopColor="#FFFFFF" stopOpacity="0.94" />
+            <Stop offset="50%" stopColor="#FFFFFF" stopOpacity="1" />
+            <Stop offset="72%" stopColor="#FFFFFF" stopOpacity="0.94" />
+            <Stop offset="90%" stopColor="#FFFFFF" stopOpacity="0.70" />
+            <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.28" />
           </LinearGradient>
         </Defs>
 
-        {/* 1. Base fill with main body neutral background */}
-        <Rect x={0} y={0} width={width} height={height} fill={bodyColor} />
+        {/* 1. Multi-layered luminous white glow radiating into the dark fluted backdrop */}
+        <Path
+          d={strokePath}
+          stroke="url(#archOuterGlowGradient)"
+          strokeWidth={11}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+          opacity={0.34}
+        />
+        <Path
+          d={strokePath}
+          stroke="url(#archOuterGlowGradient)"
+          strokeWidth={5.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+          opacity={0.62}
+        />
+        <Path
+          d={strokePath}
+          stroke="#FFFFFF"
+          strokeWidth={3.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+          opacity={0.52}
+        />
 
-        {/* 2. Architectural curved wash fill */}
-        <Path d={washFillPath} fill={washColor} />
+        {/* 2. Mask the area BELOW the arch with the page body background */}
+        <Path d={bodyCutoutPath} fill={bodyColor} />
 
-        {/* 3. 1px architectural boundary line */}
+        {/* 3. Crisp pure white core boundary line */}
         <Path
           d={strokePath}
           stroke="url(#archBorderGradient)"
-          strokeWidth={1.2}
+          strokeWidth={2.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
           fill="none"
         />
 
-        {/* 4. Center minimalist accent pill & micro-dot nested inside the arch dip */}
+        {/* 4. Glowing center minimalist white pill & micro-dot nested inside the arch dip */}
         <Rect
-          x={cx - 14}
-          y={dipY - 1}
-          width={9}
-          height={2}
-          rx={1}
-          fill={accentColor}
-          opacity={0.85}
+          x={cx - 18}
+          y={dipY - 3}
+          width={13}
+          height={6}
+          rx={3}
+          fill="#FFFFFF"
+          opacity={0.44}
         />
-        <Circle cx={cx} cy={dipY} r={2} fill={accentColor} />
+        <Circle cx={cx} cy={dipY} r={4.8} fill="#FFFFFF" opacity={0.48} />
         <Rect
           x={cx + 5}
-          y={dipY - 1}
-          width={9}
-          height={2}
-          rx={1}
-          fill={accentColor}
-          opacity={0.85}
+          y={dipY - 3}
+          width={13}
+          height={6}
+          rx={3}
+          fill="#FFFFFF"
+          opacity={0.44}
+        />
+
+        <Rect
+          x={cx - 17}
+          y={dipY - 1.2}
+          width={11}
+          height={2.4}
+          rx={1.2}
+          fill="#FFFFFF"
+        />
+        <Circle cx={cx} cy={dipY} r={2.5} fill="#FFFFFF" />
+        <Rect
+          x={cx + 6}
+          y={dipY - 1.2}
+          width={11}
+          height={2.4}
+          rx={1.2}
+          fill="#FFFFFF"
         />
       </Svg>
+    </View>
+  );
+}
+
+/**
+ * Architectural top-center curved notch for the Communication Hub container,
+ * matching the sculpted bottom arch divider with a crisp sapphire-white rim.
+ */
+/**
+ * Full-perimeter framed container matching the page background with a wide
+ * curved top-center notch housing the centered "OUTREACH CHANNELS" label.
+ */
+function CommHubFramedContainer({
+  isDark,
+  children,
+}: {
+  isDark: boolean;
+  children: React.ReactNode;
+}) {
+  const { width: windowWidth } = useWindowDimensions();
+  const fallbackW = Math.max(windowWidth - 28, 280);
+  const [boxSize, setBoxSize] = useState<{ w: number; h: number }>({
+    w: fallbackW,
+    h: 184,
+  });
+
+  const width = Math.max(boxSize.w, 280);
+  const height = Math.max(boxSize.h, 120);
+  const pad = 0.75;
+  const x0 = pad;
+  const y0 = pad;
+  const x1 = width - pad;
+  const y1 = height - pad;
+  const r = 23;
+  const cx = width / 2;
+  const dipY = 19;
+
+  // Wide curved top-center notch framing "OUTREACH CHANNELS"
+  const notchLeft = cx - 98;
+  const notchRight = cx + 98;
+  const flatLeft = cx - 72;
+  const flatRight = cx + 72;
+  const cpLeft = cx - 84;
+  const cpRight = cx + 84;
+
+  const framePath = [
+    `M ${x0},${y0 + r}`,
+    `A ${r},${r} 0 0 1 ${x0 + r},${y0}`,
+    `L ${notchLeft},${y0}`,
+    `C ${cpLeft},${y0} ${cpLeft},${dipY} ${flatLeft},${dipY}`,
+    `L ${flatRight},${dipY}`,
+    `C ${cpRight},${dipY} ${cpRight},${y0} ${notchRight},${y0}`,
+    `L ${x1 - r},${y0}`,
+    `A ${r},${r} 0 0 1 ${x1},${y0 + r}`,
+    `L ${x1},${y1 - r}`,
+    `A ${r},${r} 0 0 1 ${x1 - r},${y1}`,
+    `L ${x0 + r},${y1}`,
+    `A ${r},${r} 0 0 1 ${x0},${y1 - r}`,
+    'Z',
+  ].join(' ');
+
+  const bgColor = isDark ? '#0B0F19' : '#F8FAFC';
+
+  return (
+    <View
+      onLayout={(e) => {
+        const nextW = Math.round(e.nativeEvent.layout.width);
+        const nextH = Math.round(e.nativeEvent.layout.height);
+        if (
+          nextW > 0 &&
+          nextH > 40 &&
+          (Math.abs(nextW - boxSize.w) > 1 || Math.abs(nextH - boxSize.h) > 1)
+        ) {
+          setBoxSize({ w: nextW, h: nextH });
+        }
+      }}
+      style={[
+        styles.commShowcaseContainer,
+        { backgroundColor: bgColor },
+      ]}
+    >
+      {/* Crisp full-perimeter SVG border following the 4 rounded corners + top center notch */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 3 }]}>
+        <Svg width={width} height={height}>
+          <Defs>
+            <LinearGradient id="commFrameBorderGrad" x1="0" y1="0" x2="1" y2="0">
+              <Stop
+                offset="0%"
+                stopColor={isDark ? '#334155' : '#CBD5E1'}
+                stopOpacity="0.85"
+              />
+              <Stop
+                offset="50%"
+                stopColor={isDark ? '#60A5FA' : '#94A3B8'}
+                stopOpacity="0.95"
+              />
+              <Stop
+                offset="100%"
+                stopColor={isDark ? '#334155' : '#CBD5E1'}
+                stopOpacity="0.85"
+              />
+            </LinearGradient>
+          </Defs>
+          <Path
+            d={framePath}
+            stroke="url(#commFrameBorderGrad)"
+            strokeWidth={1.3}
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </Svg>
+      </View>
+
+      {/* Centered "OUTREACH CHANNELS" label inside the top notch */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: dipY,
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 4,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 9.5,
+            fontWeight: '800',
+            letterSpacing: 1.0,
+            color: isDark ? '#93C5FD' : '#334155',
+          }}
+          numberOfLines={1}
+        >
+          OUTREACH CHANNELS
+        </Text>
+      </View>
+
+      {children}
     </View>
   );
 }
@@ -685,6 +880,7 @@ export default function OwnerHomeScreen() {
   const railSidePadding = (windowWidth - categoryTabWidth * 5) / 2;
 
   const { activeCategory, setActiveCategory } = useNavigationStateStore();
+  const flutedSync = useFlutedBackdropSync(activeCategory === null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const { handleOutsidePress: handleSearchOutsidePress } = useSearchModalDismiss(() =>
     setSearchQuery(''),
@@ -899,6 +1095,21 @@ export default function OwnerHomeScreen() {
     extrapolate: 'clamp',
   });
 
+  // Hairline at bottom of header fades in on scroll so at rest it blends seamlessly into TODAY'S OPERATIONS
+  const headerHairlineOpacity = scrollY.interpolate({
+    inputRange: [0, 20],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+
+  // Unified fluted backdrop stays pinned during pull-to-refresh (scrollY <= 0) and scrolls 1:1 upward on normal scroll
+  const backdropTranslateY = scrollY.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -1],
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'extend',
+  });
+
   return (
     <View
       style={[
@@ -906,7 +1117,30 @@ export default function OwnerHomeScreen() {
         { backgroundColor: '#191614' },
       ]}
     >
-      <View style={styles.outerScreen}>
+      <View
+        style={[
+          styles.outerScreen,
+          { backgroundColor: isDark ? '#0B0F19' : '#F8FAFC' },
+        ]}
+      >
+        {/* Unified Fluted Canvas (spans Header bottom -> Pull-to-Refresh gap -> TODAY'S OPERATIONS with zero seams) */}
+        {activeCategory === null && !(isLoadingOverview && !overview) && (
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              height: flutedSync.headerHeight + flutedSync.sectionHeight + 320,
+              transform: [{ translateY: backdropTranslateY }],
+              zIndex: 0,
+            }}
+          >
+            <FlutedHeaderBackground variant="fill" sync={flutedSync} />
+          </Animated.View>
+        )}
+
         {/* ============================================================ */}
         {/* 1. TOP CONTEXT HEADER (GPU-Driven Real-Time Sync on Scroll)  */}
         {/* ============================================================ */}
@@ -916,12 +1150,11 @@ export default function OwnerHomeScreen() {
             {
               paddingTop: insets.top + 10,
               backgroundColor: '#191614',
-              borderBottomColor: 'rgba(255, 255, 255, 0.08)',
               transform: [{ translateY: headerTranslateY }],
             },
           ]}
         >
-          <FlutedHeaderBackground />
+          <FlutedHeaderBackground sync={flutedSync} />
           <Animated.View
             style={[
               styles.blinkitHeaderTopRow,
@@ -1036,6 +1269,15 @@ export default function OwnerHomeScreen() {
               ))}
             </ScrollView>
           </View>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.blinkitHeaderBottomHairline,
+              {
+                opacity: activeCategory !== null ? 1 : headerHairlineOpacity,
+              },
+            ]}
+          />
         </Animated.View>
 
         {/* Transparent Tap-Outside Overlay Behind Search Modal */}
@@ -1062,7 +1304,12 @@ export default function OwnerHomeScreen() {
           style={[
             styles.container,
             {
-              backgroundColor: isDark ? '#0B0F19' : '#F8FAFC',
+              backgroundColor:
+                activeCategory === null && !(isLoadingOverview && !overview)
+                  ? 'transparent'
+                  : isDark
+                    ? '#0B0F19'
+                    : '#F8FAFC',
             },
           ]}
           contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 184 }]}
@@ -1090,7 +1337,7 @@ export default function OwnerHomeScreen() {
           <View style={[styles.ringSlot, { top: insets.top + 88 }]} pointerEvents="none">
             <RefreshLottieSpinner
               isRefreshing={isRefreshing}
-              isDark={isDark}
+              isDark={isDark || activeCategory === null}
               scrollY={scrollY}
             />
           </View>
@@ -1143,131 +1390,301 @@ export default function OwnerHomeScreen() {
           ) : (
             <>
               {/* ============================================================ */}
-              {/* 2. CURATED HERO FEATURE GRID (Blinkit "CELEBRATE" Mosaic)     */}
-              {/* Seamlessly blended with header wash color (no card box)      */}
+              {/* 2. EXECUTIVE OPERATIONS OVERVIEW (Unified Fluted Canvas)     */}
               {/* ============================================================ */}
               <View
                 style={[
                   styles.curatedHeroContainer,
-                  { backgroundColor: isDark ? '#0B0F19' : '#F8FAFC' },
+                  { backgroundColor: 'transparent' },
                 ]}
+                onLayout={(e) => {
+                  const nextH = Math.ceil(e.nativeEvent.layout.height);
+                  if (nextH > 40 && Math.abs(nextH - flutedSync.sectionHeight) > 2) {
+                    flutedSync.setSectionHeight(nextH);
+                  }
+                }}
               >
-          <View style={styles.curatedHeaderRow}>
-            <View>
-              <Text style={styles.curatedOverline}>TODAY'S OPERATIONS</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-                <Text style={styles.curatedTitle}>Floor Command</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Asymmetric 5-Tile Grid (Mirroring Blinkit 2-column + tall tile) */}
-          <View style={styles.curatedTilesGrid}>
-            {/* Left Column: TALL Tile (Slate-Blue like "Poshak, Idol & More" in Blinkit) */}
-            <TouchableOpacity
-              style={styles.tallFeatureTile}
-              onPress={() => navigateTo('/attendance')}
-              delayPressIn={25}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.tallTileOverline}>On Floor Now</Text>
-
-              <View style={styles.tallTileBadgeRow}>
-                <View style={styles.tallTileYellowBadge}>
-                  <Text style={styles.tallTileBadgeText}>
-                    {currentlyInsideCount} Active
-                  </Text>
+                {/* Soft vertical fade at the bottom of TODAY'S OPERATIONS so flutes blend smoothly into the arch */}
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 104,
+                    zIndex: 0,
+                  }}
+                >
+                  <Svg width="100%" height="100%" preserveAspectRatio="none">
+                    <Defs>
+                      <LinearGradient id="curatedBottomFadeGrad" x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0%" stopColor="#191614" stopOpacity="0" />
+                        <Stop offset="35%" stopColor="#191614" stopOpacity="0.14" />
+                        <Stop offset="65%" stopColor="#191614" stopOpacity="0.38" />
+                        <Stop offset="86%" stopColor="#191614" stopOpacity="0.62" />
+                        <Stop offset="100%" stopColor="#191614" stopOpacity="0.72" />
+                      </LinearGradient>
+                    </Defs>
+                    <Rect x="0" y="0" width="100%" height="100%" fill="url(#curatedBottomFadeGrad)" />
+                  </Svg>
                 </View>
-              </View>
 
-              <Text style={styles.tallTileSub}>
-                Cap: 50 Members
-              </Text>
-
-              <View style={styles.tallTileIllustration}>
-                <Dumbbell size={32} color="rgba(255, 255, 255, 0.9)" />
-              </View>
-            </TouchableOpacity>
-
-            {/* Right 2x2 Column Grid */}
-            <View style={styles.tileGrid2x2}>
-              {/* Row 1 */}
-              <View style={styles.tileRow}>
-                {/* Tile 2: Today's Cash (Soft Amber) */}
-                <TouchableOpacity
-                  style={[styles.smallTile, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}
-                  onPress={() => navigateTo('/finance')}
-                  delayPressIn={25}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.smallTileTitle}>Today's Cash</Text>
-                  <Text style={[styles.smallTileValue, { color: '#B45309' }]}>
-                    {formatCurrency(totalRevenue)}
-                  </Text>
-                  <View style={[styles.smallTileChip, { backgroundColor: '#FEF3C7' }]}>
-                    <Text style={[styles.smallTileChipText, { color: '#92400E' }]}>{transactionCount} Txns</Text>
+                <View style={[styles.curatedHeroContent, { zIndex: 2 }]}>
+                  <View style={styles.curatedHeaderRow}>
+                    <View>
+                      <Text style={styles.curatedOverline}>
+                        TODAY'S OPERATIONS
+                      </Text>
+                      <Text style={styles.curatedTitle}>
+                        Floor Command
+                      </Text>
+                    </View>
                   </View>
-                </TouchableOpacity>
 
-                {/* Tile 3: Expired / Dues (Soft Rose) */}
-                <TouchableOpacity
-                  style={[styles.smallTile, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}
-                  onPress={() => navigateTo('/members')}
-                  delayPressIn={25}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.smallTileTitle}>Expired / Dues</Text>
-                  <Text style={[styles.smallTileValue, { color: '#DC2626' }]}>
-                    {expiredMembers} Members
-                  </Text>
-                  <View style={[styles.smallTileChip, { backgroundColor: '#FEE2E2' }]}>
-                    <Text style={[styles.smallTileChipText, { color: '#991B1B' }]}>Defaulters</Text>
+                  {/* Asymmetric Executive Bento Grid: Solid Bright Orange Hero Card + 2x2 Solid White KPI Cards */}
+                  <View style={styles.curatedTilesGrid}>
+                    {/* Left Column: Solid Bright Burnt-Orange Hero Card (On Floor) */}
+                    <View
+                      style={[
+                        styles.tallFeatureTile,
+                        {
+                          backgroundColor: '#FA8A3A',
+                          borderColor: '#FDBA74',
+                        },
+                      ]}
+                    >
+                      <View style={styles.tallTileHeaderRow}>
+                        <Text style={styles.tallTileOverline}>ON FLOOR</Text>
+                        {/* Clean Circular Occupancy Ring Gauge */}
+                        {(() => {
+                          const pct = Math.min(100, Math.round((currentlyInsideCount / 50) * 100));
+                          const r = 13;
+                          const circ = 2 * Math.PI * r;
+                          const dashOffset = circ - (pct / 100) * circ;
+                          return (
+                            <View style={styles.floorRingWrap}>
+                              <Svg width={34} height={34} viewBox="0 0 34 34">
+                                <Circle
+                                  cx={17}
+                                  cy={17}
+                                  r={r}
+                                  stroke="rgba(20, 16, 13, 0.16)"
+                                  strokeWidth={2.5}
+                                  fill="none"
+                                />
+                                <Circle
+                                  cx={17}
+                                  cy={17}
+                                  r={r}
+                                  stroke="#14100D"
+                                  strokeWidth={2.5}
+                                  strokeLinecap="round"
+                                  strokeDasharray={`${circ} ${circ}`}
+                                  strokeDashoffset={dashOffset}
+                                  transform="rotate(-90 17 17)"
+                                  fill="none"
+                                />
+                              </Svg>
+                              <Text style={styles.floorRingPctText}>{pct}%</Text>
+                            </View>
+                          );
+                        })()}
+                      </View>
+
+                      <View style={styles.tallTileMetricBlock}>
+                        <Text style={styles.tallTileMetricValue}>
+                          {currentlyInsideCount}
+                        </Text>
+                        <Text style={styles.tallTileSub}>Active now</Text>
+                      </View>
+
+                      <View style={styles.tallTileFooter}>
+                        <View style={styles.tallTileFooterDivider} />
+                        <View style={styles.tallTileFooterMeta}>
+                          <Text style={styles.tallTileCapText}>Capacity · 50</Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    {/* Right 2x2 Solid White Executive KPI Grid */}
+                    <View style={styles.tileGrid2x2}>
+                      {/* Row 1 */}
+                      <View style={styles.tileRow}>
+                        {/* Tile 2: Today's Cash */}
+                        <View style={styles.smallTile}>
+                          <View style={styles.smallTileTopRow}>
+                            <Text style={styles.smallTileTitle} numberOfLines={1}>
+                              Today's Cash
+                            </Text>
+                            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+                              <Rect
+                                x="2.5"
+                                y="5.5"
+                                width="19"
+                                height="13"
+                                rx="3"
+                                stroke="#EA580C"
+                                strokeWidth="1.8"
+                              />
+                              <Path
+                                d="M2.5 10h19"
+                                stroke="#EA580C"
+                                strokeWidth="1.6"
+                              />
+                              <Circle cx="16.5" cy="14" r="1.25" fill="#EA580C" />
+                            </Svg>
+                          </View>
+                          <View>
+                            <Text
+                              style={styles.smallTileValue}
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.78}
+                            >
+                              {formatCurrency(totalRevenue)}
+                            </Text>
+                            <Text
+                              style={[styles.smallTileMetaText, { color: '#EA580C' }]}
+                              numberOfLines={1}
+                            >
+                              {transactionCount} {transactionCount === 1 ? 'transaction' : 'transactions'}
+                            </Text>
+                          </View>
+                        </View>
+
+                        {/* Tile 3: Expired Dues */}
+                        <View style={styles.smallTile}>
+                          <View style={styles.smallTileTopRow}>
+                            <Text style={styles.smallTileTitle} numberOfLines={1}>
+                              Expired Dues
+                            </Text>
+                            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+                              <Circle
+                                cx="12"
+                                cy="12"
+                                r="9"
+                                stroke={expiredMembers > 0 ? '#DC2626' : '#14100D'}
+                                strokeWidth="1.8"
+                              />
+                              <Path
+                                d="M12 8v4.5"
+                                stroke={expiredMembers > 0 ? '#DC2626' : '#14100D'}
+                                strokeWidth="1.9"
+                                strokeLinecap="round"
+                              />
+                              <Circle
+                                cx="12"
+                                cy="16"
+                                r="1"
+                                fill={expiredMembers > 0 ? '#DC2626' : '#14100D'}
+                              />
+                            </Svg>
+                          </View>
+                          <View>
+                            <Text style={styles.smallTileValue} numberOfLines={1}>
+                              {expiredMembers}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.smallTileMetaText,
+                                { color: expiredMembers > 0 ? '#DC2626' : '#57534E' },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {expiredMembers > 0 ? 'Needs renewal' : 'All settled'}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+
+                      {/* Row 2 */}
+                      <View style={styles.tileRow}>
+                        {/* Tile 4: Expiring Soon */}
+                        <View style={styles.smallTile}>
+                          <View style={styles.smallTileTopRow}>
+                            <Text style={styles.smallTileTitle} numberOfLines={1}>
+                              Expiring Soon
+                            </Text>
+                            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+                              <Circle
+                                cx="12"
+                                cy="12"
+                                r="9"
+                                stroke="#EA580C"
+                                strokeWidth="1.8"
+                              />
+                              <Path
+                                d="M12 7.5V12l3 2"
+                                stroke="#EA580C"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </Svg>
+                          </View>
+                          <View>
+                            <Text style={styles.smallTileValue} numberOfLines={1}>
+                              {expiringSoon}
+                            </Text>
+                            <Text
+                              style={[styles.smallTileMetaText, { color: '#EA580C' }]}
+                              numberOfLines={1}
+                            >
+                              Next 3 days
+                            </Text>
+                          </View>
+                        </View>
+
+                        {/* Tile 5: Active Plans */}
+                        <View style={styles.smallTile}>
+                          <View style={styles.smallTileTopRow}>
+                            <Text style={styles.smallTileTitle} numberOfLines={1}>
+                              Active Plans
+                            </Text>
+                            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+                              <Path
+                                d="M12 3L3 8l9 5 9-5-9-5z"
+                                stroke="#14100D"
+                                strokeWidth="1.8"
+                                strokeLinejoin="round"
+                              />
+                              <Path
+                                d="M3 12.5l9 5 9-5"
+                                stroke="#14100D"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                              <Path
+                                d="M3 17l9 5 9-5"
+                                stroke="#14100D"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </Svg>
+                          </View>
+                          <View>
+                            <Text style={styles.smallTileValue} numberOfLines={1}>
+                              {overview?.metrics.memberships.activeSubscriptions ?? 0}
+                            </Text>
+                            <Text
+                              style={[styles.smallTileMetaText, { color: '#57534E' }]}
+                              numberOfLines={1}
+                            >
+                              Active catalog
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                    </View>
                   </View>
-                </TouchableOpacity>
+                </View>
+
+                {/* Graphic Horizontal Arch Divider cutting into the live fluted background */}
+                <CuratedSectionBottomDivider isDark={isDark} />
               </View>
-
-              {/* Row 2 */}
-              <View style={styles.tileRow}>
-                {/* Tile 4: Expiring Soon (Soft Green) */}
-                <TouchableOpacity
-                  style={[styles.smallTile, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}
-                  onPress={() => navigateTo('/members')}
-                  delayPressIn={25}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.smallTileTitle}>Expiring Soon</Text>
-                  <Text style={[styles.smallTileValue, { color: '#15803D' }]}>
-                    {expiringSoon} Members
-                  </Text>
-                  <View style={[styles.smallTileChip, { backgroundColor: '#DCFCE7' }]}>
-                    <Text style={[styles.smallTileChipText, { color: '#166534' }]}>Next 3 Days</Text>
-                  </View>
-                </TouchableOpacity>
-
-                {/* Tile 5: Active Plans (Soft Purple) */}
-                <TouchableOpacity
-                  style={[styles.smallTile, { backgroundColor: '#FAF5FF', borderColor: '#E9D5FF' }]}
-                  onPress={() => navigateTo('/plans')}
-                  delayPressIn={25}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.smallTileTitle}>Active Plans</Text>
-                  <Text style={[styles.smallTileValue, { color: '#7E22CE' }]}>
-                    {overview?.metrics.memberships.activeSubscriptions ?? 0}
-                  </Text>
-                  <View style={[styles.smallTileChip, { backgroundColor: '#F3E8FF' }]}>
-                    <Text style={[styles.smallTileChipText, { color: '#6B21A8' }]}>Catalog</Text>
-                  </View>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* ============================================================ */}
-        {/* GRAPHIC HORIZONTAL LINE DIVIDER (Ending Color Wash Section)  */}
-        {/* ============================================================ */}
-        <CuratedSectionBottomDivider isDark={isDark} />
 
         {/* ============================================================ */}
         {/* MAIN BODY SECTIONS                                           */}
@@ -1282,102 +1699,126 @@ export default function OwnerHomeScreen() {
           ]}
         >
           {/* ============================================================ */}
-          {/* 3. COMMUNICATION HUB (WhatsApp, SMS, Email Channels)         */}
+          {/* 3. COMMUNICATION HUB (Notched Frame + Dark Inner Box)        */}
           {/* ============================================================ */}
-          <View style={styles.sectionBlock}>
-            <View style={styles.sectionHeaderRow}>
-              <View>
-                <Text style={styles.sectionMainTitle}>Communication Hub</Text>
-                <Text style={styles.sectionSubtitle}>Broadcasts, alerts & client touchpoints</Text>
+          <View style={styles.commShowcaseOuter}>
+            <CommHubFramedContainer isDark={isDark}>
+              {/* Recessed Inner Box containing WhatsApp, SMS & Email Cards */}
+              <View style={styles.commInnerTray}>
+                {/* Subtle warm radial spotlight inside inner box */}
+                <View style={styles.commSpotlightWrap} pointerEvents="none">
+                  <Svg width="100%" height="100%" preserveAspectRatio="none">
+                    <Defs>
+                      <RadialGradient id="commTopSpotlight" cx="50%" cy="0%" r="78%">
+                        <Stop offset="0%" stopColor="#FA8A3A" stopOpacity="0.24" />
+                        <Stop offset="50%" stopColor="#9A3412" stopOpacity="0.10" />
+                        <Stop offset="100%" stopColor="#191614" stopOpacity="0" />
+                      </RadialGradient>
+                    </Defs>
+                    <Rect x="0" y="0" width="100%" height="100%" fill="url(#commTopSpotlight)" />
+                  </Svg>
+                </View>
+
+                {/* 3 Proportionally Scaled Channel Cards (Solid WhatsApp + Clean White SMS & Email) */}
+                <View style={styles.commShowcaseGrid}>
+                  {/* Card 1: Solid WhatsApp Green */}
+                  <TouchableOpacity
+                    style={[
+                      styles.commProductCard,
+                      { backgroundColor: '#25D366', borderColor: '#20BA5A' },
+                    ]}
+                    onPress={() => openInPlaceCategory('whatsapp-hub')}
+                    delayPressIn={25}
+                    activeOpacity={0.86}
+                  >
+                    <View style={styles.commCardIconRow}>
+                      <OfficialWhatsAppIcon size={28} color="#FFFFFF" />
+                    </View>
+                    <View style={styles.commProductMeta}>
+                      <Text style={[styles.commProductTitle, { color: '#FFFFFF' }]} numberOfLines={1}>
+                        WhatsApp
+                      </Text>
+                      <Text style={[styles.commProductSub, { color: 'rgba(255, 255, 255, 0.90)' }]} numberOfLines={1}>
+                        Instant Line
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  {/* Card 2: Normal White SMS */}
+                  <TouchableOpacity
+                    style={[
+                      styles.commProductCard,
+                      { backgroundColor: '#FFFFFF', borderColor: '#E5E7EB' },
+                    ]}
+                    onPress={() => navigateTo('/notifications')}
+                    delayPressIn={25}
+                    activeOpacity={0.86}
+                  >
+                    <View style={styles.commCardIconRow}>
+                      <Svg width={27} height={27} viewBox="0 0 24 24" fill="none">
+                        <Path
+                          d="M4 6.5A2.5 2.5 0 016.5 4h11A2.5 2.5 0 0120 6.5v8a2.5 2.5 0 01-2.5 2.5H9.4l-4.2 3.15A.75.75 0 014 19.55V6.5z"
+                          stroke="#2563EB"
+                          strokeWidth="2"
+                          strokeLinejoin="round"
+                        />
+                        <Circle cx="9" cy="10.5" r="1.25" fill="#2563EB" />
+                        <Circle cx="12" cy="10.5" r="1.25" fill="#2563EB" />
+                        <Circle cx="15" cy="10.5" r="1.25" fill="#2563EB" />
+                      </Svg>
+                    </View>
+                    <View style={styles.commProductMeta}>
+                      <Text style={styles.commProductTitle} numberOfLines={1}>
+                        SMS
+                      </Text>
+                      <Text style={styles.commProductSub} numberOfLines={1}>
+                        DLT Gateway
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  {/* Card 3: Normal White Email */}
+                  <TouchableOpacity
+                    style={[
+                      styles.commProductCard,
+                      { backgroundColor: '#FFFFFF', borderColor: '#E5E7EB' },
+                    ]}
+                    onPress={() => openInPlaceCategory('email-hub')}
+                    delayPressIn={25}
+                    activeOpacity={0.86}
+                  >
+                    <View style={styles.commCardIconRow}>
+                      <Svg width={27} height={27} viewBox="0 0 24 24" fill="none">
+                        <Rect
+                          x="3"
+                          y="5.5"
+                          width="18"
+                          height="13"
+                          rx="2.5"
+                          stroke="#7C3AED"
+                          strokeWidth="2"
+                        />
+                        <Path
+                          d="M4 7.5l8 5.5 8-5.5"
+                          stroke="#7C3AED"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </Svg>
+                    </View>
+                    <View style={styles.commProductMeta}>
+                      <Text style={styles.commProductTitle} numberOfLines={1}>
+                        Email
+                      </Text>
+                      <Text style={styles.commProductSub} numberOfLines={1}>
+                        Postal Mail
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
-
-            {/* 3 Channel Cards Row: WhatsApp, SMS, Email */}
-            <View style={styles.commHubRow}>
-              {/* Card 1: WhatsApp (Official WhatsApp Green #25D366 & Official Vector Logo) */}
-              <TouchableOpacity
-                style={[
-                  styles.commCard,
-                  {
-                    backgroundColor: '#25D366',
-                    borderColor: '#20BA5A',
-                  },
-                ]}
-                onPress={() => openInPlaceCategory('whatsapp-hub')}
-                delayPressIn={25}
-                activeOpacity={0.82}
-              >
-                <View style={styles.commCardTop}>
-                  <View style={[styles.commIconBox, { backgroundColor: 'rgba(255, 255, 255, 0.22)' }]}>
-                    <OfficialWhatsAppIcon size={22} color="#FFFFFF" />
-                  </View>
-                </View>
-                <View style={{ marginTop: 10 }}>
-                  <Text style={[styles.commCardTitle, { color: '#FFFFFF', fontWeight: '900' }]}>
-                    WhatsApp
-                  </Text>
-                  <Text style={[styles.commCardDesc, { color: 'rgba(255, 255, 255, 0.95)' }]} numberOfLines={1}>
-                    Instant Line
-                  </Text>
-                </View>
-              </TouchableOpacity>
-
-              {/* Card 2: SMS */}
-              <TouchableOpacity
-                style={[
-                  styles.commCard,
-                  {
-                    backgroundColor: isDark ? '#1E3A8A' : '#EFF6FF',
-                    borderColor: isDark ? '#3B82F6' : '#BFDBFE',
-                  },
-                ]}
-                onPress={() => navigateTo('/notifications')}
-                delayPressIn={25}
-                activeOpacity={0.82}
-              >
-                <View style={styles.commCardTop}>
-                  <View style={[styles.commIconBox, { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.2)' : '#DBEAFE' }]}>
-                    <Smartphone size={20} color="#2563EB" strokeWidth={2.4} />
-                  </View>
-                </View>
-                <View style={{ marginTop: 10 }}>
-                  <Text style={[styles.commCardTitle, { color: isDark ? '#F8FAFC' : '#0F172A', fontWeight: '800' }]}>
-                    SMS
-                  </Text>
-                  <Text style={[styles.commCardDesc, { color: isDark ? '#BFDBFE' : '#1D4ED8' }]} numberOfLines={1}>
-                    DLT Gateway
-                  </Text>
-                </View>
-              </TouchableOpacity>
-
-              {/* Card 3: Email */}
-              <TouchableOpacity
-                style={[
-                  styles.commCard,
-                  {
-                    backgroundColor: isDark ? '#4C1D95' : '#FAF5FF',
-                    borderColor: isDark ? '#8B5CF6' : '#E9D5FF',
-                  },
-                ]}
-                onPress={() => openInPlaceCategory('email-hub')}
-                delayPressIn={25}
-                activeOpacity={0.82}
-              >
-                <View style={styles.commCardTop}>
-                  <View style={[styles.commIconBox, { backgroundColor: isDark ? 'rgba(139, 92, 246, 0.2)' : '#F3E8FF' }]}>
-                    <Mail size={20} color="#7C3AED" strokeWidth={2.4} />
-                  </View>
-                </View>
-                <View style={{ marginTop: 10 }}>
-                  <Text style={[styles.commCardTitle, { color: isDark ? '#F8FAFC' : '#0F172A', fontWeight: '800' }]}>
-                    Email
-                  </Text>
-                  <Text style={[styles.commCardDesc, { color: isDark ? '#DDD6FE' : '#6D28D9' }]} numberOfLines={1}>
-                    Postal Mail
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            </View>
+            </CommHubFramedContainer>
           </View>
 
 
@@ -1541,8 +1982,15 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingHorizontal: 0,
     paddingBottom: 0,
-    borderBottomWidth: 1,
     zIndex: 50,
+  },
+  blinkitHeaderBottomHairline: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   blinkitHeaderTopRow: {
     flexDirection: 'row',
@@ -1669,79 +2117,113 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 0,
   },
 
-  /* 2. Curated Hero Feature Grid (Blinkit "CELEBRATE" Mosaic) */
+  /* 2. Executive Operations Bento Grid */
   curatedHeroContainer: {
+    position: 'relative',
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
+  },
+  curatedHeroContent: {
     paddingHorizontal: 16,
-    paddingTop: 24,
-    paddingBottom: 16,
+    paddingTop: 44,
+    paddingBottom: 10,
   },
   curatedHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   curatedOverline: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    color: '#00838F',
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 1.3,
+    color: '#FDBA74',
   },
   curatedTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#006064',
+    fontSize: 21,
+    lineHeight: 25,
+    fontWeight: '800',
+    color: '#FFFFFF',
     letterSpacing: -0.4,
-  },
-  livePulseDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#10B981',
-    marginLeft: 6,
+    marginTop: 2,
   },
   curatedTilesGrid: {
     flexDirection: 'row',
     gap: 8,
   },
 
-  /* Tall Tile (Left Column) */
+  /* Tall Hero Card (Left Column) */
   tallFeatureTile: {
-    flex: 1.1,
-    backgroundColor: '#3B82F6', // Vibrant Slate-Blue like Blinkit's tall tile
+    flex: 1.08,
     borderRadius: 16,
-    padding: 12,
+    borderWidth: 1,
+    padding: 13,
     justifyContent: 'space-between',
-    minHeight: 160,
+    minHeight: 192,
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  tallTileHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   tallTileOverline: {
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: '800',
-    color: '#FFFFFF',
+    letterSpacing: 1.0,
+    color: 'rgba(20, 16, 13, 0.78)',
   },
-  tallTileBadgeRow: {
+  floorRingWrap: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  floorRingPctText: {
+    position: 'absolute',
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#14100D',
+    fontVariant: ['tabular-nums'],
+  },
+  tallTileMetricBlock: {
     marginVertical: 4,
   },
-  tallTileYellowBadge: {
-    backgroundColor: '#FACC15', // Bright yellow pill like Blinkit price chip
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-  },
-  tallTileBadgeText: {
-    fontSize: 14,
+  tallTileMetricValue: {
+    fontSize: 36,
+    lineHeight: 40,
     fontWeight: '900',
-    color: '#0F172A',
+    color: '#14100D',
+    letterSpacing: -1,
+    fontVariant: ['tabular-nums'],
   },
   tallTileSub: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 12,
+    fontWeight: '700',
+    color: 'rgba(20, 16, 13, 0.78)',
+    marginTop: 2,
   },
-  tallTileIllustration: {
-    alignSelf: 'flex-end',
-    marginTop: 8,
+  tallTileFooter: {
+    marginTop: 4,
+  },
+  tallTileFooterDivider: {
+    height: 1,
+    backgroundColor: 'rgba(20, 16, 13, 0.14)',
+  },
+  tallTileFooterMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 7,
+  },
+  tallTileCapText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#14100D',
   },
 
   /* 2x2 Grid (Right Column) */
@@ -1756,30 +2238,44 @@ const styles = StyleSheet.create({
   smallTile: {
     flex: 1,
     borderRadius: 14,
-    padding: 10,
+    padding: 12,
     borderWidth: 1,
-    minHeight: 76,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#FFFFFF',
+    minHeight: 92,
     justifyContent: 'space-between',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  smallTileTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
   },
   smallTileTitle: {
+    flex: 1,
     fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: '#57534E',
+    letterSpacing: -0.1,
   },
   smallTileValue: {
-    fontSize: 15,
+    fontSize: 19,
+    lineHeight: 23,
     fontWeight: '900',
-    letterSpacing: -0.3,
+    color: '#14100D',
+    letterSpacing: -0.4,
+    fontVariant: ['tabular-nums'],
   },
-  smallTileChip: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  smallTileChipText: {
-    fontSize: 9.5,
-    fontWeight: '800',
+  smallTileMetaText: {
+    fontSize: 10.5,
+    lineHeight: 14,
+    fontWeight: '700',
+    marginTop: 2,
   },
 
   /* 3. Section Common */
@@ -1811,60 +2307,78 @@ const styles = StyleSheet.create({
     color: '#EA4303',
   },
 
-  /* Communication Hub 3-Card Row */
-  commHubRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 4,
+  /* Communication Hub Dark Spotlight Showcase Container */
+  commShowcaseOuter: {
+    marginTop: 22,
+    paddingHorizontal: 14,
   },
-  commCard: {
+  commShowcaseContainer: {
+    borderRadius: 24,
+    paddingTop: 28,
+    paddingBottom: 10,
+    paddingHorizontal: 10,
+    position: 'relative',
+  },
+  commInnerTray: {
+    backgroundColor: '#191614',
+    borderRadius: 18,
+    padding: 9,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  commSpotlightWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 110,
+  },
+  commShowcaseGrid: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  commProductCard: {
     flex: 1,
-    borderRadius: 14,
-    borderWidth: 1.2,
-    padding: 11,
+    minWidth: 0,
+    minHeight: 128,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 15,
     justifyContent: 'space-between',
-    minHeight: 126,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
     elevation: 2,
   },
-  commCardTop: {
+  commCardIconRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
+    justifyContent: 'flex-start',
   },
-  commIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+  commProductMeta: {
+    marginTop: 18,
   },
-  commCardTitle: {
-    fontSize: 13,
+  commProductTitle: {
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: '800',
-    letterSpacing: -0.2,
+    color: '#111827',
+    letterSpacing: -0.25,
   },
-  commCardDesc: {
-    fontSize: 10,
-    fontWeight: '700',
-    marginTop: 1,
-    marginBottom: 8,
-  },
-  commActionBtn: {
-    paddingVertical: 5,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  commActionBtnText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.1,
+  commProductSub: {
+    fontSize: 10.5,
+    lineHeight: 14,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginTop: 1.5,
   },
 
   /* Horizontal Product-Card Rail (Active on Floor) */
