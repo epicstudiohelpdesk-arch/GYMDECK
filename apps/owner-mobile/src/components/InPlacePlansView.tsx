@@ -84,6 +84,7 @@ import { useLocalMembers } from '../hooks/useLocalMembers';
 import { localMutationService } from '../services/LocalMutationService';
 import { isDatabaseOpen } from '../database/LocalDatabaseManager';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
+import { DirectoryListWireframe, DirectoryPageWireframe } from './ui/LoadingSkeleton';
 import { layout } from '../theme/spacing';
 import { formatCurrency } from '../utils/currency';
 import { MembershipPlanSummary } from '../types';
@@ -110,13 +111,27 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
   const { width: screenWidth } = useWindowDimensions();
 
   // Primary data hooks (Local-First SQLCipher)
-  const { plans: rawPlans, isLoading: isPlansLoading, refetch: refetchPlans } = useLocalPlans({ activeOnly: false });
+  const {
+    plans: rawPlans,
+    isLoading: isPlansLoading,
+    isBootstrapping: isPlansBootstrapping,
+    isRefetching: isPlansRefetching,
+    refetch: refetchPlans,
+  } = useLocalPlans({ activeOnly: false });
   const { members, isLoading: isMembersLoading } = useLocalMembers();
+
+  const showListWireframe =
+    isPlansLoading ||
+    isMembersLoading ||
+    ((isPlansBootstrapping || isPlansRefetching) && rawPlans.length === 0);
 
   // Search & Filter State
   const [search, setSearch] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<PlanFilterOption>('All');
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+
+  const showFullPageWireframe =
+    showListWireframe && rawPlans.length === 0 && !search.trim() && selectedFilter === 'All';
 
   // Plan Details Modal State
   const [selectedPlanForDetails, setSelectedPlanForDetails] = useState<any | null>(null);
@@ -618,6 +633,10 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]}>
+      {showFullPageWireframe ? (
+        <DirectoryPageWireframe isDark={isDark} variant="plan" />
+      ) : (
+        <>
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 1. EXECUTIVE FILLED HEADER CARD (Exact Directory Alignment)   */}
       {/* ───────────────────────────────────────────────────────────── */}
@@ -866,6 +885,8 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
           </View>
         </TouchableOpacity>
       </View>
+        </>
+      )}
 
       {/* Filter Dropdown Modal (Bottom Sheet) */}
       <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={closeFilterModal}>
@@ -963,13 +984,8 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 5. MEMBERSHIP PLANS LIST                                      */}
       {/* ───────────────────────────────────────────────────────────── */}
-      {isPlansLoading || isMembersLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="small" color="#F97316" />
-          <Text style={[styles.loadingText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-            Loading plans and subscription metrics...
-          </Text>
-        </View>
+      {!showFullPageWireframe && (showListWireframe ? (
+        <DirectoryListWireframe isDark={isDark} variant="plan" count={4} />
       ) : filteredPlans.length === 0 ? (
         <View
           style={[
@@ -1183,7 +1199,7 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
             );
           })}
         </View>
-      )}
+      ))}
 
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 6. PLAN DETAILS BOTTOM SHEET MODAL (Desktop Replica)          */}
@@ -1997,9 +2013,11 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
       </Modal>
 
       {/* Brand Signature Footer with ample bottom clearance */}
-      <View style={{ marginTop: 28, marginBottom: 16 }}>
-        <BrandSignatureFooter isDark={isDark} />
-      </View>
+      {!showFullPageWireframe && (
+        <View style={{ marginTop: 28, marginBottom: 16 }}>
+          <BrandSignatureFooter isDark={isDark} />
+        </View>
+      )}
     </View>
   );
 };
@@ -2007,7 +2025,7 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 16,
-    paddingTop: 28,
+    paddingTop: 48,
     paddingBottom: layout.bottomNavHeight + 64,
   },
   /* Header Card (Matched exactly to Directory & Roster Card) */

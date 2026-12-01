@@ -104,7 +104,7 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { LocalDatabaseManager } from '../database/LocalDatabaseManager';
 import { MemberRepository } from '../database/repositories/MemberRepository';
-import { Avatar } from './ui';
+import { Avatar, WorkspaceHubWireframe } from './ui';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
 import { layout } from '../theme/spacing';
 
@@ -877,12 +877,7 @@ export default function EmailHubView({ isDark = false, onClose }: EmailHubViewPr
       {/* ============================================================ */}
       <View style={styles.workspaceBody}>
         {loading ? (
-          <View style={styles.centerLoadingBox}>
-            <ActivityIndicator size="large" color="#4F46E5" />
-            <Text style={[styles.loadingText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-              Connecting to Mail Gateway...
-            </Text>
-          </View>
+          <WorkspaceHubWireframe isDark={isDark} variant="workspace" />
         ) : activeTab === 'compose' ? (
           /* ═══════════════════════════════════════════════════════════
              TAB 1: BROADCAST COMPOSER (Organized 4-Step Architecture)
@@ -2637,7 +2632,7 @@ const styles = StyleSheet.create({
   /* 1. Hero Card Styles */
   heroSection: {
     paddingHorizontal: 16,
-    paddingTop: 20,
+    paddingTop: 48,
     marginBottom: 14,
   },
   heroCardOuterWrapper: {

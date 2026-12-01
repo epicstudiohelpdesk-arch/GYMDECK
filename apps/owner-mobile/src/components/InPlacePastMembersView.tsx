@@ -79,6 +79,7 @@ import { localMutationService } from '../services/LocalMutationService';
 import { isDatabaseOpen } from '../database/LocalDatabaseManager';
 import { Avatar } from './ui/Avatar';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
+import { DirectoryListWireframe, DirectoryPageWireframe } from './ui/LoadingSkeleton';
 import { layout } from '../theme/spacing';
 import { formatCurrency } from '../utils/currency';
 import { GymMemberSummary } from '../types';
@@ -106,13 +107,25 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
   const insets = useSafeAreaInsets();
 
   // Local-First Data Hooks
-  const { members: allMembers, isLoading: isMembersLoading, refetch: refetchMembers } = useLocalMembers();
+  const {
+    members: allMembers,
+    isLoading: isMembersLoading,
+    isBootstrapping: isMembersBootstrapping,
+    isRefetching: isMembersRefetching,
+    refetch: refetchMembers,
+  } = useLocalMembers();
   const { plans, isLoading: isPlansLoading } = useLocalPlans({ activeOnly: true });
+
+  const showListWireframe =
+    isMembersLoading || ((isMembersBootstrapping || isMembersRefetching) && allMembers.length === 0);
 
   // Search & Filter State
   const [search, setSearch] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<PastMemberFilter>('All');
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+
+  const showFullPageWireframe =
+    showListWireframe && allMembers.length === 0 && !search.trim() && selectedFilter === 'All';
 
   // Reactivate Plan Modal State
   const [memberToReactivate, setMemberToReactivate] = useState<GymMemberSummary | null>(null);
@@ -390,6 +403,10 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]}>
+      {showFullPageWireframe ? (
+        <DirectoryPageWireframe isDark={isDark} variant="member" />
+      ) : (
+        <>
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 1. EXECUTIVE FILLED HEADER CARD (Exact Directory Alignment)   */}
       {/* ───────────────────────────────────────────────────────────── */}
@@ -591,6 +608,8 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
           </View>
         </TouchableOpacity>
       </View>
+        </>
+      )}
 
       {/* Filter Dropdown Modal (Bottom Sheet) */}
       <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={closeFilterModal}>
@@ -688,13 +707,8 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 4. PAST MEMBERS ROSTER LIST                                   */}
       {/* ───────────────────────────────────────────────────────────── */}
-      {isMembersLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="small" color="#F97316" />
-          <Text style={[styles.loadingText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-            Loading archived past members...
-          </Text>
-        </View>
+      {!showFullPageWireframe && (showListWireframe ? (
+        <DirectoryListWireframe isDark={isDark} variant="member" count={4} />
       ) : filteredPastMembers.length === 0 ? (
         <View
           style={[
@@ -860,7 +874,7 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
             );
           })}
         </View>
-      )}
+      ))}
 
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 5. REACTIVATE MEMBER MODAL (Plan Selection Sheet)             */}
@@ -1319,9 +1333,11 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
       </Modal>
 
       {/* Brand Signature Footer with ample bottom clearance */}
-      <View style={{ marginTop: 28, marginBottom: 16 }}>
-        <BrandSignatureFooter isDark={isDark} />
-      </View>
+      {!showFullPageWireframe && (
+        <View style={{ marginTop: 28, marginBottom: 16 }}>
+          <BrandSignatureFooter isDark={isDark} />
+        </View>
+      )}
     </View>
   );
 };
@@ -1329,7 +1345,7 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 16,
-    paddingTop: 28,
+    paddingTop: 48,
     paddingBottom: layout.bottomNavHeight + 64,
   },
   /* Header Card */

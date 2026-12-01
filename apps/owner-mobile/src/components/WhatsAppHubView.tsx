@@ -119,6 +119,7 @@ import {
 import { useAuthStore } from '../../src/store/authStore';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
 import { Avatar } from './ui/Avatar';
+import { WorkspaceHubWireframe } from './ui/LoadingSkeleton';
 import { layout } from '../theme/spacing';
 
 // Official WhatsApp Vector Icon
@@ -2233,12 +2234,7 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ isDark = false
 
             {/* History Feed */}
             {historyLoading ? (
-              <View style={styles.logLoadingWrapper}>
-                <ActivityIndicator color="#0284C7" size="small" />
-                <Text style={[styles.logLoadingText, isDark && styles.textMutedDark]}>
-                  Fetching real-time dispatch history...
-                </Text>
-              </View>
+              <WorkspaceHubWireframe isDark={isDark} variant="logs" count={4} />
             ) : (() => {
               const now = new Date();
               const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -3220,7 +3216,7 @@ const styles = StyleSheet.create({
   /* 1. Signature Hero Card */
   heroSection: {
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 48,
     paddingBottom: 4,
   },
   emeraldHeroCard: {

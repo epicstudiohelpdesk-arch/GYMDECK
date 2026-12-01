@@ -55,6 +55,7 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { useLocalTrainers } from '../hooks/useLocalTrainers';
+import { DirectoryListWireframe } from './ui/LoadingSkeleton';
 import { localMutationService } from '../services/LocalMutationService';
 import { isDatabaseOpen } from '../database/LocalDatabaseManager';
 import { useAuthStore } from '../store/authStore';
@@ -90,7 +91,9 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
   const gymId = user?.gymId;
 
   // Local-first trainers hook
-  const { trainers = [], isLoading, refetch } = useLocalTrainers();
+  const { trainers = [], isLoading, isBootstrapping, isRefetching, refetch } = useLocalTrainers();
+  const showListWireframe =
+    isLoading || ((isBootstrapping || isRefetching) && trainers.length === 0);
 
   // Search & Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -429,13 +432,8 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
 
       {/* ── 5. Main Coaches Card Stream ── */}
       <View style={styles.cardListContainer}>
-        {isLoading ? (
-          <View style={styles.loaderBox}>
-            <ActivityIndicator size="small" color="#10B981" />
-            <Text style={[styles.loaderText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-              Syncing local coach profiles...
-            </Text>
-          </View>
+        {showListWireframe ? (
+          <DirectoryListWireframe isDark={isDark} variant="trainer" count={4} />
         ) : filteredTrainers.length === 0 ? (
           <View style={[styles.emptyBox, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
             <Dumbbell size={36} color={isDark ? '#334155' : '#CBD5E1'} strokeWidth={1.8} />
@@ -766,7 +764,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: 24,
+    paddingTop: 48,
     paddingBottom: 40,
   },
 

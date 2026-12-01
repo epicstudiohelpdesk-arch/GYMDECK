@@ -59,6 +59,7 @@ import { useAuthStore } from '../store/authStore';
 import { useLocalMembers } from '../hooks/useLocalMembers';
 import { OwnerMembershipService } from '../services/api/ownerMembershipService';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
+import { DirectoryListWireframe } from './ui/LoadingSkeleton';
 
 interface InPlaceFreezeViewProps {
   isDark?: boolean;
@@ -108,7 +109,15 @@ export const InPlaceFreezeView: React.FC<InPlaceFreezeViewProps> = ({ isDark = f
   const gymId = user?.gymId;
 
   // Local-first member dataset
-  const { members, isLoading: membersLoading, refetch: refetchMembers } = useLocalMembers({ status: 'ALL' });
+  const {
+    members,
+    isLoading: membersLoading,
+    isBootstrapping: membersBootstrapping,
+    isRefetching: membersRefetching,
+    refetch: refetchMembers,
+  } = useLocalMembers({ status: 'ALL' });
+  const showListWireframe =
+    membersLoading || ((membersBootstrapping || membersRefetching) && members.length === 0);
 
   // State
   const [searchQuery, setSearchQuery] = useState('');
@@ -542,11 +551,8 @@ export const InPlaceFreezeView: React.FC<InPlaceFreezeViewProps> = ({ isDark = f
 
       {/* ── 5. Records List or Responsive Empty State ── */}
       <View style={styles.listContainer}>
-        {membersLoading ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator size="small" color={isDark ? '#38BDF8' : '#0284C7'} />
-            <Text style={[styles.loadingText, { color: isDark ? '#94A3B8' : '#64748B' }]}>Loading freeze records...</Text>
-          </View>
+        {showListWireframe ? (
+          <DirectoryListWireframe isDark={isDark} variant="record" count={4} />
         ) : filteredRecords.length === 0 ? (
           <View style={[styles.emptyBox, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
             <View style={[styles.emptyIconCircle, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
@@ -950,7 +956,7 @@ export const InPlaceFreezeView: React.FC<InPlaceFreezeViewProps> = ({ isDark = f
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: 24,
+    paddingTop: 48,
     paddingBottom: 40,
   },
 

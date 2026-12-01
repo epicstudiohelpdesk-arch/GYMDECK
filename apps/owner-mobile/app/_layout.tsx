@@ -165,7 +165,10 @@ function RootNavigation() {
     clearTimeout(timer);
 
     if (status !== 'BOOTSTRAPPING') {
-      runMobileConvergenceAudit().catch(() => {});
+      const auditTimer = setTimeout(() => {
+        runMobileConvergenceAudit().catch(() => {});
+      }, 300);
+      return () => clearTimeout(auditTimer);
     }
   }, [status, segments]);
 

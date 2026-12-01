@@ -19,4 +19,5 @@ export * from './ConnectivityBanner';
 export * from './Avatar';
 export * from './PermissionAccessModal';
 export * from './MemberRegisteredSuccessModal';
+export * from './AnimatedCategoryStage';
 export * from '../StatusBadge';

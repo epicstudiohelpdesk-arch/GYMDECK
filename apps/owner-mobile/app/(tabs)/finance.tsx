@@ -23,7 +23,7 @@ import {
   DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useSegments } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Svg, {
   Path,
@@ -85,7 +85,7 @@ import {
   PendingDueRowSkeleton,
 } from '../../src/components/ui/LoadingSkeleton';
 import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
-import { SearchBar, StatusBadge, Avatar } from '../../src/components/ui';
+import { SearchBar, StatusBadge, Avatar, AnimatedCategoryStage, AnimatedCategoryTab, FinanceDashboardWireframe } from '../../src/components/ui';
 import { WhatsAppHubView } from '../../src/components/WhatsAppHubView';
 import EmailHubView from '../../src/components/EmailHubView';
 import { InPlaceMembersView } from '../../src/components/InPlaceMembersView';
@@ -102,6 +102,7 @@ import { InPlaceInventoryView } from '../../src/components/InPlaceInventoryView'
 import { MonetaryCollectFeesView } from '../../src/components/MonetaryCollectFeesView';
 import { MonetaryPaymentHistoryView } from '../../src/components/MonetaryPaymentHistoryView';
 import { QrScannerModal } from '../../src/components/QrScannerModal';
+import { useNavigationStateStore } from '../../src/store/navigationStateStore';
 import { GymMemberSummary, ReceiptData } from '../../src/types';
 
 // Professional QR Code Vector Icon matching uploaded reference image (Scanner brackets + QR matrix)
@@ -313,20 +314,34 @@ const CATEGORIES = [
   { id: 'inventory', label: 'Inventory', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Package, isDark, active) },
 ];
 
+const CATEGORY_ORDER = CATEGORIES.map((c) => c.id);
+
 // ── Types ───────────────────────────────────────────────────────────────────
 type PeriodFilter = 'today' | 'this_week' | 'this_month';
 type TxFilter = 'ALL' | 'COMPLETED' | 'REFUNDED';
 
 export default function FinanceScreen() {
   const router = useRouter();
+  const segments = useSegments();
+  const isFinanceFocused = segments[0] === '(tabs)' && segments[1] === 'finance';
+  const prevFinanceFocusedRef = useRef(isFinanceFocused);
+  const [focusTick, setFocusTick] = useState(0);
+
+  useEffect(() => {
+    if (isFinanceFocused && !prevFinanceFocusedRef.current) {
+      setFocusTick((t) => t + 1);
+    }
+    prevFinanceFocusedRef.current = isFinanceFocused;
+  }, [isFinanceFocused]);
   const { user } = useAuthStore();
   const { colors, typography, radii, shadows, layout, isDark } = useTheme();
 
   const isAuthed = Boolean(user?.gymId);
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const { activeCategory, setActiveCategory } = useNavigationStateStore();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const mainScrollRef = useRef<any>(null);
+  const categoryRailRef = useRef<any>(null);
 
   // Period & Filter state
   const [period, setPeriod] = useState<PeriodFilter>('today');
@@ -530,26 +545,20 @@ export default function FinanceScreen() {
     ]);
   };
 
-  const handleCategoryPress = (catId: string) => {
-    if (activeCategory === catId) {
-      setActiveCategory(null);
-      return;
+  const handleCategoryPress = useCallback((catId: string) => {
+    const nextCat = activeCategory === catId ? null : catId;
+    setActiveCategory(nextCat);
+    mainScrollRef.current?.scrollTo?.({ y: 0, animated: true });
+    if (nextCat) {
+      const idx = CATEGORY_ORDER.indexOf(nextCat);
+      if (idx >= 0) {
+        categoryRailRef.current?.scrollTo?.({
+          x: Math.max(0, idx * 76 - 120),
+          animated: true,
+        });
+      }
     }
-    setActiveCategory(catId);
-    switch (catId) {
-      case 'freeze-pause':
-      case 'trainers':
-      case 'staff-roles':
-      case 'assign-trainer':
-      case 'pt-packages':
-      case 'cctv':
-      case 'inventory':
-        // Display in-place directly below horizontal categories rail
-        break;
-      default:
-        break;
-    }
-  };
+  }, [activeCategory, setActiveCategory]);
 
   const periodLabel = period === 'today' ? 'Today' : period === 'this_week' ? 'This Week' : 'This Month';
 
@@ -579,7 +588,7 @@ export default function FinanceScreen() {
       style={[styles.safeArea, { backgroundColor: isDark ? '#0F172A' : '#E6F8F9' }]}
       edges={['top']}
     >
-      <View style={[styles.outerScreen, { backgroundColor: isDark ? '#0F172A' : '#E6F8F9' }]}>
+      <View style={[styles.outerScreen, { backgroundColor: isDark ? '#090D16' : '#F4F7FB' }]}>
         {/* ============================================================ */}
         {/* 1. TOP CONTEXT HEADER (GPU-Driven Real-Time Sync on Scroll)  */}
         {/* ============================================================ */}
@@ -613,6 +622,7 @@ export default function FinanceScreen() {
               <TouchableOpacity
                 style={styles.locationSelectorRow}
                 onPress={() => router.push('/account' as any)}
+                delayPressIn={0}
                 activeOpacity={0.7}
               >
                 <Text style={styles.locationSelectorText}>
@@ -627,6 +637,7 @@ export default function FinanceScreen() {
               <TouchableOpacity
                 style={styles.headerProfileBtn}
                 onPress={() => router.push('/account' as any)}
+                delayPressIn={0}
                 activeOpacity={0.75}
               >
                 <View style={styles.profileAvatarCircle}>
@@ -659,11 +670,13 @@ export default function FinanceScreen() {
                   },
                 ]}
                 onPress={() => setIsQrScannerOpen(true)}
+                delayPressIn={0}
                 activeOpacity={0.75}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                 accessibilityRole="button"
                 accessibilityLabel="Scan QR pass"
               >
-                <ModernRoundedQrIcon size={24} color="#FFFFFF" />
+                <ModernRoundedQrIcon size={20} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
 
@@ -730,46 +743,28 @@ export default function FinanceScreen() {
           {/* Horizontal Category Rail */}
           <View style={styles.categoryRailWrapper}>
             <Animated.ScrollView
+              ref={categoryRailRef}
               horizontal
               showsHorizontalScrollIndicator={false}
               showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.categoryRailScroll}
             >
-              {CATEGORIES.map((cat) => {
-                const isActive = activeCategory === cat.id;
-                return (
-                  <TouchableOpacity
-                    key={cat.id}
-                    style={styles.categoryTabItem}
-                    onPress={() => handleCategoryPress(cat.id)}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.categoryIconWrap}>
-                      {cat.renderIcon(isDark, isActive)}
-                    </View>
-                    <Text
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
-                      style={[
-                        styles.categoryTabText,
-                        isActive
-                          ? [styles.categoryTabTextActive, { color: isDark ? '#F8FAFC' : '#000000' }]
-                          : { color: isDark ? '#CBD5E1' : '#0F172A' },
-                      ]}
-                    >
-                      {cat.label}
-                    </Text>
-                    {isActive && (
-                      <View
-                        style={[
-                          styles.categoryActiveUnderline,
-                          { backgroundColor: isDark ? '#38BDF8' : '#000000' },
-                        ]}
-                      />
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
+              {CATEGORIES.map((cat) => (
+                <AnimatedCategoryTab
+                  key={cat.id}
+                  label={cat.label}
+                  isActive={activeCategory === cat.id}
+                  isDark={isDark}
+                  onPress={() => handleCategoryPress(cat.id)}
+                  renderIcon={cat.renderIcon}
+                  tabStyle={styles.categoryTabItem}
+                  iconWrapStyle={styles.categoryIconWrap}
+                  textStyle={styles.categoryTabText}
+                  activeTextStyle={styles.categoryTabTextActive}
+                  underlineStyle={styles.categoryActiveUnderline}
+                />
+              ))}
             </Animated.ScrollView>
           </View>
         </Animated.View>
@@ -797,6 +792,10 @@ export default function FinanceScreen() {
               progressViewOffset={182}
             />
           }
+        >
+        <AnimatedCategoryStage
+          categoryKey={`${activeCategory ?? 'dashboard'}:${focusTick}`}
+          order={CATEGORY_ORDER}
         >
         {activeCategory === 'payments' ? (
           <MonetaryCollectFeesView
@@ -843,6 +842,8 @@ export default function FinanceScreen() {
           <InPlaceCCTVView isDark={isDark} onClose={() => setActiveCategory(null)} />
         ) : activeCategory === 'inventory' ? (
           <InPlaceInventoryView isDark={isDark} onClose={() => setActiveCategory(null)} />
+        ) : kpiLoading && !overview && !dashboard ? (
+          <FinanceDashboardWireframe isDark={isDark} />
         ) : (
           <>
             {/* ════════════════════════════════════════════════════
@@ -1370,6 +1371,7 @@ export default function FinanceScreen() {
             </View>
           </>
         )}
+        </AnimatedCategoryStage>
       </Animated.ScrollView>
 
       {/* ════════════════════════════════════════════════════
@@ -1584,8 +1586,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerQrScanBtn: {
-    width: 44,
-    height: 44,
+    width: 38,
+    height: 38,
     borderRadius: 5,
     borderWidth: 1,
     alignItems: 'center',
@@ -1664,7 +1666,7 @@ const styles = StyleSheet.create({
   /* 2. Curated Hero & Indian Currency Note */
   curatedHeroContainer: {
     paddingHorizontal: 16,
-    paddingTop: 36,
+    paddingTop: 48,
     paddingBottom: 16,
   },
   curatedHeaderRow: {

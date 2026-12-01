@@ -720,7 +720,7 @@ export const InPlaceInventoryView: React.FC<InPlaceInventoryViewProps> = ({ isDa
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: 24,
+    paddingTop: 48,
     paddingBottom: 40,
   },
   topControlBar: {

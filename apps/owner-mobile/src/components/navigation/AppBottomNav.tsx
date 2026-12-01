@@ -34,6 +34,7 @@ import Svg, {
   Circle,
 } from 'react-native-svg';
 import { useTheme } from '../../theme';
+import { useNavigationStateStore } from '../../store/navigationStateStore';
 
 interface NavItem {
   id: 'home' | 'finance' | 'more';
@@ -308,9 +309,9 @@ export const AppBottomNav: React.FC = () => {
 
   const handlePressIn = () => {
     Animated.spring(pressScale, {
-      toValue: 0.91,
-      speed: 24,
-      bounciness: 4,
+      toValue: 0.92,
+      speed: 50,
+      bounciness: 2,
       useNativeDriver: true,
     }).start();
   };
@@ -318,13 +319,27 @@ export const AppBottomNav: React.FC = () => {
   const handlePressOut = () => {
     Animated.spring(pressScale, {
       toValue: 1,
-      damping: 14,
-      stiffness: 240,
+      damping: 18,
+      stiffness: 380,
       useNativeDriver: true,
     }).start();
   };
 
   const handleCircularPress = () => {
+    const store = useNavigationStateStore.getState();
+    const onHomeTab = segments[0] === '(tabs)' && (!segments[1] || segments[1] === 'index');
+    if (onHomeTab && store.activeCategory === 'members') {
+      DeviceEventEmitter.emit('OPEN_ADD_MEMBER_MODAL');
+      return;
+    }
+    store.setPendingOpenAddMember(true);
+    store.setActiveCategory('members');
+    if (!onHomeTab) {
+      if (typeof (router as any).canDismiss === 'function' && (router as any).canDismiss()) {
+        (router as any).dismissAll();
+      }
+      router.replace('/(tabs)' as any);
+    }
     DeviceEventEmitter.emit('OPEN_ADD_MEMBER_MODAL');
   };
 
@@ -345,6 +360,7 @@ export const AppBottomNav: React.FC = () => {
   }, []);
 
   const inAuthGroup = segments[0] === '(auth)';
+  const activeCategory = useNavigationStateStore((state) => state.activeCategory);
 
   // Determine active tab based on route segments
   const activeTabId: NavItem['id'] | null = (() => {
@@ -354,7 +370,13 @@ export const AppBottomNav: React.FC = () => {
     if (first === '(tabs)') {
       if (second === 'finance') return 'finance';
       if (second === 'more') return 'more';
-      if (!second || second === 'index') return 'home';
+      if (!second || second === 'index') {
+        // If a horizontal category page is currently active, Home is not selected
+        if (activeCategory) {
+          return null;
+        }
+        return 'home';
+      }
       return null;
     }
 
@@ -383,16 +405,22 @@ export const AppBottomNav: React.FC = () => {
 
   const handleTabPress = (item: NavItem) => {
     if (item.id === 'home') {
+      useNavigationStateStore.getState().setActiveCategory(null);
       DeviceEventEmitter.emit('NAVIGATE_TO_HOME_ROOT');
-      if (typeof (router as any).canDismiss === 'function' && (router as any).canDismiss()) {
-        (router as any).dismissAll();
+      const onHomeRoot = segments[0] === '(tabs)' && (!segments[1] || segments[1] === 'index');
+      if (!onHomeRoot) {
+        if (typeof (router as any).canDismiss === 'function' && (router as any).canDismiss()) {
+          (router as any).dismissAll();
+        }
+        router.replace('/(tabs)' as any);
       }
-      router.replace('/(tabs)' as any);
       return;
     }
 
     const isCurrentlyActive = activeTabId === item.id;
     const isAtTabRoot = segments[0] === '(tabs)' && segments[1] === item.id;
+
+    useNavigationStateStore.getState().setActiveCategory(null);
 
     if (isCurrentlyActive && isAtTabRoot) {
       return;
@@ -494,6 +522,7 @@ export const AppBottomNav: React.FC = () => {
               key={item.id}
               style={styles.tabItem}
               onPress={() => handleTabPress(item)}
+              delayPressIn={0}
               activeOpacity={0.7}
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
@@ -555,6 +584,7 @@ export const AppBottomNav: React.FC = () => {
           onPress={handleCircularPress}
           onPressIn={handlePressIn}
           onPressOut={handlePressOut}
+          delayPressIn={0}
           activeOpacity={0.88}
           style={[
             styles.circularTouchable,

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,7 @@ import {
   DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useSegments } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import {
   Users,
@@ -78,11 +78,15 @@ import { InPlacePTPackagesView } from '../../src/components/InPlacePTPackagesVie
 import { InPlaceCCTVView } from '../../src/components/InPlaceCCTVView';
 import { InPlaceInventoryView } from '../../src/components/InPlaceInventoryView';
 import { QrScannerModal } from '../../src/components/QrScannerModal';
+import { useNavigationStateStore } from '../../src/store/navigationStateStore';
 
 import {
   SearchBar,
   StatusBadge,
   Avatar,
+  AnimatedCategoryStage,
+  AnimatedCategoryTab,
+  HomeDashboardWireframe,
 } from '../../src/components/ui';
 import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
 
@@ -382,214 +386,144 @@ function CuratedSectionBottomDivider({ isDark }: { isDark: boolean }) {
   );
 }
 
-interface TwinRingsRefreshSpinnerProps {
+interface RefreshLottieSpinnerProps {
   isRefreshing: boolean;
   isDark: boolean;
   scrollY: Animated.Value;
 }
 
+const STRIPE_COUNT = 14;
+const STRIPES_DATA = Array.from({ length: STRIPE_COUNT }, (_, i) => {
+  const angleDeg = -90 + (i * 360) / STRIPE_COUNT;
+  return { id: i, angleDeg };
+});
+
 /**
- * Custom GymDeck Pull-To-Refresh Loading Symbol Animation:
- * Twin Kinetic Energy Rings & Live Pulse Core.
- * Size: Exactly 30x30px (standard native refresh spinner diameter).
- * Features dual counter-rotating athletic energy arcs around an emerald live floor pulse core.
+ * 100% Native SVG reproduction of loading.json:
+ * 14 radial kinetic pill stripes arranged in a circular orbit with staggered sequential opacity decay.
+ * Renders without any container, borders, or native binary dependencies, so it runs reliably everywhere.
  */
-function TwinRingsRefreshSpinner({
+function RefreshLottieSpinner({
   isRefreshing,
   isDark,
   scrollY,
-}: TwinRingsRefreshSpinnerProps) {
-  const outerSpinAnim = useRef(new Animated.Value(0)).current;
-  const innerSpinAnim = useRef(new Animated.Value(0)).current;
-  const pulseAnim = useRef(new Animated.Value(0)).current;
-  const androidDropAnim = useRef(new Animated.Value(0)).current;
-  const spinLoopsRef = useRef<Animated.CompositeAnimation | null>(null);
+}: RefreshLottieSpinnerProps) {
+  const spinAnim = useRef(new Animated.Value(0)).current;
+  const loopRef = useRef<Animated.CompositeAnimation | null>(null);
+  const [isPulled, setIsPulled] = useState(false);
+  const isPulledRef = useRef(false);
+
+  // Keep spinning whenever the user pulls down and holds the page, even before/after refresh completes
+  useEffect(() => {
+    const id = scrollY.addListener(({ value }) => {
+      const pulled = isPulledRef.current ? value < -4 : value < -12;
+      if (pulled !== isPulledRef.current) {
+        isPulledRef.current = pulled;
+        setIsPulled(pulled);
+      }
+    });
+    return () => {
+      scrollY.removeListener(id);
+    };
+  }, [scrollY]);
+
+  const shouldSpin = isRefreshing || isPulled;
 
   useEffect(() => {
-    if (isRefreshing) {
-      outerSpinAnim.setValue(0);
-      innerSpinAnim.setValue(0);
-      pulseAnim.setValue(0);
-
-      const outerLoop = Animated.loop(
-        Animated.timing(outerSpinAnim, {
+    if (shouldSpin) {
+      spinAnim.setValue(0);
+      loopRef.current = Animated.loop(
+        Animated.timing(spinAnim, {
           toValue: 1,
-          duration: 750,
+          duration: 900,
           easing: Easing.linear,
           useNativeDriver: true,
         })
       );
-
-      const innerLoop = Animated.loop(
-        Animated.timing(innerSpinAnim, {
-          toValue: 1,
-          duration: 500,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        })
-      );
-
-      const pulseLoop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, {
-            toValue: 1,
-            duration: 350,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulseAnim, {
-            toValue: 0,
-            duration: 350,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-        ])
-      );
-
-      spinLoopsRef.current = Animated.parallel([outerLoop, innerLoop, pulseLoop]);
-      spinLoopsRef.current.start();
-
-      if (Platform.OS === 'android') {
-        Animated.spring(androidDropAnim, {
-          toValue: 1,
-          friction: 8,
-          tension: 60,
-          useNativeDriver: true,
-        }).start();
-      }
+      loopRef.current.start();
     } else {
-      spinLoopsRef.current?.stop();
-      outerSpinAnim.setValue(0);
-      innerSpinAnim.setValue(0);
-      pulseAnim.setValue(0);
-
-      if (Platform.OS === 'android') {
-        Animated.timing(androidDropAnim, {
-          toValue: 0,
-          duration: 200,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }).start();
-      }
+      loopRef.current?.stop();
+      spinAnim.setValue(0);
     }
 
     return () => {
-      spinLoopsRef.current?.stop();
+      loopRef.current?.stop();
     };
-  }, [isRefreshing]);
+  }, [shouldSpin]);
 
-  // Outer ring rotation (clockwise)
-  const outerContinuous = outerSpinAnim.interpolate({
+  // Continuous rotation while pulled/held or refreshing
+  const continuousRotate = spinAnim.interpolate({
     inputRange: [0, 1],
     outputRange: ['0deg', '360deg'],
   });
-  const outerPull = scrollY.interpolate({
-    inputRange: [-90, 0],
+  const pullRotate = scrollY.interpolate({
+    inputRange: [-140, 0],
     outputRange: ['360deg', '0deg'],
     extrapolate: 'clamp',
   });
-  const outerRotate = isRefreshing ? outerContinuous : outerPull;
+  const rotation = shouldSpin ? continuousRotate : pullRotate;
 
-  // Inner ring rotation (counter-clockwise)
-  const innerContinuous = innerSpinAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['360deg', '0deg'],
-  });
-  const innerPull = scrollY.interpolate({
-    inputRange: [-90, 0],
-    outputRange: ['0deg', '360deg'],
-    extrapolate: 'clamp',
-  });
-  const innerRotate = isRefreshing ? innerContinuous : innerPull;
-
-  // Core pulse scale
-  const coreScale = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.85, 1.25],
-  });
-
-  // Opacity on pull down
+  // Opacity on pull down (follows scrollY on iOS so it fades smoothly as the page springs back)
   const pullOpacity = scrollY.interpolate({
-    inputRange: [-45, -10, 0],
-    outputRange: [1, 0.4, 0],
+    inputRange: [-60, -15, 0],
+    outputRange: [1, 0.45, 0],
     extrapolate: 'clamp',
   });
-  const opacity = isRefreshing ? 1 : pullOpacity;
+  const opacity = Platform.OS === 'android'
+    ? (isRefreshing ? 1 : 0)
+    : pullOpacity;
 
-  // Android drop offset
-  const androidTranslateY = androidDropAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-45, 12],
+  // Dynamic Scale on pull-down
+  const pullScale = scrollY.interpolate({
+    inputRange: [-120, -35, 0],
+    outputRange: [1.1, 0.85, 0.4],
+    extrapolate: 'clamp',
   });
-  const translateY = Platform.OS === 'android' ? androidTranslateY : 0;
+  const scale = Platform.OS === 'android'
+    ? (isRefreshing ? 1 : 0.4)
+    : pullScale;
 
-  const outerColor = isDark ? '#38BDF8' : '#00838F';
-  const innerColor = isDark ? '#0284C7' : '#00ACC1';
-  const coreColor = '#10B981'; // Emerald pulse dot (matching livePulseDot)
+  // Downward translation: balanced just below the header when pulled down
+  const iosPullTranslateY = scrollY.interpolate({
+    inputRange: [-140, 0],
+    outputRange: [24, 0],
+    extrapolate: 'clamp',
+  });
+  const translateY = Platform.OS === 'android'
+    ? (isRefreshing ? 56 : 0)
+    : iosPullTranslateY;
+
+  const baseColor = isDark ? '#F1F5F9' : '#0F172A';
 
   return (
     <Animated.View
       style={[
-        styles.ringContainer,
+        styles.lottieRefreshWrap,
         {
           opacity,
-          transform: [{ translateY }],
+          transform: [{ translateY }, { scale }, { rotate: rotation }],
         },
       ]}
     >
-      {/* Outer Clockwise Ring */}
-      <Animated.View
-        style={{
-          position: 'absolute',
-          transform: [{ rotate: outerRotate }],
-        }}
-      >
-        <Svg width={30} height={30} viewBox="0 0 30 30" fill="none">
-          {/* 260° Active Arc */}
-          <Path
-            d="M 15 2.5 A 12.5 12.5 0 1 1 5.3 22.8"
-            stroke={outerColor}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-          />
-          {/* Orbit Beacon Dot */}
-          <Circle cx={15} cy={2.5} r={1.6} fill={outerColor} />
-        </Svg>
-      </Animated.View>
-
-      {/* Inner Counter-Clockwise Ring */}
-      <Animated.View
-        style={{
-          position: 'absolute',
-          transform: [{ rotate: innerRotate }],
-        }}
-      >
-        <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
-          {/* 210° Active Arc */}
-          <Path
-            d="M 10 2 A 8 8 0 1 1 3.2 14.5"
-            stroke={innerColor}
-            strokeWidth={1.8}
-            strokeLinecap="round"
-          />
-        </Svg>
-      </Animated.View>
-
-      {/* Center Live Floor Pulse Core */}
-      <Animated.View
-        style={{
-          width: 6,
-          height: 6,
-          borderRadius: 3,
-          backgroundColor: coreColor,
-          transform: [{ scale: isRefreshing ? coreScale : 1 }],
-          shadowColor: coreColor,
-          shadowOffset: { width: 0, height: 0 },
-          shadowOpacity: 0.6,
-          shadowRadius: 3,
-          elevation: 2,
-        }}
-      />
+      <Svg width={42} height={42} viewBox="120 120 260 260">
+        {STRIPES_DATA.map((item) => {
+          // Exact gradient fade across the 14 stripes matching loading.json opacity decay
+          const itemOpacity = 0.18 + (item.id / (STRIPE_COUNT - 1)) * 0.82;
+          return (
+            <Rect
+              key={item.id}
+              x={250 - 7.25}
+              y={250 - 92 - 29}
+              width={14.5}
+              height={58}
+              rx={7.25}
+              fill={baseColor}
+              opacity={itemOpacity}
+              transform={`rotate(${item.angleDeg + 90}, 250, 250)`}
+            />
+          );
+        })}
+      </Svg>
     </Animated.View>
   );
 }
@@ -730,15 +664,38 @@ const CATEGORIES = [
   { id: 'inventory', label: 'Inventory', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Package, isDark, active) },
 ];
 
+const CATEGORY_ORDER = CATEGORIES.map((c) => c.id);
+
 export default function OwnerHomeScreen() {
   const router = useRouter();
+  const segments = useSegments();
+  const secondSegment = segments[1] as string | undefined;
+  const isHomeFocused = segments[0] === '(tabs)' && (!secondSegment || secondSegment === 'index');
+  const prevHomeFocusedRef = useRef(isHomeFocused);
+  const [focusTick, setFocusTick] = useState(0);
+
+  useEffect(() => {
+    if (isHomeFocused && !prevHomeFocusedRef.current) {
+      setFocusTick((t) => t + 1);
+    }
+    prevHomeFocusedRef.current = isHomeFocused;
+  }, [isHomeFocused]);
   const { user } = useAuthStore();
   const { colors, typography, radii, shadows, layout, isDark } = useTheme();
 
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const { activeCategory, setActiveCategory } = useNavigationStateStore();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const mainScrollRef = useRef<any>(null);
+  const categoryRailRef = useRef<any>(null);
+  const lastNavTimeRef = useRef(0);
+
+  const navigateTo = useCallback((route: string) => {
+    const now = Date.now();
+    if (now - lastNavTimeRef.current < 350) return;
+    lastNavTimeRef.current = now;
+    router.push(route as any);
+  }, [router]);
 
   // When Home button in the bottom navbar is clicked, redirect cleanly to root Home screen
   useEffect(() => {
@@ -761,7 +718,7 @@ export default function OwnerHomeScreen() {
   // 1. Executive Analytics Query (Real Data)
   const {
     data: overview,
-    isRefetching: isRefetchingOverview,
+    isLoading: isLoadingOverview,
     refetch: refetchOverview,
   } = useQuery({
     queryKey: ['owner-analytics-overview', user?.gymId, 'this_month'],
@@ -821,24 +778,33 @@ export default function OwnerHomeScreen() {
     enabled: isAuthed && searchQuery.trim().length >= 2,
   });
 
-  // Combined Pull-To-Refresh
+  // Combined Pull-To-Refresh (non-blocking so the ScrollView springs back immediately on release)
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const isRefreshingRef = useRef(false);
   const scrollY = useRef(new Animated.Value(0)).current;
 
-  const handleRefresh = async () => {
+  const handleRefresh = useCallback(() => {
+    if (isRefreshingRef.current) return;
+    isRefreshingRef.current = true;
     setIsRefreshing(true);
-    try {
-      await Promise.all([
-        refetchOverview(),
-        refetchUnread(),
-        refetchAttendanceStats(),
-        refetchDailyAttendance(),
-        refetchRecentMembers(),
-      ]);
-    } finally {
+
+    Promise.allSettled([
+      refetchOverview(),
+      refetchUnread(),
+      refetchAttendanceStats(),
+      refetchDailyAttendance(),
+      refetchRecentMembers(),
+    ]).finally(() => {
+      isRefreshingRef.current = false;
       setIsRefreshing(false);
-    }
-  };
+    });
+  }, [
+    refetchOverview,
+    refetchUnread,
+    refetchAttendanceStats,
+    refetchDailyAttendance,
+    refetchRecentMembers,
+  ]);
 
   // Check-ins & On Floor Calculations
   const allCheckins: AttendanceItem[] = dailyAttendance?.items ?? [];
@@ -853,70 +819,53 @@ export default function OwnerHomeScreen() {
   const expiringSoon = (overview?.metrics as any)?.memberships?.expiringSoon ?? 0;
   const expiredMembers = overview?.metrics?.members?.expired ?? 0;
 
-  const handleCategoryPress = (catId: string) => {
-    if (activeCategory === catId) {
-      setActiveCategory(null);
-      return;
-    }
+  const openInPlaceCategory = useCallback((catId: string | null) => {
     setActiveCategory(catId);
+    mainScrollRef.current?.scrollTo?.({ y: 0, animated: true });
+    if (catId) {
+      const idx = CATEGORY_ORDER.indexOf(catId);
+      if (idx >= 0) {
+        categoryRailRef.current?.scrollTo?.({
+          x: Math.max(0, idx * 76 - 120),
+          animated: true,
+        });
+      }
+    }
+  }, [setActiveCategory]);
+
+  const handleCategoryPress = useCallback((catId: string) => {
     switch (catId) {
       case 'dashboard':
-        setActiveCategory(null);
-        break;
-      case 'members':
-        // Display in-place directly below the horizontal categories rail, keeping header & bottom bar fixed
-        break;
-      case 'past-members':
-        // Display in-place directly below the horizontal categories rail, keeping header & bottom bar fixed
-        break;
-      case 'expiring-memberships':
-        // Display in-place directly below the horizontal categories rail, keeping header & bottom bar fixed
-        break;
-      case 'freeze-pause':
-        // Display in-place directly below the horizontal categories rail, keeping header & bottom bar fixed
-        break;
-      case 'plans':
-        // Display in-place directly below the horizontal categories rail, keeping header & bottom bar fixed
-        break;
+        openInPlaceCategory(null);
+        return;
       case 'daily-checkin':
-        router.push('/attendance' as any);
-        break;
+        navigateTo('/attendance');
+        return;
       case 'attendance-reports':
       case 'revenue-reports':
       case 'attendance-analytics':
       case 'member-growth':
       case 'trainer-performance':
-        router.push('/reports' as any);
-        break;
+        navigateTo('/reports');
+        return;
       case 'payments':
       case 'payment-history':
-        router.push('/finance' as any);
-        break;
-      case 'trainers':
-      case 'staff-roles':
-      case 'assign-trainer':
-      case 'pt-packages':
-      case 'cctv':
-      case 'inventory':
-        // Display in-place on homepage directly below horizontal category rail
-        break;
-      case 'whatsapp-hub':
-      case 'email-hub':
-        // Display in-place on homepage directly below horizontal buttons
-        break;
+        navigateTo('/finance');
+        return;
       case 'sms-hub':
-        router.push('/notifications' as any);
-        break;
+        navigateTo('/notifications');
+        return;
       case 'gym-profile':
-        router.push('/settings' as any);
-        break;
+        navigateTo('/settings');
+        return;
       case 'account':
-        router.push('/account' as any);
-        break;
+        navigateTo('/account');
+        return;
       default:
-        break;
+        openInPlaceCategory(activeCategory === catId ? null : catId);
+        return;
     }
-  };
+  }, [activeCategory, navigateTo, openInPlaceCategory]);
 
   // Smooth Real-Time Header Collapsing (GPU Accelerated via useNativeDriver: true)
   const HEADER_COLLAPSE_DIST = 68;
@@ -980,7 +929,8 @@ export default function OwnerHomeScreen() {
               </Text>
               <TouchableOpacity
                 style={styles.locationSelectorRow}
-                onPress={() => router.push('/account' as any)}
+                onPress={() => navigateTo('/account')}
+                delayPressIn={0}
                 activeOpacity={0.7}
               >
                 <Text style={styles.locationSelectorText}>
@@ -994,7 +944,8 @@ export default function OwnerHomeScreen() {
             <View style={styles.headerRightActions}>
               <TouchableOpacity
                 style={styles.headerProfileBtn}
-                onPress={() => router.push('/account' as any)}
+                onPress={() => navigateTo('/account')}
+                delayPressIn={0}
                 activeOpacity={0.75}
                 accessibilityRole="button"
                 accessibilityLabel="Account and profile settings"
@@ -1031,11 +982,13 @@ export default function OwnerHomeScreen() {
                   },
                 ]}
                 onPress={() => setIsQrScannerOpen(true)}
+                delayPressIn={0}
                 activeOpacity={0.75}
+                hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
                 accessibilityRole="button"
                 accessibilityLabel="Scan QR pass"
               >
-                <ModernRoundedQrIcon size={24} color="#FFFFFF" />
+                <ModernRoundedQrIcon size={20} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
 
@@ -1064,8 +1017,9 @@ export default function OwnerHomeScreen() {
                         style={[styles.searchResultRow, { borderBottomColor: colors.borderSubtle }]}
                         onPress={() => {
                           setSearchQuery('');
-                          router.push(`/members/${m.id}` as any);
+                          navigateTo(`/members/${m.id}`);
                         }}
+                        delayPressIn={0}
                         activeOpacity={0.7}
                       >
                         <Avatar name={m.fullName} size="sm" />
@@ -1080,9 +1034,10 @@ export default function OwnerHomeScreen() {
                     ))}
                     <TouchableOpacity
                       style={styles.searchViewAllBtn}
+                      delayPressIn={0}
                       onPress={() => {
                         setSearchQuery('');
-                        router.push('/members' as any);
+                        navigateTo('/members');
                       }}
                     >
                       <Text style={[typography.buttonSmall, { color: colors.primary }]}>
@@ -1102,49 +1057,28 @@ export default function OwnerHomeScreen() {
           {/* Blinkit Category Horizontal Rail with Active Underline Indicator */}
           <View style={styles.categoryRailWrapper}>
             <ScrollView
+              ref={categoryRailRef}
               horizontal
               showsHorizontalScrollIndicator={false}
               showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.categoryRailScroll}
             >
-              {CATEGORIES.map((cat) => {
-                const isActive = activeCategory === cat.id;
-                return (
-                  <TouchableOpacity
-                    key={cat.id}
-                    style={styles.categoryTabItem}
-                    onPress={() => handleCategoryPress(cat.id)}
-                    activeOpacity={0.7}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: isActive }}
-                    accessibilityLabel={`${cat.label} category`}
-                  >
-                    <View style={styles.categoryIconWrap}>
-                      {cat.renderIcon(isDark, isActive)}
-                    </View>
-                    <Text
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
-                      style={[
-                        styles.categoryTabText,
-                        isActive
-                          ? [styles.categoryTabTextActive, { color: isDark ? '#F8FAFC' : '#000000' }]
-                          : { color: isDark ? '#CBD5E1' : '#0F172A' },
-                      ]}
-                    >
-                      {cat.label}
-                    </Text>
-                    {isActive && (
-                      <View
-                        style={[
-                          styles.categoryActiveUnderline,
-                          { backgroundColor: isDark ? '#38BDF8' : '#000000' },
-                        ]}
-                      />
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
+              {CATEGORIES.map((cat) => (
+                <AnimatedCategoryTab
+                  key={cat.id}
+                  label={cat.label}
+                  isActive={activeCategory === cat.id}
+                  isDark={isDark}
+                  onPress={() => handleCategoryPress(cat.id)}
+                  renderIcon={cat.renderIcon}
+                  tabStyle={styles.categoryTabItem}
+                  iconWrapStyle={styles.categoryIconWrap}
+                  textStyle={styles.categoryTabText}
+                  activeTextStyle={styles.categoryTabTextActive}
+                  underlineStyle={styles.categoryActiveUnderline}
+                />
+              ))}
             </ScrollView>
           </View>
         </Animated.View>
@@ -1156,7 +1090,11 @@ export default function OwnerHomeScreen() {
           ref={mainScrollRef}
           style={[
             styles.container,
-            { backgroundColor: isDark ? '#0F172A' : '#E6F8F9' },
+            {
+              backgroundColor: activeCategory
+                ? (isDark ? '#0B0F19' : '#F8FAFC')
+                : (isDark ? '#0F172A' : '#E6F8F9'),
+            },
           ]}
           contentContainerStyle={[styles.scrollContent, { paddingTop: 182 }]}
           showsVerticalScrollIndicator={false}
@@ -1169,64 +1107,70 @@ export default function OwnerHomeScreen() {
           scrollEventThrottle={16}
           refreshControl={
             <RefreshControl
-              refreshing={isRefreshing || isRefetchingOverview}
+              refreshing={false}
               onRefresh={handleRefresh}
               tintColor="transparent"
               colors={['transparent']}
               progressBackgroundColor="transparent"
               style={{ backgroundColor: 'transparent' }}
-              progressViewOffset={182}
+              progressViewOffset={Platform.OS === 'android' ? 182 : undefined}
             />
           }
         >
-          {/* Custom Twin Kinetic Energy Rings & Live Core Loading Spinner */}
+          {/* Lottie Pull-To-Refresh Loading Animation */}
           <View style={styles.ringSlot} pointerEvents="none">
-            <TwinRingsRefreshSpinner
-              isRefreshing={isRefreshing || isRefetchingOverview}
+            <RefreshLottieSpinner
+              isRefreshing={isRefreshing}
               isDark={isDark}
               scrollY={scrollY}
             />
           </View>
 
+          <AnimatedCategoryStage
+            categoryKey={`${activeCategory ?? 'dashboard'}:${focusTick}`}
+            order={CATEGORY_ORDER}
+          >
           {activeCategory === 'whatsapp-hub' ? (
             /* In-place Desktop-grade WhatsApp Communication Hub */
-            <WhatsAppHubView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <WhatsAppHubView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : activeCategory === 'email-hub' ? (
             /* In-place Desktop-grade Email Line Workspace */
-            <EmailHubView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <EmailHubView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : activeCategory === 'members' ? (
             /* In-place Member Directory View replacing operations/recent admissions */
-            <InPlaceMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <InPlaceMembersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : activeCategory === 'plans' ? (
             /* In-place Membership Plans Portfolio View matching desktop logic */
-            <InPlacePlansView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <InPlacePlansView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : activeCategory === 'past-members' ? (
             /* In-place Past Members Archived & Lapsed Vault View */
-            <InPlacePastMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <InPlacePastMembersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : activeCategory === 'expiring-memberships' ? (
             /* In-place Expiring Memberships & Retention Command View */
-            <InPlaceExpiringMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <InPlaceExpiringMembersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : activeCategory === 'freeze-pause' ? (
             /* In-place Freeze & Pause Membership Retention Command View */
-            <InPlaceFreezeView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <InPlaceFreezeView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : activeCategory === 'trainers' ? (
             /* In-place Trainers & Coaching Staff Command View */
-            <InPlaceTrainersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <InPlaceTrainersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : activeCategory === 'staff-roles' ? (
             /* In-place Staff Roles & Access Governance View */
-            <InPlaceStaffRolesView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <InPlaceStaffRolesView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : activeCategory === 'assign-trainer' ? (
             /* In-place Personal Training Clients & Coaching Roster */
-            <InPlacePTClientsView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <InPlacePTClientsView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : activeCategory === 'pt-packages' ? (
             /* In-place PT Packages & Tier Pricing Portfolio */
-            <InPlacePTPackagesView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <InPlacePTPackagesView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : activeCategory === 'cctv' ? (
             /* In-place CCTV Surveillance & Security Streams */
-            <InPlaceCCTVView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <InPlaceCCTVView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : activeCategory === 'inventory' ? (
             /* In-place Pro-Shop Inventory & Supply Chain Command */
-            <InPlaceInventoryView isDark={isDark} onClose={() => setActiveCategory(null)} />
+            <InPlaceInventoryView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+          ) : isLoadingOverview && !overview ? (
+            <HomeDashboardWireframe isDark={isDark} />
           ) : (
             <>
               {/* ============================================================ */}
@@ -1253,7 +1197,8 @@ export default function OwnerHomeScreen() {
             {/* Left Column: TALL Tile (Slate-Blue like "Poshak, Idol & More" in Blinkit) */}
             <TouchableOpacity
               style={styles.tallFeatureTile}
-              onPress={() => router.push('/attendance' as any)}
+              onPress={() => navigateTo('/attendance')}
+              delayPressIn={25}
               activeOpacity={0.85}
             >
               <Text style={styles.tallTileOverline}>On Floor Now</Text>
@@ -1282,7 +1227,8 @@ export default function OwnerHomeScreen() {
                 {/* Tile 2: Today's Cash (Soft Amber) */}
                 <TouchableOpacity
                   style={[styles.smallTile, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}
-                  onPress={() => router.push('/finance' as any)}
+                  onPress={() => navigateTo('/finance')}
+                  delayPressIn={25}
                   activeOpacity={0.85}
                 >
                   <Text style={styles.smallTileTitle}>Today's Cash</Text>
@@ -1297,7 +1243,8 @@ export default function OwnerHomeScreen() {
                 {/* Tile 3: Expired / Dues (Soft Rose) */}
                 <TouchableOpacity
                   style={[styles.smallTile, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}
-                  onPress={() => router.push('/members' as any)}
+                  onPress={() => navigateTo('/members')}
+                  delayPressIn={25}
                   activeOpacity={0.85}
                 >
                   <Text style={styles.smallTileTitle}>Expired / Dues</Text>
@@ -1315,7 +1262,8 @@ export default function OwnerHomeScreen() {
                 {/* Tile 4: Expiring Soon (Soft Green) */}
                 <TouchableOpacity
                   style={[styles.smallTile, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}
-                  onPress={() => router.push('/members' as any)}
+                  onPress={() => navigateTo('/members')}
+                  delayPressIn={25}
                   activeOpacity={0.85}
                 >
                   <Text style={styles.smallTileTitle}>Expiring Soon</Text>
@@ -1330,7 +1278,8 @@ export default function OwnerHomeScreen() {
                 {/* Tile 5: Active Plans (Soft Purple) */}
                 <TouchableOpacity
                   style={[styles.smallTile, { backgroundColor: '#FAF5FF', borderColor: '#E9D5FF' }]}
-                  onPress={() => router.push('/plans' as any)}
+                  onPress={() => navigateTo('/plans')}
+                  delayPressIn={25}
                   activeOpacity={0.85}
                 >
                   <Text style={styles.smallTileTitle}>Active Plans</Text>
@@ -1385,7 +1334,8 @@ export default function OwnerHomeScreen() {
                     borderColor: '#20BA5A',
                   },
                 ]}
-                onPress={() => setActiveCategory('whatsapp-hub')}
+                onPress={() => openInPlaceCategory('whatsapp-hub')}
+                delayPressIn={25}
                 activeOpacity={0.82}
               >
                 <View style={styles.commCardTop}>
@@ -1412,7 +1362,8 @@ export default function OwnerHomeScreen() {
                     borderColor: isDark ? '#3B82F6' : '#BFDBFE',
                   },
                 ]}
-                onPress={() => router.push('/notifications' as any)}
+                onPress={() => navigateTo('/notifications')}
+                delayPressIn={25}
                 activeOpacity={0.82}
               >
                 <View style={styles.commCardTop}>
@@ -1439,7 +1390,8 @@ export default function OwnerHomeScreen() {
                     borderColor: isDark ? '#8B5CF6' : '#E9D5FF',
                   },
                 ]}
-                onPress={() => setActiveCategory('email-hub')}
+                onPress={() => openInPlaceCategory('email-hub')}
+                delayPressIn={25}
                 activeOpacity={0.82}
               >
                 <View style={styles.commCardTop}>
@@ -1467,10 +1419,8 @@ export default function OwnerHomeScreen() {
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionMainTitle}>Recent Admissions</Text>
             <TouchableOpacity
-              onPress={() => {
-                setActiveCategory('members');
-                mainScrollRef.current?.scrollTo({ y: 0, animated: true });
-              }}
+              onPress={() => openInPlaceCategory('members')}
+              delayPressIn={0}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
               <Text style={styles.sectionActionLink}>Directory →</Text>
@@ -1512,7 +1462,8 @@ export default function OwnerHomeScreen() {
                     styles.activityFeedRow,
                     idx < Math.min(recentMembers.length, 4) - 1 && styles.activityRowDivider,
                   ]}
-                  onPress={() => router.push(`/members/${member.id}` as any)}
+                  onPress={() => navigateTo(`/members/${member.id}`)}
+                  delayPressIn={25}
                   activeOpacity={0.7}
                 >
                   {/* Member Profile Avatar (Real Database Profile Pic or Desktop-Matching SVG Avatar) */}
@@ -1555,6 +1506,7 @@ export default function OwnerHomeScreen() {
         </View>
         </>
       )}
+          </AnimatedCategoryStage>
       </Animated.ScrollView>
       </View>
       {/* QR Scanner Camera Modal */}
@@ -1584,17 +1536,19 @@ const styles = StyleSheet.create({
   },
   ringSlot: {
     position: 'absolute',
-    top: -42,
+    top: 88,
     left: 0,
     right: 0,
     alignItems: 'center',
     zIndex: 10,
   },
-  ringContainer: {
-    width: 30,
-    height: 30,
+  lottieRefreshWrap: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  lottieAnimation: {
+    width: 60,
+    height: 60,
   },
   container: {
     flex: 1,
@@ -1733,8 +1687,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerQrScanBtn: {
-    width: 44,
-    height: 44,
+    width: 38,
+    height: 38,
     borderRadius: 5,
     borderWidth: 1,
     alignItems: 'center',
@@ -1813,7 +1767,7 @@ const styles = StyleSheet.create({
   /* 2. Curated Hero Feature Grid (Blinkit "CELEBRATE" Mosaic) */
   curatedHeroContainer: {
     paddingHorizontal: 16,
-    paddingTop: 36,
+    paddingTop: 48,
     paddingBottom: 16,
   },
   curatedHeaderRow: {

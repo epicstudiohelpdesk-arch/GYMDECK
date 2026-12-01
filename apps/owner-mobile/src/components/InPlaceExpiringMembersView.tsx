@@ -69,6 +69,7 @@ import { useLocalPlans } from '../hooks/useLocalPlans';
 import { localMutationService } from '../services/LocalMutationService';
 import { Avatar } from './ui/Avatar';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
+import { DirectoryListWireframe } from './ui/LoadingSkeleton';
 import { layout } from '../theme/spacing';
 import { formatCurrency } from '../utils/currency';
 import { GymMemberSummary, MembershipPlanSummary } from '../types';
@@ -95,8 +96,16 @@ export const InPlaceExpiringMembersView: React.FC<InPlaceExpiringMembersViewProp
   const queryClient = useQueryClient();
 
   // Local-First Data Hooks
-  const { members: allMembers, isLoading: isMembersLoading, refetch: refetchMembers } = useLocalMembers();
+  const {
+    members: allMembers,
+    isLoading: isMembersLoading,
+    isBootstrapping: isMembersBootstrapping,
+    isRefetching: isMembersRefetching,
+    refetch: refetchMembers,
+  } = useLocalMembers();
   const { plans, isLoading: isPlansLoading } = useLocalPlans({ activeOnly: true });
+  const showListWireframe =
+    isMembersLoading || ((isMembersBootstrapping || isMembersRefetching) && allMembers.length === 0);
 
   // Search & Filter State
   const [search, setSearch] = useState('');
@@ -497,13 +506,8 @@ export const InPlaceExpiringMembersView: React.FC<InPlaceExpiringMembersViewProp
       {/* 4. EXPIRING MEMBERS LIST                                     */}
       {/* ============================================================ */}
       <View style={styles.listContainer}>
-        {isMembersLoading ? (
-          <View style={styles.loadingWrap}>
-            <ActivityIndicator size="small" color="#0284C7" />
-            <Text style={[styles.loadingText, isDark && styles.loadingTextDark]}>
-              Scanning membership expiry dates...
-            </Text>
-          </View>
+        {showListWireframe ? (
+          <DirectoryListWireframe isDark={isDark} variant="record" count={4} />
         ) : filteredMembers.length === 0 ? (
           <View style={[styles.emptyWrap, isDark && styles.emptyWrapDark]}>
             <View style={styles.emptyIconCircle}>
@@ -1048,7 +1052,7 @@ const styles = StyleSheet.create({
   /* 1. Header Card */
   headerCardContainer: {
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 48,
     paddingBottom: 8,
   },
   executiveHeaderCard: {

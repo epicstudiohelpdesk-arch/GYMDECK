@@ -39,7 +39,7 @@ import { FilterPills, FilterOption } from '../../src/components/FilterPills';
 import {
   SearchBar,
   EmptyState,
-  MemberCardSkeleton,
+  InPlaceMembersListWireframe,
   ErrorState,
 } from '../../src/components/ui';
 import { OfflineBanner } from '../../src/components/ui/ConnectivityBanner';
@@ -55,7 +55,7 @@ const FILTER_OPTIONS: FilterOption[] = [
 
 export default function OwnerMembersScreen() {
   const router = useRouter();
-  const { colors, typography, radii, layout, shadows } = useTheme();
+  const { colors, typography, radii, layout, shadows, isDark } = useTheme();
 
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -194,14 +194,10 @@ export default function OwnerMembersScreen() {
           )}
         </View>
 
-        {/* 5. Members List / Skeleton / Empty / Error */}
-        {isLoading ? (
+        {/* 5. Members List / Wireframe Skeleton / Empty / Error */}
+        {isLoading || (isBootstrapping && members.length === 0) ? (
           <View style={styles.skeletonContainer}>
-            <MemberCardSkeleton />
-            <MemberCardSkeleton />
-            <MemberCardSkeleton />
-            <MemberCardSkeleton />
-            <MemberCardSkeleton />
+            <InPlaceMembersListWireframe isDark={isDark} count={5} />
           </View>
         ) : error ? (
           <View style={styles.errorContainer}>

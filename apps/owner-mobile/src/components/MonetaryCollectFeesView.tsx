@@ -54,6 +54,7 @@ import { OwnerBillingService } from '../services/api/ownerBillingService';
 import { useAuthStore } from '../store/authStore';
 import { formatCurrency } from '../utils/currency';
 import { Avatar } from './ui/Avatar';
+import { LedgerListWireframe } from './ui/LoadingSkeleton';
 import { StatusBadge } from './StatusBadge';
 import { ReceiptData } from '../types';
 
@@ -318,7 +319,7 @@ export const MonetaryCollectFeesView: React.FC<MonetaryCollectFeesViewProps> = (
               </View>
 
               {membersLoading ? (
-                <ActivityIndicator size="small" color="#0284C7" style={{ marginVertical: 12 }} />
+                <LedgerListWireframe isDark={isDark} count={3} />
               ) : (
                 <View style={{ gap: 6 }}>
                   {filteredMembers.map((m) => (
@@ -603,6 +604,7 @@ export const MonetaryCollectFeesView: React.FC<MonetaryCollectFeesViewProps> = (
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    paddingTop: 48,
   },
   headerBanner: {
     paddingHorizontal: 16,

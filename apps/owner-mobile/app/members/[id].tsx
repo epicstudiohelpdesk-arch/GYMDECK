@@ -71,6 +71,7 @@ import {
   ConfirmationDialog,
   ErrorState,
   EmptyState,
+  MemberProfileWireframe,
 } from '../../src/components/ui';
 import { OfflineBanner } from '../../src/components/ui/ConnectivityBanner';
 import { useLocalMemberDetail } from '../../src/hooks/useLocalMemberDetail';
@@ -90,7 +91,7 @@ export default function MemberProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, typography, radii, shadows } = useTheme();
+  const { colors, typography, radii, shadows, isDark } = useTheme();
 
   const [activeTab, setActiveTab] = useState<ProfileTab>('overview');
 
@@ -233,11 +234,7 @@ export default function MemberProfileScreen() {
   if (!id || (isLoading && !data)) {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
-        <View style={styles.loadingContainer}>
-          <Text style={[typography.bodyMedium, { color: colors.textSecondary }]}>
-            Loading Member Profile from secure vault...
-          </Text>
-        </View>
+        <MemberProfileWireframe isDark={isDark} />
       </SafeAreaView>
     );
   }

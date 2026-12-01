@@ -48,6 +48,7 @@ import { useAuthStore } from '../store/authStore';
 import { formatCurrency } from '../utils/currency';
 import { TransactionRowItem } from './TransactionRow';
 import { StatusBadge } from './StatusBadge';
+import { LedgerListWireframe } from './ui/LoadingSkeleton';
 import { OwnerBillingService } from '../services/api/ownerBillingService';
 import { ReceiptData } from '../types';
 
@@ -309,7 +310,7 @@ export const MonetaryPaymentHistoryView: React.FC<MonetaryPaymentHistoryViewProp
 
         {/* ── 4. Itemized Ledger List ── */}
         {isLoading ? (
-          <ActivityIndicator size="small" color="#0284C7" style={{ marginVertical: 24 }} />
+          <LedgerListWireframe isDark={isDark} count={5} />
         ) : filteredTransactions.length === 0 ? (
           <View style={[styles.emptyBox, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
             <Receipt size={24} color="#64748B" strokeWidth={1.8} />
@@ -385,6 +386,7 @@ export const MonetaryPaymentHistoryView: React.FC<MonetaryPaymentHistoryViewProp
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    paddingTop: 48,
   },
   headerBanner: {
     paddingHorizontal: 16,

@@ -147,10 +147,10 @@ export function useLocalMembers(params?: UseLocalMembersParams): UseLocalMembers
     [gymId, isOffline, queryClient]
   );
 
-  // Trigger background bootstrap on mount to ensure fresh photos & details
+  // Trigger background bootstrap on mount only if local data hasn't bootstrapped yet
   useEffect(() => {
     if (gymId && !isOffline) {
-      runBackgroundBootstrap(true);
+      runBackgroundBootstrap(false);
     }
   }, [gymId, isOffline, runBackgroundBootstrap]);
 

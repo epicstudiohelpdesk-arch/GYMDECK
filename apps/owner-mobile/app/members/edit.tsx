@@ -31,6 +31,7 @@ import { Avatar } from '../../src/components/ui/Avatar';
 import { StatusBadge } from '../../src/components/StatusBadge';
 import { FormInput } from '../../src/components/ui/FormInput';
 import { PrimaryButton, SecondaryButton } from '../../src/components/ui/Button';
+import { MemberProfileWireframe } from '../../src/components/ui/LoadingSkeleton';
 import {
   ArrowLeft,
   Save,
@@ -100,7 +101,7 @@ export default function EditMemberScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
-  const { colors, typography, radii, shadows } = useTheme();
+  const { colors, typography, radii, shadows, isDark } = useTheme();
 
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
   useEffect(() => {
@@ -234,12 +235,7 @@ export default function EditMemberScreen() {
   if (!id || isLoading || isPending || (!data && !error)) {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={[typography.bodyMedium, { color: colors.textSecondary, marginTop: 12 }]}>
-            Loading Member Details...
-          </Text>
-        </View>
+        <MemberProfileWireframe isDark={isDark} />
       </SafeAreaView>
     );
   }

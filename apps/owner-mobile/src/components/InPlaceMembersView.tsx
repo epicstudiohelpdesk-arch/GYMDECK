@@ -98,12 +98,14 @@ import { localMutationService } from '../services/LocalMutationService';
 import { OwnerMembersService } from '../services/api/ownerMembersService';
 import { isDatabaseOpen } from '../database/LocalDatabaseManager';
 import { Avatar } from './ui/Avatar';
+import { InPlaceMembersListWireframe, InPlaceMembersPageWireframe } from './ui/LoadingSkeleton';
 import { PermissionAccessModal, PermissionAccessType } from './ui/PermissionAccessModal';
 import { MemberRegisteredSuccessModal, MemberSuccessData } from './ui/MemberRegisteredSuccessModal';
 import { getDefaultAvatarXml } from '../utils/avatarGenerator';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
 import { layout } from '../theme/spacing';
 import { GymMemberSummary } from '../types';
+import { useNavigationStateStore } from '../store/navigationStateStore';
 
 interface InPlaceMembersViewProps {
   isDark?: boolean;
@@ -376,7 +378,13 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
 
   // Listen to Global Open Event (e.g. from bottom nav or member tab button)
   useEffect(() => {
+    const store = useNavigationStateStore.getState();
+    if (store.pendingOpenAddMember) {
+      store.setPendingOpenAddMember(false);
+      setIsAddMemberModalOpen(true);
+    }
     const sub = DeviceEventEmitter.addListener('OPEN_ADD_MEMBER_MODAL', () => {
+      useNavigationStateStore.getState().setPendingOpenAddMember(false);
       setIsAddMemberModalOpen(true);
     });
     return () => {
@@ -1041,11 +1049,16 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
     members: allMembers,
     totalCount,
     isLoading,
+    isBootstrapping,
+    isRefetching,
     refetch,
   } = useLocalMembers({
     search: search.trim(),
     status: selectedStatus,
   });
+
+  const showListWireframe = isLoading || ((isBootstrapping || isRefetching) && allMembers.length === 0);
+  const showFullPageWireframe = showListWireframe && !search.trim() && selectedStatus === 'ALL';
 
   // Reset to page 1 whenever search or status changes
   const handleSearchChange = (text: string) => {
@@ -4065,6 +4078,10 @@ const renderRegistrationFormSheet = () => (
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]}>
+      {showFullPageWireframe ? (
+        <InPlaceMembersPageWireframe isDark={isDark} />
+      ) : (
+        <>
       {/* 1. Executive Filled Header Card with Increased Height & Watermark */}
       <View
         style={[
@@ -4256,6 +4273,8 @@ const renderRegistrationFormSheet = () => (
           </View>
         </TouchableOpacity>
       </View>
+        </>
+      )}
 
       {/* Modern Filter Dropdown Modal (Custom Smooth Bottom Sheet with Independent Fade Backdrop) */}
       <Modal
@@ -5195,13 +5214,10 @@ const renderRegistrationFormSheet = () => (
 
 
       {/* 3. Members List (Paginated: 10 per page) */}
-      {isLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="small" color="#F97316" />
-          <Text style={[styles.loadingText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-            Loading members from database...
-          </Text>
-        </View>
+      {!showFullPageWireframe && (
+        <>
+      {showListWireframe ? (
+        <InPlaceMembersListWireframe isDark={isDark} count={4} />
       ) : paginatedMembers.length === 0 ? (
         <View style={[styles.emptyContainer, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
           <Users size={32} color={isDark ? '#475569' : '#CBD5E1'} strokeWidth={1.5} />
@@ -5384,6 +5400,8 @@ const renderRegistrationFormSheet = () => (
       <View style={{ marginTop: 28, marginBottom: 16 }}>
         <BrandSignatureFooter isDark={isDark} />
       </View>
+        </>
+      )}
 
       {/* 6. Custom Device Permission Access Request Modal */}
       <PermissionAccessModal
@@ -5423,7 +5441,7 @@ const renderRegistrationFormSheet = () => (
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 16,
-    paddingTop: 28,
+    paddingTop: 48,
     paddingBottom: layout.bottomNavHeight + 64, // Ensures full clearance above floating/bottom nav
   },
   headerCard: {

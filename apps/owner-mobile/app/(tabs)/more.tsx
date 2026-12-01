@@ -23,7 +23,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useSegments } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Svg, { Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import {
@@ -51,6 +51,9 @@ import { useAuthStore } from '../../src/store/authStore';
 import { ownerNotificationService } from '../../src/services/api/ownerNotificationService';
 import { OwnerAnalyticsService } from '../../src/services/api/ownerAnalyticsService';
 import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
+import { AnimatedCategoryStage } from '../../src/components/ui';
+
+const MORE_STAGE_ORDER: readonly string[] = [];
 
 interface HubTileItemProps {
   icon: React.ComponentType<any>;
@@ -106,6 +109,7 @@ const HubTileItem: React.FC<HubTileItemProps> = ({
         !isLast && [styles.tileRowDivider, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' }],
       ]}
       onPress={onPress}
+      delayPressIn={25}
       activeOpacity={0.7}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${subtitle}`}
@@ -165,6 +169,17 @@ const HubTileItem: React.FC<HubTileItemProps> = ({
 
 export default function MoreScreen() {
   const router = useRouter();
+  const segments = useSegments();
+  const isMoreFocused = segments[0] === '(tabs)' && segments[1] === 'more';
+  const prevMoreFocusedRef = useRef(isMoreFocused);
+  const [focusTick, setFocusTick] = useState(0);
+
+  useEffect(() => {
+    if (isMoreFocused && !prevMoreFocusedRef.current) {
+      setFocusTick((t) => t + 1);
+    }
+    prevMoreFocusedRef.current = isMoreFocused;
+  }, [isMoreFocused]);
   const { layout, isDark } = useTheme();
   const { user, logout } = useAuthStore();
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
@@ -259,6 +274,7 @@ export default function MoreScreen() {
       ]}
       edges={['top']}
     >
+      <AnimatedCategoryStage categoryKey={`more:${focusTick}`} order={MORE_STAGE_ORDER}>
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
@@ -566,6 +582,7 @@ export default function MoreScreen() {
         {/* Brand Signature Footer */}
         <BrandSignatureFooter isDark={isDark} />
       </ScrollView>
+      </AnimatedCategoryStage>
 
       {/* ============================================================ */}
       {/* 5. SMOOTH SPRING BOTTOM SHEET CONFIRMATION MODAL             */}
