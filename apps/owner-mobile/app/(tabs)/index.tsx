@@ -680,6 +680,9 @@ export default function OwnerHomeScreen() {
   }, [isHomeFocused]);
   const { user } = useAuthStore();
   const { colors, typography, radii, shadows, layout, isDark } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
+  const categoryTabWidth = Math.floor((windowWidth - 20) / 5);
+  const railSidePadding = (windowWidth - categoryTabWidth * 5) / 2;
 
   const { activeCategory, setActiveCategory } = useNavigationStateStore();
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -813,13 +816,15 @@ export default function OwnerHomeScreen() {
     if (catId) {
       const idx = CATEGORY_ORDER.indexOf(catId);
       if (idx >= 0) {
+        const maxStartIdx = Math.max(0, CATEGORIES.length - 5);
+        const targetStartIdx = Math.min(maxStartIdx, Math.max(0, idx - 2));
         categoryRailRef.current?.scrollTo?.({
-          x: Math.max(0, idx * 76 - 120),
+          x: targetStartIdx * categoryTabWidth,
           animated: true,
         });
       }
     }
-  }, [setActiveCategory]);
+  }, [setActiveCategory, categoryTabWidth]);
 
   const openMemberInDirectory = useCallback((member: GymMemberSummary) => {
     Keyboard.dismiss();
@@ -1003,7 +1008,13 @@ export default function OwnerHomeScreen() {
               showsHorizontalScrollIndicator={false}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.categoryRailScroll}
+              snapToInterval={categoryTabWidth}
+              snapToAlignment="start"
+              decelerationRate="fast"
+              contentContainerStyle={[
+                styles.categoryRailScroll,
+                { paddingHorizontal: railSidePadding },
+              ]}
             >
               {CATEGORIES.map((cat) => (
                 <AnimatedCategoryTab
@@ -1016,7 +1027,7 @@ export default function OwnerHomeScreen() {
                   inactiveTextColor="#E7E5E4"
                   onPress={() => handleCategoryPress(cat.id)}
                   renderIcon={cat.renderIcon}
-                  tabStyle={styles.categoryTabItem}
+                  tabStyle={[styles.categoryTabItem, { width: categoryTabWidth }]}
                   iconWrapStyle={styles.categoryIconWrap}
                   textStyle={styles.categoryTabText}
                   activeTextStyle={styles.categoryTabTextActive}
@@ -1621,15 +1632,13 @@ const styles = StyleSheet.create({
   categoryRailScroll: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 4,
     paddingTop: 4,
     paddingBottom: 0,
-    paddingHorizontal: 10,
   },
   categoryTabItem: {
     alignItems: 'center',
     paddingBottom: 8,
-    width: 70,
+    paddingHorizontal: 2,
     position: 'relative',
   },
   categoryIconWrap: {
@@ -1650,8 +1659,8 @@ const styles = StyleSheet.create({
   categoryActiveUnderline: {
     position: 'absolute',
     bottom: 0,
-    left: 6,
-    right: 6,
+    left: 10,
+    right: 10,
     height: 3,
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 2,
