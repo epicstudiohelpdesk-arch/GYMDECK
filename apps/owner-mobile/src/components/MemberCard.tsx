@@ -76,6 +76,8 @@ export const MemberCard: React.FC<MemberCardProps> = ({ member, onPress }) => {
     >
       <Avatar
         name={member.fullName}
+        photoUrl={member.profilePhotoUrl}
+        gender={(member as any).gender}
         size="md"
         showStatusDot={member.membershipStatus === 'ACTIVE'}
         statusDotColor={colors.success}

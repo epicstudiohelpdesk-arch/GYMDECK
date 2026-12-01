@@ -97,6 +97,8 @@ PODS:
   - ExpoRouter (58.0.28):
     - ExpoModulesCore
     - RNScreens
+  - ExpoSpeechRecognition (58.0.2):
+    - ExpoModulesCore
   - ExpoSplashScreen (58.0.12):
     - ExpoModulesCore
   - ExpoStatusBar (58.0.4):
@@ -112,6 +114,31 @@ PODS:
   - hermes-engine (260318099.0.5):
     - hermes-engine/Pre-built (= 260318099.0.5)
   - hermes-engine/Pre-built (260318099.0.5)
+  - lottie-ios (4.6.0)
+  - lottie-react-native (7.5.1):
+    - hermes-engine
+    - lottie-ios (= 4.6.0)
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - op-sqlite (18.1.4):
     - hermes-engine
     - OpenSSL-Universal
@@ -2332,6 +2359,7 @@ DEPENDENCIES:
   - "ExpoModulesWorklets (from `../../../node_modules/.pnpm/expo-modules-core@58.0.28_react-native-worklets@0.13.0_@babel+core@7.29.7_@react-native_bb78e795c7821739780411f0ef88dbe8/node_modules/expo-modules-core/ExpoModulesWorklets.podspec`)"
   - "ExpoModulesWorkletsAdapter (from `../../../node_modules/.pnpm/expo-modules-core@58.0.28_react-native-worklets@0.13.0_@babel+core@7.29.7_@react-native_bb78e795c7821739780411f0ef88dbe8/node_modules/expo-modules-core`)"
   - "ExpoRouter (from `../../../node_modules/.pnpm/expo-router@58.0.28_0b39ad16e4090bbeef8c24d78c281c4f/node_modules/expo-router/ios`)"
+  - "ExpoSpeechRecognition (from `../../../node_modules/.pnpm/expo-speech-recognition@58.0.2_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@rea_44681c99c152c5793ceb33c7bde7d62a/node_modules/expo-speech-recognition/ios`)"
   - "ExpoSplashScreen (from `../../../node_modules/.pnpm/expo-splash-screen@58.0.12_expo@58.0.21_typescript@6.0.3/node_modules/expo-splash-screen/ios`)"
   - "ExpoStatusBar (from `../../../node_modules/.pnpm/expo-status-bar@58.0.4_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@react-nativ_54201d8759da6342d5d9134c36aa3ec0/node_modules/expo-status-bar/ios`)"
   - fast_float (from `build/rndeps-facades/fast_float`)
@@ -2339,6 +2367,7 @@ DEPENDENCIES:
   - fmt (from `build/rndeps-facades/fmt`)
   - glog (from `build/rndeps-facades/glog`)
   - "hermes-engine (from `../../../node_modules/.pnpm/react-native@0.88.1_@babel+core@7.29.7_@react-native-community+cli@13.6.6_@react-native_335bed156dca7f03df227630d8eeaf2b/node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)"
+  - "lottie-react-native (from `../../../node_modules/.pnpm/lottie-react-native@7.5.1_react-native@0.88.1_@babel+core@7.29.7_@react-native-communit_89e645ba7d9f11c93f9f82d471a7703c/node_modules/lottie-react-native`)"
   - "op-sqlite (from `../../../node_modules/.pnpm/@op-engineering+op-sqlite@18.1.4_react-native@0.88.1_@babel+core@7.29.7_@react-native-c_7c61d78c4a3712179323ce8d9af960e9/node_modules/@op-engineering/op-sqlite`)"
   - RCT-Folly (from `build/rndeps-facades/RCT-Folly`)
   - RCTDeprecation (from `build/rncore-facades/RCTDeprecation`)
@@ -2433,6 +2462,7 @@ DEPENDENCIES:
 
 SPEC REPOS:
   trunk:
+    - lottie-ios
     - OpenSSL-Universal
 
 EXTERNAL SOURCES:
@@ -2480,6 +2510,8 @@ EXTERNAL SOURCES:
     :path: "../../../node_modules/.pnpm/expo-modules-core@58.0.28_react-native-worklets@0.13.0_@babel+core@7.29.7_@react-native_bb78e795c7821739780411f0ef88dbe8/node_modules/expo-modules-core"
   ExpoRouter:
     :path: "../../../node_modules/.pnpm/expo-router@58.0.28_0b39ad16e4090bbeef8c24d78c281c4f/node_modules/expo-router/ios"
+  ExpoSpeechRecognition:
+    :path: "../../../node_modules/.pnpm/expo-speech-recognition@58.0.2_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@rea_44681c99c152c5793ceb33c7bde7d62a/node_modules/expo-speech-recognition/ios"
   ExpoSplashScreen:
     :path: "../../../node_modules/.pnpm/expo-splash-screen@58.0.12_expo@58.0.21_typescript@6.0.3/node_modules/expo-splash-screen/ios"
   ExpoStatusBar:
@@ -2495,6 +2527,8 @@ EXTERNAL SOURCES:
   hermes-engine:
     :podspec: "../../../node_modules/.pnpm/react-native@0.88.1_@babel+core@7.29.7_@react-native-community+cli@13.6.6_@react-native_335bed156dca7f03df227630d8eeaf2b/node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec"
     :tag: hermes-v260318099.0.5
+  lottie-react-native:
+    :path: "../../../node_modules/.pnpm/lottie-react-native@7.5.1_react-native@0.88.1_@babel+core@7.29.7_@react-native-communit_89e645ba7d9f11c93f9f82d471a7703c/node_modules/lottie-react-native"
   op-sqlite:
     :path: "../../../node_modules/.pnpm/@op-engineering+op-sqlite@18.1.4_react-native@0.88.1_@babel+core@7.29.7_@react-native-c_7c61d78c4a3712179323ce8d9af960e9/node_modules/@op-engineering/op-sqlite"
   RCT-Folly:
@@ -2699,6 +2733,7 @@ SPEC CHECKSUMS:
   ExpoModulesWorklets: e010ffcda2ad799980848396501c9cd2bea18ef5
   ExpoModulesWorkletsAdapter: bcfe693bc9b103f9d18151678e67061127e04fbc
   ExpoRouter: f9bcec9be9c8faf06cac2c5fb3b00fc570f9491b
+  ExpoSpeechRecognition: f4a4e2245f161e7aac90f240fe7ef4771b087cdb
   ExpoSplashScreen: e60a9120f4e05377f92278b0c94cfb0ef39eb351
   ExpoStatusBar: 56aa9746e1bee4d8adbab12f4d7efc97000ac49f
   fast_float: 7c925d1cebf8328d4018d061f49377e9f887e3b4
@@ -2706,6 +2741,8 @@ SPEC CHECKSUMS:
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: fad86e6621008f83fd32648fe95f7cf1a00421a4
+  lottie-ios: 8f959969761e9c45d70353667d00af0e5b9cadb3
+  lottie-react-native: f75dc9defda85aa0e4d615a4ea7a09041599a457
   op-sqlite: 2a900b58cf035114d9a0ec8d280dfb02e6f42112
   OpenSSL-Universal: ecee7b138fa75a74ecf00d7ffd248fb584739b9e
   RCT-Folly: 82921e585c0400eda46fac1068297aa9dfb035e4

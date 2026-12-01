@@ -13,6 +13,8 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
   DeviceEventEmitter,
+  Keyboard,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useSegments } from 'expo-router';
@@ -79,10 +81,11 @@ import { InPlaceCCTVView } from '../../src/components/InPlaceCCTVView';
 import { InPlaceInventoryView } from '../../src/components/InPlaceInventoryView';
 import { QrScannerModal } from '../../src/components/QrScannerModal';
 import { useNavigationStateStore } from '../../src/store/navigationStateStore';
+import { useSearchModalDismiss } from '../../src/hooks/useSearchModalDismiss';
 
 import {
   SearchBar,
-  StatusBadge,
+  MemberSearchDropdown,
   Avatar,
   AnimatedCategoryStage,
   AnimatedCategoryTab,
@@ -685,6 +688,9 @@ export default function OwnerHomeScreen() {
 
   const { activeCategory, setActiveCategory } = useNavigationStateStore();
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const { handleOutsidePress: handleSearchOutsidePress } = useSearchModalDismiss(() =>
+    setSearchQuery(''),
+  );
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const mainScrollRef = useRef<any>(null);
   const categoryRailRef = useRef<any>(null);
@@ -833,6 +839,17 @@ export default function OwnerHomeScreen() {
     }
   }, [setActiveCategory]);
 
+  const openMemberInDirectory = useCallback((member: GymMemberSummary) => {
+    Keyboard.dismiss();
+    setSearchQuery('');
+    useNavigationStateStore.getState().setPendingViewMember(member);
+    if (activeCategory === 'members') {
+      DeviceEventEmitter.emit('OPEN_MEMBER_PROFILE_MODAL', member);
+    } else {
+      openInPlaceCategory('members');
+    }
+  }, [activeCategory, openInPlaceCategory]);
+
   const handleCategoryPress = useCallback((catId: string) => {
     switch (catId) {
       case 'dashboard':
@@ -969,7 +986,7 @@ export default function OwnerHomeScreen() {
                 <SearchBar
                   value={searchQuery}
                   onChangeText={setSearchQuery}
-                  placeholder='Search "Rahul", "phone", "GD-101"...'
+                  placeholder="Search name, phone, ID..."
                   onClear={() => setSearchQuery('')}
                 />
               </View>
@@ -992,65 +1009,18 @@ export default function OwnerHomeScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Instant Search Results Dropdown Overlay */}
+            {/* Instant Search Results Modal */}
             {searchQuery.trim().length >= 2 && (
-              <View
-                style={[
-                  styles.searchDropdown,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                    borderRadius: radii.md,
-                  },
-                  shadows.medium,
-                ]}
-              >
-                {isSearching ? (
-                  <Text style={[typography.caption, { color: colors.textSecondary, padding: 14 }]}>
-                    Searching member directory...
-                  </Text>
-                ) : searchResults?.members && searchResults.members.length > 0 ? (
-                  <>
-                    {searchResults.members.map((m: GymMemberSummary) => (
-                      <TouchableOpacity
-                        key={m.id}
-                        style={[styles.searchResultRow, { borderBottomColor: colors.borderSubtle }]}
-                        onPress={() => {
-                          setSearchQuery('');
-                          navigateTo(`/members/${m.id}`);
-                        }}
-                        delayPressIn={0}
-                        activeOpacity={0.7}
-                      >
-                        <Avatar name={m.fullName} size="sm" />
-                        <View style={{ flex: 1, marginLeft: 10 }}>
-                          <Text style={[typography.cardTitle, { color: colors.textPrimary }]}>{m.fullName}</Text>
-                          <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 1 }]}>
-                            {m.memberCode} · {m.phone}
-                          </Text>
-                        </View>
-                        <StatusBadge status={m.membershipStatus} />
-                      </TouchableOpacity>
-                    ))}
-                    <TouchableOpacity
-                      style={styles.searchViewAllBtn}
-                      delayPressIn={0}
-                      onPress={() => {
-                        setSearchQuery('');
-                        navigateTo('/members');
-                      }}
-                    >
-                      <Text style={[typography.buttonSmall, { color: colors.primary }]}>
-                        View all in Member Directory →
-                      </Text>
-                    </TouchableOpacity>
-                  </>
-                ) : (
-                  <Text style={[typography.caption, { color: colors.textMuted, padding: 14, textAlign: 'center' }]}>
-                    No members found matching "{searchQuery}"
-                  </Text>
-                )}
-              </View>
+              <MemberSearchDropdown
+                query={searchQuery}
+                members={searchResults?.members ?? []}
+                isSearching={isSearching}
+                onSelectMember={openMemberInDirectory}
+                onClose={() => {
+                  Keyboard.dismiss();
+                  setSearchQuery('');
+                }}
+              />
             )}
           </View>
 
@@ -1082,6 +1052,22 @@ export default function OwnerHomeScreen() {
             </ScrollView>
           </View>
         </Animated.View>
+
+        {/* Transparent Tap-Outside Overlay Behind Search Modal */}
+        {searchQuery.trim().length >= 2 && (
+          <Pressable
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: 'transparent',
+                zIndex: 40,
+              },
+            ]}
+            onPress={handleSearchOutsidePress}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss keyboard or close search"
+          />
+        )}
 
         {/* ============================================================ */}
         {/* SCROLLABLE BODY (Pull-to-refresh starts below fixed header)  */}
@@ -1462,7 +1448,7 @@ export default function OwnerHomeScreen() {
                     styles.activityFeedRow,
                     idx < Math.min(recentMembers.length, 4) - 1 && styles.activityRowDivider,
                   ]}
-                  onPress={() => navigateTo(`/members/${member.id}`)}
+                  onPress={() => openMemberInDirectory(member)}
                   delayPressIn={25}
                   activeOpacity={0.7}
                 >
@@ -1691,27 +1677,6 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 5,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchDropdown: {
-    position: 'absolute',
-    top: 52,
-    left: 16,
-    right: 74,
-    borderWidth: 1,
-    zIndex: 30,
-    overflow: 'hidden',
-  },
-  searchResultRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  searchViewAllBtn: {
-    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

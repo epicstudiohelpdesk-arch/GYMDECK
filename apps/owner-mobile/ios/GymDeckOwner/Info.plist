@@ -72,7 +72,9 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>GymDeck needs photo library access to upload member profile photos.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>GymDeck needs microphone access when recording videos.</string>
+	<string>GymDeck needs microphone access for voice search and recording videos.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>GymDeck needs speech recognition access to search members, phones, and IDs by voice.</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
 		<string>arm64</string>

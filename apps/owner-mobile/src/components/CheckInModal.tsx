@@ -274,7 +274,13 @@ export const CheckInModal: React.FC<CheckInModalProps> = ({
                       },
                     ]}
                   >
-                    <Avatar name={member.fullName} size="sm" showStatusDot={member.membershipStatus === 'ACTIVE'} />
+                    <Avatar
+                      name={member.fullName}
+                      photoUrl={member.profilePhotoUrl}
+                      gender={(member as any).gender}
+                      size="sm"
+                      showStatusDot={member.membershipStatus === 'ACTIVE'}
+                    />
                     <View style={styles.memberInfoCol}>
                       <Text style={[typography.bodyBold, { color: colors.textPrimary }]} numberOfLines={1}>
                         {member.fullName}

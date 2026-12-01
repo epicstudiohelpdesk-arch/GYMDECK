@@ -46,6 +46,7 @@ import {
 
 import { useTheme } from '../../src/theme';
 import { useAuthStore } from '../../src/store/authStore';
+import { useNavigationStateStore } from '../../src/store/navigationStateStore';
 import { OwnerAttendanceService } from '../../src/services/api/ownerAttendanceService';
 import { localMutationService } from '../../src/services/LocalMutationService';
 import { isDatabaseOpen } from '../../src/database/LocalDatabaseManager';
@@ -209,7 +210,12 @@ export default function AttendanceScreen() {
     ({ item }: { item: AttendanceItem }) => (
       <AttendanceRow
         item={item}
-        onPress={() => router.push(`/members/${item.memberId}` as any)}
+        onPress={() => {
+          const store = useNavigationStateStore.getState();
+          store.setPendingViewMember({ id: item.memberId });
+          store.setActiveCategory('members');
+          router.navigate('/(tabs)' as any);
+        }}
         onCheckOutPress={() => setCheckOutItem(item)}
         isCheckingOut={checkOutMutation.isPending && checkOutMutation.variables === item.id}
       />
@@ -293,7 +299,7 @@ export default function AttendanceScreen() {
         <SearchBar
           value={searchInput}
           onChangeText={setSearchInput}
-          placeholder="Search attendee by name, code or phone"
+          placeholder="Search name, phone, ID..."
           onClear={() => {
             setSearchInput('');
             setDebouncedSearch('');

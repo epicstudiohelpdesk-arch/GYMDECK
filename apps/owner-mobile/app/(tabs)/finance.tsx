@@ -21,6 +21,8 @@ import {
   Platform,
   Easing,
   DeviceEventEmitter,
+  Keyboard,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useSegments } from 'expo-router';
@@ -85,7 +87,7 @@ import {
   PendingDueRowSkeleton,
 } from '../../src/components/ui/LoadingSkeleton';
 import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
-import { SearchBar, StatusBadge, Avatar, AnimatedCategoryStage, AnimatedCategoryTab, FinanceDashboardWireframe } from '../../src/components/ui';
+import { SearchBar, MemberSearchDropdown, AnimatedCategoryStage, AnimatedCategoryTab, FinanceDashboardWireframe } from '../../src/components/ui';
 import { WhatsAppHubView } from '../../src/components/WhatsAppHubView';
 import EmailHubView from '../../src/components/EmailHubView';
 import { InPlaceMembersView } from '../../src/components/InPlaceMembersView';
@@ -103,6 +105,7 @@ import { MonetaryCollectFeesView } from '../../src/components/MonetaryCollectFee
 import { MonetaryPaymentHistoryView } from '../../src/components/MonetaryPaymentHistoryView';
 import { QrScannerModal } from '../../src/components/QrScannerModal';
 import { useNavigationStateStore } from '../../src/store/navigationStateStore';
+import { useSearchModalDismiss } from '../../src/hooks/useSearchModalDismiss';
 import { GymMemberSummary, ReceiptData } from '../../src/types';
 
 // Professional QR Code Vector Icon matching uploaded reference image (Scanner brackets + QR matrix)
@@ -339,6 +342,9 @@ export default function FinanceScreen() {
   const isAuthed = Boolean(user?.gymId);
   const { activeCategory, setActiveCategory } = useNavigationStateStore();
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const { handleOutsidePress: handleSearchOutsidePress } = useSearchModalDismiss(() =>
+    setSearchQuery(''),
+  );
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const mainScrollRef = useRef<any>(null);
   const categoryRailRef = useRef<any>(null);
@@ -545,6 +551,25 @@ export default function FinanceScreen() {
     ]);
   };
 
+  const openMemberInDirectory = useCallback((member: { id: string } & Partial<GymMemberSummary>) => {
+    Keyboard.dismiss();
+    setSearchQuery('');
+    useNavigationStateStore.getState().setPendingViewMember(member);
+    if (activeCategory === 'members') {
+      DeviceEventEmitter.emit('OPEN_MEMBER_PROFILE_MODAL', member);
+    } else {
+      setActiveCategory('members');
+      mainScrollRef.current?.scrollTo?.({ y: 0, animated: true });
+      const idx = CATEGORY_ORDER.indexOf('members');
+      if (idx >= 0) {
+        categoryRailRef.current?.scrollTo?.({
+          x: Math.max(0, idx * 76 - 120),
+          animated: true,
+        });
+      }
+    }
+  }, [activeCategory, setActiveCategory]);
+
   const handleCategoryPress = useCallback((catId: string) => {
     const nextCat = activeCategory === catId ? null : catId;
     setActiveCategory(nextCat);
@@ -657,7 +682,7 @@ export default function FinanceScreen() {
                 <SearchBar
                   value={searchQuery}
                   onChangeText={setSearchQuery}
-                  placeholder='Search "Rahul", "phone", "GD-101"...'
+                  placeholder="Search name, phone, ID..."
                   onClear={() => setSearchQuery('')}
                 />
               </View>
@@ -680,63 +705,18 @@ export default function FinanceScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Instant Search Results Dropdown Overlay */}
+            {/* Instant Search Results Modal */}
             {searchQuery.trim().length >= 2 && (
-              <View
-                style={[
-                  styles.searchDropdown,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: colors.border,
-                    borderRadius: radii.md,
-                  },
-                  shadows.medium,
-                ]}
-              >
-                {isSearching ? (
-                  <Text style={[typography.caption, { color: colors.textSecondary, padding: 14 }]}>
-                    Searching member directory...
-                  </Text>
-                ) : searchResults?.members && searchResults.members.length > 0 ? (
-                  <>
-                    {searchResults.members.map((m: GymMemberSummary) => (
-                      <TouchableOpacity
-                        key={m.id}
-                        style={[styles.searchResultRow, { borderBottomColor: colors.borderSubtle }]}
-                        onPress={() => {
-                          setSearchQuery('');
-                          router.push(`/members/${m.id}` as any);
-                        }}
-                        activeOpacity={0.7}
-                      >
-                        <Avatar name={m.fullName} size="sm" />
-                        <View style={{ flex: 1, marginLeft: 10 }}>
-                          <Text style={[typography.cardTitle, { color: colors.textPrimary }]}>{m.fullName}</Text>
-                          <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 1 }]}>
-                            {m.memberCode} · {m.phone}
-                          </Text>
-                        </View>
-                        <StatusBadge status={m.membershipStatus} />
-                      </TouchableOpacity>
-                    ))}
-                    <TouchableOpacity
-                      style={styles.searchViewAllBtn}
-                      onPress={() => {
-                        setSearchQuery('');
-                        router.push('/members' as any);
-                      }}
-                    >
-                      <Text style={[typography.buttonSmall, { color: colors.primary }]}>
-                        View all in Member Directory →
-                      </Text>
-                    </TouchableOpacity>
-                  </>
-                ) : (
-                  <Text style={[typography.caption, { color: colors.textMuted, padding: 14, textAlign: 'center' }]}>
-                    No members found matching "{searchQuery}"
-                  </Text>
-                )}
-              </View>
+              <MemberSearchDropdown
+                query={searchQuery}
+                members={searchResults?.members ?? []}
+                isSearching={isSearching}
+                onSelectMember={openMemberInDirectory}
+                onClose={() => {
+                  Keyboard.dismiss();
+                  setSearchQuery('');
+                }}
+              />
             )}
           </View>
 
@@ -768,6 +748,22 @@ export default function FinanceScreen() {
             </Animated.ScrollView>
           </View>
         </Animated.View>
+
+        {/* Transparent Tap-Outside Overlay Behind Search Modal */}
+        {searchQuery.trim().length >= 2 && (
+          <Pressable
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: 'transparent',
+                zIndex: 40,
+              },
+            ]}
+            onPress={handleSearchOutsidePress}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss keyboard or close search"
+          />
+        )}
 
         {/* ============================================================ */}
         {/* 2. SCROLLABLE BODY (Scrolls Underneath Collapsible Header)    */}
@@ -1254,7 +1250,7 @@ export default function FinanceScreen() {
                         key={item.id}
                         item={item}
                         onCollect={() => openCollect({ id: item.id, fullName: item.fullName, memberCode: item.memberCode })}
-                        onPressMember={(id) => router.push(`/members/${id}` as any)}
+                        onPressMember={(id) => openMemberInDirectory({ id })}
                       />
                     ))}
                     {pendingDues.length > 5 && (
@@ -1358,7 +1354,7 @@ export default function FinanceScreen() {
                         <TransactionRow
                           item={item}
                           onPressReceipt={openReceipt}
-                          onPressMember={(mid) => router.push(`/members/${mid}` as any)}
+                          onPressMember={(mid) => openMemberInDirectory({ id: mid })}
                         />
                       </View>
                     ))}
@@ -1590,27 +1586,6 @@ const styles = StyleSheet.create({
     height: 38,
     borderRadius: 5,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchDropdown: {
-    position: 'absolute',
-    top: 52,
-    left: 16,
-    right: 74,
-    borderWidth: 1,
-    zIndex: 30,
-    overflow: 'hidden',
-  },
-  searchResultRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-  },
-  searchViewAllBtn: {
-    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

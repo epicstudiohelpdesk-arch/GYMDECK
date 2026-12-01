@@ -105,7 +105,7 @@ import { getDefaultAvatarXml } from '../utils/avatarGenerator';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
 import { layout } from '../theme/spacing';
 import { GymMemberSummary } from '../types';
-import { useNavigationStateStore } from '../store/navigationStateStore';
+import { useNavigationStateStore, PendingMemberTarget } from '../store/navigationStateStore';
 
 interface InPlaceMembersViewProps {
   isDark?: boolean;
@@ -1079,6 +1079,64 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
   const paginatedMembers = useMemo(() => {
     return allMembers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
   }, [allMembers, startIndex]);
+
+  const allMembersRef = useRef(allMembers);
+  allMembersRef.current = allMembers;
+
+  // Open Member Profile modal smoothly after redirecting from search, recent admissions, or other tabs
+  useEffect(() => {
+    let openTimer: ReturnType<typeof setTimeout> | null = null;
+    let isCancelled = false;
+
+    const scheduleOpenProfile = (member: PendingMemberTarget) => {
+      if (openTimer) clearTimeout(openTimer);
+      openTimer = setTimeout(async () => {
+        if (isCancelled) return;
+        const localMatch = allMembersRef.current.find((item) => item.id === member.id);
+        if (localMatch) {
+          setSelectedMemberForView(localMatch);
+          setIsViewMemberModalOpen(true);
+          return;
+        }
+        if (member.fullName) {
+          setSelectedMemberForView(member);
+          setIsViewMemberModalOpen(true);
+          return;
+        }
+        try {
+          const profile = await OwnerMembersService.getMemberById(member.id);
+          if (!isCancelled && profile?.member) {
+            setSelectedMemberForView(profile.member);
+            setIsViewMemberModalOpen(true);
+          }
+        } catch {
+          // Ignore lookup error if member no longer exists
+        }
+      }, 220);
+    };
+
+    const store = useNavigationStateStore.getState();
+    if (store.pendingViewMember) {
+      const targetMember = store.pendingViewMember;
+      store.setPendingViewMember(null);
+      scheduleOpenProfile(targetMember);
+    }
+
+    const sub = DeviceEventEmitter.addListener(
+      'OPEN_MEMBER_PROFILE_MODAL',
+      (member: PendingMemberTarget) => {
+        if (!member?.id) return;
+        useNavigationStateStore.getState().setPendingViewMember(null);
+        scheduleOpenProfile(member);
+      },
+    );
+
+    return () => {
+      isCancelled = true;
+      sub.remove();
+      if (openTimer) clearTimeout(openTimer);
+    };
+  }, []);
 
   const activeFilterMeta = FILTER_OPTIONS.find((f) => f.id === selectedStatus) || FILTER_OPTIONS[0];
 
@@ -4221,7 +4279,7 @@ const renderRegistrationFormSheet = () => (
           <Search size={16} color={isDark ? '#64748B' : '#94A3B8'} strokeWidth={2} />
           <TextInput
             style={[styles.searchInput, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
-            placeholder="Search name, phone, code..."
+            placeholder="Search name, phone, ID..."
             placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
             value={search}
             onChangeText={handleSearchChange}

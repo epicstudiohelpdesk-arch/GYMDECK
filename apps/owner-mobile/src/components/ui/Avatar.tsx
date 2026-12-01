@@ -4,7 +4,7 @@
  * Renders member/staff photo or high-fidelity stylized vector portrait matching GymDeck Desktop.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, ViewStyle, Image } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { useTheme } from '../../theme';
@@ -31,6 +31,10 @@ export const Avatar: React.FC<AvatarProps> = ({
 }) => {
   const { colors, radii } = useTheme();
   const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [photoUrl]);
 
   const getDimensions = () => {
     switch (size) {

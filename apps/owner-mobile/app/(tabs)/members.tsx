@@ -33,6 +33,7 @@ import {
 
 import { useTheme } from '../../src/theme';
 import { useAuthStore } from '../../src/store/authStore';
+import { useNavigationStateStore } from '../../src/store/navigationStateStore';
 import { GymMemberSummary } from '../../src/types';
 import { MemberCard } from '../../src/components/MemberCard';
 import { FilterPills, FilterOption } from '../../src/components/FilterPills';
@@ -156,7 +157,7 @@ export default function OwnerMembersScreen() {
           <SearchBar
             value={searchInput}
             onChangeText={setSearchInput}
-            placeholder="Search by name, phone, code..."
+            placeholder="Search name, phone, ID..."
             onClear={() => {
               setSearchInput('');
               setDebouncedSearch('');
@@ -214,7 +215,12 @@ export default function OwnerMembersScreen() {
             renderItem={({ item }) => (
               <MemberCard
                 member={item}
-                onPress={() => router.push(`/members/${item.id}` as any)}
+                onPress={() => {
+                  const store = useNavigationStateStore.getState();
+                  store.setPendingViewMember(item);
+                  store.setActiveCategory('members');
+                  router.navigate('/(tabs)' as any);
+                }}
               />
             )}
             contentContainerStyle={[

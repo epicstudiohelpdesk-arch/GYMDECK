@@ -5,6 +5,7 @@
 export * from './Button';
 export * from './AppHeader';
 export * from './SearchBar';
+export * from './MemberSearchDropdown';
 export * from './SectionHeader';
 export * from './MetricCard';
 export * from './QuickAction';

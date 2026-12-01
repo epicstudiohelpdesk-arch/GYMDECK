@@ -35,6 +35,13 @@
       ],
       "expo-build-properties",
       "expo-font",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow GymDeck Owner to use the microphone for voice search.",
+          "speechRecognitionPermission": "Allow GymDeck Owner to use speech recognition for voice search."
+        }
+      ],
       "./plugins/withFixConstantsPath"
     ],
     "experiments": {
