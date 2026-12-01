@@ -7,9 +7,14 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: build-macos-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +35,7 @@ jobs:
 
       - name: Install system deps
         run: |
-          brew install openssl@3
+          brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
 
       - name: Cache Cargo registry
         uses: Swatinem/rust-cache@v2

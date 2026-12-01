@@ -4,9 +4,7 @@
  * Persistent, rock-solid floating glassmorphic navigation bar:
  * - Frosted glass capsule using BlurView (tint="light" / "dark")
  * - Whitish faded mist backdrop at the bottom so scrolling content dissolves softly
- * - Bespoke, handcrafted two-tone vector icons (warm yellow fill #FACC15 + crisp dark outline #0F172A)
- * - Butter-smooth native-driven sliding cyan pill (#D6F4F8) with spring physics
- * - Subtle spring bounce pop on active tab icon
+ * - Crisp minimalist vector icons (solid black fill #000000 with #FFFFFF inner details when active)
  * - Fixed position across all operational screens, hidden on auth screens
  */
 
@@ -49,34 +47,28 @@ const TAB_INDEX_MAP: Record<NavItem['id'], number> = {
   more: 2,
 };
 
-// 1. Home Icon (Bespoke House with Warm Yellow Body & Dark Arched Doorway)
+// 1. Home Icon (Architectural House: Solid Black Fill + Crisp White Doorway when Active)
 const renderHomeIcon = (isDark: boolean, focused: boolean) => {
-  const strokeColor = isDark ? '#94A3B8' : '#334155';
+  const strokeColor = isDark ? '#94A3B8' : '#475569';
+  const rimStroke = isDark ? 'rgba(255, 255, 255, 0.28)' : 'none';
   if (focused) {
     return (
       <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-        {/* House body & roof filled with warm yellow */}
         <Path
-          d="M3.2 10.5L12 2.8l8.8 7.7v9a1.5 1.5 0 0 1-1.5 1.5H4.7a1.5 1.5 0 0 1-1.5-1.5v-9z"
-          fill="#FACC15"
-          stroke="#0F172A"
-          strokeWidth={2}
+          d="M11.35 3.1a1.1 1.1 0 0 1 1.3 0l8 6.3c.35.27.55.68.55 1.11V19.2A1.8 1.8 0 0 1 19.4 21H4.6a1.8 1.8 0 0 1-1.8-1.8v-8.69c0-.43.2-.84.55-1.11l8-6.3z"
+          fill="#000000"
+          stroke={rimStroke}
+          strokeWidth={isDark ? 1 : 0}
           strokeLinejoin="round"
         />
-        {/* Crisp dark arched doorway */}
+        {/* Crisp white arched doorway detail inside solid black house */}
         <Path
-          d="M9.5 21v-5.2a2.5 2.5 0 0 1 5 0V21"
-          fill="#0F172A"
-          stroke="#0F172A"
-          strokeWidth={1.8}
-          strokeLinejoin="round"
-        />
-        {/* Roof chimney accent */}
-        <Path
-          d="M17.5 4v3.2"
-          stroke="#0F172A"
-          strokeWidth={2}
+          d="M9.6 21v-4.8a2.4 2.4 0 0 1 4.8 0V21"
+          fill="#000000"
+          stroke="#FFFFFF"
+          strokeWidth={1.85}
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
       </Svg>
     );
@@ -84,16 +76,16 @@ const renderHomeIcon = (isDark: boolean, focused: boolean) => {
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
       <Path
-        d="M3 10.2L12 3l9 7.2v9.3a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5V10.2z"
+        d="M3.2 10.4L12 3.4l8.8 7v8.8a1.8 1.8 0 0 1-1.8 1.8H5a1.8 1.8 0 0 1-1.8-1.8v-8.8z"
         stroke={strokeColor}
-        strokeWidth={1.9}
+        strokeWidth={1.85}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <Path
-        d="M9.5 21v-6a2.5 2.5 0 0 1 5 0v6"
+        d="M9.6 21v-4.8a2.4 2.4 0 0 1 4.8 0V21"
         stroke={strokeColor}
-        strokeWidth={1.9}
+        strokeWidth={1.85}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -101,40 +93,49 @@ const renderHomeIcon = (isDark: boolean, focused: boolean) => {
   );
 };
 
-// 2. Finance Icon (Wallet with Dark Clasp Flap & Golden Latch Dot)
+// 2. Finance Icon (Executive Wallet: Solid Black Body + White Outlined Clasp & Card Seam when Active)
 const renderFinanceIcon = (isDark: boolean, focused: boolean) => {
-  const strokeColor = isDark ? '#94A3B8' : '#334155';
+  const strokeColor = isDark ? '#94A3B8' : '#475569';
+  const rimStroke = isDark ? 'rgba(255, 255, 255, 0.28)' : 'none';
   if (focused) {
     return (
       <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-        {/* Peeking bill / card */}
+        {/* Top card fold peeking above wallet */}
         <Path
-          d="M6.5 6V4.5a1.5 1.5 0 0 1 1.5-1.5h8a1.5 1.5 0 0 1 1.5 1.5V6"
-          stroke="#0F172A"
-          strokeWidth={1.8}
-          fill="#FEF9C3"
+          d="M6.2 6.2V4.6A1.6 1.6 0 0 1 7.8 3h8.4a1.6 1.6 0 0 1 1.6 1.6v1.6"
+          fill="#000000"
+          stroke={rimStroke}
+          strokeWidth={isDark ? 1 : 0}
         />
-        {/* Main wallet body */}
+        {/* Main wallet body filled solid black */}
         <Rect
           x="2.5"
           y="6"
           width="19"
-          height="14"
-          rx="3.5"
-          fill="#FACC15"
-          stroke="#0F172A"
-          strokeWidth={2}
+          height="14.5"
+          rx="3.4"
+          fill="#000000"
+          stroke={rimStroke}
+          strokeWidth={isDark ? 1 : 0}
+        />
+        {/* Subtle white seam along top wallet lip */}
+        <Path
+          d="M6.5 6h11"
+          stroke="#FFFFFF"
+          strokeWidth={1.4}
+          strokeLinecap="round"
+        />
+        {/* Crisp white-outlined clasp flap */}
+        <Path
+          d="M21.5 10.4h-5.4a2.3 2.3 0 0 0-2.3 2.3v0.8a2.3 2.3 0 0 0 2.3 2.3h5.4"
+          fill="#000000"
+          stroke="#FFFFFF"
+          strokeWidth={1.75}
+          strokeLinecap="round"
           strokeLinejoin="round"
         />
-        {/* Dark clasp flap */}
-        <Path
-          d="M14 9.8h5.2a2.2 2.2 0 0 1 2.2 2.2v0a2.2 2.2 0 0 1-2.2 2.2H14a1 1 0 0 1-1-1v-2.4a1 1 0 0 1 1-1z"
-          fill="#0F172A"
-          stroke="#0F172A"
-          strokeWidth={1.5}
-        />
-        {/* Golden center latch dot */}
-        <Circle cx="18.5" cy="12" r="1.3" fill="#FACC15" />
+        {/* Crisp white latch dot */}
+        <Circle cx="16.5" cy="13.1" r="1.15" fill="#FFFFFF" />
       </Svg>
     );
   }
@@ -144,126 +145,126 @@ const renderFinanceIcon = (isDark: boolean, focused: boolean) => {
         x="2.5"
         y="6"
         width="19"
-        height="14"
-        rx="3"
+        height="14.5"
+        rx="3.2"
         stroke={strokeColor}
-        strokeWidth={1.9}
+        strokeWidth={1.85}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <Path
-        d="M6 6V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V6"
+        d="M6.2 6V4.6A1.6 1.6 0 0 1 7.8 3h8.4a1.6 1.6 0 0 1 1.6 1.6V6"
         stroke={strokeColor}
-        strokeWidth={1.7}
+        strokeWidth={1.75}
         strokeLinecap="round"
       />
       <Path
-        d="M15 10.5h4.5a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2H15"
+        d="M21.5 10.6h-5.3a2.2 2.2 0 0 0-2.2 2.2v0.6a2.2 2.2 0 0 0 2.2 2.2h5.3"
         stroke={strokeColor}
         strokeWidth={1.8}
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <Circle cx="18" cy="12.5" r="1.2" fill={strokeColor} />
+      <Circle cx="16.6" cy="13.1" r="1.1" fill={strokeColor} />
     </Svg>
   );
 };
 
-// 3. More Icon (Four Rounded Tiles in 2x2 Grid)
+// 3. More Icon (2x2 Architectural Grid Tiles: Solid Black Fill with White Inner Center Detail when Active)
 const renderMoreIcon = (isDark: boolean, focused: boolean) => {
-  const strokeColor = isDark ? '#94A3B8' : '#334155';
+  const strokeColor = isDark ? '#94A3B8' : '#475569';
+  const rimStroke = isDark ? 'rgba(255, 255, 255, 0.28)' : 'none';
   if (focused) {
     return (
       <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
         <Rect
           x="3"
           y="3"
-          width="7.6"
-          height="7.6"
-          rx="2.4"
-          fill="#FACC15"
-          stroke="#0F172A"
-          strokeWidth={1.9}
-          strokeLinejoin="round"
+          width="7.8"
+          height="7.8"
+          rx="2.3"
+          fill="#000000"
+          stroke={rimStroke}
+          strokeWidth={isDark ? 1 : 0}
         />
         <Rect
-          x="13.4"
+          x="13.2"
           y="3"
-          width="7.6"
-          height="7.6"
-          rx="2.4"
-          fill="#FACC15"
-          stroke="#0F172A"
-          strokeWidth={1.9}
-          strokeLinejoin="round"
+          width="7.8"
+          height="7.8"
+          rx="2.3"
+          fill="#000000"
+          stroke={rimStroke}
+          strokeWidth={isDark ? 1 : 0}
         />
         <Rect
           x="3"
-          y="13.4"
-          width="7.6"
-          height="7.6"
-          rx="2.4"
-          fill="#FACC15"
-          stroke="#0F172A"
-          strokeWidth={1.9}
-          strokeLinejoin="round"
+          y="13.2"
+          width="7.8"
+          height="7.8"
+          rx="2.3"
+          fill="#000000"
+          stroke={rimStroke}
+          strokeWidth={isDark ? 1 : 0}
         />
         <Rect
-          x="13.4"
-          y="13.4"
-          width="7.6"
-          height="7.6"
-          rx="2.4"
-          fill="#FACC15"
-          stroke="#0F172A"
-          strokeWidth={1.9}
-          strokeLinejoin="round"
+          x="13.2"
+          y="13.2"
+          width="7.8"
+          height="7.8"
+          rx="2.3"
+          fill="#000000"
+          stroke={rimStroke}
+          strokeWidth={isDark ? 1 : 0}
         />
+        {/* Crisp white inner ring on top-right tile to accentuate active modules grid */}
+        <Circle cx="17.1" cy="6.9" r="1.45" stroke="#FFFFFF" strokeWidth={1.4} fill="none" />
       </Svg>
     );
   }
   return (
     <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
       <Rect
-        x="3.5"
-        y="3.5"
-        width="7"
-        height="7"
-        rx="2"
+        x="3.4"
+        y="3.4"
+        width="7.2"
+        height="7.2"
+        rx="2.1"
         stroke={strokeColor}
-        strokeWidth={1.9}
+        strokeWidth={1.85}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <Rect
-        x="13.5"
-        y="3.5"
-        width="7"
-        height="7"
-        rx="2"
+        x="13.4"
+        y="3.4"
+        width="7.2"
+        height="7.2"
+        rx="2.1"
         stroke={strokeColor}
-        strokeWidth={1.9}
+        strokeWidth={1.85}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <Rect
-        x="3.5"
-        y="13.5"
-        width="7"
-        height="7"
-        rx="2"
+        x="3.4"
+        y="13.4"
+        width="7.2"
+        height="7.2"
+        rx="2.1"
         stroke={strokeColor}
-        strokeWidth={1.9}
+        strokeWidth={1.85}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <Rect
-        x="13.5"
-        y="13.5"
-        width="7"
-        height="7"
-        rx="2"
+        x="13.4"
+        y="13.4"
+        width="7.2"
+        height="7.2"
+        rx="2.1"
         stroke={strokeColor}
-        strokeWidth={1.9}
+        strokeWidth={1.85}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -533,7 +534,7 @@ export const AppBottomNav: React.FC = () => {
                 <View
                   style={[
                     styles.activeIndicatorPill,
-                    { backgroundColor: isDark ? '#FACC15' : '#0F172A' },
+                    { backgroundColor: isDark ? '#FFFFFF' : '#000000' },
                   ]}
                 />
               )}
@@ -550,7 +551,7 @@ export const AppBottomNav: React.FC = () => {
                   isActive
                     ? [
                         styles.activeTabLabel,
-                        { color: isDark ? '#F8FAFC' : '#0F172A' },
+                        { color: isDark ? '#FFFFFF' : '#000000' },
                       ]
                     : [
                         styles.inactiveTabLabel,

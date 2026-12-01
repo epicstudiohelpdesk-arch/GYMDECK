@@ -5,8 +5,10 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { View, Animated, StyleSheet, ViewStyle, Easing } from 'react-native';
+import { View, Animated, StyleSheet, ViewStyle, Easing, useWindowDimensions } from 'react-native';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useTheme } from '../../theme';
+import { FlutedHeaderBackground } from './FlutedHeaderBackground';
 
 interface SkeletonBoxProps {
   width?: number | string;
@@ -519,118 +521,316 @@ export const InPlaceMembersPageWireframe: React.FC<{ isDark?: boolean }> = ({
 }) => <DirectoryPageWireframe isDark={isDark} variant="member" />;
 
 /**
- * Flipkart/Blinkit-style wireframe for the Homepage dashboard (Floor Command + Comms + Recent Admissions).
+ * Content-shaped wireframe matching the redesigned dark Floor Command bento,
+ * notched Outreach Channels dock, and Recent Admissions section.
  */
-export const HomeDashboardWireframe: React.FC<{ isDark?: boolean }> = ({ isDark = false }) => {
+export const HomeDashboardWireframe: React.FC<{
+  isDark?: boolean;
+  useExternalFlutedBackdrop?: boolean;
+  onHeroLayout?: (height: number) => void;
+}> = ({ isDark = false, useExternalFlutedBackdrop = false, onHeroLayout }) => {
   const shimmer = useWireframeShimmer();
-  const cardBg = isDark ? '#1E293B' : '#FFFFFF';
-  const borderColor = isDark ? '#334155' : '#E2E8F0';
-  const heroBg = isDark ? '#0F172A' : '#E6F8F9';
+  const { width } = useWindowDimensions();
   const bodyBg = isDark ? '#0B0F19' : '#F8FAFC';
+  const cardBg = isDark ? '#0F172A' : '#FFFFFF';
+  const borderColor = isDark ? '#1E293B' : '#E2E8F0';
+  const cx = width / 2;
+  const archH = 34;
+  const baseY = 12;
+  const dipY = 26;
+  const archStrokePath = `M 0,${baseY} L ${cx - 64},${baseY} C ${cx - 40},${baseY} ${cx - 40},${dipY} ${cx - 18},${dipY} L ${cx + 18},${dipY} C ${cx + 40},${dipY} ${cx + 40},${baseY} ${cx + 64},${baseY} L ${width},${baseY}`;
+  const archMaskPath = `${archStrokePath} L ${width},${archH} L 0,${archH} Z`;
 
   return (
-    <View>
-      {/* Hero Floor Command Grid Wireframe */}
-      <View style={{ paddingHorizontal: 16, paddingTop: 48, paddingBottom: 16, backgroundColor: heroBg }}>
-        <WireframeBlock shimmer={shimmer} width={118} height={10} borderRadius={4} isDark={isDark} />
-        <WireframeBlock shimmer={shimmer} width={150} height={20} borderRadius={6} isDark={isDark} style={{ marginTop: 6, marginBottom: 14 }} />
+    <View style={{ backgroundColor: 'transparent' }}>
+      {/* 1. Fluted Floor Command Bento Hero + Glowing White Arch */}
+      <View
+        style={{ backgroundColor: useExternalFlutedBackdrop ? 'transparent' : '#191614', position: 'relative' }}
+        onLayout={(e) => {
+          onHeroLayout?.(Math.ceil(e.nativeEvent.layout.height));
+        }}
+      >
+        {!useExternalFlutedBackdrop && <FlutedHeaderBackground variant="section" />}
+        <View style={{ paddingHorizontal: 16, paddingTop: 44, paddingBottom: 10 }}>
+          {/* TODAY'S OPERATIONS / Floor Command header */}
+          <WireframeBlock
+            shimmer={shimmer}
+            width={118}
+            height={10}
+            borderRadius={4}
+            tone="onDark"
+            style={{ backgroundColor: 'rgba(253, 186, 116, 0.28)' }}
+          />
+          <WireframeBlock
+            shimmer={shimmer}
+            width={156}
+            height={21}
+            borderRadius={6}
+            tone="onDark"
+            style={{ marginTop: 5, marginBottom: 14 }}
+          />
 
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          {/* Left Tall Feature Tile */}
-          <View style={{ flex: 1, minHeight: 168, borderRadius: 16, padding: 14, backgroundColor: isDark ? '#1E293B' : '#DBEAFE', justifyContent: 'space-between' }}>
-            <View>
-              <WireframeBlock shimmer={shimmer} width="72%" height={13} borderRadius={5} isDark={isDark} />
-              <WireframeBlock shimmer={shimmer} width={68} height={22} borderRadius={8} isDark={isDark} style={{ marginTop: 10 }} />
-              <WireframeBlock shimmer={shimmer} width="60%" height={10} borderRadius={4} isDark={isDark} tone="subtle" style={{ marginTop: 8 }} />
-            </View>
-            <WireframeBlock shimmer={shimmer} width={34} height={34} borderRadius={10} isDark={isDark} style={{ alignSelf: 'flex-end' }} />
-          </View>
-
-          {/* Right 2x2 Tile Grid */}
-          <View style={{ flex: 1.35, gap: 10 }}>
-            {[0, 1].map((rowIdx) => (
-              <View key={rowIdx} style={{ flexDirection: 'row', gap: 10, flex: 1 }}>
-                {[0, 1].map((colIdx) => (
-                  <View
-                    key={colIdx}
-                    style={{
-                      flex: 1,
-                      minHeight: 79,
-                      borderRadius: 14,
-                      borderWidth: 1,
-                      borderColor,
-                      backgroundColor: cardBg,
-                      padding: 10,
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <WireframeBlock shimmer={shimmer} width="75%" height={10} borderRadius={4} isDark={isDark} tone="subtle" />
-                    <WireframeBlock shimmer={shimmer} width="65%" height={14} borderRadius={5} isDark={isDark} />
-                    <WireframeBlock shimmer={shimmer} width="55%" height={14} borderRadius={6} isDark={isDark} tone="subtle" />
-                  </View>
-                ))}
-              </View>
-            ))}
-          </View>
-        </View>
-      </View>
-
-      {/* Main Body Wireframe (Communication Hub + Recent Admissions) */}
-      <View style={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 120, backgroundColor: bodyBg }}>
-        <WireframeBlock shimmer={shimmer} width={145} height={16} borderRadius={5} isDark={isDark} />
-        <WireframeBlock shimmer={shimmer} width={210} height={11} borderRadius={4} isDark={isDark} tone="subtle" style={{ marginTop: 6, marginBottom: 14 }} />
-
-        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 28 }}>
-          {[0, 1, 2].map((idx) => (
+          {/* Asymmetric Bento Grid: Solid Burnt-Orange Left Hero + 2x2 White KPI Cards */}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {/* Left Tall On Floor Card */}
             <View
-              key={idx}
               style={{
-                flex: 1,
-                height: 104,
-                borderRadius: 14,
+                flex: 1.08,
+                minHeight: 192,
+                borderRadius: 16,
                 borderWidth: 1,
-                borderColor,
-                backgroundColor: cardBg,
-                padding: 12,
+                borderColor: 'rgba(253, 186, 116, 0.55)',
+                backgroundColor: '#E57E33',
+                padding: 13,
                 justifyContent: 'space-between',
               }}
             >
-              <WireframeBlock shimmer={shimmer} width={34} height={34} borderRadius={10} isDark={isDark} />
+              <View style={styles.wireframeRow}>
+                <WireframeBlock
+                  shimmer={shimmer}
+                  width={56}
+                  height={9}
+                  borderRadius={4}
+                  tone="onDark"
+                  style={{ backgroundColor: 'rgba(20, 16, 13, 0.16)' }}
+                />
+                <View style={{ flex: 1 }} />
+                <WireframeBlock
+                  shimmer={shimmer}
+                  width={34}
+                  height={34}
+                  borderRadius={17}
+                  tone="onDark"
+                  style={{ backgroundColor: 'rgba(20, 16, 13, 0.16)' }}
+                />
+              </View>
+
               <View>
-                <WireframeBlock shimmer={shimmer} width="72%" height={12} borderRadius={4} isDark={isDark} />
-                <WireframeBlock shimmer={shimmer} width="56%" height={10} borderRadius={4} isDark={isDark} tone="subtle" style={{ marginTop: 5 }} />
+                <WireframeBlock
+                  shimmer={shimmer}
+                  width={62}
+                  height={32}
+                  borderRadius={8}
+                  tone="onDark"
+                  style={{ backgroundColor: 'rgba(20, 16, 13, 0.18)' }}
+                />
+                <WireframeBlock
+                  shimmer={shimmer}
+                  width={74}
+                  height={11}
+                  borderRadius={4}
+                  tone="onDark"
+                  style={{ marginTop: 6, backgroundColor: 'rgba(20, 16, 13, 0.14)' }}
+                />
+              </View>
+
+              <View>
+                <View style={{ height: 1, backgroundColor: 'rgba(20, 16, 13, 0.14)', marginBottom: 8 }} />
+                <WireframeBlock
+                  shimmer={shimmer}
+                  width={78}
+                  height={10}
+                  borderRadius={4}
+                  tone="onDark"
+                  style={{ backgroundColor: 'rgba(20, 16, 13, 0.14)' }}
+                />
               </View>
             </View>
-          ))}
+
+            {/* Right 2x2 Solid White KPI Grid */}
+            <View style={{ flex: 2, gap: 8 }}>
+              {[0, 1].map((rowIdx) => (
+                <View key={rowIdx} style={{ flexDirection: 'row', gap: 8 }}>
+                  {[0, 1].map((colIdx) => (
+                    <View
+                      key={colIdx}
+                      style={{
+                        flex: 1,
+                        minHeight: 92,
+                        borderRadius: 14,
+                        borderWidth: 1,
+                        borderColor: '#FFFFFF',
+                        backgroundColor: '#FFFFFF',
+                        padding: 12,
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <View style={[styles.wireframeRow, { justifyContent: 'space-between' }]}>
+                        <WireframeBlock shimmer={shimmer} width="64%" height={10} borderRadius={4} tone="subtle" />
+                        <WireframeBlock shimmer={shimmer} width={16} height={16} borderRadius={5} tone="subtle" />
+                      </View>
+                      <View>
+                        <WireframeBlock shimmer={shimmer} width="54%" height={18} borderRadius={5} />
+                        <WireframeBlock shimmer={shimmer} width="72%" height={10} borderRadius={4} tone="subtle" style={{ marginTop: 5 }} />
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ))}
+            </View>
+          </View>
         </View>
 
-        <View style={[styles.wireframeRow, { justifyContent: 'space-between', marginBottom: 12 }]}>
-          <WireframeBlock shimmer={shimmer} width={145} height={16} borderRadius={5} isDark={isDark} />
-          <WireframeBlock shimmer={shimmer} width={72} height={12} borderRadius={4} isDark={isDark} tone="subtle" />
+        {/* Airbnb Arch Divider Wireframe transitioning cleanly into bodyBg */}
+        <View style={{ width, height: archH }} pointerEvents="none">
+          <Svg width={width} height={archH}>
+            <Defs>
+              <LinearGradient id="wireframeArchGrad" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.28" />
+                <Stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.95" />
+                <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.28" />
+              </LinearGradient>
+            </Defs>
+            <Path d={archMaskPath} fill={bodyBg} />
+            <Path d={archStrokePath} stroke="url(#wireframeArchGrad)" strokeWidth={2} fill="none" />
+          </Svg>
         </View>
+      </View>
 
-        <View style={{ borderRadius: 16, borderWidth: 1, borderColor, backgroundColor: cardBg, overflow: 'hidden' }}>
-          {[0, 1, 2, 3].map((idx) => (
+      {/* 2. Outreach Channels & Recent Admissions Wireframe */}
+      <View style={{ paddingTop: 22, paddingBottom: 120, backgroundColor: bodyBg }}>
+        {/* Notched Outer Frame + Dark Inner Dock Wireframe */}
+        <View style={{ paddingHorizontal: 14, marginBottom: 34 }}>
+          <View
+            style={{
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: isDark ? '#1E293B' : '#CBD5E1',
+              paddingTop: 28,
+              paddingBottom: 10,
+              paddingHorizontal: 10,
+              position: 'relative',
+            }}
+          >
+            {/* Top Center Notch Legend Shimmer */}
             <View
-              key={idx}
-              style={[
-                styles.wireframeRow,
-                {
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  borderBottomWidth: idx < 3 ? 1 : 0,
-                  borderBottomColor: borderColor,
-                },
-              ]}
+              style={{
+                position: 'absolute',
+                top: -6,
+                alignSelf: 'center',
+                paddingHorizontal: 14,
+                paddingVertical: 3,
+                backgroundColor: bodyBg,
+              }}
             >
-              <WireframeBlock shimmer={shimmer} width={40} height={40} borderRadius={20} isDark={isDark} />
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <WireframeBlock shimmer={shimmer} width="58%" height={13} borderRadius={5} isDark={isDark} />
-                <WireframeBlock shimmer={shimmer} width="44%" height={10} borderRadius={4} isDark={isDark} tone="subtle" style={{ marginTop: 6 }} />
-              </View>
-              <WireframeBlock shimmer={shimmer} width={58} height={26} borderRadius={7} isDark={isDark} />
+              <WireframeBlock shimmer={shimmer} width={116} height={9} borderRadius={4} isDark={isDark} tone="subtle" />
             </View>
-          ))}
+
+            {/* Dark Inner Charcoal Dock */}
+            <View
+              style={{
+                backgroundColor: '#191614',
+                borderRadius: 18,
+                paddingHorizontal: 9,
+                paddingVertical: 11,
+                flexDirection: 'row',
+                gap: 8,
+              }}
+            >
+              {/* Card 1: Solid WhatsApp Green Skeleton */}
+              <View
+                style={{
+                  flex: 1,
+                  minHeight: 128,
+                  borderRadius: 16,
+                  backgroundColor: '#22C55E',
+                  paddingHorizontal: 12,
+                  paddingVertical: 15,
+                  justifyContent: 'space-between',
+                }}
+              >
+                <WireframeBlock
+                  shimmer={shimmer}
+                  width={28}
+                  height={28}
+                  borderRadius={14}
+                  tone="onDark"
+                  style={{ backgroundColor: 'rgba(255, 255, 255, 0.30)' }}
+                />
+                <View>
+                  <WireframeBlock
+                    shimmer={shimmer}
+                    width="74%"
+                    height={13}
+                    borderRadius={4}
+                    tone="onDark"
+                    style={{ backgroundColor: 'rgba(255, 255, 255, 0.34)' }}
+                  />
+                  <WireframeBlock
+                    shimmer={shimmer}
+                    width="58%"
+                    height={10}
+                    borderRadius={4}
+                    tone="onDark"
+                    style={{ marginTop: 5, backgroundColor: 'rgba(255, 255, 255, 0.24)' }}
+                  />
+                </View>
+              </View>
+
+              {/* Cards 2 & 3: Solid White SMS & Email Skeletons */}
+              {[0, 1].map((idx) => (
+                <View
+                  key={idx}
+                  style={{
+                    flex: 1,
+                    minHeight: 128,
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: '#E5E7EB',
+                    backgroundColor: '#FFFFFF',
+                    paddingHorizontal: 12,
+                    paddingVertical: 15,
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <WireframeBlock shimmer={shimmer} width={27} height={27} borderRadius={8} tone="subtle" />
+                  <View>
+                    <WireframeBlock shimmer={shimmer} width="64%" height={13} borderRadius={4} />
+                    <WireframeBlock shimmer={shimmer} width="76%" height={10} borderRadius={4} tone="subtle" style={{ marginTop: 5 }} />
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
+
+        {/* Recent Admissions Header + Dotted/Feed Card Skeleton */}
+        <View style={{ paddingHorizontal: 16 }}>
+          <View style={[styles.wireframeRow, { justifyContent: 'space-between', marginBottom: 12 }]}>
+            <WireframeBlock shimmer={shimmer} width={154} height={18} borderRadius={5} isDark={isDark} />
+            <WireframeBlock
+              shimmer={shimmer}
+              width={86}
+              height={26}
+              borderRadius={5}
+              isDark={isDark}
+              style={{ transform: [{ translateY: 4 }] }}
+            />
+          </View>
+
+          <View style={{ borderRadius: 18, borderWidth: 1, borderColor, backgroundColor: cardBg, overflow: 'hidden' }}>
+            {[0, 1, 2].map((idx) => (
+              <View
+                key={idx}
+                style={[
+                  styles.wireframeRow,
+                  {
+                    paddingHorizontal: 14,
+                    paddingVertical: 13,
+                    borderBottomWidth: idx < 2 ? 1 : 0,
+                    borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                  },
+                ]}
+              >
+                <WireframeBlock shimmer={shimmer} width={40} height={40} borderRadius={20} isDark={isDark} />
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <WireframeBlock shimmer={shimmer} width="58%" height={13} borderRadius={5} isDark={isDark} />
+                  <WireframeBlock shimmer={shimmer} width="44%" height={10} borderRadius={4} isDark={isDark} tone="subtle" style={{ marginTop: 6 }} />
+                </View>
+                <WireframeBlock shimmer={shimmer} width={58} height={26} borderRadius={5} isDark={isDark} />
+              </View>
+            ))}
+          </View>
         </View>
       </View>
     </View>

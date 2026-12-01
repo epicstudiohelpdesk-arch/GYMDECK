@@ -22,35 +22,27 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Users,
   Activity,
-  Award,
   Wallet,
   UserPlus,
   UserCheck,
-  UserMinus,
   RotateCcw,
-  Clock,
   AlertCircle,
   CheckCircle2,
   ChevronRight,
   ChevronDown,
-  Dumbbell,
   Heart,
   Eye,
   Calendar,
   Sparkles,
-  PauseCircle,
   BarChart3,
   TrendingUp,
   LineChart,
   DollarSign,
   Receipt,
   ShieldCheck,
-  UserCog,
   MessageSquare,
   Mail,
-  Video,
   Building,
-  Package,
   User as UserIcon,
 } from 'lucide-react-native';
 
@@ -92,74 +84,161 @@ import {
 } from '../../src/components/ui';
 import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
 
-// 1. All Icon (Sparkle star with warm yellow fill on active)
-const renderAllIcon = (isDark: boolean, active: boolean) => {
-  const strokeColor = isDark ? '#F8FAFC' : '#000000';
+const INACTIVE_CAT_STROKE = '#F3F1EF';
+
+// 0. For You Icon (Architectural Bento Dashboard Grid: Solid White Tiles when Active)
+const renderForYouCategoryIcon = (_isDark: boolean, active: boolean) => {
   if (active) {
     return (
-      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Rect x="3" y="3" width="8.2" height="10.2" rx="2.2" fill="#FFFFFF" />
+        <Rect x="13.2" y="3" width="7.8" height="6" rx="2" fill="#FFFFFF" />
+        <Rect x="13.2" y="10.8" width="7.8" height="10.2" rx="2.2" fill="#FFFFFF" />
+        <Rect x="3" y="15" width="8.2" height="6" rx="2" fill="#FFFFFF" />
+        {/* Crisp inner metric dot on hero bento tile */}
+        <Circle cx="7.1" cy="8.1" r="1.35" fill="#14100D" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Rect x="3.2" y="3.2" width="7.8" height="9.8" rx="2.1" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+      <Rect x="13.4" y="3.2" width="7.4" height="5.6" rx="1.8" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+      <Rect x="13.4" y="11" width="7.4" height="9.8" rx="2.1" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+      <Rect x="3.2" y="15.2" width="7.8" height="5.6" rx="1.8" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+    </Svg>
+  );
+};
+
+// 1. Members Icon (Dual silhouettes: Solid White Fill when Active)
+const renderMembersCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
         <Path
-          d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z"
-          fill="#FACC15"
-          stroke={strokeColor}
-          strokeWidth={1.5}
-          strokeLinejoin="round"
+          d="M16.2 3.5a3.5 3.5 0 0 1 0 6.8"
+          stroke="rgba(255, 255, 255, 0.85)"
+          strokeWidth={1.75}
+          strokeLinecap="round"
         />
         <Path
-          d="M19 2l.8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8L19 2z"
-          fill="#FACC15"
-          stroke={strokeColor}
-          strokeWidth={1.3}
-          strokeLinejoin="round"
+          d="M16 14.5c2.6.5 4.5 2.2 4.5 4.5v1.5"
+          stroke="rgba(255, 255, 255, 0.85)"
+          strokeWidth={1.75}
+          strokeLinecap="round"
+        />
+        <Circle cx="9" cy="7.2" r="3.8" fill="#FFFFFF" />
+        <Path
+          d="M3.2 20.5v-.7a4.9 4.9 0 0 1 4.9-4.9h1.8a4.9 4.9 0 0 1 4.9 4.9v.7H3.2z"
+          fill="#FFFFFF"
         />
       </Svg>
     );
   }
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z"
-        stroke={strokeColor}
-        strokeWidth={1.5}
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M19 2l.8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8L19 2z"
-        stroke={strokeColor}
-        strokeWidth={1.3}
-        strokeLinejoin="round"
-      />
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Path d="M15.5 20.5v-1.8a3.8 3.8 0 0 0-3.8-3.8H6.8A3.8 3.8 0 0 0 3 18.7v1.8" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+      <Circle cx="9.25" cy="7.5" r="3.6" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+      <Path d="M21 20.5v-1.7a3.6 3.6 0 0 0-2.6-3.45" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} strokeLinecap="round" />
+      <Path d="M15.8 4.1a3.6 3.6 0 0 1 0 6.8" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} strokeLinecap="round" />
     </Svg>
   );
 };
 
-// 2. Attendance Icon (Calendar card with binder rings and checkmark)
-const renderAttendanceCategoryIcon = (isDark: boolean, active: boolean) => {
-  const strokeColor = isDark ? '#F8FAFC' : '#000000';
+// 2. Past Members Icon (Solid White Fill + crisp minus bar when Active)
+const renderPastMembersCategoryIcon = (_isDark: boolean, active: boolean) => {
   if (active) {
     return (
-      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-        {/* Calendar body in warm yellow */}
-        <Rect
-          x="3"
-          y="4"
-          width="18"
-          height="17"
-          rx="3.5"
-          fill="#FACC15"
-          stroke={strokeColor}
-          strokeWidth={1.5}
-          strokeLinejoin="round"
-        />
-        {/* Binder rings */}
-        <Path d="M8 2v4M16 2v4" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" />
-        {/* Dividing header line */}
-        <Path d="M3 9.5h18" stroke={strokeColor} strokeWidth={1.4} />
-        {/* Crisp, high-contrast dark checkmark */}
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Circle cx="9.2" cy="7.5" r="3.7" fill="#FFFFFF" />
         <Path
-          d="M8 15.2l2.8 2.8 5.2-5.4"
-          stroke={strokeColor}
-          strokeWidth={1.8}
+          d="M3.2 20.5v-.7a4.8 4.8 0 0 1 4.8-4.8h2.4a4.8 4.8 0 0 1 4.8 4.8v.7H3.2z"
+          fill="#FFFFFF"
+        />
+        <Path d="M16.5 11h4.5" stroke="#FFFFFF" strokeWidth={2.2} strokeLinecap="round" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Path d="M15 20.5v-1.8a3.8 3.8 0 0 0-3.8-3.8H6.8A3.8 3.8 0 0 0 3 18.7v1.8" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+      <Circle cx="9" cy="7.5" r="3.6" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+      <Path d="M16.5 11h4.5" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.85} strokeLinecap="round" />
+    </Svg>
+  );
+};
+
+// 3. Plans Icon (Membership card: Solid White + Dark Stripe, Chip & Line when Active)
+const renderPlansCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Rect x="2.5" y="5" width="19" height="14" rx="3.4" fill="#FFFFFF" />
+        <Path d="M2.5 9.5h19" stroke="#14100D" strokeWidth={1.65} />
+        <Rect x="5.8" y="12.5" width="4.2" height="3.2" rx="0.9" fill="#14100D" />
+        <Path d="M12.8 14.2h5.4" stroke="#14100D" strokeWidth={1.75} strokeLinecap="round" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Rect x="2.5" y="5" width="19" height="14" rx="3.2" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} strokeLinejoin="round" />
+      <Path d="M2.5 9.5h19" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.6} />
+      <Rect x="5.8" y="12.5" width="4.2" height="3.2" rx="0.9" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.4} />
+      <Path d="M12.8 14.2h5.4" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.6} strokeLinecap="round" />
+    </Svg>
+  );
+};
+
+// 4. Expiring Icon (Clock: Solid White Circle + Dark Hands when Active)
+const renderExpiringCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Circle cx="12" cy="12" r="9.2" fill="#FFFFFF" />
+        <Path d="M12 7.2V12l3.4 2.1" stroke="#14100D" strokeWidth={1.95} strokeLinecap="round" strokeLinejoin="round" />
+        <Circle cx="12" cy="12" r="1.1" fill="#14100D" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="9" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+      <Path d="M12 7.2V12l3.4 2.1" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+};
+
+// 5. Freeze Icon (Pause Badge: Solid White Circle + Dark Pause Bars when Active)
+const renderFreezeCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Circle cx="12" cy="12" r="9.2" fill="#FFFFFF" />
+        <Path d="M9.8 8.6v6.8M14.2 8.6v6.8" stroke="#14100D" strokeWidth={2.1} strokeLinecap="round" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="9" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+      <Path d="M9.8 8.8v6.4M14.2 8.8v6.4" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.85} strokeLinecap="round" />
+    </Svg>
+  );
+};
+
+// 6. Check-in Icon (Calendar card: Solid White + Dark Divider & Checkmark when Active)
+const renderAttendanceCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Rect x="3" y="4.2" width="18" height="16.8" rx="3.4" fill="#FFFFFF" />
+        <Path d="M8 2.3v3.2M16 2.3v3.2" stroke="#FFFFFF" strokeWidth={1.85} strokeLinecap="round" />
+        <Path d="M3 9.5h18" stroke="#14100D" strokeWidth={1.65} />
+        <Path
+          d="M8.4 14.9l2.4 2.4 4.8-4.8"
+          stroke="#14100D"
+          strokeWidth={2.0}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -167,137 +246,172 @@ const renderAttendanceCategoryIcon = (isDark: boolean, active: boolean) => {
     );
   }
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-      <Rect
-        x="3"
-        y="4"
-        width="18"
-        height="17"
-        rx="3.5"
-        stroke={strokeColor}
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path d="M8 2v4M16 2v4" stroke={strokeColor} strokeWidth={1.4} strokeLinecap="round" />
-      <Path d="M3 9.5h18" stroke={strokeColor} strokeWidth={1.4} />
-      <Path
-        d="M8.5 15l2.5 2.5 5-5"
-        stroke={strokeColor}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Rect x="3" y="4.2" width="18" height="16.8" rx="3.2" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} strokeLinejoin="round" />
+      <Path d="M8 2.3v3.4M16 2.3v3.4" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.6} strokeLinecap="round" />
+      <Path d="M3 9.5h18" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.5} />
+      <Path d="M8.5 14.9l2.4 2.4 4.7-4.7" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 };
 
-// 3. Members Icon (Two-tone avatars with depth)
-const renderMembersCategoryIcon = (isDark: boolean, active: boolean) => {
-  const strokeColor = isDark ? '#F8FAFC' : '#000000';
+// 7. Trainers Icon (Award medal: Solid White + Dark Inner Emblem when Active)
+const renderTrainersCategoryIcon = (_isDark: boolean, active: boolean) => {
   if (active) {
     return (
-      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-        <Path d="M16.5 3.3a3.8 3.8 0 0 1 0 7.4" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" />
-        <Path d="M16 14.5a4.2 4.2 0 0 1 4.5 4.5v1.5" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" />
-        <Circle cx="8.5" cy="7" r="3.8" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} />
-        <Path d="M3.5 20.5v-.5a4.8 4.8 0 0 1 4.8-4.8h.4a4.8 4.8 0 0 1 4.8 4.8v.5H3.5z" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" />
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M8.6 13.8l-1.8 7.4 5.2-2.9 5.2 2.9-1.8-7.4"
+          fill="#FFFFFF"
+          stroke="#FFFFFF"
+          strokeWidth={1.2}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        <Circle cx="12" cy="9" r="6.2" fill="#FFFFFF" stroke="#14100D" strokeWidth={1.1} />
+        <Circle cx="12" cy="9" r="2.3" fill="#14100D" />
       </Svg>
     );
   }
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-      <Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-      <Circle cx="9" cy="7" r="4" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M22 21v-2a4 4 0 0 0-3-3.87" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M16 3.13a4 4 0 0 1 0 7.75" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Path d="M8.6 13.8l-1.8 7.4 5.2-2.9 5.2 2.9-1.8-7.4" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} strokeLinejoin="round" strokeLinecap="round" />
+      <Circle cx="12" cy="9" r="6" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+      <Circle cx="12" cy="9" r="2.1" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.5} />
     </Svg>
   );
 };
 
-// 4. Dues & Fees Icon (Wallet with yellow body & dark clasp flap)
-const renderFinanceCategoryIcon = (isDark: boolean, active: boolean) => {
-  const strokeColor = isDark ? '#F8FAFC' : '#000000';
+// 8. Staff Roles Icon (User + Access Badge: Solid White + Dark Gear Ring when Active)
+const renderStaffRolesCategoryIcon = (_isDark: boolean, active: boolean) => {
   if (active) {
     return (
-      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-        <Path d="M6.5 6V4.5a1.5 1.5 0 0 1 1.5-1.5h8a1.5 1.5 0 0 1 1.5 1.5V6" stroke={strokeColor} strokeWidth={1.4} fill="#FEF9C3" strokeLinecap="round" strokeLinejoin="round" />
-        <Rect x="2.5" y="6" width="19" height="14" rx="3.5" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" />
-        <Path d="M14 9.8h5.2a2.2 2.2 0 0 1 2.2 2.2v0a2.2 2.2 0 0 1-2.2 2.2H14a1 1 0 0 1-1-1v-2.4a1 1 0 0 1 1-1z" fill={strokeColor} stroke={strokeColor} strokeWidth={1.2} />
-        <Circle cx="18.5" cy="12" r="1.3" fill="#FACC15" />
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Circle cx="9" cy="7.5" r="3.7" fill="#FFFFFF" />
+        <Path
+          d="M3 20.5v-.7a4.8 4.8 0 0 1 4.8-4.8h2.4a4.8 4.8 0 0 1 4.4 2.9v2.6H3z"
+          fill="#FFFFFF"
+        />
+        <Circle cx="17.8" cy="14.5" r="3.2" fill="#FFFFFF" stroke="#14100D" strokeWidth={1.3} />
+        <Circle cx="17.8" cy="14.5" r="1.1" fill="#14100D" />
       </Svg>
     );
   }
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-      <Rect x="2.5" y="6" width="19" height="14" rx="3.5" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M6 6V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V6" stroke={strokeColor} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M15 10.5h4.5a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2H15" stroke={strokeColor} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-      <Circle cx="18" cy="12.5" r="1.4" fill={strokeColor} />
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Circle cx="9" cy="7.5" r="3.6" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+      <Path d="M3 20.5v-1.8a3.8 3.8 0 0 1 3.8-3.8h4.4c1 0 2 .4 2.7 1.1" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} strokeLinecap="round" />
+      <Circle cx="17.8" cy="14.5" r="3" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.65} />
+      <Circle cx="17.8" cy="14.5" r="0.9" fill={INACTIVE_CAT_STROKE} />
     </Svg>
   );
 };
 
-// 5. Trainers Icon (Award medal with yellow ribbon)
-const renderTrainersCategoryIcon = (isDark: boolean, active: boolean) => {
-  const strokeColor = isDark ? '#F8FAFC' : '#000000';
+// 9. PT Clients Icon (Shield Badge: Solid White + Dark Checkmark when Active)
+const renderPTClientsCategoryIcon = (_isDark: boolean, active: boolean) => {
   if (active) {
     return (
-      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-        <Path d="M8.5 14.5l-2 7 5.5-3 5.5 3-2-7" fill="#FACC15" stroke={strokeColor} strokeWidth={1.4} strokeLinejoin="round" strokeLinecap="round" />
-        <Circle cx="12" cy="9" r="6" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} />
-        <Circle cx="12" cy="9" r="2.2" fill={strokeColor} />
-      </Svg>
-    );
-  }
-  return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-      <Path d="M8.5 14.5l-2 7 5.5-3 5.5 3-2-7" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
-      <Circle cx="12" cy="9" r="6" stroke={strokeColor} strokeWidth={1.5} />
-      <Circle cx="12" cy="9" r="2.2" stroke={strokeColor} strokeWidth={1.3} />
-    </Svg>
-  );
-};
-
-// 6. Plans Icon (Membership tier card with badge)
-const renderPlansCategoryIcon = (isDark: boolean, active: boolean) => {
-  const strokeColor = isDark ? '#F8FAFC' : '#000000';
-  if (active) {
-    return (
-      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-        <Rect
-          x="2.5"
-          y="5"
-          width="19"
-          height="14"
-          rx="3.5"
-          fill="#FACC15"
-          stroke={strokeColor}
-          strokeWidth={1.5}
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M12 2.8l7.2 3v5.6c0 4.6-3 8.6-7.2 9.8-4.2-1.2-7.2-5.2-7.2-9.8V5.8l7.2-3z"
+          fill="#FFFFFF"
+        />
+        <Path
+          d="M8.8 11.8l2.2 2.2 4.3-4.3"
+          stroke="#14100D"
+          strokeWidth={2.0}
+          strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <Path d="M2.5 9.5h19" stroke={strokeColor} strokeWidth={1.4} />
-        <Rect x="5.5" y="12.5" width="4.5" height="3.5" rx="1" fill={strokeColor} />
-        <Path d="M13 14.5h5.5" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" />
       </Svg>
     );
   }
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-      <Rect
-        x="2.5"
-        y="5"
-        width="19"
-        height="14"
-        rx="3.5"
-        stroke={strokeColor}
-        strokeWidth={1.5}
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 2.8l7.2 3v5.6c0 4.6-3 8.6-7.2 9.8-4.2-1.2-7.2-5.2-7.2-9.8V5.8l7.2-3z"
+        stroke={INACTIVE_CAT_STROKE}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M8.9 11.8l2.1 2.1 4.2-4.2"
+        stroke={INACTIVE_CAT_STROKE}
+        strokeWidth={1.75}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <Path d="M2.5 9.5h19" stroke={strokeColor} strokeWidth={1.4} />
-      <Rect x="5.5" y="12.5" width="4.5" height="3.5" rx="1" stroke={strokeColor} strokeWidth={1.2} />
-      <Path d="M13 14.5h5.5" stroke={strokeColor} strokeWidth={1.4} strokeLinecap="round" />
+    </Svg>
+  );
+};
+
+// 10. PT Packages Icon (Balanced Dumbbell: Solid White Plates & Bar when Active)
+const renderPTPackagesCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Rect x="2.1" y="8.5" width="2.8" height="7" rx="1.1" fill="#FFFFFF" />
+        <Rect x="5.4" y="6.5" width="3.3" height="11" rx="1.2" fill="#FFFFFF" />
+        <Rect x="15.3" y="6.5" width="3.3" height="11" rx="1.2" fill="#FFFFFF" />
+        <Rect x="19.1" y="8.5" width="2.8" height="7" rx="1.1" fill="#FFFFFF" />
+        <Path d="M8.7 12h6.6" stroke="#FFFFFF" strokeWidth={2.3} strokeLinecap="round" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Rect x="2.2" y="8.6" width="2.8" height="6.8" rx="1.1" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.65} />
+      <Rect x="5.2" y="6.6" width="3.2" height="10.8" rx="1.2" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.65} />
+      <Rect x="15.6" y="6.6" width="3.2" height="10.8" rx="1.2" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.65} />
+      <Rect x="19" y="8.6" width="2.8" height="6.8" rx="1.1" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.65} />
+      <Path d="M8.5 12h7" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.85} strokeLinecap="round" />
+    </Svg>
+  );
+};
+
+// 11. CCTV Icon (Camera Housing + Lens: Solid White + Dark Lens Circle when Active)
+const renderCctvCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M16.2 9.8l4.1-2.5a.9.9 0 0 1 1.35.78v7.84a.9.9 0 0 1-1.35.78l-4.1-2.5"
+          fill="#FFFFFF"
+        />
+        <Rect x="2.4" y="6.4" width="13.6" height="11.2" rx="2.8" fill="#FFFFFF" />
+        <Circle cx="9.2" cy="12" r="2.6" stroke="#14100D" strokeWidth={1.65} />
+        <Circle cx="9.2" cy="12" r="0.9" fill="#14100D" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Path d="M16 10l4.3-2.5a.9.9 0 0 1 1.35.78v7.44a.9.9 0 0 1-1.35.78L16 14" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} strokeLinejoin="round" />
+      <Rect x="2.4" y="6.4" width="13.6" height="11.2" rx="2.6" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+      <Circle cx="9.2" cy="12" r="2.2" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.5} />
+    </Svg>
+  );
+};
+
+// 12. Inventory Icon (3D Package Cube: Solid White + Dark Isometric Seams when Active)
+const renderInventoryCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2l8-4.4z"
+          fill="#FFFFFF"
+        />
+        <Path d="M4.3 7.4L12 11.7l7.7-4.3M12 11.7v9.3" stroke="#14100D" strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d="M8.2 5l7.7 4.3" stroke="#14100D" strokeWidth={1.5} strokeLinecap="round" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2l8-4.4z" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} strokeLinejoin="round" />
+      <Path d="M4.3 7.4L12 11.7l7.7-4.3M12 11.7v9.3" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M8.2 5l7.7 4.3" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.45} strokeLinecap="round" />
     </Svg>
   );
 };
@@ -1058,17 +1172,21 @@ function ModernRoundedQrIcon({ size = 25, color = '#1E293B' }: { size?: number; 
         strokeLinejoin="round"
       />
 
-      {/* Top-Left Finder Box */}
-      <Rect x="18" y="18" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
+      {/* Top-Left Finder Box (Solid Black Fill + White Inner Core) */}
+      <Rect x="18" y="18" width="19" height="19" rx="4" fill={color} />
+      <Rect x="23.5" y="23.5" width="8" height="8" rx="1.5" fill="#FFFFFF" />
 
-      {/* Top-Right Finder Box */}
-      <Rect x="64" y="18" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
+      {/* Top-Right Finder Box (Solid Black Fill + White Inner Core) */}
+      <Rect x="63" y="18" width="19" height="19" rx="4" fill={color} />
+      <Rect x="68.5" y="23.5" width="8" height="8" rx="1.5" fill="#FFFFFF" />
 
-      {/* Bottom-Left Finder Box */}
-      <Rect x="18" y="64" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
+      {/* Bottom-Left Finder Box (Solid Black Fill + White Inner Core) */}
+      <Rect x="18" y="63" width="19" height="19" rx="4" fill={color} />
+      <Rect x="23.5" y="68.5" width="8" height="8" rx="1.5" fill="#FFFFFF" />
 
-      {/* Bottom-Right Finder Box */}
-      <Rect x="64" y="64" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
+      {/* Bottom-Right Finder Box (Solid Black Fill + White Inner Core) */}
+      <Rect x="63" y="63" width="19" height="19" rx="4" fill={color} />
+      <Rect x="68.5" y="68.5" width="8" height="8" rx="1.5" fill="#FFFFFF" />
 
       {/* Middle Top-Left & Center Stepped Connection Track */}
       <Path
@@ -1119,35 +1237,20 @@ function OfficialWhatsAppIcon({ size = 20, color = '#FFFFFF' }: { size?: number;
   );
 }
 
-// Render helper for Lucide icons inside categories
-const renderCategoryLucideIcon = (
-  IconComponent: any,
-  _isDark: boolean,
-  active: boolean
-) => {
-  const strokeColor = active ? '#FFFFFF' : '#F3F1EF';
-  return (
-    <IconComponent
-      size={22}
-      color={strokeColor}
-      strokeWidth={active ? 2.1 : 1.65}
-    />
-  );
-};
-
 const CATEGORIES = [
+  { id: 'for-you', label: 'For You', renderIcon: renderForYouCategoryIcon },
   { id: 'members', label: 'Members', renderIcon: renderMembersCategoryIcon },
-  { id: 'past-members', label: 'Past members', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(UserMinus, isDark, active) },
+  { id: 'past-members', label: 'Past members', renderIcon: renderPastMembersCategoryIcon },
   { id: 'plans', label: 'Plans', renderIcon: renderPlansCategoryIcon },
-  { id: 'expiring-memberships', label: 'Expiring', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Clock, isDark, active) },
-  { id: 'freeze-pause', label: 'Freeze', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(PauseCircle, isDark, active) },
+  { id: 'expiring-memberships', label: 'Expiring', renderIcon: renderExpiringCategoryIcon },
+  { id: 'freeze-pause', label: 'Freeze', renderIcon: renderFreezeCategoryIcon },
   { id: 'daily-checkin', label: 'Check-in', renderIcon: renderAttendanceCategoryIcon },
   { id: 'trainers', label: 'Trainers', renderIcon: renderTrainersCategoryIcon },
-  { id: 'staff-roles', label: 'Staff Roles', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(UserCog, isDark, active) },
-  { id: 'assign-trainer', label: 'PT Clients', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Award, isDark, active) },
-  { id: 'pt-packages', label: 'PT Packages', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Dumbbell, isDark, active) },
-  { id: 'cctv', label: 'CCTV', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Video, isDark, active) },
-  { id: 'inventory', label: 'Inventory', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Package, isDark, active) },
+  { id: 'staff-roles', label: 'Staff Roles', renderIcon: renderStaffRolesCategoryIcon },
+  { id: 'assign-trainer', label: 'PT Clients', renderIcon: renderPTClientsCategoryIcon },
+  { id: 'pt-packages', label: 'PT Packages', renderIcon: renderPTPackagesCategoryIcon },
+  { id: 'cctv', label: 'CCTV', renderIcon: renderCctvCategoryIcon },
+  { id: 'inventory', label: 'Inventory', renderIcon: renderInventoryCategoryIcon },
 ];
 
 const CATEGORY_ORDER = CATEGORIES.map((c) => c.id);
@@ -1197,6 +1300,7 @@ export default function OwnerHomeScreen() {
       setActiveCategory(null);
       setSearchQuery('');
       mainScrollRef.current?.scrollTo?.({ y: 0, animated: true });
+      categoryRailRef.current?.scrollTo?.({ x: 0, animated: true });
     });
     return () => {
       sub.remove();
@@ -1313,6 +1417,8 @@ export default function OwnerHomeScreen() {
           animated: true,
         });
       }
+    } else {
+      categoryRailRef.current?.scrollTo?.({ x: 0, animated: true });
     }
   }, [setActiveCategory, categoryTabWidth]);
 
@@ -1329,6 +1435,7 @@ export default function OwnerHomeScreen() {
 
   const handleCategoryPress = useCallback((catId: string) => {
     switch (catId) {
+      case 'for-you':
       case 'dashboard':
         openInPlaceCategory(null);
         return;
@@ -1417,8 +1524,8 @@ export default function OwnerHomeScreen() {
           { backgroundColor: isDark ? '#0B0F19' : '#F8FAFC' },
         ]}
       >
-        {/* Unified Fluted Canvas (spans Header bottom -> Pull-to-Refresh gap -> TODAY'S OPERATIONS with zero seams) */}
-        {activeCategory === null && !(isLoadingOverview && !overview) && (
+        {/* Unified Fluted Canvas (spans Header bottom -> Pull-to-Refresh gap -> TODAY'S OPERATIONS / Loading Hero with zero seams) */}
+        {activeCategory === null && (
           <Animated.View
             pointerEvents="none"
             style={{
@@ -1508,7 +1615,7 @@ export default function OwnerHomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Scan QR pass"
               >
-                <ModernRoundedQrIcon size={21} color="#14100D" />
+                <ModernRoundedQrIcon size={21} color="#000000" />
               </TouchableOpacity>
             </View>
 
@@ -1547,7 +1654,7 @@ export default function OwnerHomeScreen() {
                 <AnimatedCategoryTab
                   key={cat.id}
                   label={cat.label}
-                  isActive={activeCategory === cat.id}
+                  isActive={cat.id === 'for-you' ? activeCategory === null : activeCategory === cat.id}
                   isDark={true}
                   activeUnderlineColor="#FFFFFF"
                   activeTextColor="#FFFFFF"
@@ -1599,7 +1706,7 @@ export default function OwnerHomeScreen() {
             styles.container,
             {
               backgroundColor:
-                activeCategory === null && !(isLoadingOverview && !overview)
+                activeCategory === null
                   ? 'transparent'
                   : isDark
                     ? '#0B0F19'
@@ -1680,7 +1787,15 @@ export default function OwnerHomeScreen() {
             /* In-place Pro-Shop Inventory & Supply Chain Command */
             <InPlaceInventoryView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
           ) : isLoadingOverview && !overview ? (
-            <HomeDashboardWireframe isDark={isDark} />
+            <HomeDashboardWireframe
+              isDark={isDark}
+              useExternalFlutedBackdrop
+              onHeroLayout={(nextH) => {
+                if (nextH > 40 && Math.abs(nextH - flutedSync.sectionHeight) > 2) {
+                  flutedSync.setSectionHeight(nextH);
+                }
+              }}
+            />
           ) : (
             <>
               {/* ============================================================ */}
@@ -2618,6 +2733,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     borderWidth: 1,
     backgroundColor: '#000000',
+    transform: [{ translateY: 4 }],
   },
   directoryActionText: {
     fontSize: 12,
