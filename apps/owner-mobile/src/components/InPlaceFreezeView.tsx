@@ -686,6 +686,7 @@ export const InPlaceFreezeView: React.FC<InPlaceFreezeViewProps> = ({ isDark = f
       </View>
 
       {/* ── 6. Filter Dropdown Bottom Sheet Modal ── */}
+      {isFilterDropdownOpen && (
       <Modal visible={isFilterDropdownOpen} transparent={true} animationType="none" onRequestClose={closeFilterModal}>
         <View style={styles.modalRoot} pointerEvents="box-none">
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: filterBackdropAnim, backgroundColor: 'rgba(0,0,0,0.45)' }]}>
@@ -762,8 +763,10 @@ export const InPlaceFreezeView: React.FC<InPlaceFreezeViewProps> = ({ isDark = f
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* ── 7. Create Freeze Request Modal ── */}
+      {isCreateModalOpen && (
       <Modal visible={isCreateModalOpen} transparent={true} animationType="none" onRequestClose={closeCreateModal}>
         <View style={styles.modalRoot} pointerEvents="box-none">
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: createModalBackdropAnim, backgroundColor: 'rgba(0,0,0,0.45)' }]}>
@@ -883,8 +886,10 @@ export const InPlaceFreezeView: React.FC<InPlaceFreezeViewProps> = ({ isDark = f
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* ── 8. Detailed Record Dossier Modal ── */}
+      {isDetailModalOpen && (
       <Modal visible={isDetailModalOpen} transparent={true} animationType="none" onRequestClose={closeDetailModal}>
         <View style={styles.modalRoot} pointerEvents="box-none">
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: detailModalBackdropAnim, backgroundColor: 'rgba(0,0,0,0.45)' }]}>
@@ -947,6 +952,7 @@ export const InPlaceFreezeView: React.FC<InPlaceFreezeViewProps> = ({ isDark = f
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* Brand Signature Footer */}
       <BrandSignatureFooter isDark={isDark} />

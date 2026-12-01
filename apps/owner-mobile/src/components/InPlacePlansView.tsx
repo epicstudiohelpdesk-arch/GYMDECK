@@ -889,6 +889,7 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
       )}
 
       {/* Filter Dropdown Modal (Bottom Sheet) */}
+      {isFilterDropdownOpen && (
       <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={closeFilterModal}>
         <View style={styles.modalRoot}>
           <Animated.View
@@ -980,6 +981,7 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 5. MEMBERSHIP PLANS LIST                                      */}
@@ -1204,6 +1206,7 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 6. PLAN DETAILS BOTTOM SHEET MODAL (Desktop Replica)          */}
       {/* ───────────────────────────────────────────────────────────── */}
+      {isDetailsModalOpen && (
       <Modal visible={isDetailsModalOpen} transparent animationType="none" onRequestClose={closeDetailsModal}>
         <View style={styles.modalRoot}>
           <Animated.View
@@ -1481,10 +1484,12 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 7. ADD / EDIT PLAN MODAL (Desktop Architecture)               */}
       {/* ───────────────────────────────────────────────────────────── */}
+      {isFormModalOpen && (
       <Modal visible={isFormModalOpen} transparent animationType="none" onRequestClose={closeFormModal}>
         <View style={styles.modalRoot}>
           <Animated.View
@@ -1892,10 +1897,12 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 8. SETUP GUIDE STYLE: CONFIRM PERMANENT PLAN DELETION MODAL    */}
       {/* ───────────────────────────────────────────────────────────── */}
+      {isDeleteModalOpen && (
       <Modal
         visible={isDeleteModalOpen}
         transparent
@@ -2011,6 +2018,7 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
           </Animated.View>
         </Animated.View>
       </Modal>
+      )}
 
       {/* Brand Signature Footer with ample bottom clearance */}
       {!showFullPageWireframe && (

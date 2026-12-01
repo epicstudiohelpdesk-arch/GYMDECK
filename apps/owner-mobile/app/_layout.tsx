@@ -171,7 +171,7 @@ function RootNavigation() {
       }, 300);
       return () => clearTimeout(auditTimer);
     }
-  }, [status, segments]);
+  }, [status]);
 
   const hasDarkFlutedHeader =
     pathname === '/' || pathname === '/index' || pathname === '/finance';

@@ -4335,6 +4335,7 @@ const renderRegistrationFormSheet = () => (
       )}
 
       {/* Modern Filter Dropdown Modal (Custom Smooth Bottom Sheet with Independent Fade Backdrop) */}
+      {isFilterDropdownOpen && (
       <Modal
         visible={isFilterDropdownOpen}
         transparent
@@ -4520,8 +4521,10 @@ const renderRegistrationFormSheet = () => (
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* Modern "New Registration" Member Admission Modal (Matching Desktop New Registration Exactly) */}
+      {isAddMemberModalOpen && !isViewMemberModalOpen && (
       <Modal
         visible={isAddMemberModalOpen && !isViewMemberModalOpen}
         transparent
@@ -4530,8 +4533,10 @@ const renderRegistrationFormSheet = () => (
       >
         {renderRegistrationFormSheet()}
       </Modal>
+      )}
 
       {/* MEMBER PROFILE Modal: Bottom Sheet Modal sliding up with Luxury Profile Card inside */}
+      {isViewMemberModalOpen && (
       <Modal
         visible={isViewMemberModalOpen}
         transparent
@@ -5268,6 +5273,7 @@ const renderRegistrationFormSheet = () => (
           )}
         </View>
       </Modal>
+      )}
 
 
 

@@ -8,7 +8,7 @@
  * - Fixed position across all operational screens, hidden on auth screens
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -22,7 +22,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useSegments } from 'expo-router';
-import { useFonts } from 'expo-font';
+import { isLoaded as isFontLoaded } from 'expo-font';
 import Svg, {
   Defs,
   LinearGradient,
@@ -293,26 +293,26 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-export const AppBottomNav: React.FC = () => {
-  const router = useRouter();
-  const segments = useSegments() as unknown as string[];
-  const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
-  const { isDark } = useTheme();
-  const [isKeyboardVisible, setKeyboardVisible] = useState(false);
+interface BottomNavTabItemProps {
+  item: NavItem;
+  isActive: boolean;
+  isDark: boolean;
+  onPress: (item: NavItem) => void;
+}
 
-  const [fontsLoaded] = useFonts({
-    'Ethnocentric-Regular': require('../../../assets/fonts/Ethnocentric-Regular.otf'),
-  });
-
-  // Circular Action Button Press Spring Animation
+const BottomNavTabItem: React.FC<BottomNavTabItemProps> = React.memo(({
+  item,
+  isActive,
+  isDark,
+  onPress,
+}) => {
   const pressScale = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
     Animated.spring(pressScale, {
-      toValue: 0.92,
-      speed: 50,
-      bounciness: 2,
+      toValue: 0.9,
+      speed: 85,
+      bounciness: 0,
       useNativeDriver: true,
     }).start();
   };
@@ -320,8 +320,90 @@ export const AppBottomNav: React.FC = () => {
   const handlePressOut = () => {
     Animated.spring(pressScale, {
       toValue: 1,
-      damping: 18,
-      stiffness: 380,
+      speed: 65,
+      bounciness: 0,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  return (
+    <TouchableOpacity
+      style={styles.tabItem}
+      onPress={() => onPress(item)}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      delayPressIn={0}
+      activeOpacity={0.78}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: isActive }}
+      accessibilityLabel={`${item.label} tab`}
+    >
+      {/* Subtle active indicator accent at top of tab */}
+      {isActive && (
+        <View
+          style={[
+            styles.activeIndicatorPill,
+            { backgroundColor: isDark ? '#FFFFFF' : '#000000' },
+          ]}
+        />
+      )}
+
+      <Animated.View style={{ alignItems: 'center', transform: [{ scale: pressScale }] }}>
+        {/* Tab Icon */}
+        <View style={styles.iconContainer}>
+          {item.renderIcon(isDark, isActive)}
+        </View>
+
+        {/* Tab Label */}
+        <Text
+          style={[
+            styles.tabLabel,
+            isActive
+              ? [
+                  styles.activeTabLabel,
+                  { color: isDark ? '#FFFFFF' : '#000000' },
+                ]
+              : [
+                  styles.inactiveTabLabel,
+                  { color: isDark ? '#94A3B8' : '#64748B' },
+                ],
+          ]}
+          numberOfLines={1}
+        >
+          {item.label}
+        </Text>
+      </Animated.View>
+    </TouchableOpacity>
+  );
+});
+
+export const AppBottomNav: React.FC = () => {
+  const router = useRouter();
+  const segments = useSegments() as unknown as string[];
+  const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
+  const { isDark } = useTheme();
+  const [isKeyboardVisible, setKeyboardVisible] = useState(false);
+  const [optimisticTabId, setOptimisticTabId] = useState<NavItem['id'] | null>(null);
+  const brandFontReady = isFontLoaded('Ethnocentric-Regular');
+
+  // Circular Action Button Press Spring Animation
+  const pressScale = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    Animated.spring(pressScale, {
+      toValue: 0.92,
+      speed: 70,
+      bounciness: 0,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      speed: 55,
+      bounciness: 0,
       useNativeDriver: true,
     }).start();
   };
@@ -329,6 +411,7 @@ export const AppBottomNav: React.FC = () => {
   const handleCircularPress = () => {
     const store = useNavigationStateStore.getState();
     const onHomeTab = segments[0] === '(tabs)' && (!segments[1] || segments[1] === 'index');
+    setOptimisticTabId(null);
     if (onHomeTab && store.activeCategory === 'members') {
       DeviceEventEmitter.emit('OPEN_ADD_MEMBER_MODAL');
       return;
@@ -339,7 +422,7 @@ export const AppBottomNav: React.FC = () => {
       if (typeof (router as any).canDismiss === 'function' && (router as any).canDismiss()) {
         (router as any).dismissAll();
       }
-      router.replace('/(tabs)' as any);
+      router.navigate('/(tabs)' as any);
     }
     DeviceEventEmitter.emit('OPEN_ADD_MEMBER_MODAL');
   };
@@ -364,7 +447,7 @@ export const AppBottomNav: React.FC = () => {
   const activeCategory = useNavigationStateStore((state) => state.activeCategory);
 
   // Determine active tab based on route segments
-  const activeTabId: NavItem['id'] | null = (() => {
+  const routeActiveTabId: NavItem['id'] | null = useMemo(() => {
     const first = segments[0] as string | undefined;
     const second = segments[1] as string | undefined;
 
@@ -398,64 +481,115 @@ export const AppBottomNav: React.FC = () => {
     }
 
     return null;
-  })();
+  }, [segments, activeCategory]);
+
+  // Clear optimistic tab selection once router segments settle or when Home selects an in-place category
+  useEffect(() => {
+    if (optimisticTabId && routeActiveTabId === optimisticTabId) {
+      setOptimisticTabId(null);
+    }
+  }, [optimisticTabId, routeActiveTabId]);
+
+  useEffect(() => {
+    if (activeCategory !== null && routeActiveTabId === null) {
+      setOptimisticTabId(null);
+    }
+  }, [activeCategory, routeActiveTabId]);
+
+  useEffect(() => {
+    if (!optimisticTabId) return;
+    const timer = setTimeout(() => setOptimisticTabId(null), 400);
+    return () => clearTimeout(timer);
+  }, [optimisticTabId]);
+
+  const activeTabId = optimisticTabId ?? routeActiveTabId;
+
+  const handleTabPress = useCallback((item: NavItem) => {
+    // Immediate optimistic visual active feedback on frame 0
+    setOptimisticTabId(item.id);
+
+    if (item.id === 'home') {
+      const onHomeRoot = segments[0] === '(tabs)' && (!segments[1] || segments[1] === 'index');
+      if (useNavigationStateStore.getState().activeCategory !== null) {
+        useNavigationStateStore.getState().setActiveCategory(null);
+      }
+      DeviceEventEmitter.emit('NAVIGATE_TO_HOME_ROOT');
+      if (!onHomeRoot) {
+        requestAnimationFrame(() => {
+          if (segments[0] !== '(tabs)' && typeof (router as any).canDismiss === 'function' && (router as any).canDismiss()) {
+            (router as any).dismissAll();
+          }
+          router.navigate('/(tabs)' as any);
+        });
+      }
+      return;
+    }
+
+    const isAtTabRoot = segments[0] === '(tabs)' && segments[1] === item.id;
+    if (routeActiveTabId === item.id && isAtTabRoot) {
+      return;
+    }
+
+    // Let the active icon/pill commit and paint first, then switch tab route on the very next frame
+    requestAnimationFrame(() => {
+      if (segments[0] !== '(tabs)' && typeof (router as any).canDismiss === 'function' && (router as any).canDismiss()) {
+        (router as any).dismissAll();
+      }
+      router.navigate(item.route as any);
+    });
+  }, [segments, routeActiveTabId, router]);
+
+  // Dimensions & Geometry for the Scaled Squared Cutout Navbar
+  const navGeometry = useMemo(() => {
+    const EXTRA_TOP = 24; // Headroom above navbar top edge allowing the GymDeck button to pop up cleanly without hit-test clipping
+    const TAB_BAR_HEIGHT = 64; // Scaled ergonomic mobile bottom tab height
+    const totalHeight = TAB_BAR_HEIGHT + insets.bottom;
+    const containerHeight = totalHeight + EXTRA_TOP;
+
+    const buttonRadius = 31;
+    const buttonDiameter = 62;
+    const rightMargin = 16;
+    const cx = screenWidth - rightMargin - buttonRadius;
+    const cy = EXTRA_TOP + 13; // Button vertical center (18px pops above navbar top edge y0)
+    const y0 = EXTRA_TOP; // Top edge of the squared navbar
+
+    const flare = 50; // Left/right distance from center to notch shoulder start
+    const notchArcRadius = 38; // Cutout arc radius giving ~7px clean margin around the button
+
+    const notchContourPath = `M 0,${y0} L ${(cx - flare).toFixed(1)},${y0} C ${(cx - 44).toFixed(1)},${y0} ${(cx - notchArcRadius).toFixed(1)},${y0 + 4} ${(cx - notchArcRadius).toFixed(1)},${y0 + 10} A ${notchArcRadius} ${notchArcRadius} 0 0 0 ${(cx + notchArcRadius).toFixed(1)},${y0 + 10} C ${(cx + notchArcRadius).toFixed(1)},${y0 + 4} ${(cx + 44).toFixed(1)},${y0} ${Math.min(cx + flare, screenWidth).toFixed(1)},${y0} L ${screenWidth},${y0}`;
+    const navbarBgPath = `${notchContourPath} L ${screenWidth},${containerHeight} L 0,${containerHeight} Z`;
+    const tabsWidth = Math.max(cx - flare - 8, 160);
+
+    return {
+      EXTRA_TOP,
+      TAB_BAR_HEIGHT,
+      containerHeight,
+      buttonRadius,
+      buttonDiameter,
+      cx,
+      cy,
+      notchContourPath,
+      navbarBgPath,
+      tabsWidth,
+    };
+  }, [screenWidth, insets.bottom]);
 
   if (inAuthGroup || isKeyboardVisible) {
     return null;
   }
 
-  const handleTabPress = (item: NavItem) => {
-    if (item.id === 'home') {
-      useNavigationStateStore.getState().setActiveCategory(null);
-      DeviceEventEmitter.emit('NAVIGATE_TO_HOME_ROOT');
-      const onHomeRoot = segments[0] === '(tabs)' && (!segments[1] || segments[1] === 'index');
-      if (!onHomeRoot) {
-        if (typeof (router as any).canDismiss === 'function' && (router as any).canDismiss()) {
-          (router as any).dismissAll();
-        }
-        router.replace('/(tabs)' as any);
-      }
-      return;
-    }
-
-    const isCurrentlyActive = activeTabId === item.id;
-    const isAtTabRoot = segments[0] === '(tabs)' && segments[1] === item.id;
-
-    useNavigationStateStore.getState().setActiveCategory(null);
-
-    if (isCurrentlyActive && isAtTabRoot) {
-      return;
-    }
-
-    router.replace(item.route as any);
-  };
-
-  // Dimensions & Geometry for the Scaled Squared Cutout Navbar
-  const EXTRA_TOP = 24; // Headroom above navbar top edge allowing the GymDeck button to pop up cleanly without hit-test clipping
-  const TAB_BAR_HEIGHT = 64; // Scaled ergonomic mobile bottom tab height
-  const totalHeight = TAB_BAR_HEIGHT + insets.bottom;
-  const containerHeight = totalHeight + EXTRA_TOP;
-
-  const buttonRadius = 31;
-  const buttonDiameter = 62;
-  const rightMargin = 16;
-  const cx = screenWidth - rightMargin - buttonRadius;
-  const cy = EXTRA_TOP + 13; // Button vertical center (18px pops above navbar top edge y0)
-  const y0 = EXTRA_TOP; // Top edge of the squared navbar
-
-  const flare = 50; // Left/right distance from center to notch shoulder start
-  const notchArcRadius = 38; // Cutout arc radius giving ~7px clean margin around the button
-
-  // SVG Cutout Notch Path Definition:
-  // Starts at top-left (0, y0), lines horizontally to left shoulder, curves into arc cutout around button,
-  // curves out of right shoulder, lines to top-right (screenWidth, y0).
-  const notchContourPath = `M 0,${y0} L ${(cx - flare).toFixed(1)},${y0} C ${(cx - 44).toFixed(1)},${y0} ${(cx - notchArcRadius).toFixed(1)},${y0 + 4} ${(cx - notchArcRadius).toFixed(1)},${y0 + 10} A ${notchArcRadius} ${notchArcRadius} 0 0 0 ${(cx + notchArcRadius).toFixed(1)},${y0 + 10} C ${(cx + notchArcRadius).toFixed(1)},${y0 + 4} ${(cx + 44).toFixed(1)},${y0} ${Math.min(cx + flare, screenWidth).toFixed(1)},${y0} L ${screenWidth},${y0}`;
-
-  // Complete filled background polygon covering full width down to bottom safe area
-  const navbarBgPath = `${notchContourPath} L ${screenWidth},${containerHeight} L 0,${containerHeight} Z`;
-
-  // Tabs width available to the left of the cutout notch
-  const tabsWidth = Math.max(cx - flare - 8, 160);
+  const {
+    EXTRA_TOP,
+    TAB_BAR_HEIGHT,
+    containerHeight,
+    buttonRadius,
+    buttonDiameter,
+    cx,
+    cy,
+    notchContourPath,
+    navbarBgPath,
+    tabsWidth,
+  } = navGeometry;
 
   return (
     <View
@@ -515,56 +649,15 @@ export const AppBottomNav: React.FC = () => {
           },
         ]}
       >
-        {NAV_ITEMS.map((item) => {
-          const isActive = activeTabId === item.id;
-
-          return (
-            <TouchableOpacity
-              key={item.id}
-              style={styles.tabItem}
-              onPress={() => handleTabPress(item)}
-              delayPressIn={0}
-              activeOpacity={0.7}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-              accessibilityLabel={`${item.label} tab`}
-            >
-              {/* Subtle active indicator accent at top of tab */}
-              {isActive && (
-                <View
-                  style={[
-                    styles.activeIndicatorPill,
-                    { backgroundColor: isDark ? '#FFFFFF' : '#000000' },
-                  ]}
-                />
-              )}
-
-              {/* Tab Icon */}
-              <View style={styles.iconContainer}>
-                {item.renderIcon(isDark, isActive)}
-              </View>
-
-              {/* Tab Label */}
-              <Text
-                style={[
-                  styles.tabLabel,
-                  isActive
-                    ? [
-                        styles.activeTabLabel,
-                        { color: isDark ? '#FFFFFF' : '#000000' },
-                      ]
-                    : [
-                        styles.inactiveTabLabel,
-                        { color: isDark ? '#94A3B8' : '#64748B' },
-                      ],
-                ]}
-                numberOfLines={1}
-              >
-                {item.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+        {NAV_ITEMS.map((item) => (
+          <BottomNavTabItem
+            key={item.id}
+            item={item}
+            isActive={activeTabId === item.id}
+            isDark={isDark}
+            onPress={handleTabPress}
+          />
+        ))}
       </View>
 
       {/* 3. Popped Circular GymDeck Action Button in Cutout Socket */}
@@ -624,7 +717,7 @@ export const AppBottomNav: React.FC = () => {
             <Text
               style={[
                 styles.circularBrandText,
-                fontsLoaded ? { fontFamily: 'Ethnocentric-Regular' } : { fontWeight: '900' },
+                brandFontReady ? { fontFamily: 'Ethnocentric-Regular' } : { fontWeight: '900' },
               ]}
               numberOfLines={1}
               adjustsFontSizeToFit

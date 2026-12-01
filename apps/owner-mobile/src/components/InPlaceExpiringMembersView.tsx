@@ -703,6 +703,7 @@ export const InPlaceExpiringMembersView: React.FC<InPlaceExpiringMembersViewProp
       {/* ============================================================ */}
       {/* 5. FILTER SELECTION MODAL                                    */}
       {/* ============================================================ */}
+      {isFilterDropdownOpen && (
       <Modal
         visible={isFilterDropdownOpen}
         transparent
@@ -797,10 +798,12 @@ export const InPlaceExpiringMembersView: React.FC<InPlaceExpiringMembersViewProp
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* ============================================================ */}
       {/* 6. QUICK RENEWAL MODAL                                       */}
       {/* ============================================================ */}
+      {isRenewModalOpen && (
       <Modal
         visible={isRenewModalOpen}
         transparent
@@ -920,10 +923,12 @@ export const InPlaceExpiringMembersView: React.FC<InPlaceExpiringMembersViewProp
           </View>
         </TouchableWithoutFeedback>
       </Modal>
+      )}
 
       {/* ============================================================ */}
       {/* 7. MEMBER PROFILE DOSSIER MODAL                              */}
       {/* ============================================================ */}
+      {isProfileModalOpen && (
       <Modal
         visible={isProfileModalOpen}
         transparent
@@ -1032,6 +1037,7 @@ export const InPlaceExpiringMembersView: React.FC<InPlaceExpiringMembersViewProp
           </View>
         </TouchableWithoutFeedback>
       </Modal>
+      )}
 
       {/* ============================================================ */}
       {/* 8. BRAND SIGNATURE FOOTER                                    */}

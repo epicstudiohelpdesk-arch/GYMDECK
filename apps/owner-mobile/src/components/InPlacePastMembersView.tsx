@@ -612,6 +612,7 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
       )}
 
       {/* Filter Dropdown Modal (Bottom Sheet) */}
+      {isFilterDropdownOpen && (
       <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={closeFilterModal}>
         <View style={styles.modalRoot}>
           <Animated.View
@@ -703,6 +704,7 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 4. PAST MEMBERS ROSTER LIST                                   */}
@@ -879,6 +881,7 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 5. REACTIVATE MEMBER MODAL (Plan Selection Sheet)             */}
       {/* ───────────────────────────────────────────────────────────── */}
+      {isReactivateModalOpen && (
       <Modal visible={isReactivateModalOpen} transparent animationType="none" onRequestClose={closeReactivateModal}>
         <View style={styles.modalRoot}>
           <Animated.View
@@ -1044,10 +1047,12 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 6. PAST MEMBER DOSSIER MODAL                                  */}
       {/* ───────────────────────────────────────────────────────────── */}
+      {isViewModalOpen && (
       <Modal visible={isViewModalOpen} transparent animationType="none" onRequestClose={closeViewModal}>
         <View style={styles.modalRoot}>
           <Animated.View
@@ -1217,10 +1222,12 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* ───────────────────────────────────────────────────────────── */}
       {/* 7. SETUP GUIDE STYLE: CONFIRM PERMANENT PURGE MODAL           */}
       {/* ───────────────────────────────────────────────────────────── */}
+      {isDeleteModalOpen && (
       <Modal visible={isDeleteModalOpen} transparent animationType="none" onRequestClose={closeDeleteModal}>
         <Animated.View
           style={[
@@ -1331,6 +1338,7 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
           </Animated.View>
         </Animated.View>
       </Modal>
+      )}
 
       {/* Brand Signature Footer with ample bottom clearance */}
       {!showFullPageWireframe && (

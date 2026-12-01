@@ -1172,15 +1172,6 @@ export default function OwnerHomeScreen() {
   const segments = useSegments() as unknown as string[];
   const secondSegment = segments[1];
   const isHomeFocused = segments[0] === '(tabs)' && (!secondSegment || secondSegment === 'index');
-  const prevHomeFocusedRef = useRef(isHomeFocused);
-  const [focusTick, setFocusTick] = useState(0);
-
-  useEffect(() => {
-    if (isHomeFocused && !prevHomeFocusedRef.current) {
-      setFocusTick((t) => t + 1);
-    }
-    prevHomeFocusedRef.current = isHomeFocused;
-  }, [isHomeFocused]);
   const { user } = useAuthStore();
   const { colors, typography, radii, shadows, layout, isDark } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
@@ -1188,7 +1179,18 @@ export default function OwnerHomeScreen() {
   const railSidePadding = (windowWidth - categoryTabWidth * 5) / 2;
 
   const { activeCategory, setActiveCategory } = useNavigationStateStore();
-  const flutedSync = useFlutedBackdropSync(activeCategory === null);
+  const [visualCategory, setVisualCategory] = useState<string | null>(activeCategory);
+  const [visitedCategories, setVisitedCategories] = useState<string[]>(() =>
+    activeCategory && activeCategory !== 'cctv' ? [activeCategory] : [],
+  );
+  const visitedCategoriesRef = useRef<Set<string>>(new Set(visitedCategories));
+  const pendingCategoryRafRef = useRef<number | null>(null);
+  const hasMountedDashboardRef = useRef(false);
+  const hasMountedFillRef = useRef(false);
+  const flutedSync = useFlutedBackdropSync(
+    activeCategory === null,
+    isHomeFocused && activeCategory === null,
+  );
   const [searchQuery, setSearchQuery] = useState<string>('');
   const { handleOutsidePress: handleSearchOutsidePress } = useSearchModalDismiss(() =>
     setSearchQuery(''),
@@ -1198,9 +1200,25 @@ export default function OwnerHomeScreen() {
   const categoryRailRef = useRef<any>(null);
   const lastNavTimeRef = useRef(0);
 
+  useEffect(() => {
+    setVisualCategory(activeCategory);
+    if (activeCategory && activeCategory !== 'cctv' && !visitedCategoriesRef.current.has(activeCategory)) {
+      visitedCategoriesRef.current.add(activeCategory);
+      setVisitedCategories((prev) => (prev.includes(activeCategory) ? prev : [...prev, activeCategory]));
+    }
+  }, [activeCategory]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingCategoryRafRef.current !== null) {
+        cancelAnimationFrame(pendingCategoryRafRef.current);
+      }
+    };
+  }, []);
+
   const navigateTo = useCallback((route: string) => {
     const now = Date.now();
-    if (now - lastNavTimeRef.current < 350) return;
+    if (now - lastNavTimeRef.current < 120) return;
     lastNavTimeRef.current = now;
     router.push(route as any);
   }, [router]);
@@ -1208,15 +1226,20 @@ export default function OwnerHomeScreen() {
   // When Home button in the bottom navbar is clicked, redirect cleanly to root Home screen
   useEffect(() => {
     const sub = DeviceEventEmitter.addListener('NAVIGATE_TO_HOME_ROOT', () => {
+      if (pendingCategoryRafRef.current !== null) {
+        cancelAnimationFrame(pendingCategoryRafRef.current);
+        pendingCategoryRafRef.current = null;
+      }
+      setVisualCategory(null);
       setActiveCategory(null);
       setSearchQuery('');
-      mainScrollRef.current?.scrollTo?.({ y: 0, animated: true });
+      mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
       categoryRailRef.current?.scrollTo?.({ x: 0, animated: true });
     });
     return () => {
       sub.remove();
     };
-  }, []);
+  }, [setActiveCategory]);
 
   const isAuthed = Boolean(user?.gymId);
 
@@ -1329,8 +1352,14 @@ export default function OwnerHomeScreen() {
   const expiredMembers = overview?.metrics?.members?.expired ?? 0;
 
   const openInPlaceCategory = useCallback((catId: string | null) => {
-    setActiveCategory(catId);
-    mainScrollRef.current?.scrollTo?.({ y: 0, animated: true });
+    if (pendingCategoryRafRef.current !== null) {
+      cancelAnimationFrame(pendingCategoryRafRef.current);
+      pendingCategoryRafRef.current = null;
+    }
+
+    // Flip horizontal rail active indicator & scroll immediately
+    setVisualCategory(catId);
+    mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
     if (catId) {
       const idx = CATEGORY_ORDER.indexOf(catId);
       if (idx >= 0) {
@@ -1344,13 +1373,27 @@ export default function OwnerHomeScreen() {
     } else {
       categoryRailRef.current?.scrollTo?.({ x: 0, animated: true });
     }
+
+    // Warm categories (already mounted) & For You switch synchronously in 1 frame;
+    // unvisited categories paint the active button on frame 1 and mount on the immediate next frame.
+    if (catId === null || visitedCategoriesRef.current.has(catId)) {
+      setActiveCategory(catId);
+    } else {
+      pendingCategoryRafRef.current = requestAnimationFrame(() => {
+        pendingCategoryRafRef.current = null;
+        setActiveCategory(catId);
+      });
+    }
   }, [setActiveCategory, categoryTabWidth]);
 
   const openMemberInDirectory = useCallback((member: GymMemberSummary) => {
     Keyboard.dismiss();
     setSearchQuery('');
     useNavigationStateStore.getState().setPendingViewMember(member);
-    if (activeCategory === 'members') {
+    if (visitedCategoriesRef.current.has('members')) {
+      if (activeCategory !== 'members') {
+        openInPlaceCategory('members');
+      }
       DeviceEventEmitter.emit('OPEN_MEMBER_PROFILE_MODAL', member);
     } else {
       openInPlaceCategory('members');
@@ -1364,7 +1407,7 @@ export default function OwnerHomeScreen() {
         openInPlaceCategory(null);
         return;
       case 'daily-checkin':
-        navigateTo('/attendance');
+        router.navigate('/(tabs)/attendance' as any);
         return;
       case 'attendance-reports':
       case 'revenue-reports':
@@ -1375,7 +1418,7 @@ export default function OwnerHomeScreen() {
         return;
       case 'payments':
       case 'payment-history':
-        navigateTo('/finance');
+        router.navigate('/(tabs)/finance' as any);
         return;
       case 'sms-hub':
         navigateTo('/notifications');
@@ -1386,11 +1429,35 @@ export default function OwnerHomeScreen() {
       case 'account':
         navigateTo('/account');
         return;
-      default:
-        openInPlaceCategory(activeCategory === catId ? null : catId);
+      default: {
+        const nextCat = visualCategory === catId ? null : catId;
+        openInPlaceCategory(nextCat);
         return;
+      }
     }
-  }, [activeCategory, navigateTo, openInPlaceCategory]);
+  }, [visualCategory, router, navigateTo, openInPlaceCategory]);
+
+  const categoryTabStyle = useMemo(
+    () => [styles.categoryTabItem, { width: categoryTabWidth }],
+    [categoryTabWidth],
+  );
+
+  const categoryPressHandlers = useMemo(() => {
+    const map: Record<string, () => void> = {};
+    for (const cat of CATEGORIES) {
+      map[cat.id] = () => handleCategoryPress(cat.id);
+    }
+    return map;
+  }, [handleCategoryPress]);
+
+  if (activeCategory === null) {
+    hasMountedFillRef.current = true;
+    if (!(isLoadingOverview && !overview)) {
+      hasMountedDashboardRef.current = true;
+    }
+  }
+  const showDashboardWarm =
+    hasMountedDashboardRef.current || (activeCategory === null && !(isLoadingOverview && !overview));
 
   // Smooth Real-Time Header Collapsing (GPU Accelerated via useNativeDriver: true)
   const HEADER_COLLAPSE_DIST = 60;
@@ -1448,8 +1515,8 @@ export default function OwnerHomeScreen() {
           { backgroundColor: isDark ? '#0B0F19' : '#F8FAFC' },
         ]}
       >
-        {/* Unified Fluted Canvas (spans Header bottom -> Pull-to-Refresh gap -> TODAY'S OPERATIONS / Loading Hero with zero seams) */}
-        {activeCategory === null && (
+        {/* Unified Fluted Canvas (kept mounted once initialized for instant For You / Home return) */}
+        {(activeCategory === null || hasMountedFillRef.current) && (
           <Animated.View
             pointerEvents="none"
             style={{
@@ -1458,6 +1525,7 @@ export default function OwnerHomeScreen() {
               left: 0,
               right: 0,
               height: flutedSync.headerHeight + flutedSync.sectionHeight + 320,
+              opacity: activeCategory === null ? 1 : 0,
               transform: [{ translateY: backdropTranslateY }],
               zIndex: 0,
             }}
@@ -1584,14 +1652,14 @@ export default function OwnerHomeScreen() {
                 <AnimatedCategoryTab
                   key={cat.id}
                   label={cat.label}
-                  isActive={cat.id === 'for-you' ? activeCategory === null : activeCategory === cat.id}
+                  isActive={cat.id === 'for-you' ? visualCategory === null : visualCategory === cat.id}
                   isDark={true}
                   activeUnderlineColor="#FFFFFF"
                   activeTextColor="#FFFFFF"
                   inactiveTextColor="#E7E5E4"
-                  onPress={() => handleCategoryPress(cat.id)}
+                  onPress={categoryPressHandlers[cat.id]}
                   renderIcon={cat.renderIcon}
-                  tabStyle={[styles.categoryTabItem, { width: categoryTabWidth }]}
+                  tabStyle={categoryTabStyle}
                   iconWrapStyle={styles.categoryIconWrap}
                   textStyle={styles.categoryTabText}
                   activeTextStyle={styles.categoryTabTextActive}
@@ -1674,49 +1742,95 @@ export default function OwnerHomeScreen() {
           </View>
 
           <AnimatedCategoryStage
-            categoryKey={`${activeCategory ?? 'dashboard'}:${focusTick}`}
+            categoryKey={activeCategory ?? 'dashboard'}
             order={CATEGORY_ORDER}
           >
-          {activeCategory === 'whatsapp-hub' ? (
-            /* In-place Desktop-grade WhatsApp Communication Hub */
-            <WhatsAppHubView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : activeCategory === 'email-hub' ? (
-            /* In-place Desktop-grade Email Line Workspace */
-            <EmailHubView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : activeCategory === 'members' ? (
-            /* In-place Member Directory View replacing operations/recent admissions */
-            <InPlaceMembersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : activeCategory === 'plans' ? (
-            /* In-place Membership Plans Portfolio View matching desktop logic */
-            <InPlacePlansView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : activeCategory === 'past-members' ? (
-            /* In-place Past Members Archived & Lapsed Vault View */
-            <InPlacePastMembersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : activeCategory === 'expiring-memberships' ? (
-            /* In-place Expiring Memberships & Retention Command View */
-            <InPlaceExpiringMembersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : activeCategory === 'freeze-pause' ? (
-            /* In-place Freeze & Pause Membership Retention Command View */
-            <InPlaceFreezeView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : activeCategory === 'trainers' ? (
-            /* In-place Trainers & Coaching Staff Command View */
-            <InPlaceTrainersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : activeCategory === 'staff-roles' ? (
-            /* In-place Staff Roles & Access Governance View */
-            <InPlaceStaffRolesView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : activeCategory === 'assign-trainer' ? (
-            /* In-place Personal Training Clients & Coaching Roster */
-            <InPlacePTClientsView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : activeCategory === 'pt-packages' ? (
-            /* In-place PT Packages & Tier Pricing Portfolio */
-            <InPlacePTPackagesView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : activeCategory === 'cctv' ? (
+          {visitedCategories.map((catId) => {
+            const visibleStyle = { display: activeCategory === catId ? ('flex' as const) : ('none' as const) };
+            switch (catId) {
+              case 'whatsapp-hub':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <WhatsAppHubView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              case 'email-hub':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <EmailHubView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              case 'members':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <InPlaceMembersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              case 'plans':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <InPlacePlansView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              case 'past-members':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <InPlacePastMembersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              case 'expiring-memberships':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <InPlaceExpiringMembersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              case 'freeze-pause':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <InPlaceFreezeView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              case 'trainers':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <InPlaceTrainersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              case 'staff-roles':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <InPlaceStaffRolesView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              case 'assign-trainer':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <InPlacePTClientsView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              case 'pt-packages':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <InPlacePTPackagesView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              case 'inventory':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <InPlaceInventoryView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              default:
+                return null;
+            }
+          })}
+
+          {activeCategory === 'cctv' && (
             /* In-place CCTV Surveillance & Security Streams */
             <InPlaceCCTVView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : activeCategory === 'inventory' ? (
-            /* In-place Pro-Shop Inventory & Supply Chain Command */
-            <InPlaceInventoryView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-          ) : isLoadingOverview && !overview ? (
+          )}
+
+          {activeCategory === null && isLoadingOverview && !overview ? (
             <HomeDashboardWireframe
               isDark={isDark}
               useExternalFlutedBackdrop
@@ -1726,8 +1840,10 @@ export default function OwnerHomeScreen() {
                 }
               }}
             />
-          ) : (
-            <>
+          ) : null}
+
+          {showDashboardWarm && (
+            <View style={{ display: activeCategory === null ? 'flex' : 'none' }}>
               {/* ============================================================ */}
               {/* 2. EXECUTIVE OPERATIONS OVERVIEW (Unified Fluted Canvas)     */}
               {/* ============================================================ */}
@@ -2380,8 +2496,8 @@ export default function OwnerHomeScreen() {
         {/* Elegant Brand Signature Footer (Matching Desktop App) */}
         <BrandSignatureFooter isDark={isDark} />
         </View>
-        </>
-      )}
+            </View>
+          )}
           </AnimatedCategoryStage>
       </Animated.ScrollView>
       </View>

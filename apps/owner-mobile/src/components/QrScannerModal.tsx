@@ -198,7 +198,9 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
       return;
     }
 
-    const sweepTravel = Math.max(scanBoxSize - 34, 160);
+    const beamInset = 12;
+    const beamHeight = 24.2;
+    const sweepTravel = Math.max(scanBoxSize - beamInset * 2 - beamHeight, 120);
 
     const beamLoop = Animated.loop(
       Animated.sequence([
@@ -513,35 +515,37 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
                 <View style={[styles.cornerBracket, styles.bottomLeftBracket, { borderColor: bracketColor }]} />
                 <View style={[styles.cornerBracket, styles.bottomRightBracket, { borderColor: bracketColor }]} />
 
-                {/* GPU-Animated Laser Sweep Beam */}
+                {/* GPU-Animated Laser Sweep Beam (Clipped strictly inside rounded reticle bounds) */}
                 {!scannedData && (
-                  <Animated.View
-                    style={[
-                      styles.laserBeamContainer,
-                      {
-                        width: scanBoxSize - 24,
-                        transform: [{ translateY: scanBeamY }],
-                      },
-                    ]}
-                  >
-                    <Svg width={scanBoxSize - 24} height={22}>
-                      <Defs>
-                        <LinearGradient id="scanGlowGrad" x1="0" y1="0" x2="0" y2="1">
-                          <Stop offset="0%" stopColor="#38BDF8" stopOpacity="0" />
-                          <Stop offset="78%" stopColor="#38BDF8" stopOpacity="0.32" />
-                          <Stop offset="100%" stopColor="#38BDF8" stopOpacity="0.85" />
-                        </LinearGradient>
-                      </Defs>
-                      <Rect
-                        x="0"
-                        y="0"
-                        width={scanBoxSize - 24}
-                        height={20}
-                        fill="url(#scanGlowGrad)"
-                      />
-                    </Svg>
-                    <View style={styles.laserBeamCore} />
-                  </Animated.View>
+                  <View style={styles.laserClipBounds} pointerEvents="none">
+                    <Animated.View
+                      style={[
+                        styles.laserBeamContainer,
+                        {
+                          width: scanBoxSize - 24,
+                          transform: [{ translateY: scanBeamY }],
+                        },
+                      ]}
+                    >
+                      <Svg width={scanBoxSize - 24} height={22}>
+                        <Defs>
+                          <LinearGradient id="scanGlowGrad" x1="0" y1="0" x2="0" y2="1">
+                            <Stop offset="0%" stopColor="#38BDF8" stopOpacity="0" />
+                            <Stop offset="78%" stopColor="#38BDF8" stopOpacity="0.32" />
+                            <Stop offset="100%" stopColor="#38BDF8" stopOpacity="0.85" />
+                          </LinearGradient>
+                        </Defs>
+                        <Rect
+                          x="0"
+                          y="0"
+                          width={scanBoxSize - 24}
+                          height={20}
+                          fill="url(#scanGlowGrad)"
+                        />
+                      </Svg>
+                      <View style={styles.laserBeamCore} />
+                    </Animated.View>
+                  </View>
                 )}
               </Animated.View>
             </View>
@@ -586,7 +590,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel="Close scanner"
               >
-                <BlurView intensity={40} tint="dark" style={styles.hudCircleBtn}>
+                <BlurView intensity={40} tint="dark" style={styles.hudCloseSquareBtn}>
                   <X size={20} color="#FFFFFF" strokeWidth={2.3} />
                 </BlurView>
               </TouchableOpacity>
@@ -777,7 +781,7 @@ const styles = StyleSheet.create({
   permCloseBtn: {
     width: 42,
     height: 42,
-    borderRadius: 21,
+    borderRadius: 5,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
@@ -900,6 +904,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     zIndex: 50,
   },
+  hudCloseSquareBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 5,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundColor: Platform.OS === 'android' ? 'rgba(15, 23, 42, 0.78)' : 'transparent',
+  },
   hudCircleBtn: {
     width: 44,
     height: 44,
@@ -966,6 +981,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 4,
     borderRightWidth: 4,
     borderBottomRightRadius: 24,
+  },
+  laserClipBounds: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 24,
+    overflow: 'hidden',
+    alignItems: 'center',
   },
   laserBeamContainer: {
     position: 'absolute',

@@ -579,6 +579,7 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
       </View>
 
       {/* ── 6. BottomSheet Filter Modal ── */}
+      {isFilterDropdownOpen && (
       <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={() => setIsFilterDropdownOpen(false)}>
         <View style={styles.modalRoot} pointerEvents="box-none">
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: filterBackdropAnim, backgroundColor: 'rgba(0,0,0,0.5)' }]}>
@@ -635,8 +636,10 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* ── 7. Assign PT Client Modal ── */}
+      {isAddModalOpen && (
       <Modal visible={isAddModalOpen} transparent animationType="none" onRequestClose={() => setIsAddModalOpen(false)}>
         <View style={styles.modalRoot} pointerEvents="box-none">
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: addModalBackdropAnim, backgroundColor: 'rgba(0,0,0,0.5)' }]}>
@@ -717,6 +720,7 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
           </Animated.View>
         </View>
       </Modal>
+      )}
     </View>
   );
 };

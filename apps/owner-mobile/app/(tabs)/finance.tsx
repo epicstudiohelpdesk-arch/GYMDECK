@@ -25,7 +25,7 @@ import {
   Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useSegments } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Svg, {
   Path,
@@ -233,17 +233,6 @@ type TxFilter = 'ALL' | 'COMPLETED' | 'REFUNDED';
 export default function FinanceScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const segments = useSegments() as unknown as string[];
-  const isFinanceFocused = segments[0] === '(tabs)' && segments[1] === 'finance';
-  const prevFinanceFocusedRef = useRef(isFinanceFocused);
-  const [focusTick, setFocusTick] = useState(0);
-
-  useEffect(() => {
-    if (isFinanceFocused && !prevFinanceFocusedRef.current) {
-      setFocusTick((t) => t + 1);
-    }
-    prevFinanceFocusedRef.current = isFinanceFocused;
-  }, [isFinanceFocused]);
   const { user } = useAuthStore();
   const { colors, typography, radii, shadows, layout, isDark } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
@@ -251,7 +240,12 @@ export default function FinanceScreen() {
   const railSidePadding = (windowWidth - categoryTabWidth * 5) / 2;
 
   const isAuthed = Boolean(user?.gymId);
-  const { activeCategory, setActiveCategory } = useNavigationStateStore();
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [visualCategory, setVisualCategory] = useState<string | null>(null);
+  const [visitedCategories, setVisitedCategories] = useState<string[]>([]);
+  const visitedCategoriesRef = useRef<Set<string>>(new Set());
+  const pendingCategoryRafRef = useRef<number | null>(null);
+  const hasMountedFinanceDashboardRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const { handleOutsidePress: handleSearchOutsidePress } = useSearchModalDismiss(() =>
     setSearchQuery(''),
@@ -487,10 +481,31 @@ export default function FinanceScreen() {
     }
   }, [activeCategory, setActiveCategory, categoryTabWidth]);
 
+  useEffect(() => {
+    setVisualCategory(activeCategory);
+    if (activeCategory && activeCategory !== 'cctv' && !visitedCategoriesRef.current.has(activeCategory)) {
+      visitedCategoriesRef.current.add(activeCategory);
+      setVisitedCategories((prev) => (prev.includes(activeCategory) ? prev : [...prev, activeCategory]));
+    }
+  }, [activeCategory]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingCategoryRafRef.current !== null) {
+        cancelAnimationFrame(pendingCategoryRafRef.current);
+      }
+    };
+  }, []);
+
   const handleCategoryPress = useCallback((catId: string) => {
-    const nextCat = activeCategory === catId ? null : catId;
-    setActiveCategory(nextCat);
-    mainScrollRef.current?.scrollTo?.({ y: 0, animated: true });
+    if (pendingCategoryRafRef.current !== null) {
+      cancelAnimationFrame(pendingCategoryRafRef.current);
+      pendingCategoryRafRef.current = null;
+    }
+
+    const nextCat = visualCategory === catId ? null : catId;
+    setVisualCategory(nextCat);
+    mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
     if (nextCat) {
       const idx = CATEGORY_ORDER.indexOf(nextCat);
       if (idx >= 0) {
@@ -502,7 +517,35 @@ export default function FinanceScreen() {
         });
       }
     }
-  }, [activeCategory, setActiveCategory, categoryTabWidth]);
+
+    if (nextCat === null || visitedCategoriesRef.current.has(nextCat)) {
+      setActiveCategory(nextCat);
+    } else {
+      pendingCategoryRafRef.current = requestAnimationFrame(() => {
+        pendingCategoryRafRef.current = null;
+        setActiveCategory(nextCat);
+      });
+    }
+  }, [visualCategory, categoryTabWidth]);
+
+  const categoryTabStyle = useMemo(
+    () => [styles.categoryTabItem, { width: categoryTabWidth }],
+    [categoryTabWidth],
+  );
+
+  const categoryPressHandlers = useMemo(() => {
+    const map: Record<string, () => void> = {};
+    for (const cat of CATEGORIES) {
+      map[cat.id] = () => handleCategoryPress(cat.id);
+    }
+    return map;
+  }, [handleCategoryPress]);
+
+  if (activeCategory === null && !(kpiLoading && !overview && !dashboard)) {
+    hasMountedFinanceDashboardRef.current = true;
+  }
+  const showFinanceDashboardWarm =
+    hasMountedFinanceDashboardRef.current || (activeCategory === null && !(kpiLoading && !overview && !dashboard));
 
   const periodLabel = period === 'today' ? 'Today' : period === 'this_week' ? 'This Week' : 'This Month';
 
@@ -658,14 +701,14 @@ export default function FinanceScreen() {
                 <AnimatedCategoryTab
                   key={cat.id}
                   label={cat.label}
-                  isActive={activeCategory === cat.id}
+                  isActive={visualCategory === cat.id}
                   isDark={true}
                   activeUnderlineColor="#FFFFFF"
                   activeTextColor="#FFFFFF"
                   inactiveTextColor="#E7E5E4"
-                  onPress={() => handleCategoryPress(cat.id)}
+                  onPress={categoryPressHandlers[cat.id]}
                   renderIcon={cat.renderIcon}
-                  tabStyle={[styles.categoryTabItem, { width: categoryTabWidth }]}
+                  tabStyle={categoryTabStyle}
                   iconWrapStyle={styles.categoryIconWrap}
                   textStyle={styles.categoryTabText}
                   activeTextStyle={styles.categoryTabTextActive}
@@ -717,58 +760,126 @@ export default function FinanceScreen() {
           }
         >
         <AnimatedCategoryStage
-          categoryKey={`${activeCategory ?? 'dashboard'}:${focusTick}`}
+          categoryKey={activeCategory ?? 'dashboard'}
           order={CATEGORY_ORDER}
         >
-        {activeCategory === 'payments' ? (
-          <MonetaryCollectFeesView
-            isDark={isDark}
-            onPaymentSuccess={(r) => {
-              setReceiptData(r);
-              setReceiptVisible(true);
-              handleRefresh();
-            }}
-            onCancel={() => setActiveCategory(null)}
-          />
-        ) : activeCategory === 'payment-history' ? (
-          <MonetaryPaymentHistoryView
-            isDark={isDark}
-            onOpenReceipt={(r) => {
-              setReceiptData(r);
-              setReceiptVisible(true);
-            }}
-            onClose={() => setActiveCategory(null)}
-          />
-        ) : activeCategory === 'whatsapp-hub' ? (
-          <WhatsAppHubView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : activeCategory === 'email-hub' ? (
-          <EmailHubView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : activeCategory === 'members' ? (
-          <InPlaceMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : activeCategory === 'plans' ? (
-          <InPlacePlansView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : activeCategory === 'past-members' ? (
-          <InPlacePastMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : activeCategory === 'expiring-memberships' ? (
-          <InPlaceExpiringMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : activeCategory === 'freeze-pause' ? (
-          <InPlaceFreezeView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : activeCategory === 'trainers' ? (
-          <InPlaceTrainersView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : activeCategory === 'staff-roles' ? (
-          <InPlaceStaffRolesView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : activeCategory === 'assign-trainer' ? (
-          <InPlacePTClientsView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : activeCategory === 'pt-packages' ? (
-          <InPlacePTPackagesView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : activeCategory === 'cctv' ? (
+        {visitedCategories.map((catId) => {
+          const visibleStyle = { display: activeCategory === catId ? ('flex' as const) : ('none' as const) };
+          switch (catId) {
+            case 'payments':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <MonetaryCollectFeesView
+                    isDark={isDark}
+                    onPaymentSuccess={(r) => {
+                      setReceiptData(r);
+                      setReceiptVisible(true);
+                      handleRefresh();
+                    }}
+                    onCancel={() => setActiveCategory(null)}
+                  />
+                </View>
+              );
+            case 'payment-history':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <MonetaryPaymentHistoryView
+                    isDark={isDark}
+                    onOpenReceipt={(r) => {
+                      setReceiptData(r);
+                      setReceiptVisible(true);
+                    }}
+                    onClose={() => setActiveCategory(null)}
+                  />
+                </View>
+              );
+            case 'whatsapp-hub':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <WhatsAppHubView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            case 'email-hub':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <EmailHubView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            case 'members':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <InPlaceMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            case 'plans':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <InPlacePlansView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            case 'past-members':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <InPlacePastMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            case 'expiring-memberships':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <InPlaceExpiringMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            case 'freeze-pause':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <InPlaceFreezeView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            case 'trainers':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <InPlaceTrainersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            case 'staff-roles':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <InPlaceStaffRolesView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            case 'assign-trainer':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <InPlacePTClientsView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            case 'pt-packages':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <InPlacePTPackagesView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            case 'inventory':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <InPlaceInventoryView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            default:
+              return null;
+          }
+        })}
+
+        {activeCategory === 'cctv' && (
           <InPlaceCCTVView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : activeCategory === 'inventory' ? (
-          <InPlaceInventoryView isDark={isDark} onClose={() => setActiveCategory(null)} />
-        ) : kpiLoading && !overview && !dashboard ? (
+        )}
+
+        {activeCategory === null && kpiLoading && !overview && !dashboard ? (
           <FinanceDashboardWireframe isDark={isDark} />
-        ) : (
-          <>
+        ) : null}
+
+        {showFinanceDashboardWarm && (
+          <View style={{ display: activeCategory === null ? 'flex' : 'none' }}>
             {/* ════════════════════════════════════════════════════
                 EXECUTIVE TREASURY & REVENUE COMMAND HERO
                 ════════════════════════════════════════════════════ */}
@@ -1292,7 +1403,7 @@ export default function FinanceScreen() {
               {/* ── 5. Brand Signature Footer ── */}
               <BrandSignatureFooter isDark={isDark} />
             </View>
-          </>
+          </View>
         )}
         </AnimatedCategoryStage>
       </Animated.ScrollView>

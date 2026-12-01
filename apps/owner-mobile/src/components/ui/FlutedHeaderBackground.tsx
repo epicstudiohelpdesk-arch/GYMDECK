@@ -501,7 +501,7 @@ export interface FlutedHeaderBackgroundProps {
  * bright amber light blobs and a single thin specular beam traveling down one
  * flute edge at a time across both the header and connected operations section.
  */
-export const FlutedHeaderBackground: React.FC<FlutedHeaderBackgroundProps> = ({
+export const FlutedHeaderBackground: React.FC<FlutedHeaderBackgroundProps> = React.memo(({
   variant = 'header',
   sync,
 }) => {
@@ -891,4 +891,4 @@ export const FlutedHeaderBackground: React.FC<FlutedHeaderBackgroundProps> = ({
       ))}
     </View>
   );
-};
+});

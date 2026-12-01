@@ -23,7 +23,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useSegments } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Svg, { Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import {
@@ -169,17 +169,6 @@ const HubTileItem: React.FC<HubTileItemProps> = ({
 
 export default function MoreScreen() {
   const router = useRouter();
-  const segments = useSegments() as unknown as string[];
-  const isMoreFocused = segments[0] === '(tabs)' && segments[1] === 'more';
-  const prevMoreFocusedRef = useRef(isMoreFocused);
-  const [focusTick, setFocusTick] = useState(0);
-
-  useEffect(() => {
-    if (isMoreFocused && !prevMoreFocusedRef.current) {
-      setFocusTick((t) => t + 1);
-    }
-    prevMoreFocusedRef.current = isMoreFocused;
-  }, [isMoreFocused]);
   const { layout, isDark } = useTheme();
   const { user, logout } = useAuthStore();
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
@@ -274,7 +263,7 @@ export default function MoreScreen() {
       ]}
       edges={['top']}
     >
-      <AnimatedCategoryStage categoryKey={`more:${focusTick}`} order={MORE_STAGE_ORDER}>
+      <AnimatedCategoryStage categoryKey="more" order={MORE_STAGE_ORDER}>
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,

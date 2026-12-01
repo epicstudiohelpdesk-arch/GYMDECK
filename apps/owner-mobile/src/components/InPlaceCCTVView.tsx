@@ -498,6 +498,7 @@ export const InPlaceCCTVView: React.FC<InPlaceCCTVViewProps> = ({ isDark = false
       </View>
 
       {/* ── 6. Filter Modal ── */}
+      {isFilterDropdownOpen && (
       <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={() => setIsFilterDropdownOpen(false)}>
         <View style={styles.modalRoot} pointerEvents="box-none">
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: filterBackdropAnim, backgroundColor: 'rgba(0,0,0,0.5)' }]}>
@@ -551,8 +552,10 @@ export const InPlaceCCTVView: React.FC<InPlaceCCTVViewProps> = ({ isDark = false
           </Animated.View>
         </View>
       </Modal>
+      )}
 
       {/* ── 7. Add Camera Modal ── */}
+      {isAddModalOpen && (
       <Modal visible={isAddModalOpen} transparent animationType="none" onRequestClose={() => setIsAddModalOpen(false)}>
         <View style={styles.modalRoot} pointerEvents="box-none">
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: addModalBackdropAnim, backgroundColor: 'rgba(0,0,0,0.5)' }]}>
@@ -648,6 +651,7 @@ export const InPlaceCCTVView: React.FC<InPlaceCCTVViewProps> = ({ isDark = false
           </Animated.View>
         </View>
       </Modal>
+      )}
     </View>
   );
 };
