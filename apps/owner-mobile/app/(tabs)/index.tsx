@@ -51,10 +51,11 @@ import { useAuthStore } from '../../src/store/authStore';
 import { OwnerAnalyticsService } from '../../src/services/api/ownerAnalyticsService';
 import { OwnerAttendanceService } from '../../src/services/api/ownerAttendanceService';
 import { OwnerMembersService } from '../../src/services/api/ownerMembersService';
+import { ownerNotificationService } from '../../src/services/api/ownerNotificationService';
 import { AttendanceItem, GymMemberSummary } from '../../src/types';
 import { formatCurrency } from '../../src/utils/currency';
 import { runMobileConvergenceAudit } from '../../src/utils/auditConvergence';
-import Svg, { Path, Rect, Circle, Line, Defs, LinearGradient, RadialGradient, Stop, Pattern } from 'react-native-svg';
+import Svg, { Path, Rect, Circle, Line, G, Defs, LinearGradient, RadialGradient, Stop, Pattern } from 'react-native-svg';
 import { WhatsAppHubView } from '../../src/components/WhatsAppHubView';
 import EmailHubView from '../../src/components/EmailHubView';
 import { InPlaceMembersView } from '../../src/components/InPlaceMembersView';
@@ -80,6 +81,8 @@ import {
   AnimatedCategoryTab,
   HomeDashboardWireframe,
   FlutedHeaderBackground,
+  HeaderNotificationButton,
+  QrScannerIcon,
   useFlutedBackdropSync,
 } from '../../src/components/ui';
 import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
@@ -1134,98 +1137,6 @@ function RefreshLottieSpinner({
   );
 }
 
-// Professional QR Code Vector Icon matching uploaded reference image (Scanner brackets + QR matrix)
-function ModernRoundedQrIcon({ size = 25, color = '#1E293B' }: { size?: number; color?: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
-      {/* 4 Outer Viewfinder Brackets with smooth rounded corners */}
-      {/* Top-Left */}
-      <Path
-        d="M 24 5 H 12 C 8.1 5 5 8.1 5 12 V 24"
-        stroke={color}
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Top-Right */}
-      <Path
-        d="M 76 5 H 88 C 91.9 5 95 8.1 95 12 V 24"
-        stroke={color}
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Bottom-Left */}
-      <Path
-        d="M 5 76 V 88 C 5 91.9 8.1 95 12 95 H 24"
-        stroke={color}
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Bottom-Right */}
-      <Path
-        d="M 95 76 V 88 C 95 91.9 91.9 95 88 95 H 76"
-        stroke={color}
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Top-Left Finder Box (Solid Black Fill + White Inner Core) */}
-      <Rect x="18" y="18" width="19" height="19" rx="4" fill={color} />
-      <Rect x="23.5" y="23.5" width="8" height="8" rx="1.5" fill="#FFFFFF" />
-
-      {/* Top-Right Finder Box (Solid Black Fill + White Inner Core) */}
-      <Rect x="63" y="18" width="19" height="19" rx="4" fill={color} />
-      <Rect x="68.5" y="23.5" width="8" height="8" rx="1.5" fill="#FFFFFF" />
-
-      {/* Bottom-Left Finder Box (Solid Black Fill + White Inner Core) */}
-      <Rect x="18" y="63" width="19" height="19" rx="4" fill={color} />
-      <Rect x="23.5" y="68.5" width="8" height="8" rx="1.5" fill="#FFFFFF" />
-
-      {/* Bottom-Right Finder Box (Solid Black Fill + White Inner Core) */}
-      <Rect x="63" y="63" width="19" height="19" rx="4" fill={color} />
-      <Rect x="68.5" y="68.5" width="8" height="8" rx="1.5" fill="#FFFFFF" />
-
-      {/* Middle Top-Left & Center Stepped Connection Track */}
-      <Path
-        d="M 54 18 V 34 H 45 V 50 H 37"
-        stroke={color}
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Middle Horizontal Pill */}
-      <Path
-        d="M 18 50 H 24"
-        stroke={color}
-        strokeWidth="6"
-        strokeLinecap="round"
-      />
-
-      {/* Right Stepped Track */}
-      <Path
-        d="M 61 44 H 71 V 54 H 82"
-        stroke={color}
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Bottom Center Stepped Track */}
-      <Path
-        d="M 54 57 V 73 H 45 V 82"
-        stroke={color}
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
 function OfficialWhatsAppIcon({ size = 20, color = '#FFFFFF' }: { size?: number; color?: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -1365,6 +1276,17 @@ export default function OwnerHomeScreen() {
     enabled: isAuthed && searchQuery.trim().length >= 2,
   });
 
+  // 6. Unread Notifications Count (Shared cache across Home, Finance, More & Notifications)
+  const {
+    data: unreadNotificationsCount = 0,
+    refetch: refetchUnreadNotifications,
+  } = useQuery({
+    queryKey: ['owner-unread-notifications'],
+    queryFn: () => ownerNotificationService.getUnreadCount(),
+    refetchInterval: 30000,
+    enabled: isAuthed,
+  });
+
   // Combined Pull-To-Refresh (non-blocking so the ScrollView springs back immediately on release)
   const [isRefreshing, setIsRefreshing] = useState(false);
   const isRefreshingRef = useRef(false);
@@ -1380,6 +1302,7 @@ export default function OwnerHomeScreen() {
       refetchAttendanceStats(),
       refetchDailyAttendance(),
       refetchRecentMembers(),
+      refetchUnreadNotifications(),
     ]).finally(() => {
       isRefreshingRef.current = false;
       setIsRefreshing(false);
@@ -1389,6 +1312,7 @@ export default function OwnerHomeScreen() {
     refetchAttendanceStats,
     refetchDailyAttendance,
     refetchRecentMembers,
+    refetchUnreadNotifications,
   ]);
 
   // Check-ins & On Floor Calculations
@@ -1569,7 +1493,7 @@ export default function OwnerHomeScreen() {
             ]}
           >
             {/* Left: Gym Name & Owner Name */}
-            <View style={[styles.headerTitleCol, { flex: 1 }]}>
+            <View style={[styles.headerTitleCol, { flex: 1, paddingRight: 12 }]}>
               <Text style={styles.headerMainTitle} numberOfLines={1}>
                 {user?.gymName || 'My Gym'}
               </Text>
@@ -1585,6 +1509,12 @@ export default function OwnerHomeScreen() {
                 <ChevronDown size={15} color="#D7D3D0" style={{ marginLeft: 4 }} />
               </TouchableOpacity>
             </View>
+
+            {/* Right: Notification Center Button */}
+            <HeaderNotificationButton
+              unreadCount={unreadNotificationsCount}
+              onPress={() => navigateTo('/notifications')}
+            />
           </Animated.View>
 
           {/* Blinkit Search Bar Capsule */}
@@ -1615,7 +1545,7 @@ export default function OwnerHomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Scan QR pass"
               >
-                <ModernRoundedQrIcon size={21} color="#000000" />
+                <QrScannerIcon size={22} color="#000000" />
               </TouchableOpacity>
             </View>
 
@@ -1851,70 +1781,169 @@ export default function OwnerHomeScreen() {
                     </View>
                   </View>
 
-                  {/* Asymmetric Executive Bento Grid: Solid Bright Orange Hero Card + 2x2 Solid White KPI Cards */}
+                  {/* Asymmetric Executive Bento Grid: Deep Burnt-Copper Hero Card + 2 + 1 Extended Solid White KPI Cards */}
                   <View style={styles.curatedTilesGrid}>
-                    {/* Left Column: Solid Bright Burnt-Orange Hero Card (On Floor) */}
-                    <View
-                      style={[
-                        styles.tallFeatureTile,
-                        {
-                          backgroundColor: '#FA8A3A',
-                          borderColor: '#FDBA74',
-                        },
-                      ]}
-                    >
-                      <View style={styles.tallTileHeaderRow}>
-                        <Text style={styles.tallTileOverline}>ON FLOOR</Text>
-                        {/* Clean Circular Occupancy Ring Gauge */}
-                        {(() => {
-                          const pct = Math.min(100, Math.round((currentlyInsideCount / 50) * 100));
-                          const r = 13;
-                          const circ = 2 * Math.PI * r;
-                          const dashOffset = circ - (pct / 100) * circ;
-                          return (
-                            <View style={styles.floorRingWrap}>
-                              <Svg width={34} height={34} viewBox="0 0 34 34">
+                    {/* Left Column: Redesigned Deep Burnt-Copper Ember Hero Card (On Floor) */}
+                    {(() => {
+                      const capacityMax = 50;
+                      const pct = Math.min(100, Math.round((currentlyInsideCount / capacityMax) * 100));
+                      const r = 14;
+                      const circ = 2 * Math.PI * r;
+                      const dashOffset = circ - (pct / 100) * circ;
+                      return (
+                        <View
+                          style={[
+                            styles.tallFeatureTile,
+                            {
+                              backgroundColor: '#C2410C',
+                              borderColor: 'rgba(253, 186, 116, 0.48)',
+                            },
+                          ]}
+                        >
+                          {/* Full-bleed Burnt Copper Gradient + Faded Kettlebell Watermark */}
+                          <View
+                            pointerEvents="none"
+                            style={{
+                              position: 'absolute',
+                              top: 0,
+                              right: 0,
+                              bottom: 0,
+                              left: 0,
+                              borderRadius: 15,
+                              overflow: 'hidden',
+                              zIndex: 0,
+                            }}
+                          >
+                            <Svg
+                              width="100%"
+                              height="100%"
+                              viewBox="0 0 160 200"
+                              preserveAspectRatio="none"
+                              style={StyleSheet.absoluteFill}
+                            >
+                              <Defs>
+                                <LinearGradient id="onFloorBgGrad" x1="0" y1="0" x2="0.85" y2="1">
+                                  <Stop offset="0%" stopColor="#FB7D2C" stopOpacity="1" />
+                                  <Stop offset="50%" stopColor="#DC4A09" stopOpacity="1" />
+                                  <Stop offset="100%" stopColor="#7C2D12" stopOpacity="1" />
+                                </LinearGradient>
+                                <RadialGradient id="onFloorTopGlow" cx="18%" cy="14%" r="70%">
+                                  <Stop offset="0%" stopColor="#FDBA74" stopOpacity="0.38" />
+                                  <Stop offset="65%" stopColor="#FDBA74" stopOpacity="0.08" />
+                                  <Stop offset="100%" stopColor="#FDBA74" stopOpacity="0" />
+                                </RadialGradient>
+                              </Defs>
+                              <Rect x="0" y="0" width="160" height="200" fill="url(#onFloorBgGrad)" />
+                              <Rect x="0" y="0" width="160" height="200" fill="url(#onFloorTopGlow)" />
+                            </Svg>
+
+                            {/* Faded Vector Kettlebell Watermark (Bottom-Right) */}
+                            <Svg
+                              width={102}
+                              height={110}
+                              viewBox="0 0 96 104"
+                              fill="none"
+                              style={{
+                                position: 'absolute',
+                                right: -10,
+                                bottom: -12,
+                              }}
+                            >
+                              <Defs>
+                                <LinearGradient id="onFloorKettlebellFade" x1="0.1" y1="0" x2="0.9" y2="1">
+                                  <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.20" />
+                                  <Stop offset="55%" stopColor="#FFFFFF" stopOpacity="0.10" />
+                                  <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.02" />
+                                </LinearGradient>
+                              </Defs>
+                              <G transform="rotate(-14 48 54)">
+                                <Path
+                                  d="M 32 37 V 26 C 32 16.5 39.2 10 48 10 C 56.8 10 64 16.5 64 26 V 37"
+                                  stroke="url(#onFloorKettlebellFade)"
+                                  strokeWidth={8.5}
+                                  strokeLinecap="round"
+                                  fill="none"
+                                />
+                                <Path
+                                  d="M 27 36 C 20.5 41 17 49.5 17 59 C 17 72 24.5 83.5 34 88 H 62 C 71.5 83.5 79 72 79 59 C 79 49.5 75.5 41 69 36 Z"
+                                  fill="url(#onFloorKettlebellFade)"
+                                />
                                 <Circle
-                                  cx={17}
-                                  cy={17}
-                                  r={r}
-                                  stroke="rgba(20, 16, 13, 0.16)"
-                                  strokeWidth={2.5}
+                                  cx="48"
+                                  cy="61"
+                                  r="12"
+                                  stroke="#FFFFFF"
+                                  strokeOpacity="0.16"
+                                  strokeWidth={1.6}
                                   fill="none"
                                 />
                                 <Circle
-                                  cx={17}
-                                  cy={17}
+                                  cx="48"
+                                  cy="61"
+                                  r="3"
+                                  fill="#FFFFFF"
+                                  fillOpacity="0.14"
+                                />
+                              </G>
+                            </Svg>
+                          </View>
+
+                          <View style={[styles.tallTileHeaderRow, { zIndex: 1 }]}>
+                            <View style={styles.tallTileLiveBadge}>
+                              <View style={styles.tallTileLiveDot} />
+                              <Text style={styles.tallTileOverline}>ON FLOOR</Text>
+                            </View>
+                            {/* Crisp Luminous Occupancy Ring Gauge */}
+                            <View style={styles.floorRingWrap}>
+                              <Svg width={36} height={36} viewBox="0 0 36 36">
+                                <Circle
+                                  cx={18}
+                                  cy={18}
                                   r={r}
-                                  stroke="#14100D"
-                                  strokeWidth={2.5}
+                                  stroke="rgba(255, 255, 255, 0.22)"
+                                  strokeWidth={2.6}
+                                  fill="none"
+                                />
+                                <Circle
+                                  cx={18}
+                                  cy={18}
+                                  r={r}
+                                  stroke="#FFFFFF"
+                                  strokeWidth={2.6}
                                   strokeLinecap="round"
                                   strokeDasharray={`${circ} ${circ}`}
                                   strokeDashoffset={dashOffset}
-                                  transform="rotate(-90 17 17)"
+                                  transform="rotate(-90 18 18)"
                                   fill="none"
                                 />
                               </Svg>
                               <Text style={styles.floorRingPctText}>{pct}%</Text>
                             </View>
-                          );
-                        })()}
-                      </View>
+                          </View>
 
-                      <View style={styles.tallTileMetricBlock}>
-                        <Text style={styles.tallTileMetricValue}>
-                          {currentlyInsideCount}
-                        </Text>
-                        <Text style={styles.tallTileSub}>Active now</Text>
-                      </View>
+                          <View style={[styles.tallTileMetricBlock, { zIndex: 1 }]}>
+                            <Text style={styles.tallTileMetricValue}>
+                              {currentlyInsideCount}
+                            </Text>
+                            <Text style={styles.tallTileSub}>Active now</Text>
+                          </View>
 
-                      <View style={styles.tallTileFooter}>
-                        <View style={styles.tallTileFooterDivider} />
-                        <View style={styles.tallTileFooterMeta}>
-                          <Text style={styles.tallTileCapText}>Capacity · 50</Text>
+                          <View style={[styles.tallTileFooter, { zIndex: 1 }]}>
+                            <View style={styles.tallTileProgressTrack}>
+                              <View
+                                style={[
+                                  styles.tallTileProgressFill,
+                                  { width: `${Math.max(pct, currentlyInsideCount > 0 ? 6 : 0)}%` },
+                                ]}
+                              />
+                            </View>
+                            <View style={styles.tallTileFooterMeta}>
+                              <Text style={styles.tallTileCapText}>Capacity · {capacityMax}</Text>
+                            </View>
+                          </View>
                         </View>
-                      </View>
-                    </View>
+                      );
+                    })()}
 
                     {/* Right 2x2 Solid White Executive KPI Grid */}
                     <View style={styles.tileGrid2x2}>
@@ -2007,11 +2036,67 @@ export default function OwnerHomeScreen() {
                         </View>
                       </View>
 
-                      {/* Row 2 */}
+                      {/* Row 2: Extended Full-Width Expiring Soon Card */}
                       <View style={styles.tileRow}>
                         {/* Tile 4: Expiring Soon */}
-                        <View style={styles.smallTile}>
-                          <View style={styles.smallTileTopRow}>
+                        <View style={[styles.smallTile, { position: 'relative' }]}>
+                          {/* Faded Vector Dumbbell Watermark Graphic (Right Side) */}
+                          <View
+                            pointerEvents="none"
+                            style={{
+                              position: 'absolute',
+                              top: 0,
+                              right: 0,
+                              bottom: 0,
+                              left: 0,
+                              borderRadius: 13,
+                              overflow: 'hidden',
+                              zIndex: 0,
+                            }}
+                          >
+                            <Svg
+                              width={112}
+                              height={84}
+                              viewBox="0 0 112 84"
+                              fill="none"
+                              style={{
+                                position: 'absolute',
+                                right: 4,
+                                bottom: -6,
+                              }}
+                            >
+                              <Defs>
+                                <LinearGradient id="expiringDumbbellFade" x1="0.1" y1="0.05" x2="0.9" y2="0.95">
+                                  <Stop offset="0%" stopColor="#EA580C" stopOpacity="0.17" />
+                                  <Stop offset="52%" stopColor="#78716C" stopOpacity="0.10" />
+                                  <Stop offset="100%" stopColor="#14100D" stopOpacity="0.015" />
+                                </LinearGradient>
+                              </Defs>
+                              <G transform="rotate(-22 56 44)">
+                                {/* Left End Cap & Weight Plates */}
+                                <Rect x="10" y="39" width="4.5" height="10" rx="2.2" fill="url(#expiringDumbbellFade)" />
+                                <Rect x="15.5" y="27" width="8.5" height="34" rx="3.2" fill="url(#expiringDumbbellFade)" />
+                                <Rect x="25.5" y="21" width="10.5" height="46" rx="3.8" fill="url(#expiringDumbbellFade)" />
+                                <Rect x="37" y="35" width="4" height="18" rx="1.6" fill="url(#expiringDumbbellFade)" />
+
+                                {/* Center Knurled Grip Shaft */}
+                                <Rect x="41" y="40" width="30" height="8" rx="2" fill="url(#expiringDumbbellFade)" />
+                                <Line x1="48" y1="41.5" x2="48" y2="46.5" stroke="#FFFFFF" strokeWidth="1.2" strokeOpacity="0.55" />
+                                <Line x1="52" y1="41.5" x2="52" y2="46.5" stroke="#FFFFFF" strokeWidth="1.2" strokeOpacity="0.55" />
+                                <Line x1="56" y1="41.5" x2="56" y2="46.5" stroke="#FFFFFF" strokeWidth="1.2" strokeOpacity="0.55" />
+                                <Line x1="60" y1="41.5" x2="60" y2="46.5" stroke="#FFFFFF" strokeWidth="1.2" strokeOpacity="0.55" />
+                                <Line x1="64" y1="41.5" x2="64" y2="46.5" stroke="#FFFFFF" strokeWidth="1.2" strokeOpacity="0.55" />
+
+                                {/* Right Collar, Weight Plates & End Cap */}
+                                <Rect x="71" y="35" width="4" height="18" rx="1.6" fill="url(#expiringDumbbellFade)" />
+                                <Rect x="76" y="21" width="10.5" height="46" rx="3.8" fill="url(#expiringDumbbellFade)" />
+                                <Rect x="88" y="27" width="8.5" height="34" rx="3.2" fill="url(#expiringDumbbellFade)" />
+                                <Rect x="97.5" y="39" width="4.5" height="10" rx="2.2" fill="url(#expiringDumbbellFade)" />
+                              </G>
+                            </Svg>
+                          </View>
+
+                          <View style={[styles.smallTileTopRow, { zIndex: 1 }]}>
                             <Text style={styles.smallTileTitle} numberOfLines={1}>
                               Expiring Soon
                             </Text>
@@ -2032,7 +2117,7 @@ export default function OwnerHomeScreen() {
                               />
                             </Svg>
                           </View>
-                          <View>
+                          <View style={{ zIndex: 1 }}>
                             <Text style={styles.smallTileValue} numberOfLines={1}>
                               {expiringSoon}
                             </Text>
@@ -2041,48 +2126,6 @@ export default function OwnerHomeScreen() {
                               numberOfLines={1}
                             >
                               Next 3 days
-                            </Text>
-                          </View>
-                        </View>
-
-                        {/* Tile 5: Active Plans */}
-                        <View style={styles.smallTile}>
-                          <View style={styles.smallTileTopRow}>
-                            <Text style={styles.smallTileTitle} numberOfLines={1}>
-                              Active Plans
-                            </Text>
-                            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-                              <Path
-                                d="M12 3L3 8l9 5 9-5-9-5z"
-                                stroke="#14100D"
-                                strokeWidth="1.8"
-                                strokeLinejoin="round"
-                              />
-                              <Path
-                                d="M3 12.5l9 5 9-5"
-                                stroke="#14100D"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              />
-                              <Path
-                                d="M3 17l9 5 9-5"
-                                stroke="#14100D"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              />
-                            </Svg>
-                          </View>
-                          <View>
-                            <Text style={styles.smallTileValue} numberOfLines={1}>
-                              {overview?.metrics.memberships.activeSubscriptions ?? 0}
-                            </Text>
-                            <Text
-                              style={[styles.smallTileMetaText, { color: '#57534E' }]}
-                              numberOfLines={1}
-                            >
-                              Active catalog
                             </Text>
                           </View>
                         </View>
@@ -2582,60 +2625,78 @@ const styles = StyleSheet.create({
     padding: 13,
     justifyContent: 'space-between',
     minHeight: 192,
-    overflow: 'hidden',
+    position: 'relative',
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.28,
-    shadowRadius: 12,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.34,
+    shadowRadius: 14,
+    elevation: 5,
   },
   tallTileHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  tallTileLiveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  tallTileLiveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#FEF08A',
+  },
   tallTileOverline: {
     fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 1.0,
-    color: 'rgba(20, 16, 13, 0.78)',
+    letterSpacing: 1.05,
+    color: '#FFEDD5',
   },
   floorRingWrap: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
   floorRingPctText: {
     position: 'absolute',
-    fontSize: 9,
+    fontSize: 9.5,
     fontWeight: '800',
-    color: '#14100D',
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
   },
   tallTileMetricBlock: {
     marginVertical: 4,
   },
   tallTileMetricValue: {
-    fontSize: 36,
-    lineHeight: 40,
+    fontSize: 38,
+    lineHeight: 42,
     fontWeight: '900',
-    color: '#14100D',
-    letterSpacing: -1,
+    color: '#FFFFFF',
+    letterSpacing: -1.2,
     fontVariant: ['tabular-nums'],
   },
   tallTileSub: {
     fontSize: 12,
     fontWeight: '700',
-    color: 'rgba(20, 16, 13, 0.78)',
+    color: 'rgba(255, 247, 237, 0.88)',
     marginTop: 2,
   },
   tallTileFooter: {
     marginTop: 4,
   },
-  tallTileFooterDivider: {
-    height: 1,
-    backgroundColor: 'rgba(20, 16, 13, 0.14)',
+  tallTileProgressTrack: {
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    overflow: 'hidden',
+  },
+  tallTileProgressFill: {
+    height: '100%',
+    borderRadius: 2,
+    backgroundColor: '#FFFFFF',
   },
   tallTileFooterMeta: {
     flexDirection: 'row',
@@ -2646,7 +2707,7 @@ const styles = StyleSheet.create({
   tallTileCapText: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#14100D',
+    color: '#FFEDD5',
   },
 
   /* 2x2 Grid (Right Column) */

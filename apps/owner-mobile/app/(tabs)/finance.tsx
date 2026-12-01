@@ -73,6 +73,7 @@ import { useAuthStore } from '../../src/store/authStore';
 import { OwnerBillingService } from '../../src/services/api/ownerBillingService';
 import { OwnerAnalyticsService } from '../../src/services/api/ownerAnalyticsService';
 import { OwnerMembersService } from '../../src/services/api/ownerMembersService';
+import { ownerNotificationService } from '../../src/services/api/ownerNotificationService';
 import { useLocalTransactions } from '../../src/hooks/useLocalTransactions';
 import { useLocalMembers } from '../../src/hooks/useLocalMembers';
 import { formatCurrency } from '../../src/utils/currency';
@@ -86,7 +87,7 @@ import {
   PendingDueRowSkeleton,
 } from '../../src/components/ui/LoadingSkeleton';
 import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
-import { SearchBar, MemberSearchDropdown, AnimatedCategoryStage, AnimatedCategoryTab, FinanceDashboardWireframe, FlutedHeaderBackground } from '../../src/components/ui';
+import { SearchBar, MemberSearchDropdown, AnimatedCategoryStage, AnimatedCategoryTab, FinanceDashboardWireframe, FlutedHeaderBackground, HeaderNotificationButton, QrScannerIcon } from '../../src/components/ui';
 import { WhatsAppHubView } from '../../src/components/WhatsAppHubView';
 import EmailHubView from '../../src/components/EmailHubView';
 import { InPlaceMembersView } from '../../src/components/InPlaceMembersView';
@@ -107,93 +108,6 @@ import { useNavigationStateStore } from '../../src/store/navigationStateStore';
 import { useSearchModalDismiss } from '../../src/hooks/useSearchModalDismiss';
 import { GymMemberSummary, ReceiptData } from '../../src/types';
 
-// Professional QR Code Vector Icon matching uploaded reference image (Scanner brackets + QR matrix)
-function ModernRoundedQrIcon({ size = 25, color = '#1E293B' }: { size?: number; color?: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" fill="none">
-      {/* 4 Outer Viewfinder Brackets with smooth rounded corners */}
-      {/* Top-Left */}
-      <Path
-        d="M 24 5 H 12 C 8.1 5 5 8.1 5 12 V 24"
-        stroke={color}
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Top-Right */}
-      <Path
-        d="M 76 5 H 88 C 91.9 5 95 8.1 95 12 V 24"
-        stroke={color}
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Bottom-Left */}
-      <Path
-        d="M 5 76 V 88 C 5 91.9 8.1 95 12 95 H 24"
-        stroke={color}
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* Bottom-Right */}
-      <Path
-        d="M 95 76 V 88 C 95 91.9 91.9 95 88 95 H 76"
-        stroke={color}
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Top-Left Finder Box */}
-      <Rect x="18" y="18" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
-
-      {/* Top-Right Finder Box */}
-      <Rect x="64" y="18" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
-
-      {/* Bottom-Left Finder Box */}
-      <Rect x="18" y="64" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
-
-      {/* Bottom-Right Finder Box */}
-      <Rect x="64" y="64" width="18" height="18" rx="3.5" stroke={color} strokeWidth="6" />
-
-      {/* Middle Top-Left & Center Stepped Connection Track */}
-      <Path
-        d="M 54 18 V 34 H 45 V 50 H 37"
-        stroke={color}
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Middle Horizontal Pill */}
-      <Path
-        d="M 18 50 H 24"
-        stroke={color}
-        strokeWidth="6"
-        strokeLinecap="round"
-      />
-
-      {/* Right Stepped Track */}
-      <Path
-        d="M 61 44 H 71 V 54 H 82"
-        stroke={color}
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-
-      {/* Bottom Center Stepped Track */}
-      <Path
-        d="M 54 57 V 73 H 45 V 82"
-        stroke={color}
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
 const renderMembersCategoryIcon = (isDark: boolean, active: boolean) => {
   const strokeColor = isDark ? '#F8FAFC' : '#000000';
   if (active) {
@@ -431,6 +345,17 @@ export default function FinanceScreen() {
     refetch: refetchTx,
   } = useLocalTransactions({ period, status: txFilter });
 
+  // 8. Unread Notifications Count (Shared cache across Home, Finance, More & Notifications)
+  const {
+    data: unreadNotificationsCount = 0,
+    refetch: refetchUnreadNotifications,
+  } = useQuery({
+    queryKey: ['owner-unread-notifications'],
+    queryFn: () => ownerNotificationService.getUnreadCount(),
+    refetchInterval: 30000,
+    enabled: isAuthed,
+  });
+
   // Refresh handler
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -441,6 +366,7 @@ export default function FinanceScreen() {
         refetchPending(),
         refetchMembers(),
         refetchTx(),
+        refetchUnreadNotifications(),
       ]);
     } finally {
       setIsRefreshing(false);
@@ -641,7 +567,7 @@ export default function FinanceScreen() {
             ]}
           >
             {/* Left: Gym Name & Owner Name */}
-            <View style={[styles.headerTitleCol, { flex: 1 }]}>
+            <View style={[styles.headerTitleCol, { flex: 1, paddingRight: 12 }]}>
               <Text style={styles.headerMainTitle} numberOfLines={1}>
                 {user?.gymName || 'My Gym'}
               </Text>
@@ -657,6 +583,12 @@ export default function FinanceScreen() {
                 <ChevronDown size={15} color="#D7D3D0" style={{ marginLeft: 4 }} />
               </TouchableOpacity>
             </View>
+
+            {/* Right: Notification Center Button */}
+            <HeaderNotificationButton
+              unreadCount={unreadNotificationsCount}
+              onPress={() => router.push('/notifications' as any)}
+            />
           </Animated.View>
 
           {/* Search Bar & External Modern QR Scanner Button */}
@@ -687,7 +619,7 @@ export default function FinanceScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Scan QR pass"
               >
-                <ModernRoundedQrIcon size={21} color="#14100D" />
+                <QrScannerIcon size={22} color="#000000" />
               </TouchableOpacity>
             </View>
 

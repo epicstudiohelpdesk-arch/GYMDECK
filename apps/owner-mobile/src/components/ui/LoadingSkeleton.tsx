@@ -570,7 +570,7 @@ export const HomeDashboardWireframe: React.FC<{
             style={{ marginTop: 5, marginBottom: 14 }}
           />
 
-          {/* Asymmetric Bento Grid: Solid Burnt-Orange Left Hero + 2x2 White KPI Cards */}
+          {/* Asymmetric Bento Grid: Deep Burnt-Copper Left Hero + 2 + 1 White KPI Cards */}
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {/* Left Tall On Floor Card */}
             <View
@@ -579,8 +579,8 @@ export const HomeDashboardWireframe: React.FC<{
                 minHeight: 192,
                 borderRadius: 16,
                 borderWidth: 1,
-                borderColor: 'rgba(253, 186, 116, 0.55)',
-                backgroundColor: '#E57E33',
+                borderColor: 'rgba(253, 186, 116, 0.45)',
+                backgroundColor: '#C2410C',
                 padding: 13,
                 justifyContent: 'space-between',
               }}
@@ -592,16 +592,16 @@ export const HomeDashboardWireframe: React.FC<{
                   height={9}
                   borderRadius={4}
                   tone="onDark"
-                  style={{ backgroundColor: 'rgba(20, 16, 13, 0.16)' }}
+                  style={{ backgroundColor: 'rgba(255, 237, 213, 0.28)' }}
                 />
                 <View style={{ flex: 1 }} />
                 <WireframeBlock
                   shimmer={shimmer}
-                  width={34}
-                  height={34}
-                  borderRadius={17}
+                  width={36}
+                  height={36}
+                  borderRadius={18}
                   tone="onDark"
-                  style={{ backgroundColor: 'rgba(20, 16, 13, 0.16)' }}
+                  style={{ backgroundColor: 'rgba(255, 255, 255, 0.22)' }}
                 />
               </View>
 
@@ -609,10 +609,10 @@ export const HomeDashboardWireframe: React.FC<{
                 <WireframeBlock
                   shimmer={shimmer}
                   width={62}
-                  height={32}
+                  height={34}
                   borderRadius={8}
                   tone="onDark"
-                  style={{ backgroundColor: 'rgba(20, 16, 13, 0.18)' }}
+                  style={{ backgroundColor: 'rgba(255, 255, 255, 0.26)' }}
                 />
                 <WireframeBlock
                   shimmer={shimmer}
@@ -620,53 +620,74 @@ export const HomeDashboardWireframe: React.FC<{
                   height={11}
                   borderRadius={4}
                   tone="onDark"
-                  style={{ marginTop: 6, backgroundColor: 'rgba(20, 16, 13, 0.14)' }}
+                  style={{ marginTop: 6, backgroundColor: 'rgba(255, 237, 213, 0.22)' }}
                 />
               </View>
 
               <View>
-                <View style={{ height: 1, backgroundColor: 'rgba(20, 16, 13, 0.14)', marginBottom: 8 }} />
+                <View style={{ height: 3.5, borderRadius: 2, backgroundColor: 'rgba(255, 255, 255, 0.22)', marginBottom: 8 }} />
                 <WireframeBlock
                   shimmer={shimmer}
                   width={78}
                   height={10}
                   borderRadius={4}
                   tone="onDark"
-                  style={{ backgroundColor: 'rgba(20, 16, 13, 0.14)' }}
+                  style={{ backgroundColor: 'rgba(255, 237, 213, 0.22)' }}
                 />
               </View>
             </View>
 
-            {/* Right 2x2 Solid White KPI Grid */}
+            {/* Right Executive KPI Grid: Row 1 (2 cards) + Row 2 (1 extended card) */}
             <View style={{ flex: 2, gap: 8 }}>
-              {[0, 1].map((rowIdx) => (
-                <View key={rowIdx} style={{ flexDirection: 'row', gap: 8 }}>
-                  {[0, 1].map((colIdx) => (
-                    <View
-                      key={colIdx}
-                      style={{
-                        flex: 1,
-                        minHeight: 92,
-                        borderRadius: 14,
-                        borderWidth: 1,
-                        borderColor: '#FFFFFF',
-                        backgroundColor: '#FFFFFF',
-                        padding: 12,
-                        justifyContent: 'space-between',
-                      }}
-                    >
-                      <View style={[styles.wireframeRow, { justifyContent: 'space-between' }]}>
-                        <WireframeBlock shimmer={shimmer} width="64%" height={10} borderRadius={4} tone="subtle" />
-                        <WireframeBlock shimmer={shimmer} width={16} height={16} borderRadius={5} tone="subtle" />
-                      </View>
-                      <View>
-                        <WireframeBlock shimmer={shimmer} width="54%" height={18} borderRadius={5} />
-                        <WireframeBlock shimmer={shimmer} width="72%" height={10} borderRadius={4} tone="subtle" style={{ marginTop: 5 }} />
-                      </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {[0, 1].map((colIdx) => (
+                  <View
+                    key={colIdx}
+                    style={{
+                      flex: 1,
+                      minHeight: 92,
+                      borderRadius: 14,
+                      borderWidth: 1,
+                      borderColor: '#FFFFFF',
+                      backgroundColor: '#FFFFFF',
+                      padding: 12,
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <View style={[styles.wireframeRow, { justifyContent: 'space-between' }]}>
+                      <WireframeBlock shimmer={shimmer} width="64%" height={10} borderRadius={4} tone="subtle" />
+                      <WireframeBlock shimmer={shimmer} width={16} height={16} borderRadius={5} tone="subtle" />
                     </View>
-                  ))}
+                    <View>
+                      <WireframeBlock shimmer={shimmer} width="54%" height={18} borderRadius={5} />
+                      <WireframeBlock shimmer={shimmer} width="72%" height={10} borderRadius={4} tone="subtle" style={{ marginTop: 5 }} />
+                    </View>
+                  </View>
+                ))}
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View
+                  style={{
+                    flex: 1,
+                    minHeight: 92,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: '#FFFFFF',
+                    backgroundColor: '#FFFFFF',
+                    padding: 12,
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <View style={[styles.wireframeRow, { justifyContent: 'space-between' }]}>
+                    <WireframeBlock shimmer={shimmer} width="38%" height={10} borderRadius={4} tone="subtle" />
+                    <WireframeBlock shimmer={shimmer} width={16} height={16} borderRadius={5} tone="subtle" />
+                  </View>
+                  <View>
+                    <WireframeBlock shimmer={shimmer} width="26%" height={18} borderRadius={5} />
+                    <WireframeBlock shimmer={shimmer} width="36%" height={10} borderRadius={4} tone="subtle" style={{ marginTop: 5 }} />
+                  </View>
                 </View>
-              ))}
+              </View>
             </View>
           </View>
         </View>

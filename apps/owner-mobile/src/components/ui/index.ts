@@ -7,6 +7,8 @@ export * from './AppHeader';
 export * from './SearchBar';
 export * from './MemberSearchDropdown';
 export * from './FlutedHeaderBackground';
+export * from './HeaderNotificationButton';
+export * from './QrScannerIcon';
 export * from './SectionHeader';
 export * from './MetricCard';
 export * from './QuickAction';
