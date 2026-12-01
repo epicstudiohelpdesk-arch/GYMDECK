@@ -79,6 +79,9 @@ export interface AnimatedCategoryTabProps {
   textStyle: StyleProp<TextStyle>;
   activeTextStyle: StyleProp<TextStyle>;
   underlineStyle: StyleProp<ViewStyle>;
+  activeUnderlineColor?: string;
+  activeTextColor?: string;
+  inactiveTextColor?: string;
 }
 
 /**
@@ -96,6 +99,9 @@ export const AnimatedCategoryTab: React.FC<AnimatedCategoryTabProps> = ({
   textStyle,
   activeTextStyle,
   underlineStyle,
+  activeUnderlineColor,
+  activeTextColor,
+  inactiveTextColor,
 }) => {
   const pressScale = useRef(new Animated.Value(1)).current;
   const underlineAnim = useRef(new Animated.Value(isActive ? 1 : 0)).current;
@@ -152,8 +158,8 @@ export const AnimatedCategoryTab: React.FC<AnimatedCategoryTabProps> = ({
           style={[
             textStyle,
             isActive
-              ? [activeTextStyle, { color: isDark ? '#F8FAFC' : '#000000' }]
-              : { color: isDark ? '#CBD5E1' : '#0F172A' },
+              ? [activeTextStyle, { color: activeTextColor ?? (isDark ? '#F8FAFC' : '#000000') }]
+              : { color: inactiveTextColor ?? (isDark ? '#CBD5E1' : '#0F172A') },
           ]}
         >
           {label}
@@ -164,7 +170,7 @@ export const AnimatedCategoryTab: React.FC<AnimatedCategoryTabProps> = ({
         style={[
           underlineStyle,
           {
-            backgroundColor: isDark ? '#38BDF8' : '#000000',
+            backgroundColor: activeUnderlineColor ?? (isDark ? '#38BDF8' : '#000000'),
             opacity: underlineAnim,
             transform: [{ scaleX: underlineScaleX }],
           },

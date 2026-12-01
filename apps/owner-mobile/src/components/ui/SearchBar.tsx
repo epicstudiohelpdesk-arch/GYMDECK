@@ -27,6 +27,7 @@ interface SearchBarProps {
   onScanPress?: () => void;
   onMicPress?: () => void;
   autoFocus?: boolean;
+  forceLight?: boolean;
   style?: ViewStyle;
 }
 
@@ -38,9 +39,16 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   onScanPress,
   onMicPress,
   autoFocus = false,
+  forceLight = false,
   style,
 }) => {
   const { colors, typography } = useTheme();
+  const surfaceBg = forceLight ? '#FFFFFF' : colors.surface;
+  const borderCol = forceLight ? 'rgba(255, 255, 255, 0.22)' : colors.border;
+  const primaryTextCol = forceLight ? '#1C1917' : colors.textPrimary;
+  const secondaryTextCol = forceLight ? '#78716C' : colors.textSecondary;
+  const mutedTextCol = forceLight ? '#8A8480' : colors.textMuted;
+  const subtleBg = forceLight ? '#F5F5F4' : colors.surfaceSubtle;
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const prevValueRef = useRef(value);
 
@@ -152,14 +160,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       style={[
         styles.container,
         {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-          borderRadius: 10,
+          backgroundColor: surfaceBg,
+          borderColor: borderCol,
+          borderRadius: 12,
         },
         style,
       ]}
     >
-      <Search size={18} color={colors.textSecondary} style={styles.searchIcon} />
+      <Search size={18} color={secondaryTextCol} style={styles.searchIcon} />
 
       <TextInput
         ref={inputRef}
@@ -167,11 +175,11 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           styles.input,
           typography.inputText,
           {
-            color: colors.textPrimary,
+            color: primaryTextCol,
           },
         ]}
         placeholder={isListening ? 'Listening...' : placeholder}
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={mutedTextCol}
         value={value}
         onChangeText={onChangeText}
         autoCapitalize="none"
@@ -194,8 +202,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           accessibilityLabel="Clear search"
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <View style={[styles.clearCircle, { backgroundColor: colors.surfaceSubtle }]}>
-            <X size={12} color={colors.textSecondary} />
+          <View style={[styles.clearCircle, { backgroundColor: subtleBg }]}>
+            <X size={12} color={secondaryTextCol} />
           </View>
         </TouchableOpacity>
       )}
@@ -232,13 +240,13 @@ export const SearchBar: React.FC<SearchBarProps> = ({
             </View>
           </View>
         ) : (
-          <Mic size={18} color={colors.textPrimary} strokeWidth={2} />
+          <Mic size={18} color={primaryTextCol} strokeWidth={2} />
         )}
       </TouchableOpacity>
 
       {onScanPress && (
         <TouchableOpacity
-          style={[styles.scanBtn, { borderLeftColor: colors.border }]}
+          style={[styles.scanBtn, { borderLeftColor: borderCol }]}
           onPress={onScanPress}
           activeOpacity={0.7}
           accessibilityRole="button"

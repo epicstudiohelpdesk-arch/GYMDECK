@@ -5,7 +5,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet, LogBox, Platform } from 'react-native';
@@ -50,6 +50,7 @@ function RootNavigation() {
   const { status, bootstrapSession } = useAuthStore();
   const { colors, isDark } = useTheme();
   const segments = useSegments();
+  const pathname = usePathname();
   const router = useRouter();
 
   // The branded splash gate starts mounted and covering the whole screen.
@@ -172,9 +173,12 @@ function RootNavigation() {
     }
   }, [status, segments]);
 
+  const hasDarkFlutedHeader =
+    pathname === '/' || pathname === '/index' || pathname === '/finance';
+
   return (
     <View style={styles.rootContainer}>
-      <StatusBar style={splashActive ? 'light' : isDark ? 'light' : 'dark'} />
+      <StatusBar style={splashActive || hasDarkFlutedHeader || isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,

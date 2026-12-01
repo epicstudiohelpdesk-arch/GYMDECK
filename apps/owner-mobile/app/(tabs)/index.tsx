@@ -61,7 +61,6 @@ import { useAuthStore } from '../../src/store/authStore';
 import { OwnerAnalyticsService } from '../../src/services/api/ownerAnalyticsService';
 import { OwnerAttendanceService } from '../../src/services/api/ownerAttendanceService';
 import { OwnerMembersService } from '../../src/services/api/ownerMembersService';
-import { ownerNotificationService } from '../../src/services/api/ownerNotificationService';
 import { AttendanceItem, GymMemberSummary } from '../../src/types';
 import { formatCurrency } from '../../src/utils/currency';
 import { runMobileConvergenceAudit } from '../../src/utils/auditConvergence';
@@ -90,6 +89,7 @@ import {
   AnimatedCategoryStage,
   AnimatedCategoryTab,
   HomeDashboardWireframe,
+  FlutedHeaderBackground,
 } from '../../src/components/ui';
 import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
 
@@ -633,28 +633,22 @@ function OfficialWhatsAppIcon({ size = 20, color = '#FFFFFF' }: { size?: number;
 // Render helper for Lucide icons inside categories
 const renderCategoryLucideIcon = (
   IconComponent: any,
-  isDark: boolean,
+  _isDark: boolean,
   active: boolean
 ) => {
-  const strokeColor = active
-    ? isDark
-      ? '#F8FAFC'
-      : '#000000'
-    : isDark
-    ? '#CBD5E1'
-    : '#0F172A';
+  const strokeColor = active ? '#FFFFFF' : '#F3F1EF';
   return (
     <IconComponent
       size={22}
       color={strokeColor}
-      strokeWidth={active ? 2.3 : 1.8}
+      strokeWidth={active ? 2.1 : 1.65}
     />
   );
 };
 
 const CATEGORIES = [
   { id: 'members', label: 'Members', renderIcon: renderMembersCategoryIcon },
-  { id: 'past-members', label: 'Past Members', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(UserMinus, isDark, active) },
+  { id: 'past-members', label: 'Past members', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(UserMinus, isDark, active) },
   { id: 'plans', label: 'Plans', renderIcon: renderPlansCategoryIcon },
   { id: 'expiring-memberships', label: 'Expiring', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Clock, isDark, active) },
   { id: 'freeze-pause', label: 'Freeze', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(PauseCircle, isDark, active) },
@@ -733,18 +727,7 @@ export default function OwnerHomeScreen() {
     enabled: isAuthed,
   });
 
-  // 2. Unread Notifications Count (Real Data)
-  const {
-    data: unreadCount = 0,
-    refetch: refetchUnread,
-  } = useQuery({
-    queryKey: ['owner-unread-notifications'],
-    queryFn: () => ownerNotificationService.getUnreadCount(),
-    refetchInterval: 30000,
-    enabled: isAuthed,
-  });
-
-  // 3. Attendance Statistics & On-Floor Count (Real Data)
+  // 2. Attendance Statistics & On-Floor Count (Real Data)
   const {
     data: attendanceStats,
     refetch: refetchAttendanceStats,
@@ -755,7 +738,7 @@ export default function OwnerHomeScreen() {
     enabled: isAuthed,
   });
 
-  // 4. Daily Attendance Check-ins (Real Data for Live Floor & Activity)
+  // 3. Daily Attendance Check-ins (Real Data for Live Floor & Activity)
   const {
     data: dailyAttendance,
     refetch: refetchDailyAttendance,
@@ -765,7 +748,7 @@ export default function OwnerHomeScreen() {
     enabled: isAuthed,
   });
 
-  // 5. Recent Member Admissions (Real Data for Recent Activity)
+  // 4. Recent Member Admissions (Real Data for Recent Activity)
   const {
     data: recentMembersData,
     refetch: refetchRecentMembers,
@@ -775,7 +758,7 @@ export default function OwnerHomeScreen() {
     enabled: isAuthed,
   });
 
-  // 6. Inline Instant Member Search Results (When typing in SearchBar)
+  // 5. Inline Instant Member Search Results (When typing in SearchBar)
   const {
     data: searchResults,
     isFetching: isSearching,
@@ -797,7 +780,6 @@ export default function OwnerHomeScreen() {
 
     Promise.allSettled([
       refetchOverview(),
-      refetchUnread(),
       refetchAttendanceStats(),
       refetchDailyAttendance(),
       refetchRecentMembers(),
@@ -807,7 +789,6 @@ export default function OwnerHomeScreen() {
     });
   }, [
     refetchOverview,
-    refetchUnread,
     refetchAttendanceStats,
     refetchDailyAttendance,
     refetchRecentMembers,
@@ -886,7 +867,7 @@ export default function OwnerHomeScreen() {
   }, [activeCategory, navigateTo, openInPlaceCategory]);
 
   // Smooth Real-Time Header Collapsing (GPU Accelerated via useNativeDriver: true)
-  const HEADER_COLLAPSE_DIST = 68;
+  const HEADER_COLLAPSE_DIST = 60;
   const headerTranslateY = scrollY.interpolate({
     inputRange: [0, HEADER_COLLAPSE_DIST],
     outputRange: [0, -HEADER_COLLAPSE_DIST],
@@ -894,7 +875,7 @@ export default function OwnerHomeScreen() {
   });
 
   const topRowOpacity = scrollY.interpolate({
-    inputRange: [0, 32],
+    inputRange: [0, 30],
     outputRange: [1, 0],
     extrapolate: 'clamp',
   });
@@ -908,7 +889,7 @@ export default function OwnerHomeScreen() {
 
   // Gentle scale down animation while fading out (1.0 -> 0.86)
   const topRowScale = scrollY.interpolate({
-    inputRange: [0, 38],
+    inputRange: [0, 36],
     outputRange: [1, 0.86],
     extrapolate: 'clamp',
   });
@@ -917,7 +898,7 @@ export default function OwnerHomeScreen() {
     <View
       style={[
         styles.safeArea,
-        { backgroundColor: isDark ? '#0F172A' : '#FFE8D6' },
+        { backgroundColor: '#191614' },
       ]}
     >
       <View style={styles.outerScreen}>
@@ -928,27 +909,14 @@ export default function OwnerHomeScreen() {
           style={[
             styles.blinkitHeader,
             {
-              paddingTop: insets.top + 8,
-              backgroundColor: isDark ? '#0F172A' : '#FFE8D6',
-              borderBottomColor: isDark ? '#1E293B' : '#FED7AA',
+              paddingTop: insets.top + 10,
+              backgroundColor: '#191614',
+              borderBottomColor: 'rgba(255, 255, 255, 0.08)',
               transform: [{ translateY: headerTranslateY }],
             },
           ]}
         >
-          {!isDark && (
-            <View style={StyleSheet.absoluteFill} pointerEvents="none">
-              <Svg width="100%" height="100%" preserveAspectRatio="none">
-                <Defs>
-                  <LinearGradient id="homeHeaderWarmGrad" x1="0" y1="0" x2="0.15" y2="1">
-                    <Stop offset="0%" stopColor="#FFE8D6" />
-                    <Stop offset="60%" stopColor="#FFF0E5" />
-                    <Stop offset="100%" stopColor="#FFF7F2" />
-                  </LinearGradient>
-                </Defs>
-                <Rect x="0" y="0" width="100%" height="100%" fill="url(#homeHeaderWarmGrad)" />
-              </Svg>
-            </View>
-          )}
+          <FlutedHeaderBackground />
           <Animated.View
             style={[
               styles.blinkitHeaderTopRow,
@@ -963,7 +931,6 @@ export default function OwnerHomeScreen() {
           >
             {/* Left: Gym Name & Owner Name */}
             <View style={[styles.headerTitleCol, { flex: 1 }]}>
-              <Text style={styles.headerSubtitleText}>GymDeck in</Text>
               <Text style={styles.headerMainTitle} numberOfLines={1}>
                 {user?.gymName || 'My Gym'}
               </Text>
@@ -976,28 +943,7 @@ export default function OwnerHomeScreen() {
                 <Text style={styles.locationSelectorText}>
                   {user?.fullName || 'Gym Owner'}
                 </Text>
-                <ChevronDown size={14} color="#0F172A" style={{ marginLeft: 2 }} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Right: Profile Avatar Button (Positioned & fixed on top right) */}
-            <View style={styles.headerRightActions}>
-              <TouchableOpacity
-                style={styles.headerProfileBtn}
-                onPress={() => navigateTo('/account')}
-                delayPressIn={0}
-                activeOpacity={0.75}
-                accessibilityRole="button"
-                accessibilityLabel="Account and profile settings"
-              >
-                <View style={styles.profileAvatarCircle}>
-                  <Text style={styles.profileAvatarInitial}>
-                    {(user?.fullName || 'Owner').charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-                {unreadCount > 0 && (
-                  <View style={styles.profileUnreadDot} />
-                )}
+                <ChevronDown size={15} color="#D7D3D0" style={{ marginLeft: 4 }} />
               </TouchableOpacity>
             </View>
           </Animated.View>
@@ -1009,16 +955,18 @@ export default function OwnerHomeScreen() {
                 <SearchBar
                   value={searchQuery}
                   onChangeText={setSearchQuery}
-                  placeholder="Search name, phone, ID..."
+                  placeholder="Search name, phone or ID"
                   onClear={() => setSearchQuery('')}
+                  forceLight
+                  style={{ height: 46, borderRadius: 15 }}
                 />
               </View>
               <TouchableOpacity
                 style={[
                   styles.headerQrScanBtn,
                   {
-                    backgroundColor: isDark ? '#0284C7' : '#0F172A',
-                    borderColor: isDark ? '#38BDF8' : '#1E293B',
+                    backgroundColor: '#FA8A3A',
+                    borderColor: 'rgba(255, 255, 255, 0.14)',
                   },
                 ]}
                 onPress={() => setIsQrScannerOpen(true)}
@@ -1028,7 +976,7 @@ export default function OwnerHomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Scan QR pass"
               >
-                <ModernRoundedQrIcon size={20} color="#FFFFFF" />
+                <ModernRoundedQrIcon size={21} color="#14100D" />
               </TouchableOpacity>
             </View>
 
@@ -1062,7 +1010,10 @@ export default function OwnerHomeScreen() {
                   key={cat.id}
                   label={cat.label}
                   isActive={activeCategory === cat.id}
-                  isDark={isDark}
+                  isDark={true}
+                  activeUnderlineColor="#FFFFFF"
+                  activeTextColor="#FFFFFF"
+                  inactiveTextColor="#E7E5E4"
                   onPress={() => handleCategoryPress(cat.id)}
                   renderIcon={cat.renderIcon}
                   tabStyle={styles.categoryTabItem}
@@ -1103,7 +1054,7 @@ export default function OwnerHomeScreen() {
               backgroundColor: isDark ? '#0B0F19' : '#F8FAFC',
             },
           ]}
-          contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 182 }]}
+          contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 184 }]}
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -1120,7 +1071,7 @@ export default function OwnerHomeScreen() {
               colors={['transparent']}
               progressBackgroundColor="transparent"
               style={{ backgroundColor: 'transparent' }}
-              progressViewOffset={Platform.OS === 'android' ? insets.top + 182 : undefined}
+              progressViewOffset={Platform.OS === 'android' ? insets.top + 184 : undefined}
             />
           }
         >
@@ -1575,36 +1526,29 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    backgroundColor: '#FFE8D6',
-    paddingTop: 8,
+    backgroundColor: '#191614',
+    paddingTop: 10,
     paddingHorizontal: 0,
     paddingBottom: 0,
-    borderBottomWidth: 1.5,
+    borderBottomWidth: 1,
     zIndex: 50,
   },
   blinkitHeaderTopRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    marginBottom: 12,
+    marginBottom: 14,
   },
   headerTitleCol: {
     flex: 1,
   },
-  headerSubtitleText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#334155',
-    letterSpacing: -0.2,
-  },
   headerMainTitle: {
     fontSize: 21,
     lineHeight: 26,
-    fontWeight: '900',
-    color: '#0F172A',
-    letterSpacing: -0.4,
-    marginTop: 1,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.35,
   },
   locationSelectorRow: {
     flexDirection: 'row',
@@ -1612,15 +1556,10 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   locationSelectorText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  headerRightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 2,
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: '600',
+    color: '#D7D3D0',
   },
   cashWalletPill: {
     flexDirection: 'row',
@@ -1651,41 +1590,12 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#0F172A',
   },
-  headerProfileBtn: {
-    position: 'relative',
-  },
-  profileAvatarCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  profileAvatarInitial: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  profileUnreadDot: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#EA4303',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
 
   /* Search Bar Wrapper */
   searchBarWrapper: {
     position: 'relative',
     paddingHorizontal: 16,
-    marginBottom: 8,
+    marginBottom: 10,
     zIndex: 20,
   },
   searchRow: {
@@ -1694,9 +1604,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerQrScanBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 5,
+    width: 46,
+    height: 46,
+    borderRadius: 15,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1704,46 +1614,46 @@ const styles = StyleSheet.create({
 
   /* Category Horizontal Rail */
   categoryRailWrapper: {
-    marginTop: 6,
+    marginTop: 2,
     marginBottom: 0,
     width: '100%',
   },
   categoryRailScroll: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 8,
+    gap: 4,
     paddingTop: 4,
     paddingBottom: 0,
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
   },
   categoryTabItem: {
     alignItems: 'center',
-    paddingBottom: 7,
-    width: 68,
+    paddingBottom: 8,
+    width: 70,
     position: 'relative',
   },
   categoryIconWrap: {
-    height: 28,
+    height: 26,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 3,
+    marginBottom: 4,
   },
   categoryTabText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontWeight: '600',
+    color: '#E7E5E4',
   },
   categoryTabTextActive: {
-    fontWeight: '900',
-    color: '#000000',
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   categoryActiveUnderline: {
     position: 'absolute',
     bottom: 0,
-    left: 2,
-    right: 2,
+    left: 6,
+    right: 6,
     height: 3,
-    backgroundColor: '#000000',
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 2,
     borderTopRightRadius: 2,
     borderBottomLeftRadius: 0,
@@ -1753,7 +1663,7 @@ const styles = StyleSheet.create({
   /* 2. Curated Hero Feature Grid (Blinkit "CELEBRATE" Mosaic) */
   curatedHeroContainer: {
     paddingHorizontal: 16,
-    paddingTop: 48,
+    paddingTop: 24,
     paddingBottom: 16,
   },
   curatedHeaderRow: {
