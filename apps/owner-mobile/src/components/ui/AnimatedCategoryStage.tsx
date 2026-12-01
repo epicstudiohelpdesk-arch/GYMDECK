@@ -54,14 +54,6 @@ export const AnimatedCategoryStage: React.FC<AnimatedCategoryStageProps> = ({
     return () => {
       anim.stop();
     };
-
-    return () => {
-      cancelled = true;
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-      }
-      activeAnimRef.current?.stop();
-    };
   }, [categoryKey, translateY]);
 
   return (
