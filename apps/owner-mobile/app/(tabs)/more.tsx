@@ -169,7 +169,7 @@ const HubTileItem: React.FC<HubTileItemProps> = ({
 
 export default function MoreScreen() {
   const router = useRouter();
-  const segments = useSegments();
+  const segments = useSegments() as unknown as string[];
   const isMoreFocused = segments[0] === '(tabs)' && segments[1] === 'more';
   const prevMoreFocusedRef = useRef(isMoreFocused);
   const [focusTick, setFocusTick] = useState(0);

@@ -668,8 +668,8 @@ const CATEGORY_ORDER = CATEGORIES.map((c) => c.id);
 
 export default function OwnerHomeScreen() {
   const router = useRouter();
-  const segments = useSegments();
-  const secondSegment = segments[1] as string | undefined;
+  const segments = useSegments() as unknown as string[];
+  const secondSegment = segments[1];
   const isHomeFocused = segments[0] === '(tabs)' && (!secondSegment || secondSegment === 'index');
   const prevHomeFocusedRef = useRef(isHomeFocused);
   const [focusTick, setFocusTick] = useState(0);

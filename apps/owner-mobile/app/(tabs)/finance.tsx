@@ -322,7 +322,7 @@ type TxFilter = 'ALL' | 'COMPLETED' | 'REFUNDED';
 
 export default function FinanceScreen() {
   const router = useRouter();
-  const segments = useSegments();
+  const segments = useSegments() as unknown as string[];
   const isFinanceFocused = segments[0] === '(tabs)' && segments[1] === 'finance';
   const prevFinanceFocusedRef = useRef(isFinanceFocused);
   const [focusTick, setFocusTick] = useState(0);
