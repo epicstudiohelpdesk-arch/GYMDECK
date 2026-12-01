@@ -24,7 +24,7 @@ import {
   Keyboard,
   Pressable,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useSegments } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Svg, {
@@ -324,6 +324,7 @@ type PeriodFilter = 'today' | 'this_week' | 'this_month';
 type TxFilter = 'ALL' | 'COMPLETED' | 'REFUNDED';
 
 export default function FinanceScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const segments = useSegments() as unknown as string[];
   const isFinanceFocused = segments[0] === '(tabs)' && segments[1] === 'finance';
@@ -596,22 +597,28 @@ export default function FinanceScreen() {
   });
 
   const topRowOpacity = scrollY.interpolate({
-    inputRange: [0, HEADER_COLLAPSE_DIST * 0.75],
+    inputRange: [0, 32],
     outputRange: [1, 0],
     extrapolate: 'clamp',
   });
 
-  // Minimizing scale down animation while scrolling up (1.0 -> 0.72)
-  const topRowScale = scrollY.interpolate({
+  // Counter-translate slightly so the top row fades cleanly in place without clipping behind the status-bar safe area
+  const topRowCounterY = scrollY.interpolate({
     inputRange: [0, HEADER_COLLAPSE_DIST],
-    outputRange: [1, 0.72],
+    outputRange: [0, HEADER_COLLAPSE_DIST * 0.65],
+    extrapolate: 'clamp',
+  });
+
+  // Gentle scale down animation while fading out (1.0 -> 0.86)
+  const topRowScale = scrollY.interpolate({
+    inputRange: [0, 38],
+    outputRange: [1, 0.86],
     extrapolate: 'clamp',
   });
 
   return (
-    <SafeAreaView
-      style={[styles.safeArea, { backgroundColor: isDark ? '#0F172A' : '#E6F8F9' }]}
-      edges={['top']}
+    <View
+      style={[styles.safeArea, { backgroundColor: isDark ? '#0F172A' : '#FFE8D6' }]}
     >
       <View style={[styles.outerScreen, { backgroundColor: isDark ? '#090D16' : '#F4F7FB' }]}>
         {/* ============================================================ */}
@@ -621,18 +628,34 @@ export default function FinanceScreen() {
           style={[
             styles.blinkitHeader,
             {
-              backgroundColor: isDark ? '#0F172A' : '#E6F8F9',
-              borderBottomColor: isDark ? '#1E293B' : '#CBD5E1',
+              paddingTop: insets.top + 8,
+              backgroundColor: isDark ? '#0F172A' : '#FFE8D6',
+              borderBottomColor: isDark ? '#1E293B' : '#FED7AA',
               transform: [{ translateY: headerTranslateY }],
             },
           ]}
         >
+          {!isDark && (
+            <View style={StyleSheet.absoluteFill} pointerEvents="none">
+              <Svg width="100%" height="100%" preserveAspectRatio="none">
+                <Defs>
+                  <LinearGradient id="financeHeaderWarmGrad" x1="0" y1="0" x2="0.15" y2="1">
+                    <Stop offset="0%" stopColor="#FFE8D6" />
+                    <Stop offset="60%" stopColor="#FFF0E5" />
+                    <Stop offset="100%" stopColor="#FFF7F2" />
+                  </LinearGradient>
+                </Defs>
+                <Rect x="0" y="0" width="100%" height="100%" fill="url(#financeHeaderWarmGrad)" />
+              </Svg>
+            </View>
+          )}
           <Animated.View
             style={[
               styles.blinkitHeaderTopRow,
               {
                 opacity: topRowOpacity,
                 transform: [
+                  { translateY: topRowCounterY },
                   { scale: topRowScale },
                 ],
               },
@@ -771,7 +794,7 @@ export default function FinanceScreen() {
         <Animated.ScrollView
           ref={mainScrollRef}
           style={[styles.container, { backgroundColor: isDark ? '#090D16' : '#F4F7FB' }]}
-          contentContainerStyle={[styles.scrollContent, { paddingTop: 182 }]}
+          contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 182 }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
@@ -785,7 +808,7 @@ export default function FinanceScreen() {
               onRefresh={handleRefresh}
               tintColor={isDark ? '#34D399' : '#059669'}
               colors={[isDark ? '#34D399' : '#059669']}
-              progressViewOffset={182}
+              progressViewOffset={insets.top + 182}
             />
           }
         >
@@ -1430,7 +1453,7 @@ export default function FinanceScreen() {
         }}
       />
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -1463,7 +1486,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    backgroundColor: '#E6F8F9', // Consistent Blinkit signature mint wash
+    backgroundColor: '#FFE8D6',
     paddingTop: 8,
     paddingHorizontal: 0,
     paddingBottom: 0,
