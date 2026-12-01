@@ -524,21 +524,26 @@ function CommHubFramedContainer({
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 3 }]}>
         <Svg width={width} height={height}>
           <Defs>
-            <LinearGradient id="commFrameBorderGrad" x1="0" y1="0" x2="1" y2="0">
+            <LinearGradient id="commFrameBorderGrad" x1="0" y1="0" x2="0" y2="1">
               <Stop
                 offset="0%"
-                stopColor={isDark ? '#334155' : '#CBD5E1'}
-                stopOpacity="0.85"
-              />
-              <Stop
-                offset="50%"
                 stopColor={isDark ? '#60A5FA' : '#94A3B8'}
                 stopOpacity="0.95"
               />
               <Stop
+                offset="40%"
+                stopColor={isDark ? '#334155' : '#CBD5E1'}
+                stopOpacity="0.72"
+              />
+              <Stop
+                offset="78%"
+                stopColor={isDark ? '#334155' : '#CBD5E1'}
+                stopOpacity="0.20"
+              />
+              <Stop
                 offset="100%"
                 stopColor={isDark ? '#334155' : '#CBD5E1'}
-                stopOpacity="0.85"
+                stopOpacity="0"
               />
             </LinearGradient>
           </Defs>
@@ -580,6 +585,295 @@ function CommHubFramedContainer({
       </View>
 
       {children}
+    </View>
+  );
+}
+
+/**
+ * Inner dark charcoal dock with small precision curved notches on the top and
+ * bottom edges aligned directly over the inter-card gaps between the 3 cards.
+ */
+function CommInnerNotchedTray({
+  isDark,
+  children,
+}: {
+  isDark: boolean;
+  children: React.ReactNode;
+}) {
+  const { width: windowWidth } = useWindowDimensions();
+  const fallbackW = Math.max(windowWidth - 48, 260);
+  const [traySize, setTraySize] = useState<{ w: number; h: number }>({
+    w: fallbackW,
+    h: 150,
+  });
+
+  const w = Math.max(traySize.w, 240);
+  const h = Math.max(traySize.h, 90);
+  const padH = 9;
+  const cardGap = 8;
+  const cardW = (w - padH * 2 - cardGap * 2) / 3;
+  const g1 = padH + cardW + cardGap / 2;
+  const g2 = padH + cardW * 2 + cardGap * 1.5;
+
+  const p = 0.55;
+  const x0 = p;
+  const y0 = p;
+  const x1 = w - p;
+  const y1 = h - p;
+  const r = 17.5;
+  const span = 15;
+  const cp = 8;
+  const dip = 7;
+
+  const innerPath = [
+    `M ${x0},${y0 + r}`,
+    `A ${r},${r} 0 0 1 ${x0 + r},${y0}`,
+    `L ${g1 - span},${y0}`,
+    `C ${g1 - cp},${y0} ${g1 - cp * 0.7},${y0 + dip} ${g1},${y0 + dip}`,
+    `C ${g1 + cp * 0.7},${y0 + dip} ${g1 + cp},${y0} ${g1 + span},${y0}`,
+    `L ${g2 - span},${y0}`,
+    `C ${g2 - cp},${y0} ${g2 - cp * 0.7},${y0 + dip} ${g2},${y0 + dip}`,
+    `C ${g2 + cp * 0.7},${y0 + dip} ${g2 + cp},${y0} ${g2 + span},${y0}`,
+    `L ${x1 - r},${y0}`,
+    `A ${r},${r} 0 0 1 ${x1},${y0 + r}`,
+    `L ${x1},${y1 - r}`,
+    `A ${r},${r} 0 0 1 ${x1 - r},${y1}`,
+    `L ${g2 + span},${y1}`,
+    `C ${g2 + cp},${y1} ${g2 + cp * 0.7},${y1 - dip} ${g2},${y1 - dip}`,
+    `C ${g2 - cp * 0.7},${y1 - dip} ${g2 - cp},${y1} ${g2 - span},${y1}`,
+    `L ${g1 + span},${y1}`,
+    `C ${g1 + cp},${y1} ${g1 + cp * 0.7},${y1 - dip} ${g1},${y1 - dip}`,
+    `C ${g1 - cp * 0.7},${y1 - dip} ${g1 - cp},${y1} ${g1 - span},${y1}`,
+    `L ${x0 + r},${y1}`,
+    `A ${r},${r} 0 0 1 ${x0},${y1 - r}`,
+    'Z',
+  ].join(' ');
+
+  const outerMaskPath = `M 0,0 L ${w},0 L ${w},${h} L 0,${h} Z ${innerPath}`;
+  const outerBgColor = isDark ? '#0B0F19' : '#F8FAFC';
+
+  return (
+    <View
+      onLayout={(e) => {
+        const nextW = Math.round(e.nativeEvent.layout.width);
+        const nextH = Math.round(e.nativeEvent.layout.height);
+        if (
+          nextW > 0 &&
+          nextH > 40 &&
+          (Math.abs(nextW - traySize.w) > 1 || Math.abs(nextH - traySize.h) > 1)
+        ) {
+          setTraySize({ w: nextW, h: nextH });
+        }
+      }}
+      style={styles.commInnerTray}
+    >
+      {/* Subtle warm radial spotlight inside inner box */}
+      <View style={styles.commSpotlightWrap} pointerEvents="none">
+        <Svg width="100%" height="100%" preserveAspectRatio="none">
+          <Defs>
+            <RadialGradient id="commTopSpotlight" cx="50%" cy="0%" r="78%">
+              <Stop offset="0%" stopColor="#FA8A3A" stopOpacity="0.24" />
+              <Stop offset="50%" stopColor="#9A3412" stopOpacity="0.10" />
+              <Stop offset="100%" stopColor="#191614" stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill="url(#commTopSpotlight)" />
+        </Svg>
+      </View>
+
+      {children}
+
+      {/* Exterior cutout mask + crisp perimeter stroke with top/bottom inter-card notches */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 4 }]}>
+        <Svg width={w} height={h}>
+          <Path d={outerMaskPath} fill={outerBgColor} fillRule="evenodd" />
+          <Path
+            d={innerPath}
+            stroke="rgba(255, 255, 255, 0.16)"
+            strokeWidth={1.1}
+            strokeLinejoin="round"
+            fill="none"
+          />
+        </Svg>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Empty Recent Admissions card with a dotted perimeter outline that smoothly
+ * fades out along the bottom while keeping all contents crisp and prominent.
+ */
+function EmptyAdmissionsCard({
+  isDark,
+  onAddMember,
+}: {
+  isDark: boolean;
+  onAddMember: () => void;
+}) {
+  const { width: windowWidth } = useWindowDimensions();
+  const fallbackW = Math.max(windowWidth - 32, 280);
+  const [cardSize, setCardSize] = useState<{ w: number; h: number }>({
+    w: fallbackW,
+    h: 152,
+  });
+
+  const w = Math.max(cardSize.w, 260);
+  const h = Math.max(cardSize.h, 120);
+
+  return (
+    <View
+      onLayout={(e) => {
+        const nextW = Math.round(e.nativeEvent.layout.width);
+        const nextH = Math.round(e.nativeEvent.layout.height);
+        if (
+          nextW > 0 &&
+          nextH > 40 &&
+          (Math.abs(nextW - cardSize.w) > 1 || Math.abs(nextH - cardSize.h) > 1)
+        ) {
+          setCardSize({ w: nextW, h: nextH });
+        }
+      }}
+      style={styles.emptyAdmissionsCard}
+    >
+      {/* Background surface & dotted outline fading cleanly along the bottom */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Svg width={w} height={h}>
+          <Defs>
+            <LinearGradient id="emptyAdmissionsBgGrad" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0%" stopColor={isDark ? '#0F172A' : '#FFFFFF'} stopOpacity="1" />
+              <Stop offset="66%" stopColor={isDark ? '#0F172A' : '#FFFFFF'} stopOpacity="0.98" />
+              <Stop offset="100%" stopColor={isDark ? '#0B0F19' : '#F8FAFC'} stopOpacity="0.85" />
+            </LinearGradient>
+            <LinearGradient id="emptyAdmissionsDotGrad" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0%" stopColor={isDark ? '#475569' : '#94A3B8'} stopOpacity="0.92" />
+              <Stop offset="45%" stopColor={isDark ? '#334155' : '#CBD5E1'} stopOpacity="0.76" />
+              <Stop offset="82%" stopColor={isDark ? '#334155' : '#CBD5E1'} stopOpacity="0.22" />
+              <Stop offset="100%" stopColor={isDark ? '#334155' : '#CBD5E1'} stopOpacity="0" />
+            </LinearGradient>
+          </Defs>
+
+          <Rect
+            x={0.75}
+            y={0.75}
+            width={w - 1.5}
+            height={h - 1.5}
+            rx={17.25}
+            fill="url(#emptyAdmissionsBgGrad)"
+          />
+          <Rect
+            x={0.75}
+            y={0.75}
+            width={w - 1.5}
+            height={h - 1.5}
+            rx={17.25}
+            stroke="url(#emptyAdmissionsDotGrad)"
+            strokeWidth={1.5}
+            strokeDasharray="3 5"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </Svg>
+      </View>
+
+      <View style={{ zIndex: 2 }}>
+        <View style={styles.emptyAdmissionsHeader}>
+          <View
+            style={[
+              styles.emptyAdmissionsIconBadge,
+              {
+                backgroundColor: isDark ? 'rgba(250, 138, 58, 0.14)' : '#FFF7ED',
+                borderColor: isDark ? 'rgba(250, 138, 58, 0.28)' : '#FED7AA',
+              },
+            ]}
+          >
+            {/* Clean architectural member pass & roster SVG icon */}
+            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+              <Rect
+                x="3"
+                y="4.5"
+                width="18"
+                height="15"
+                rx="3.25"
+                stroke={isDark ? '#FB923C' : '#EA580C'}
+                strokeWidth="1.85"
+              />
+              <Circle
+                cx="8.75"
+                cy="10"
+                r="1.9"
+                stroke={isDark ? '#FB923C' : '#EA580C'}
+                strokeWidth="1.75"
+              />
+              <Path
+                d="M5.75 15.6c.55-1.55 1.7-2.25 3-2.25s2.45.7 3 2.25"
+                stroke={isDark ? '#FB923C' : '#EA580C'}
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              />
+              <Path
+                d="M14.25 9.75h3.75M14.25 13.5h2.75"
+                stroke={isDark ? '#FDBA74' : '#EA580C'}
+                strokeWidth="1.85"
+                strokeLinecap="round"
+              />
+            </Svg>
+          </View>
+
+          <View style={styles.emptyAdmissionsCopy}>
+            <Text
+              style={[
+                styles.emptyAdmissionsTitle,
+                { color: isDark ? '#F8FAFC' : '#0F172A' },
+              ]}
+              numberOfLines={1}
+            >
+              No Recent Admissions
+            </Text>
+            <Text
+              style={[
+                styles.emptyAdmissionsDesc,
+                { color: isDark ? '#94A3B8' : '#475569' },
+              ]}
+            >
+              New member sign-ups will appear here in real time.
+            </Text>
+          </View>
+        </View>
+
+        <View
+          style={[
+            styles.emptyAdmissionsDivider,
+            { backgroundColor: isDark ? 'rgba(51, 65, 85, 0.7)' : '#E2E8F0' },
+          ]}
+        />
+
+        <TouchableOpacity
+          style={[
+            styles.emptyAdmissionsCta,
+            { backgroundColor: isDark ? '#FA8A3A' : '#0F172A' },
+          ]}
+          onPress={onAddMember}
+          delayPressIn={25}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Add New Member"
+        >
+          <UserPlus
+            size={16}
+            color={isDark ? '#14100D' : '#FFFFFF'}
+            strokeWidth={2.2}
+          />
+          <Text
+            style={[
+              styles.emptyAdmissionsCtaText,
+              { color: isDark ? '#14100D' : '#FFFFFF' },
+            ]}
+          >
+            Add New Member
+          </Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -1703,22 +1997,8 @@ export default function OwnerHomeScreen() {
           {/* ============================================================ */}
           <View style={styles.commShowcaseOuter}>
             <CommHubFramedContainer isDark={isDark}>
-              {/* Recessed Inner Box containing WhatsApp, SMS & Email Cards */}
-              <View style={styles.commInnerTray}>
-                {/* Subtle warm radial spotlight inside inner box */}
-                <View style={styles.commSpotlightWrap} pointerEvents="none">
-                  <Svg width="100%" height="100%" preserveAspectRatio="none">
-                    <Defs>
-                      <RadialGradient id="commTopSpotlight" cx="50%" cy="0%" r="78%">
-                        <Stop offset="0%" stopColor="#FA8A3A" stopOpacity="0.24" />
-                        <Stop offset="50%" stopColor="#9A3412" stopOpacity="0.10" />
-                        <Stop offset="100%" stopColor="#191614" stopOpacity="0" />
-                      </RadialGradient>
-                    </Defs>
-                    <Rect x="0" y="0" width="100%" height="100%" fill="url(#commTopSpotlight)" />
-                  </Svg>
-                </View>
-
+              {/* Recessed Inner Box with Top & Bottom Inter-Card Notches */}
+              <CommInnerNotchedTray isDark={isDark}>
                 {/* 3 Proportionally Scaled Channel Cards (Solid WhatsApp + Clean White SMS & Email) */}
                 <View style={styles.commShowcaseGrid}>
                   {/* Card 1: Solid WhatsApp Green */}
@@ -1817,7 +2097,7 @@ export default function OwnerHomeScreen() {
                     </View>
                   </TouchableOpacity>
                 </View>
-              </View>
+              </CommInnerNotchedTray>
             </CommHubFramedContainer>
           </View>
 
@@ -1827,45 +2107,74 @@ export default function OwnerHomeScreen() {
         {/* ============================================================ */}
         <View style={[styles.sectionBlock, { marginTop: 36 }]}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionMainTitle}>Recent Admissions</Text>
-            <TouchableOpacity
-              onPress={() => openInPlaceCategory('members')}
-              delayPressIn={0}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            <Text
+              style={[
+                styles.sectionMainTitle,
+                { color: isDark ? '#F8FAFC' : '#0F172A' },
+              ]}
             >
-              <Text style={styles.sectionActionLink}>Directory →</Text>
+              Recent Admissions
+            </Text>
+            <TouchableOpacity
+              style={[
+                styles.directoryActionBtn,
+                {
+                  backgroundColor: '#000000',
+                  borderColor: isDark ? 'rgba(255, 255, 255, 0.14)' : '#000000',
+                },
+              ]}
+              onPress={() => openInPlaceCategory('members')}
+              delayPressIn={20}
+              activeOpacity={0.8}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel="Open Member Directory"
+            >
+              <Users
+                size={13}
+                color="#FFFFFF"
+                strokeWidth={2.2}
+              />
+              <Text style={styles.directoryActionText}>
+                Directory
+              </Text>
             </TouchableOpacity>
           </View>
 
-          <View style={styles.activityFeedList}>
-            {/* Card Background Gradient fading to page background at the bottom (matching WhatsApp Hub FAQ card) */}
-            <View style={StyleSheet.absoluteFill} pointerEvents="none">
-              <Svg width="100%" height="100%">
-                <Defs>
-                  <LinearGradient id="admissionsFadeGrad" x1="0" y1="0" x2="0" y2="1">
-                    <Stop
-                      offset="0%"
-                      stopColor={isDark ? '#0F172A' : '#FFFFFF'}
-                      stopOpacity={1}
-                    />
-                    <Stop
-                      offset="65%"
-                      stopColor={isDark ? '#0F172A' : '#FFFFFF'}
-                      stopOpacity={1}
-                    />
-                    <Stop
-                      offset="100%"
-                      stopColor={isDark ? '#080E14' : '#F8FAFC'}
-                      stopOpacity={0.88}
-                    />
-                  </LinearGradient>
-                </Defs>
-                <Rect width="100%" height="100%" fill="url(#admissionsFadeGrad)" rx={18} />
-              </Svg>
-            </View>
+          {recentMembers.length > 0 ? (
+            <View
+              style={[
+                styles.activityFeedList,
+                { borderColor: isDark ? '#1E293B' : '#E2E8F0' },
+              ]}
+            >
+              {/* Card Background Gradient fading to page background at the bottom (matching WhatsApp Hub FAQ card) */}
+              <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                <Svg width="100%" height="100%">
+                  <Defs>
+                    <LinearGradient id="admissionsFadeGrad" x1="0" y1="0" x2="0" y2="1">
+                      <Stop
+                        offset="0%"
+                        stopColor={isDark ? '#0F172A' : '#FFFFFF'}
+                        stopOpacity={1}
+                      />
+                      <Stop
+                        offset="65%"
+                        stopColor={isDark ? '#0F172A' : '#FFFFFF'}
+                        stopOpacity={1}
+                      />
+                      <Stop
+                        offset="100%"
+                        stopColor={isDark ? '#080E14' : '#F8FAFC'}
+                        stopOpacity={0.88}
+                      />
+                    </LinearGradient>
+                  </Defs>
+                  <Rect width="100%" height="100%" fill="url(#admissionsFadeGrad)" rx={18} />
+                </Svg>
+              </View>
 
-            {recentMembers.length > 0 ? (
-              recentMembers.slice(0, 4).map((member: GymMemberSummary, idx: number) => (
+              {recentMembers.slice(0, 4).map((member: GymMemberSummary, idx: number) => (
                 <TouchableOpacity
                   key={member.id}
                   style={[
@@ -1900,15 +2209,14 @@ export default function OwnerHomeScreen() {
                     <Text style={styles.activityViewBtnText}>View</Text>
                   </View>
                 </TouchableOpacity>
-              ))
-            ) : (
-              <View style={styles.emptyActivityRow}>
-                <Text style={styles.emptyActivityText}>
-                  No recent member admissions logged today.
-                </Text>
-              </View>
-            )}
-          </View>
+              ))}
+            </View>
+          ) : (
+            <EmptyAdmissionsCard
+              isDark={isDark}
+              onAddMember={() => openInPlaceCategory('members')}
+            />
+          )}
         </View>
 
         {/* Elegant Brand Signature Footer (Matching Desktop App) */}
@@ -2301,10 +2609,21 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginTop: 1,
   },
-  sectionActionLink: {
+  directoryActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5.5,
+    borderRadius: 5,
+    borderWidth: 1,
+    backgroundColor: '#000000',
+  },
+  directoryActionText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#EA4303',
+    color: '#FFFFFF',
+    letterSpacing: -0.1,
   },
 
   /* Communication Hub Dark Spotlight Showcase Container */
@@ -2322,15 +2641,11 @@ const styles = StyleSheet.create({
   commInnerTray: {
     backgroundColor: '#191614',
     borderRadius: 18,
-    padding: 9,
+    paddingHorizontal: 9,
+    paddingTop: 11,
+    paddingBottom: 11,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.14,
-    shadowRadius: 12,
-    elevation: 3,
+    position: 'relative',
   },
   commSpotlightWrap: {
     position: 'absolute',
@@ -2602,12 +2917,55 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: 0.2,
   },
-  emptyActivityRow: {
-    paddingVertical: 16,
+  emptyAdmissionsCard: {
+    borderRadius: 18,
+    padding: 16,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  emptyAdmissionsHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
   },
-  emptyActivityText: {
-    fontSize: 12,
-    color: '#94A3B8',
+  emptyAdmissionsIconBadge: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyAdmissionsCopy: {
+    flex: 1,
+    marginLeft: 13,
+  },
+  emptyAdmissionsTitle: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '800',
+    letterSpacing: -0.25,
+  },
+  emptyAdmissionsDesc: {
+    fontSize: 12.5,
+    lineHeight: 17,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  emptyAdmissionsDivider: {
+    height: 1,
+    marginVertical: 14,
+  },
+  emptyAdmissionsCta: {
+    height: 44,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  emptyAdmissionsCtaText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    letterSpacing: -0.1,
   },
 });
