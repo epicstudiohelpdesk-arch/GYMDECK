@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noUncheckedIndexedAccess": true,
+    "types": ["vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "react": ["../../node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/index.d.ts"],
+      "react/jsx-runtime": ["../../node_modules/.pnpm/@types+react@19.3.0/node_modules/@types/react/jsx-runtime.d.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}

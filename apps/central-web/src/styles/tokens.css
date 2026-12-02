@@ -1,0 +1,11 @@
+:root {
+  --central-accent: #f4511e;
+  --central-accent-hover: #d84315;
+  --central-accent-soft: #fff3ef;
+  --central-bg: #f8fafc;
+  --central-surface: #ffffff;
+  --central-border: #e2e8f0;
+  --central-ink: #0f172a;
+  --central-ink-muted: #475569;
+  --central-ink-subtle: #64748b;
+}

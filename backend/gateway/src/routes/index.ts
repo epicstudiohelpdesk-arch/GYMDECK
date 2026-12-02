@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import centralRouter from './central';
 import healthRouter from './health';
 import authRouter from './auth';
 import ownerAuthRouter from './ownerAuth';
@@ -38,5 +39,7 @@ router.use('/v1/sync', syncRouter);
 // Provider Webhooks API (/v1/webhooks)
 router.use('/v1/webhooks', webhookRouter);
 
+// GymDeck Central Internal Control Plane API (/v1/central)
+router.use('/v1/central', centralRouter);
 
 export default router;

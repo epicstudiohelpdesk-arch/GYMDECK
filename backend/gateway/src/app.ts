@@ -18,19 +18,25 @@ export function createApp(): Express {
   // 1. Security Headers
   app.use(helmet());
 
-  // 2. CORS Configuration
+  // 2. Tenant CORS Configuration (strictly skipped for /v1/central/*, which owns its own policy)
   const corsOrigins = config.CORS_ORIGINS === '*'
     ? '*'
     : config.CORS_ORIGINS.split(',').map((o) => o.trim());
 
-  app.use(
-    cors({
-      origin: corsOrigins,
-      credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'x-request-id', 'Idempotency-Key'],
-    })
-  );
+  const tenantCors = cors({
+    origin: corsOrigins,
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-request-id', 'Idempotency-Key'],
+  });
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/v1/central' || req.path.startsWith('/v1/central/')) {
+      next();
+      return;
+    }
+    tenantCors(req, res, next);
+  });
 
   // 3. Body Parsing
   // The raw body is preserved for provider webhooks that must be verified with

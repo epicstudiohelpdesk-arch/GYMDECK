@@ -1,0 +1,460 @@
+/**
+ * GymDeck Central — Secure In-Memory API Client
+ *
+ * Security invariants:
+ * - Tokens (`accessToken`, `refreshToken`, `csrfToken`) are kept strictly in memory.
+ *   Never written to `localStorage`, `sessionStorage`, or non-HttpOnly cookies.
+ * - Uses `cache: 'no-store'` on all requests to prevent browser response caching.
+ * - Injects `x-central-csrf-token` on authenticated state-changing requests.
+ * - Single-flight refresh coalesces concurrent 401s and prevents infinite refresh loops.
+ */
+
+import {
+  CentralAdminProfile,
+  CentralApiErrorPayload,
+  CentralDeviceDetailResponse,
+  CentralDeviceListResponse,
+  CentralGymDetailResponse,
+  CentralGymListResponse,
+  CentralInstallationDetailResponse,
+  CentralInstallationListResponse,
+  CentralLoginResponse,
+  CentralMfaEnableResponse,
+  CentralMfaSetupResponse,
+  CentralOwnerDetailResponse,
+  CentralOwnerListResponse,
+  CentralConsentSummaryResponse,
+  CentralConsentListResponse,
+  CentralConsentDetailResponse,
+  CentralSessionResponse,
+  ExecutiveOverviewData,
+  InstallationAnalyticsData,
+} from '../types/central';
+
+export class CentralApiError extends Error {
+  public readonly statusCode: number;
+  public readonly domain: string;
+  public readonly requestId?: string;
+
+  constructor(message: string, statusCode: number, domain: string = 'CENTRAL_API_ERROR', requestId?: string) {
+    super(message);
+    this.name = 'CentralApiError';
+    this.statusCode = statusCode;
+    this.domain = domain;
+    this.requestId = requestId;
+  }
+}
+
+interface InMemorySessionTokens {
+  accessToken: string;
+  refreshToken: string;
+  csrfToken: string;
+}
+
+export interface CentralApiClientOptions {
+  baseUrl?: string;
+  fetchImpl?: typeof fetch;
+  onSessionExpired?: () => void;
+}
+
+const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
+
+export class CentralApiClient {
+  private readonly baseUrl: string;
+  private readonly fetchImpl: typeof fetch;
+  private onSessionExpired?: () => void;
+  private tokens: InMemorySessionTokens | null = null;
+  private refreshPromise: Promise<boolean> | null = null;
+
+  constructor(options: CentralApiClientOptions = {}) {
+    const defaultBase =
+      typeof import.meta !== 'undefined' &&
+      (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+        ?.VITE_CENTRAL_API_BASE_URL
+        ? String(
+            (import.meta as unknown as { env?: Record<string, string | undefined> }).env!
+              .VITE_CENTRAL_API_BASE_URL
+          )
+        : 'http://localhost:3001';
+
+    this.baseUrl = (options.baseUrl ?? defaultBase).replace(/\/+$/, '');
+    this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
+    this.onSessionExpired = options.onSessionExpired;
+  }
+
+  public setOnSessionExpired(handler: () => void): void {
+    this.onSessionExpired = handler;
+  }
+
+  public hasActiveTokens(): boolean {
+    return this.tokens !== null;
+  }
+
+  public setSessionTokens(tokens: InMemorySessionTokens): void {
+    this.tokens = { ...tokens };
+  }
+
+  public clearSessionTokens(): void {
+    this.tokens = null;
+    this.refreshPromise = null;
+  }
+
+  private async runSingleFlightRefresh(): Promise<boolean> {
+    if (!this.tokens?.refreshToken) {
+      return false;
+    }
+
+    if (this.refreshPromise) {
+      return this.refreshPromise;
+    }
+
+    const activeRefreshToken = this.tokens.refreshToken;
+    this.refreshPromise = (async () => {
+      try {
+        const res = await this.fetchImpl(`${this.baseUrl}/v1/central/auth/refresh`, {
+          method: 'POST',
+          cache: 'no-store',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ refreshToken: activeRefreshToken }),
+        });
+
+        if (!res.ok) {
+          return false;
+        }
+
+        const parsed = (await res.json()) as {
+          success: boolean;
+          data?: { accessToken: string; refreshToken: string; expiresInSeconds: number };
+        };
+
+        if (!parsed.success || !parsed.data?.accessToken || !parsed.data?.refreshToken || !this.tokens) {
+          return false;
+        }
+
+        this.tokens = {
+          accessToken: parsed.data.accessToken,
+          refreshToken: parsed.data.refreshToken,
+          csrfToken: this.tokens.csrfToken,
+        };
+        return true;
+      } catch {
+        return false;
+      } finally {
+        this.refreshPromise = null;
+      }
+    })();
+
+    return this.refreshPromise;
+  }
+
+  public async request<T>(
+    path: string,
+    init: {
+      method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+      body?: unknown;
+      authRequired?: boolean;
+      bearerOverride?: string;
+      skipRefreshRetry?: boolean;
+    } = {}
+  ): Promise<T> {
+    const method = init.method ?? 'GET';
+    const authRequired = init.authRequired ?? true;
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+    };
+
+    if (init.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    if (init.bearerOverride) {
+      headers.Authorization = `Bearer ${init.bearerOverride}`;
+    } else if (authRequired && this.tokens?.accessToken) {
+      headers.Authorization = `Bearer ${this.tokens.accessToken}`;
+    }
+
+    if (authRequired && MUTATING_METHODS.has(method) && this.tokens?.csrfToken) {
+      headers['x-central-csrf-token'] = this.tokens.csrfToken;
+    }
+
+    const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
+      method,
+      cache: 'no-store',
+      credentials: 'include',
+      headers,
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    });
+
+    const canAttemptRefresh =
+      res.status === 401 &&
+      authRequired &&
+      method === 'GET' &&
+      !init.skipRefreshRetry &&
+      !init.bearerOverride &&
+      Boolean(this.tokens?.refreshToken);
+
+    if (canAttemptRefresh) {
+      const refreshed = await this.runSingleFlightRefresh();
+      if (refreshed) {
+        return this.request<T>(path, { ...init, skipRefreshRetry: true });
+      }
+      this.clearSessionTokens();
+      this.onSessionExpired?.();
+      throw new CentralApiError('Your Central session has expired. Please sign in again.', 401, 'SESSION_EXPIRED');
+    }
+
+    const payload = (await res.json().catch(() => null)) as
+      | { success: true; data: T }
+      | CentralApiErrorPayload
+      | null;
+
+    if (!res.ok || !payload || payload.success !== true) {
+      const errInfo = payload && !payload.success ? payload.error : null;
+      throw new CentralApiError(
+        errInfo?.message || `Request failed with status ${res.status}`,
+        res.status,
+        errInfo?.domain || 'CENTRAL_API_ERROR',
+        errInfo?.requestId
+      );
+    }
+
+    return payload.data;
+  }
+
+  public async login(email: string, password: string): Promise<CentralLoginResponse> {
+    return this.request<CentralLoginResponse>('/v1/central/auth/login', {
+      method: 'POST',
+      authRequired: false,
+      body: { email, password },
+    });
+  }
+
+  public async verifyMfaChallenge(input: {
+    mfaChallengeToken: string;
+    totpCode?: string;
+    recoveryCode?: string;
+  }): Promise<CentralSessionResponse> {
+    return this.request<CentralSessionResponse>('/v1/central/auth/mfa/verify', {
+      method: 'POST',
+      authRequired: false,
+      body: input,
+    });
+  }
+
+  public async getMe(): Promise<CentralAdminProfile> {
+    return this.request<CentralAdminProfile>('/v1/central/auth/me', {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async setupMfa(): Promise<CentralMfaSetupResponse> {
+    return this.request<CentralMfaSetupResponse>('/v1/central/auth/mfa/setup', {
+      method: 'POST',
+      authRequired: true,
+    });
+  }
+
+  public async enableMfa(totpCode: string): Promise<CentralMfaEnableResponse> {
+    return this.request<CentralMfaEnableResponse>('/v1/central/auth/mfa/enable', {
+      method: 'POST',
+      authRequired: true,
+      body: { totpCode },
+    });
+  }
+
+  public async logout(): Promise<void> {
+    try {
+      if (this.tokens) {
+        await this.request<{ loggedOut: boolean }>('/v1/central/auth/logout', {
+          method: 'POST',
+          authRequired: true,
+          skipRefreshRetry: true,
+        });
+      }
+    } finally {
+      this.clearSessionTokens();
+    }
+  }
+
+  public async getExecutiveOverview(params: {
+    trendDays?: number;
+    activityLimit?: number;
+    activityOffset?: number;
+  } = {}): Promise<ExecutiveOverviewData> {
+    const query = new URLSearchParams();
+    if (params.trendDays !== undefined) query.set('trendDays', String(params.trendDays));
+    if (params.activityLimit !== undefined) query.set('activityLimit', String(params.activityLimit));
+    if (params.activityOffset !== undefined) query.set('activityOffset', String(params.activityOffset));
+    const qs = query.toString();
+    return this.request<ExecutiveOverviewData>(`/v1/central/overview${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async getInstallationAnalytics(params: {
+    trendDays?: number;
+  } = {}): Promise<InstallationAnalyticsData> {
+    const query = new URLSearchParams();
+    if (params.trendDays !== undefined) query.set('trendDays', String(params.trendDays));
+    const qs = query.toString();
+    return this.request<InstallationAnalyticsData>(
+      `/v1/central/installations/analytics${qs ? `?${qs}` : ''}`,
+      { method: 'GET', authRequired: true }
+    );
+  }
+
+  public async listInstallations(params: {
+    search?: string;
+    applicationKey?: string;
+    platform?: string;
+    appVersion?: string;
+    releaseTrack?: string;
+    environment?: string;
+    status?: string;
+    sortBy?: string;
+    sortOrder?: string;
+    limit?: number;
+    offset?: number;
+  } = {}): Promise<CentralInstallationListResponse> {
+    const query = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== '') query.set(k, String(v));
+    }
+    const qs = query.toString();
+    return this.request<CentralInstallationListResponse>(
+      `/v1/central/installations${qs ? `?${qs}` : ''}`,
+      { method: 'GET', authRequired: true }
+    );
+  }
+
+  public async getInstallationDetail(id: string): Promise<CentralInstallationDetailResponse> {
+    return this.request<CentralInstallationDetailResponse>(`/v1/central/installations/${id}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async listDevices(params: {
+    search?: string;
+    applicationKey?: string;
+    platform?: string;
+    limit?: number;
+    offset?: number;
+  } = {}): Promise<CentralDeviceListResponse> {
+    const query = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== '') query.set(k, String(v));
+    }
+    const qs = query.toString();
+    return this.request<CentralDeviceListResponse>(
+      `/v1/central/devices${qs ? `?${qs}` : ''}`,
+      { method: 'GET', authRequired: true }
+    );
+  }
+
+  public async getDeviceDetail(id: string): Promise<CentralDeviceDetailResponse> {
+    return this.request<CentralDeviceDetailResponse>(`/v1/central/devices/${id}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async listOwners(params: {
+    search?: string;
+    accountStatus?: string;
+    sortBy?: string;
+    sortOrder?: string;
+    limit?: number;
+    offset?: number;
+  } = {}): Promise<CentralOwnerListResponse> {
+    const query = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== '') query.set(k, String(v));
+    }
+    const qs = query.toString();
+    return this.request<CentralOwnerListResponse>(`/v1/central/owners${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async getOwnerDetail(id: string): Promise<CentralOwnerDetailResponse> {
+    return this.request<CentralOwnerDetailResponse>(`/v1/central/owners/${id}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async listGyms(params: {
+    search?: string;
+    status?: string;
+    applicationKey?: string;
+    sortBy?: string;
+    sortOrder?: string;
+    limit?: number;
+    offset?: number;
+  } = {}): Promise<CentralGymListResponse> {
+    const query = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== '') query.set(k, String(v));
+    }
+    const qs = query.toString();
+    return this.request<CentralGymListResponse>(`/v1/central/gyms${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async getGymDetail(id: string): Promise<CentralGymDetailResponse> {
+    return this.request<CentralGymDetailResponse>(`/v1/central/gyms/${id}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async getConsentSummary(): Promise<CentralConsentSummaryResponse> {
+    return this.request<CentralConsentSummaryResponse>('/v1/central/consents/summary', {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async listConsents(params: {
+    search?: string;
+    purpose?: string;
+    status?: string;
+    collectionSource?: string;
+    gymId?: string;
+    fromDate?: string;
+    toDate?: string;
+    requiresAttention?: boolean;
+    sortBy?: string;
+    sortOrder?: string;
+    limit?: number;
+    offset?: number;
+  } = {}): Promise<CentralConsentListResponse> {
+    const query = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== '' && v !== false) query.set(k, String(v));
+    }
+    const qs = query.toString();
+    return this.request<CentralConsentListResponse>(`/v1/central/consents${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async getConsentDetail(id: string): Promise<CentralConsentDetailResponse> {
+    return this.request<CentralConsentDetailResponse>(`/v1/central/consents/${id}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+}
+
+export const centralApi = new CentralApiClient();

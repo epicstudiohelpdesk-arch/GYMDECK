@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod central_distribution;
 pub mod database;
 pub mod encryption;
 pub mod sessions;
