@@ -69,6 +69,10 @@ async function httpJson(
 }
 
 async function main() {
+  if (!CENTRAL_ADMIN_URL || !CENTRAL_APP_URL) {
+    console.log('⏭️ Skipping centralConsents.test.ts (CENTRAL_TEST_ADMIN_URL / CENTRAL_TEST_APP_URL not set)');
+    return;
+  }
   console.log('🧪 Running GymDeck Central Phase D4.2 Consent & Privacy Integration Tests...');
 
   process.env.CENTRAL_DATABASE_URL = CENTRAL_ADMIN_URL;
