@@ -25,7 +25,7 @@ import {
   Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Svg, {
   Path,
@@ -253,6 +253,12 @@ export default function FinanceScreen() {
   );
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const mainScrollRef = useRef<any>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+    }, [])
+  );
   const categoryRailRef = useRef<any>(null);
 
   // Period & Filter state
@@ -340,7 +346,7 @@ export default function FinanceScreen() {
     refetch: refetchTx,
   } = useLocalTransactions({ period, status: txFilter });
 
-  const flutedSync = useFlutedBackdropSync();
+  const flutedSync = useFlutedBackdropSync(false, true);
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
 
   // 8. Unread Notifications Count (Shared cache across Home, Finance, More & Notifications)

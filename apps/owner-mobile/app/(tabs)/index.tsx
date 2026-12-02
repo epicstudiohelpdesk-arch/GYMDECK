@@ -17,7 +17,7 @@ import {
   Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useSegments } from 'expo-router';
+import { useFocusEffect, useRouter, useSegments } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import {
   Users,
@@ -1198,6 +1198,12 @@ export default function OwnerHomeScreen() {
   );
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const mainScrollRef = useRef<any>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+    }, [])
+  );
   const categoryRailRef = useRef<any>(null);
   const lastNavTimeRef = useRef(0);
 

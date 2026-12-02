@@ -23,7 +23,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Svg, { Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import {
@@ -265,6 +265,11 @@ export default function MoreScreen() {
     >
       <AnimatedCategoryStage categoryKey="more" order={MORE_STAGE_ORDER}>
       <ScrollView
+        ref={(r) => {
+          if (r) {
+            (globalThis as any).__moreScrollRef = r;
+          }
+        }}
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: layout.bottomNavHeight + 60 },

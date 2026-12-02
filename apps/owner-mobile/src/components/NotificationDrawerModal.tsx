@@ -108,7 +108,7 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
 
       setLoading(true);
       ownerNotificationService
-        .getNotifications({ limit: 30 })
+        .getNotifications(1, 30)
         .then((res: any) => {
           const list = Array.isArray(res) ? res : res?.items ?? res?.notifications ?? [];
           setItems(list);
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(15, 23, 42, 0.55)',
   },
   sheet: {
