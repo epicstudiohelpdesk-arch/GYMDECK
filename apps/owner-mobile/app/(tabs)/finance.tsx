@@ -94,6 +94,7 @@ import EmailHubView from '../../src/components/EmailHubView';
 import { InPlaceMembersView } from '../../src/components/InPlaceMembersView';
 import { InPlacePlansView } from '../../src/components/InPlacePlansView';
 import { InPlacePastMembersView } from '../../src/components/InPlacePastMembersView';
+import { InPlaceDailyCheckinView } from '../../src/components/InPlaceDailyCheckinView';
 import { InPlaceExpiringMembersView } from '../../src/components/InPlaceExpiringMembersView';
 import { InPlaceFreezeView } from '../../src/components/InPlaceFreezeView';
 import { InPlaceTrainersView } from '../../src/components/InPlaceTrainersView';
@@ -819,6 +820,12 @@ export default function FinanceScreen() {
               return (
                 <View key={catId} style={visibleStyle}>
                   <InPlaceMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
+            case 'daily-checkin':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <InPlaceDailyCheckinView isDark={isDark} onClose={() => setActiveCategory(null)} />
                 </View>
               );
             case 'plans':

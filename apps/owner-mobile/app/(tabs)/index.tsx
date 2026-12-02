@@ -70,6 +70,7 @@ import { InPlacePTClientsView } from '../../src/components/InPlacePTClientsView'
 import { InPlacePTPackagesView } from '../../src/components/InPlacePTPackagesView';
 import { InPlaceCCTVView } from '../../src/components/InPlaceCCTVView';
 import { InPlaceInventoryView } from '../../src/components/InPlaceInventoryView';
+import { InPlaceDailyCheckinView } from '../../src/components/InPlaceDailyCheckinView';
 import { QrScannerModal } from '../../src/components/QrScannerModal';
 import { useNavigationStateStore } from '../../src/store/navigationStateStore';
 import { useSearchModalDismiss } from '../../src/hooks/useSearchModalDismiss';
@@ -1415,9 +1416,6 @@ export default function OwnerHomeScreen() {
       case 'dashboard':
         openInPlaceCategory(null);
         return;
-      case 'daily-checkin':
-        router.navigate('/(tabs)/attendance' as any);
-        return;
       case 'attendance-reports':
       case 'revenue-reports':
       case 'attendance-analytics':
@@ -1773,6 +1771,12 @@ export default function OwnerHomeScreen() {
                 return (
                   <View key={catId} style={visibleStyle}>
                     <InPlaceMembersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
+              case 'daily-checkin':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <InPlaceDailyCheckinView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
                   </View>
                 );
               case 'plans':

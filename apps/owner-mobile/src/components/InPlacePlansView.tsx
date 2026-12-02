@@ -139,27 +139,63 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
   const detailsBackdropAnim = useRef(new Animated.Value(0)).current;
   const detailsTranslateY = useRef(new Animated.Value(750)).current;
 
-  // Add / Edit Plan Modal State
+  // Add / Edit Plan Modal State (4-Step Desktop Wizard)
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
+  const [formStep, setFormStep] = useState<1 | 2 | 3 | 4>(1);
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
+  const [editingPlanIsActive, setEditingPlanIsActive] = useState<boolean>(true);
   const formBackdropAnim = useRef(new Animated.Value(0)).current;
   const formTranslateY = useRef(new Animated.Value(750)).current;
 
-  // Form Fields
+  // Form Fields (Exact Desktop CreatePlanModal Parity)
   const [formName, setFormName] = useState('');
   const [formCategory, setFormCategory] = useState('Transformation');
   const [formDurationDays, setFormDurationDays] = useState('30');
   const [formDurationLabel, setFormDurationLabel] = useState('Monthly');
   const [formPrice, setFormPrice] = useState('');
-  const [formJoiningFee, setFormJoiningFee] = useState('0');
+  const [formJoiningFee, setFormJoiningFee] = useState('');
   const [formAudience, setFormAudience] = useState('Professionals');
   const [formGoal, setFormGoal] = useState('Revenue Generation');
   const [formDescription, setFormDescription] = useState('');
   const [formAreas, setFormAreas] = useState<string[]>(['Gym Floor', 'Cardio Zone']);
   const [formAccess, setFormAccess] = useState<string[]>(['Freeze Support']);
+  const [customCategoryInput, setCustomCategoryInput] = useState('');
+  const [customAudienceInput, setCustomAudienceInput] = useState('');
+  const [customGoalInput, setCustomGoalInput] = useState('');
+  const [openStep1Dropdown, setOpenStep1Dropdown] = useState<'category' | 'audience' | 'goal' | null>(null);
+  const [customAreaInput, setCustomAreaInput] = useState('');
+  const [customAccessInput, setCustomAccessInput] = useState('');
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const formShakeAnim = useRef(new Animated.Value(0)).current;
+  const [missingFieldErrors, setMissingFieldErrors] = useState<{ [key: string]: boolean }>({});
+  const errorResetTimeoutRef = useRef<any>(null);
+
+  const triggerValidationShake = (fields: string[]) => {
+    const errMap: { [key: string]: boolean } = {};
+    fields.forEach((k) => {
+      errMap[k] = true;
+    });
+    setMissingFieldErrors(errMap);
+
+    formShakeAnim.setValue(0);
+    Animated.sequence([
+      Animated.timing(formShakeAnim, { toValue: -3.5, duration: 45, useNativeDriver: true }),
+      Animated.timing(formShakeAnim, { toValue: 3.5, duration: 45, useNativeDriver: true }),
+      Animated.timing(formShakeAnim, { toValue: -2.5, duration: 40, useNativeDriver: true }),
+      Animated.timing(formShakeAnim, { toValue: 2.5, duration: 40, useNativeDriver: true }),
+      Animated.timing(formShakeAnim, { toValue: -1, duration: 35, useNativeDriver: true }),
+      Animated.timing(formShakeAnim, { toValue: 0, duration: 35, useNativeDriver: true }),
+    ]).start();
+
+    if (errorResetTimeoutRef.current) {
+      clearTimeout(errorResetTimeoutRef.current);
+    }
+    errorResetTimeoutRef.current = setTimeout(() => {
+      setMissingFieldErrors({});
+    }, 2500);
+  };
 
   // Setup Guide Style Deletion Confirmation Modal State
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -464,18 +500,37 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
 
   const openCreatePlanModal = (presetDuration?: number, presetName?: string) => {
     setFormMode('create');
+    setFormStep(1);
     setEditingPlanId(null);
+    setEditingPlanIsActive(true);
     setFormName(presetName || '');
     setFormCategory('Transformation');
-    setFormDurationDays(String(presetDuration || 30));
-    setFormDurationLabel(presetDuration === 365 ? 'Annual' : presetDuration === 90 ? 'Quarterly' : 'Monthly');
-    setFormPrice(presetDuration === 365 ? '12000' : presetDuration === 90 ? '4500' : '1800');
-    setFormJoiningFee('500');
+    const initialDays = presetDuration || 30;
+    setFormDurationDays(String(initialDays));
+    setFormDurationLabel(
+      initialDays === 365
+        ? 'Annual'
+        : initialDays === 180
+        ? 'Half-Yearly'
+        : initialDays === 90
+        ? 'Quarterly'
+        : initialDays === 30
+        ? 'Monthly'
+        : `${initialDays} Days`
+    );
+    setFormPrice('');
+    setFormJoiningFee('');
     setFormAudience('Professionals');
     setFormGoal('Revenue Generation');
-    setFormDescription('Comprehensive gym & wellness access program.');
-    setFormAreas(['Gym Floor', 'Cardio Zone', 'Steam/Sauna']);
+    setFormDescription('');
+    setFormAreas(['Gym Floor', 'Cardio Zone']);
     setFormAccess(['Freeze Support']);
+    setCustomCategoryInput('');
+    setCustomAudienceInput('');
+    setCustomGoalInput('');
+    setOpenStep1Dropdown(null);
+    setCustomAreaInput('');
+    setCustomAccessInput('');
     setFormError(null);
 
     setIsFormModalOpen(true);
@@ -487,18 +542,26 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
 
   const openEditPlanModal = (plan: any) => {
     setFormMode('edit');
+    setFormStep(1);
     setEditingPlanId(plan.id);
-    setFormName(plan.name);
-    setFormCategory(plan.category);
+    setEditingPlanIsActive(plan.isActive !== undefined ? Boolean(plan.isActive) : true);
+    setFormName(plan.name || '');
+    setFormCategory(plan.category || 'Transformation');
     setFormDurationDays(String(plan.durationDays || 30));
     setFormDurationLabel(plan.duration || 'Monthly');
-    setFormPrice(String(plan.price));
-    setFormJoiningFee(String(plan.joiningFee || 0));
+    setFormPrice(String(plan.price ?? ''));
+    setFormJoiningFee(String(plan.joiningFee ?? 0));
     setFormAudience(plan.audience || 'Professionals');
     setFormGoal(plan.goal || 'Revenue Generation');
     setFormDescription(plan.description || '');
     setFormAreas(plan.areas || ['Gym Floor', 'Cardio Zone']);
     setFormAccess(plan.access || ['Freeze Support']);
+    setCustomCategoryInput('');
+    setCustomAudienceInput('');
+    setCustomGoalInput('');
+    setOpenStep1Dropdown(null);
+    setCustomAreaInput('');
+    setCustomAccessInput('');
     setFormError(null);
 
     setIsFormModalOpen(true);
@@ -506,6 +569,41 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
       Animated.timing(formBackdropAnim, { toValue: 1, duration: 220, useNativeDriver: true }),
       Animated.timing(formTranslateY, { toValue: 0, duration: 280, useNativeDriver: true }),
     ]).start();
+  };
+
+  const handleNextFormStep = () => {
+    setFormError(null);
+    setOpenStep1Dropdown(null);
+    if (formStep === 1) {
+      if (!formName.trim() || formName.trim().length < 2) {
+        triggerValidationShake(['name']);
+        return;
+      }
+      setMissingFieldErrors({});
+      setFormStep(2);
+      return;
+    }
+    if (formStep === 2) {
+      const invalidFields: string[] = [];
+      const days = parseInt(formDurationDays, 10);
+      if (isNaN(days) || days < 1) {
+        invalidFields.push('durationDays');
+      }
+      const priceNum = parseFloat(formPrice);
+      if (!formPrice.trim() || isNaN(priceNum) || priceNum < 0) {
+        invalidFields.push('price');
+      }
+      if (invalidFields.length > 0) {
+        triggerValidationShake(invalidFields);
+        return;
+      }
+      setMissingFieldErrors({});
+      setFormStep(3);
+      return;
+    }
+    if (formStep === 3) {
+      setFormStep(4);
+    }
   };
 
   const closeFormModal = () => {
@@ -563,7 +661,9 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
     // Format serialized desktop description string
     const areasStr = JSON.stringify(formAreas);
     const accessStr = JSON.stringify(formAccess);
-    const encodedDescription = `${formCategory}||${formJoiningFee || 0}||${formAudience}||${formGoal}||${formDescription.trim()}||${areasStr}||${accessStr}||${formDurationLabel}`;
+    const joiningFeeNum = parseFloat(formJoiningFee) || 0;
+    const resolvedDurationLabel = formDurationLabel.trim() || `${days} Days`;
+    const encodedDescription = `${formCategory}||${joiningFeeNum}||${formAudience}||${formGoal}||${formDescription.trim()}||${areasStr}||${accessStr}||${resolvedDurationLabel}`;
     const priceMinorUnits = Math.round(priceNum * 100);
 
     try {
@@ -575,7 +675,7 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
             priceMinorUnits,
             description: encodedDescription,
             benefits: formAreas.join(', '),
-            isActive: true,
+            isActive: editingPlanIsActive,
           });
         }
         Alert.alert('Plan Updated', `"${formName.trim()}" membership plan changes saved.`);
@@ -1528,17 +1628,39 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                   <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
                 </View>
 
-                {/* Form Header with 5px curved square close button */}
+                {/* Form Header with 5px curved square close button (4-Step Executive Wizard) */}
                 <View style={[styles.formHeaderRow, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
-                  <View style={{ flex: 1, paddingRight: 8 }}>
+                  <View style={{ flex: 1, paddingRight: 10 }}>
                     <Text style={styles.formKicker}>
-                      {formMode === 'edit' ? 'MODIFY PLAN CONTRACT' : 'NEW MEMBERSHIP PLAN'}
+                      {formStep === 1
+                        ? 'PLAN CONFIGURATION'
+                        : formStep === 2
+                        ? 'PRICING & SCHEDULE'
+                        : formStep === 3
+                        ? 'ACCESS & PERMISSIONS'
+                        : 'PLAN STRATEGY'}
                     </Text>
                     <Text style={[styles.formTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                      {formMode === 'edit' ? 'Edit Plan Configuration' : 'Create Subscription Tier'}
+                      {formStep === 1
+                        ? formMode === 'edit'
+                          ? 'Edit Membership Plan'
+                          : 'Create Membership Plan'
+                        : formStep === 2
+                        ? 'Configure Price & Duration'
+                        : formStep === 3
+                        ? 'Set Access Permissions'
+                        : formMode === 'edit'
+                        ? 'Review & Save Changes'
+                        : 'Publish to Portfolio'}
                     </Text>
-                    <Text style={[styles.formSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      Contract terms, durations, and facility permissions
+                    <Text style={[styles.formSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
+                      {formStep === 1
+                        ? 'Define plan title, classification, audience, and strategic goal.'
+                        : formStep === 2
+                        ? 'Set billing duration, base pricing, and normalized monthly ARPU.'
+                        : formStep === 3
+                        ? 'Configure facility access rules and included gym zones.'
+                        : 'Review portfolio details and publish live to your catalog.'}
                     </Text>
                   </View>
 
@@ -1557,297 +1679,975 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                   </TouchableOpacity>
                 </View>
 
-                {formError && (
-                  <View style={styles.formErrorBox}>
-                    <AlertCircle size={14} color="#EF4444" strokeWidth={2.4} />
-                    <Text style={styles.formErrorText}>{formError}</Text>
-                  </View>
-                )}
-
                 <ScrollView
                   style={{ flex: 1 }}
-                  contentContainerStyle={{ paddingBottom: 30, paddingTop: 10 }}
+                  contentContainerStyle={{ paddingBottom: 32, paddingTop: 14, gap: 14 }}
                   showsVerticalScrollIndicator={false}
                   keyboardShouldPersistTaps="handled"
                 >
-                  {/* Plan Name */}
-                  <View style={styles.inputGroup}>
-                    <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
-                      PLAN TITLE <Text style={{ color: '#EF4444' }}>*</Text>
-                    </Text>
-                    <TextInput
-                      style={[
-                        styles.inputField,
-                        {
-                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                          borderColor: isDark ? '#334155' : '#E2E8F0',
-                          color: isDark ? '#FFFFFF' : '#0F172A',
-                        },
-                      ]}
-                      placeholder="e.g. Annual Elite Transformation"
-                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                      value={formName}
-                      onChangeText={(t) => {
-                        setFormName(t);
-                        setFormError(null);
-                      }}
-                    />
-                  </View>
+                  {formStep === 1 && (
+                    <>
+                      {/* Section 1: Primary Identity & Classification */}
+                      <View
+                        style={[
+                          styles.formSectionBox,
+                          {
+                            backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                            borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                          PRIMARY IDENTITY
+                        </Text>
 
-                  {/* Category Selection Chips */}
-                  <View style={styles.inputGroup}>
-                    <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
-                      CATEGORY CLASSIFICATION
-                    </Text>
-                    <View style={styles.chipsRow}>
-                      {['Transformation', 'Bodybuilding', 'Weight Loss', 'General Fitness'].map((cat) => (
-                        <TouchableOpacity
-                          key={cat}
-                          onPress={() => setFormCategory(cat)}
-                          style={[
-                            styles.chipBtn,
-                            {
-                              backgroundColor: formCategory === cat ? '#0F172A' : isDark ? '#1E293B' : '#F1F5F9',
-                              borderColor: formCategory === cat ? '#0F172A' : isDark ? '#334155' : '#E2E8F0',
-                            },
-                          ]}
-                          activeOpacity={0.8}
-                        >
-                          <Text
-                            style={[
-                              styles.chipBtnText,
-                              { color: formCategory === cat ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' },
-                            ]}
-                          >
-                            {cat}
+                        {/* Plan Name */}
+                        <View style={styles.inputGroup}>
+                          <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                            PLAN TITLE <Text style={{ color: '#EF4444' }}>*</Text>
                           </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  </View>
+                          <Animated.View
+                            style={{
+                              transform: [{ translateX: missingFieldErrors.name ? formShakeAnim : 0 }],
+                            }}
+                          >
+                            <TextInput
+                              style={[
+                                styles.inputField,
+                                {
+                                  backgroundColor: missingFieldErrors.name
+                                    ? 'rgba(239, 68, 68, 0.05)'
+                                    : isDark ? '#1E293B' : '#FFFFFF',
+                                  borderColor: missingFieldErrors.name
+                                    ? 'rgba(239, 68, 68, 0.72)'
+                                    : isDark ? '#334155' : '#E2E8F0',
+                                  color: isDark ? '#FFFFFF' : '#0F172A',
+                                },
+                              ]}
+                              placeholder="e.g. Annual Elite Transformation"
+                              placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                              value={formName}
+                              onChangeText={(t) => {
+                                setFormName(t);
+                                setFormError(null);
+                                if (missingFieldErrors.name) {
+                                  setMissingFieldErrors((prev) => ({ ...prev, name: false }));
+                                }
+                              }}
+                            />
+                          </Animated.View>
+                        </View>
 
-                  {/* Duration Presets & Custom Days */}
-                  <View style={styles.inputGroup}>
-                    <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
-                      DURATION (DAYS) <Text style={{ color: '#EF4444' }}>*</Text>
-                    </Text>
-                    <View style={styles.chipsRow}>
-                      {[
-                        { label: 'Monthly (30D)', days: 30, title: 'Monthly' },
-                        { label: 'Quarterly (90D)', days: 90, title: 'Quarterly' },
-                        { label: 'Half-Year (180D)', days: 180, title: 'Half-Year' },
-                        { label: 'Annual (365D)', days: 365, title: 'Annual' },
-                      ].map((item) => (
-                        <TouchableOpacity
-                          key={item.days}
-                          onPress={() => {
-                            setFormDurationDays(String(item.days));
-                            setFormDurationLabel(item.title);
-                          }}
-                          style={[
-                            styles.chipBtn,
+                        {/* Category Classification Dropdown */}
+                        {(
+                          [
                             {
-                              backgroundColor:
-                                formDurationDays === String(item.days)
-                                  ? '#0F172A'
-                                  : isDark ? '#1E293B' : '#F1F5F9',
-                              borderColor:
-                                formDurationDays === String(item.days)
-                                  ? '#0F172A'
-                                  : isDark ? '#334155' : '#E2E8F0',
+                              key: 'category' as const,
+                              label: 'CATEGORY CLASSIFICATION',
+                              value: formCategory,
+                              onSelect: setFormCategory,
+                              presets: ['Transformation', 'Weight Loss', 'Bodybuilding', 'General Fitness'],
+                              customValue: customCategoryInput,
+                              onChangeCustom: setCustomCategoryInput,
+                              customPlaceholder: 'Add custom category...',
                             },
-                          ]}
-                          activeOpacity={0.8}
-                        >
-                          <Text
+                          ] as const
+                        ).map((field) => {
+                          const isOpen = openStep1Dropdown === field.key;
+                          const options = Array.from(new Set([...field.presets, field.value].filter(Boolean)));
+                          return (
+                            <View key={field.key} style={[styles.inputGroup, { marginBottom: 0 }]}>
+                              <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                                {field.label}
+                              </Text>
+                              <TouchableOpacity
+                                onPress={() => setOpenStep1Dropdown(isOpen ? null : field.key)}
+                                activeOpacity={0.8}
+                                style={[
+                                  styles.dropdownTriggerBtn,
+                                  {
+                                    backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                    borderColor: isOpen ? '#EA580C' : isDark ? '#334155' : '#E2E8F0',
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.dropdownTriggerText,
+                                    { color: isDark ? '#FFFFFF' : '#0F172A' },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {field.value}
+                                </Text>
+                                <View style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}>
+                                  <ChevronDown
+                                    size={16}
+                                    color={isOpen ? '#EA580C' : isDark ? '#94A3B8' : '#64748B'}
+                                    strokeWidth={2.4}
+                                  />
+                                </View>
+                              </TouchableOpacity>
+                              {isOpen && (
+                                <View
+                                  style={[
+                                    styles.dropdownMenuPanel,
+                                    {
+                                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                                    },
+                                  ]}
+                                >
+                                  {options.map((option) => {
+                                    const isSelected = field.value === option;
+                                    return (
+                                      <TouchableOpacity
+                                        key={option}
+                                        onPress={() => {
+                                          field.onSelect(option);
+                                          setOpenStep1Dropdown(null);
+                                        }}
+                                        activeOpacity={0.75}
+                                        style={[
+                                          styles.dropdownMenuOption,
+                                          {
+                                            backgroundColor: isSelected
+                                              ? isDark ? 'rgba(234, 88, 12, 0.14)' : '#FFF7ED'
+                                              : 'transparent',
+                                            borderBottomColor: isDark ? '#334155' : '#F1F5F9',
+                                          },
+                                        ]}
+                                      >
+                                        <Text
+                                          style={[
+                                            styles.dropdownMenuOptionText,
+                                            {
+                                              color: isSelected ? '#EA580C' : isDark ? '#E2E8F0' : '#334155',
+                                              fontWeight: isSelected ? '800' : '600',
+                                            },
+                                          ]}
+                                        >
+                                          {option}
+                                        </Text>
+                                        {isSelected && <Check size={14} color="#EA580C" strokeWidth={2.6} />}
+                                      </TouchableOpacity>
+                                    );
+                                  })}
+                                  <View style={[styles.dropdownCustomDivider, { borderTopColor: isDark ? '#334155' : '#F1F5F9' }]}>
+                                    <TextInput
+                                      style={[
+                                        styles.inputField,
+                                        {
+                                          flex: 1,
+                                          height: 36,
+                                          backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                                          color: isDark ? '#FFFFFF' : '#0F172A',
+                                        },
+                                      ]}
+                                      placeholder={field.customPlaceholder}
+                                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                                      value={field.customValue}
+                                      onChangeText={field.onChangeCustom}
+                                    />
+                                    <TouchableOpacity
+                                      style={[styles.inlineAddBtn, { width: 36, height: 36 }]}
+                                      onPress={() => {
+                                        const val = field.customValue.trim();
+                                        if (val) {
+                                          field.onSelect(val);
+                                          field.onChangeCustom('');
+                                          setOpenStep1Dropdown(null);
+                                        }
+                                      }}
+                                      activeOpacity={0.8}
+                                    >
+                                      <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
+                                    </TouchableOpacity>
+                                  </View>
+                                </View>
+                              )}
+                            </View>
+                          );
+                        })}
+                      </View>
+
+                      {/* Section 2: Targeting & Strategy Dropdowns */}
+                      <View
+                        style={[
+                          styles.formSectionBox,
+                          {
+                            backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                            borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                          TARGETING & STRATEGY
+                        </Text>
+
+                        {(
+                          [
+                            {
+                              key: 'audience' as const,
+                              label: 'TARGET AUDIENCE',
+                              value: formAudience,
+                              onSelect: setFormAudience,
+                              presets: ['Professionals', 'Students', 'Senior Citizens', 'Athletes'],
+                              customValue: customAudienceInput,
+                              onChangeCustom: setCustomAudienceInput,
+                              customPlaceholder: 'Add custom audience...',
+                            },
+                            {
+                              key: 'goal' as const,
+                              label: 'STRATEGIC GOAL',
+                              value: formGoal,
+                              onSelect: setFormGoal,
+                              presets: ['Revenue Generation', 'Member Acquisition', 'Retention Focus', 'High-Margin Upsell'],
+                              customValue: customGoalInput,
+                              onChangeCustom: setCustomGoalInput,
+                              customPlaceholder: 'Add custom goal...',
+                            },
+                          ] as const
+                        ).map((field, idx) => {
+                          const isOpen = openStep1Dropdown === field.key;
+                          const options = Array.from(new Set([...field.presets, field.value].filter(Boolean)));
+                          return (
+                            <View key={field.key} style={[styles.inputGroup, idx === 1 ? { marginBottom: 0 } : null]}>
+                              <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                                {field.label}
+                              </Text>
+                              <TouchableOpacity
+                                onPress={() => setOpenStep1Dropdown(isOpen ? null : field.key)}
+                                activeOpacity={0.8}
+                                style={[
+                                  styles.dropdownTriggerBtn,
+                                  {
+                                    backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                    borderColor: isOpen ? '#EA580C' : isDark ? '#334155' : '#E2E8F0',
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.dropdownTriggerText,
+                                    { color: isDark ? '#FFFFFF' : '#0F172A' },
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {field.value}
+                                </Text>
+                                <View style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}>
+                                  <ChevronDown
+                                    size={16}
+                                    color={isOpen ? '#EA580C' : isDark ? '#94A3B8' : '#64748B'}
+                                    strokeWidth={2.4}
+                                  />
+                                </View>
+                              </TouchableOpacity>
+                              {isOpen && (
+                                <View
+                                  style={[
+                                    styles.dropdownMenuPanel,
+                                    {
+                                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                                    },
+                                  ]}
+                                >
+                                  {options.map((option) => {
+                                    const isSelected = field.value === option;
+                                    return (
+                                      <TouchableOpacity
+                                        key={option}
+                                        onPress={() => {
+                                          field.onSelect(option);
+                                          setOpenStep1Dropdown(null);
+                                        }}
+                                        activeOpacity={0.75}
+                                        style={[
+                                          styles.dropdownMenuOption,
+                                          {
+                                            backgroundColor: isSelected
+                                              ? isDark ? 'rgba(234, 88, 12, 0.14)' : '#FFF7ED'
+                                              : 'transparent',
+                                            borderBottomColor: isDark ? '#334155' : '#F1F5F9',
+                                          },
+                                        ]}
+                                      >
+                                        <Text
+                                          style={[
+                                            styles.dropdownMenuOptionText,
+                                            {
+                                              color: isSelected ? '#EA580C' : isDark ? '#E2E8F0' : '#334155',
+                                              fontWeight: isSelected ? '800' : '600',
+                                            },
+                                          ]}
+                                        >
+                                          {option}
+                                        </Text>
+                                        {isSelected && <Check size={14} color="#EA580C" strokeWidth={2.6} />}
+                                      </TouchableOpacity>
+                                    );
+                                  })}
+                                  <View style={[styles.dropdownCustomDivider, { borderTopColor: isDark ? '#334155' : '#F1F5F9' }]}>
+                                    <TextInput
+                                      style={[
+                                        styles.inputField,
+                                        {
+                                          flex: 1,
+                                          height: 36,
+                                          backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                                          color: isDark ? '#FFFFFF' : '#0F172A',
+                                        },
+                                      ]}
+                                      placeholder={field.customPlaceholder}
+                                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                                      value={field.customValue}
+                                      onChangeText={field.onChangeCustom}
+                                    />
+                                    <TouchableOpacity
+                                      style={[styles.inlineAddBtn, { width: 36, height: 36 }]}
+                                      onPress={() => {
+                                        const val = field.customValue.trim();
+                                        if (val) {
+                                          field.onSelect(val);
+                                          field.onChangeCustom('');
+                                          setOpenStep1Dropdown(null);
+                                        }
+                                      }}
+                                      activeOpacity={0.8}
+                                    >
+                                      <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
+                                    </TouchableOpacity>
+                                  </View>
+                                </View>
+                              )}
+                            </View>
+                          );
+                        })}
+                      </View>
+
+                      {/* Section 3: Tier Overview */}
+                      <View
+                        style={[
+                          styles.formSectionBox,
+                          {
+                            backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                            borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                          TIER OVERVIEW
+                        </Text>
+                        <View style={[styles.inputGroup, { marginBottom: 0 }]}>
+                          <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                            DESCRIPTION
+                          </Text>
+                          <TextInput
                             style={[
-                              styles.chipBtnText,
+                              styles.inputField,
                               {
-                                color:
-                                  formDurationDays === String(item.days)
-                                    ? '#FFFFFF'
-                                    : isDark ? '#CBD5E1' : '#475569',
+                                height: 84,
+                                textAlignVertical: 'top',
+                                paddingTop: 11,
+                                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                borderColor: isDark ? '#334155' : '#E2E8F0',
+                                color: isDark ? '#FFFFFF' : '#0F172A',
                               },
                             ]}
-                          >
-                            {item.label}
+                            placeholder="Summary of tier inclusions, perks, and member value..."
+                            placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                            value={formDescription}
+                            onChangeText={setFormDescription}
+                            multiline
+                          />
+                        </View>
+                      </View>
+                    </>
+                  )}
+
+                  {formStep === 2 && (
+                    <>
+                      {/* Section 1: Billing Interval */}
+                      <View
+                        style={[
+                          styles.formSectionBox,
+                          {
+                            backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                            borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                          BILLING INTERVAL
+                        </Text>
+
+                        <View style={styles.durationGrid}>
+                          {[
+                            { title: 'Monthly', sub: '30 Days', days: 30 },
+                            { title: 'Quarterly', sub: '90 Days', days: 90 },
+                            { title: 'Half-Yearly', sub: '180 Days', days: 180 },
+                            { title: 'Annual', sub: '365 Days', days: 365 },
+                          ].map((item) => {
+                            const isSelected = formDurationDays === String(item.days);
+                            return (
+                              <TouchableOpacity
+                                key={item.days}
+                                onPress={() => {
+                                  setFormDurationDays(String(item.days));
+                                  setFormDurationLabel(item.title);
+                                  setFormError(null);
+                                  if (missingFieldErrors.durationDays) {
+                                    setMissingFieldErrors((prev) => ({ ...prev, durationDays: false }));
+                                  }
+                                }}
+                                style={[
+                                  styles.durationTile,
+                                  {
+                                    backgroundColor: isSelected
+                                      ? '#0F172A'
+                                      : isDark ? '#1E293B' : '#FFFFFF',
+                                    borderColor: isSelected
+                                      ? '#0F172A'
+                                      : isDark ? '#334155' : '#E2E8F0',
+                                  },
+                                ]}
+                                activeOpacity={0.8}
+                              >
+                                <Text
+                                  style={[
+                                    styles.durationTileTitle,
+                                    { color: isSelected ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A' },
+                                  ]}
+                                >
+                                  {item.title}
+                                </Text>
+                                <Text
+                                  style={[
+                                    styles.durationTileSub,
+                                    { color: isSelected ? '#CBD5E1' : isDark ? '#94A3B8' : '#64748B' },
+                                  ]}
+                                >
+                                  {item.sub}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+
+                        <View style={[styles.twoColRow, { marginTop: 12 }]}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                              PERIOD LABEL
+                            </Text>
+                            <TextInput
+                              style={[
+                                styles.inputField,
+                                {
+                                  backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                                  color: isDark ? '#FFFFFF' : '#0F172A',
+                                },
+                              ]}
+                              placeholder="e.g. 45-Day"
+                              placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                              value={formDurationLabel}
+                              onChangeText={setFormDurationLabel}
+                            />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                              DAYS <Text style={{ color: '#EF4444' }}>*</Text>
+                            </Text>
+                            <Animated.View
+                              style={{
+                                transform: [{ translateX: missingFieldErrors.durationDays ? formShakeAnim : 0 }],
+                              }}
+                            >
+                              <TextInput
+                                style={[
+                                  styles.inputField,
+                                  {
+                                    backgroundColor: missingFieldErrors.durationDays
+                                      ? 'rgba(239, 68, 68, 0.05)'
+                                      : isDark ? '#1E293B' : '#FFFFFF',
+                                    borderColor: missingFieldErrors.durationDays
+                                      ? 'rgba(239, 68, 68, 0.72)'
+                                      : isDark ? '#334155' : '#E2E8F0',
+                                    color: isDark ? '#FFFFFF' : '#0F172A',
+                                  },
+                                ]}
+                                placeholder="e.g. 45"
+                                placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                                value={formDurationDays}
+                                onChangeText={(val) => {
+                                  setFormDurationDays(val);
+                                  const parsed = parseInt(val, 10);
+                                  if (!isNaN(parsed) && parsed > 0) {
+                                    if (parsed === 30) setFormDurationLabel('Monthly');
+                                    else if (parsed === 90) setFormDurationLabel('Quarterly');
+                                    else if (parsed === 180) setFormDurationLabel('Half-Yearly');
+                                    else if (parsed === 365) setFormDurationLabel('Annual');
+                                    else setFormDurationLabel(`${parsed} Days`);
+                                  }
+                                  setFormError(null);
+                                  if (missingFieldErrors.durationDays) {
+                                    setMissingFieldErrors((prev) => ({ ...prev, durationDays: false }));
+                                  }
+                                }}
+                                keyboardType="numeric"
+                              />
+                            </Animated.View>
+                          </View>
+                        </View>
+                      </View>
+
+                      {/* Section 2: Fee Structure & Yield */}
+                      <View
+                        style={[
+                          styles.formSectionBox,
+                          {
+                            backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                            borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                          FEE STRUCTURE & YIELD
+                        </Text>
+
+                        <View style={styles.twoColRow}>
+                          <View style={[styles.inputGroup, { flex: 1 }]}>
+                            <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                              TOTAL PLAN PRICE (₹) <Text style={{ color: '#EF4444' }}>*</Text>
+                            </Text>
+                            <Animated.View
+                              style={{
+                                transform: [{ translateX: missingFieldErrors.price ? formShakeAnim : 0 }],
+                              }}
+                            >
+                              <TextInput
+                                style={[
+                                  styles.inputField,
+                                  {
+                                    backgroundColor: missingFieldErrors.price
+                                      ? 'rgba(239, 68, 68, 0.05)'
+                                      : isDark ? '#1E293B' : '#FFFFFF',
+                                    borderColor: missingFieldErrors.price
+                                      ? 'rgba(239, 68, 68, 0.72)'
+                                      : isDark ? '#334155' : '#E2E8F0',
+                                    color: isDark ? '#FFFFFF' : '#0F172A',
+                                  },
+                                ]}
+                                placeholder="e.g. 2999"
+                                placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                                value={formPrice}
+                                onChangeText={(t) => {
+                                  setFormPrice(t);
+                                  setFormError(null);
+                                  if (missingFieldErrors.price) {
+                                    setMissingFieldErrors((prev) => ({ ...prev, price: false }));
+                                  }
+                                }}
+                                keyboardType="decimal-pad"
+                              />
+                            </Animated.View>
+                          </View>
+
+                          <View style={[styles.inputGroup, { flex: 1 }]}>
+                            <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                              JOINING FEE (₹)
+                            </Text>
+                            <TextInput
+                              style={[
+                                styles.inputField,
+                                {
+                                  backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                                  color: isDark ? '#FFFFFF' : '#0F172A',
+                                },
+                              ]}
+                              placeholder="e.g. 500"
+                              placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                              value={formJoiningFee}
+                              onChangeText={setFormJoiningFee}
+                              keyboardType="decimal-pad"
+                            />
+                          </View>
+                        </View>
+
+                        {/* Live Projected Monthly ARPU Metric Card */}
+                        <View
+                          style={[
+                            styles.arpuCard,
+                            {
+                              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                              borderColor: isDark ? '#334155' : '#E2E8F0',
+                            },
+                          ]}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#64748B', marginBottom: 4 }]}>
+                              PROJECTED MONTHLY ARPU
+                            </Text>
+                            <Text style={[styles.arpuValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                              {formatCurrency(
+                                Math.round(
+                                  ((parseFloat(formPrice) || 0) * 30) /
+                                    (parseInt(formDurationDays, 10) || 30)
+                                )
+                              )}
+                              <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#94A3B8' : '#64748B' }}>
+                                {' '}/mo
+                              </Text>
+                            </Text>
+                            <Text style={{ fontSize: 10.5, color: isDark ? '#94A3B8' : '#64748B', marginTop: 2 }}>
+                              Normalized yield based on a 30-day billing cycle.
+                            </Text>
+                          </View>
+                          <View style={styles.arpuIconBox}>
+                            <TrendingUp size={18} color="#059669" strokeWidth={2.4} />
+                          </View>
+                        </View>
+                      </View>
+                    </>
+                  )}
+
+                  {formStep === 3 && (
+                    <>
+                      {/* Section 1: Facility Access Rules */}
+                      <View
+                        style={[
+                          styles.formSectionBox,
+                          {
+                            backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                            borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <View style={styles.sectionHeaderRow}>
+                          <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B', marginBottom: 0 }]}>
+                            FACILITY ACCESS RULES
                           </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                    <TextInput
-                      style={[
-                        styles.inputField,
-                        {
-                          marginTop: 8,
-                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                          borderColor: isDark ? '#334155' : '#E2E8F0',
-                          color: isDark ? '#FFFFFF' : '#0F172A',
-                        },
-                      ]}
-                      placeholder="Custom duration in days"
-                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                      value={formDurationDays}
-                      onChangeText={setFormDurationDays}
-                      keyboardType="numeric"
-                    />
-                  </View>
+                          <Text style={styles.sectionCountBadge}>{formAccess.length} Active</Text>
+                        </View>
 
-                  {/* Pricing 2-Col: Base Fee + Joining Fee */}
-                  <View style={styles.twoColRow}>
-                    <View style={[styles.inputGroup, { flex: 1 }]}>
-                      <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
-                        BASE PRICE (₹) <Text style={{ color: '#EF4444' }}>*</Text>
-                      </Text>
-                      <TextInput
-                        style={[
-                          styles.inputField,
-                          {
-                            backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                            borderColor: isDark ? '#334155' : '#E2E8F0',
-                            color: isDark ? '#FFFFFF' : '#0F172A',
-                          },
-                        ]}
-                        placeholder="e.g. 2999"
-                        placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                        value={formPrice}
-                        onChangeText={(t) => {
-                          setFormPrice(t);
-                          setFormError(null);
-                        }}
-                        keyboardType="decimal-pad"
-                      />
-                    </View>
+                        <View style={{ gap: 8, marginTop: 10 }}>
+                          {Array.from(new Set(['Freeze Support', ...formAccess])).map((rule) => {
+                            const isChecked = formAccess.includes(rule);
+                            return (
+                              <TouchableOpacity
+                                key={rule}
+                                onPress={() =>
+                                  setFormAccess((prev) =>
+                                    prev.includes(rule)
+                                      ? prev.filter((r) => r !== rule)
+                                      : [...prev, rule]
+                                  )
+                                }
+                                style={[
+                                  styles.accessRuleCard,
+                                  {
+                                    backgroundColor: isChecked
+                                      ? isDark ? '#1E293B' : '#FFFFFF'
+                                      : isDark ? '#0F172A' : '#FFFFFF',
+                                    borderColor: isChecked ? '#6366F1' : isDark ? '#334155' : '#E2E8F0',
+                                  },
+                                ]}
+                                activeOpacity={0.8}
+                              >
+                                <View style={styles.accessRuleIcon}>
+                                  <Shield size={15} color="#4F46E5" strokeWidth={2.3} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                  <Text style={[styles.accessRuleTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                                    {rule}
+                                  </Text>
+                                  <Text style={[styles.accessRuleSub, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                                    {rule === 'Freeze Support'
+                                      ? 'Allows temporary membership pause capabilities.'
+                                      : 'Custom plan access rule.'}
+                                  </Text>
+                                </View>
+                                <View
+                                  style={[
+                                    styles.accessRuleCheck,
+                                    {
+                                      backgroundColor: isChecked ? '#4F46E5' : 'transparent',
+                                      borderColor: isChecked ? '#4F46E5' : isDark ? '#475569' : '#CBD5E1',
+                                    },
+                                  ]}
+                                >
+                                  {isChecked && <Check size={11} color="#FFFFFF" strokeWidth={3} />}
+                                </View>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
 
-                    <View style={[styles.inputGroup, { flex: 1 }]}>
-                      <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
-                        JOINING FEE (₹)
-                      </Text>
-                      <TextInput
-                        style={[
-                          styles.inputField,
-                          {
-                            backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                            borderColor: isDark ? '#334155' : '#E2E8F0',
-                            color: isDark ? '#FFFFFF' : '#0F172A',
-                          },
-                        ]}
-                        placeholder="e.g. 500"
-                        placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                        value={formJoiningFee}
-                        onChangeText={setFormJoiningFee}
-                        keyboardType="decimal-pad"
-                      />
-                    </View>
-                  </View>
-
-                  {/* Target Audience & Strategic Goal */}
-                  <View style={styles.twoColRow}>
-                    <View style={[styles.inputGroup, { flex: 1 }]}>
-                      <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>AUDIENCE</Text>
-                      <TextInput
-                        style={[
-                          styles.inputField,
-                          {
-                            backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                            borderColor: isDark ? '#334155' : '#E2E8F0',
-                            color: isDark ? '#FFFFFF' : '#0F172A',
-                          },
-                        ]}
-                        placeholder="Professionals, Students..."
-                        placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                        value={formAudience}
-                        onChangeText={setFormAudience}
-                      />
-                    </View>
-
-                    <View style={[styles.inputGroup, { flex: 1 }]}>
-                      <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>BUSINESS GOAL</Text>
-                      <TextInput
-                        style={[
-                          styles.inputField,
-                          {
-                            backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                            borderColor: isDark ? '#334155' : '#E2E8F0',
-                            color: isDark ? '#FFFFFF' : '#0F172A',
-                          },
-                        ]}
-                        placeholder="Revenue, Retention..."
-                        placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                        value={formGoal}
-                        onChangeText={setFormGoal}
-                      />
-                    </View>
-                  </View>
-
-                  {/* Description / Overview */}
-                  <View style={styles.inputGroup}>
-                    <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>DESCRIPTION</Text>
-                    <TextInput
-                      style={[
-                        styles.inputField,
-                        {
-                          height: 70,
-                          textAlignVertical: 'top',
-                          paddingTop: 10,
-                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                          borderColor: isDark ? '#334155' : '#E2E8F0',
-                          color: isDark ? '#FFFFFF' : '#0F172A',
-                        },
-                      ]}
-                      placeholder="Summary of tier inclusions and benefits..."
-                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                      value={formDescription}
-                      onChangeText={setFormDescription}
-                      multiline
-                    />
-                  </View>
-
-                  {/* Facility Privileges Toggles */}
-                  <View style={styles.inputGroup}>
-                    <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
-                      FACILITY PERMISSIONS & PRIVILEGES
-                    </Text>
-                    <View style={styles.chipsRow}>
-                      {['Gym Floor', 'Cardio Zone', 'Steam/Sauna', 'Group Classes', 'Personal Training', 'Locker Premium'].map((priv) => {
-                        const isSelected = formAreas.includes(priv);
-                        return (
+                        <View style={styles.inlineAddRow}>
+                          <TextInput
+                            style={[
+                              styles.inputField,
+                              {
+                                flex: 1,
+                                height: 38,
+                                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                borderColor: isDark ? '#334155' : '#E2E8F0',
+                                color: isDark ? '#FFFFFF' : '#0F172A',
+                              },
+                            ]}
+                            placeholder="Add custom access rule..."
+                            placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                            value={customAccessInput}
+                            onChangeText={setCustomAccessInput}
+                          />
                           <TouchableOpacity
-                            key={priv}
+                            style={styles.inlineAddBtn}
                             onPress={() => {
-                              if (isSelected) {
-                                setFormAreas(formAreas.filter((a) => a !== priv));
-                              } else {
-                                setFormAreas([...formAreas, priv]);
+                              const val = customAccessInput.trim();
+                              if (val) {
+                                setFormAccess((prev) => (prev.includes(val) ? prev : [...prev, val]));
+                                setCustomAccessInput('');
                               }
                             }}
-                            style={[
-                              styles.chipBtn,
-                              {
-                                backgroundColor: isSelected
-                                  ? isDark ? '#1E293B' : '#ECFDF5'
-                                  : isDark ? '#0F172A' : '#F1F5F9',
-                                borderColor: isSelected ? '#10B981' : isDark ? '#334155' : '#E2E8F0',
-                              },
-                            ]}
                             activeOpacity={0.8}
                           >
-                            <Text
-                              style={[
-                                styles.chipBtnText,
-                                { color: isSelected ? '#059669' : isDark ? '#94A3B8' : '#64748B' },
-                              ]}
-                            >
-                              {isSelected ? '✓ ' : ''}{priv}
-                            </Text>
+                            <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
                           </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </View>
+                        </View>
+                      </View>
+
+                      {/* Section 2: Included Facility Zones */}
+                      <View
+                        style={[
+                          styles.formSectionBox,
+                          {
+                            backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                            borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <View style={styles.sectionHeaderRow}>
+                          <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B', marginBottom: 0 }]}>
+                            INCLUDED FACILITY ZONES
+                          </Text>
+                          <Text style={[styles.sectionCountBadge, { color: '#059669' }]}>
+                            {formAreas.length} Selected
+                          </Text>
+                        </View>
+
+                        <View style={[styles.chipsRow, { marginTop: 10 }]}>
+                          {Array.from(
+                            new Set([
+                              'Gym Floor',
+                              'Cardio Zone',
+                              'Steam/Sauna',
+                              'Group Classes',
+                              'Personal Training',
+                              'Locker Premium',
+                              ...formAreas,
+                            ])
+                          ).map((priv) => {
+                            const isSelected = formAreas.includes(priv);
+                            return (
+                              <TouchableOpacity
+                                key={priv}
+                                onPress={() => {
+                                  if (isSelected) {
+                                    setFormAreas(formAreas.filter((a) => a !== priv));
+                                  } else {
+                                    setFormAreas([...formAreas, priv]);
+                                  }
+                                }}
+                                style={[
+                                  styles.chipBtn,
+                                  {
+                                    backgroundColor: isSelected
+                                      ? isDark ? '#1E293B' : '#ECFDF5'
+                                      : isDark ? '#0F172A' : '#FFFFFF',
+                                    borderColor: isSelected ? '#10B981' : isDark ? '#334155' : '#E2E8F0',
+                                  },
+                                ]}
+                                activeOpacity={0.8}
+                              >
+                                <Text
+                                  style={[
+                                    styles.chipBtnText,
+                                    { color: isSelected ? '#059669' : isDark ? '#94A3B8' : '#475569' },
+                                  ]}
+                                >
+                                  {isSelected ? '✓ ' : ''}{priv}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+
+                        <View style={styles.inlineAddRow}>
+                          <TextInput
+                            style={[
+                              styles.inputField,
+                              {
+                                flex: 1,
+                                height: 38,
+                                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                borderColor: isDark ? '#334155' : '#E2E8F0',
+                                color: isDark ? '#FFFFFF' : '#0F172A',
+                              },
+                            ]}
+                            placeholder="Add custom facility zone..."
+                            placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                            value={customAreaInput}
+                            onChangeText={setCustomAreaInput}
+                          />
+                          <TouchableOpacity
+                            style={styles.inlineAddBtn}
+                            onPress={() => {
+                              const val = customAreaInput.trim();
+                              if (val) {
+                                setFormAreas((prev) => (prev.includes(val) ? prev : [...prev, val]));
+                                setCustomAreaInput('');
+                              }
+                            }}
+                            activeOpacity={0.8}
+                          >
+                            <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    </>
+                  )}
+
+                  {formStep === 4 && (
+                    <>
+                      {/* Hero Summary Card */}
+                      <View
+                        style={[
+                          styles.reviewHeroCard,
+                          {
+                            backgroundColor: isDark ? '#111827' : '#0F172A',
+                            borderColor: isDark ? '#1E293B' : '#0F172A',
+                          },
+                        ]}
+                      >
+                        <Text style={styles.reviewHeroKicker}>{formCategory.toUpperCase()}</Text>
+                        <Text style={styles.reviewHeroTitle}>{formName.trim()}</Text>
+                        <Text style={styles.reviewHeroSub}>
+                          {formDurationLabel || `${formDurationDays} Days`} · {formDurationDays} Days Billing Cycle
+                        </Text>
+                      </View>
+
+                      {/* 3-Column Financial Yield Strip */}
+                      <View style={styles.reviewMetricsGrid}>
+                        <View
+                          style={[
+                            styles.reviewMetricTile,
+                            {
+                              backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                            },
+                          ]}
+                        >
+                          <Text style={[styles.reviewMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                            BASE PRICE
+                          </Text>
+                          <Text style={[styles.reviewMetricVal, { color: '#059669' }]}>
+                            {formatCurrency(parseFloat(formPrice) || 0)}
+                          </Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.reviewMetricTile,
+                            {
+                              backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                            },
+                          ]}
+                        >
+                          <Text style={[styles.reviewMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                            JOINING FEE
+                          </Text>
+                          <Text style={[styles.reviewMetricVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                            {formatCurrency(parseFloat(formJoiningFee) || 0)}
+                          </Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.reviewMetricTile,
+                            {
+                              backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                            },
+                          ]}
+                        >
+                          <Text style={[styles.reviewMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                            ARPU / MO
+                          </Text>
+                          <Text style={[styles.reviewMetricVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                            {formatCurrency(
+                              Math.round(
+                                ((parseFloat(formPrice) || 0) * 30) /
+                                  (parseInt(formDurationDays, 10) || 30)
+                              )
+                            )}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {/* Detailed Portfolio Specification Card */}
+                      <View
+                        style={[
+                          styles.formSectionBox,
+                          {
+                            backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                            borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.sectionKicker, { color: '#EA580C' }]}>
+                          PORTFOLIO SPECIFICATION
+                        </Text>
+
+                        <View style={styles.reviewRow}>
+                          <Text style={[styles.reviewLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>Target Audience</Text>
+                          <Text style={[styles.reviewValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{formAudience}</Text>
+                        </View>
+                        <View style={styles.reviewRow}>
+                          <Text style={[styles.reviewLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>Strategic Goal</Text>
+                          <Text style={[styles.reviewValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{formGoal}</Text>
+                        </View>
+                        <View style={styles.reviewRow}>
+                          <Text style={[styles.reviewLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>Access Rules</Text>
+                          <Text style={[styles.reviewValue, { color: isDark ? '#FFFFFF' : '#0F172A', flex: 1, textAlign: 'right', marginLeft: 12 }]}>
+                            {formAccess.join(', ') || 'None'}
+                          </Text>
+                        </View>
+                        <View style={[styles.reviewRow, { borderBottomWidth: formDescription.trim() ? 1 : 0 }]}>
+                          <Text style={[styles.reviewLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>Facility Zones</Text>
+                          <Text style={[styles.reviewValue, { color: isDark ? '#FFFFFF' : '#0F172A', flex: 1, textAlign: 'right', marginLeft: 12 }]}>
+                            {formAreas.join(', ') || 'Standard'}
+                          </Text>
+                        </View>
+                        {formDescription.trim() ? (
+                          <View style={{ paddingTop: 8 }}>
+                            <Text style={[styles.reviewLabel, { color: isDark ? '#94A3B8' : '#64748B', marginBottom: 4 }]}>
+                              Overview
+                            </Text>
+                            <Text style={[styles.reviewValue, { color: isDark ? '#E2E8F0' : '#334155', fontWeight: '600', lineHeight: 17 }]}>
+                              {formDescription.trim()}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    </>
+                  )}
                 </ScrollView>
 
-                {/* Form Footer Bar */}
+                {/* Form Footer Bar (Back / Cancel + Continue / Publish) */}
                 <View
                   style={[
                     styles.formFooterBar,
@@ -1866,28 +2666,33 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                         borderColor: isDark ? '#334155' : '#E2E8F0',
                       },
                     ]}
-                    onPress={closeFormModal}
+                    onPress={formStep === 1 ? closeFormModal : () => setFormStep((s) => (s - 1) as 1 | 2 | 3 | 4)}
                     activeOpacity={0.8}
                   >
                     <Text style={[styles.formCancelBtnText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
-                      Cancel
+                      {formStep === 1 ? 'Cancel' : '← Back'}
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
                     style={styles.formSaveBtn}
-                    onPress={handleSavePlan}
+                    onPress={formStep === 4 ? handleSavePlan : handleNextFormStep}
                     disabled={formSubmitting}
                     activeOpacity={0.85}
                   >
                     {formSubmitting ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
+                    ) : formStep === 4 ? (
                       <>
                         <CheckCircle2 size={15} color="#FFFFFF" strokeWidth={2.4} />
                         <Text style={styles.formSaveBtnText}>
                           {formMode === 'edit' ? 'Save Changes' : 'Publish Plan'}
                         </Text>
+                      </>
+                    ) : (
+                      <>
+                        <Text style={styles.formSaveBtnText}>Continue</Text>
+                        <ArrowRight size={15} color="#FFFFFF" strokeWidth={2.4} />
                       </>
                     )}
                   </TouchableOpacity>
@@ -2872,6 +3677,236 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '800',
+  },
+  stepProgressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
+  stepPill: {
+    flex: 1,
+    height: 3.5,
+    borderRadius: 2,
+  },
+  inlineAddRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+  },
+  inlineAddBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 9,
+    backgroundColor: '#0F172A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  arpuCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  arpuValue: {
+    fontSize: 20,
+    fontWeight: '900',
+  },
+  arpuIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reviewCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 14,
+  },
+  reviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(148, 163, 184, 0.16)',
+  },
+  reviewLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  reviewValue: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  dropdownTriggerBtn: {
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dropdownTriggerText: {
+    fontSize: 13,
+    fontWeight: '700',
+    flex: 1,
+    marginRight: 8,
+  },
+  dropdownMenuPanel: {
+    marginTop: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  dropdownMenuOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+  },
+  dropdownMenuOptionText: {
+    fontSize: 13,
+  },
+  dropdownCustomDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    borderTopWidth: 1,
+  },
+  formSectionBox: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  sectionKicker: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1.1,
+    marginBottom: 12,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionCountBadge: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#4F46E5',
+  },
+  durationGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  durationTile: {
+    width: '48.5%',
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  durationTileTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  durationTileSub: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  accessRuleCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 11,
+    borderWidth: 1,
+  },
+  accessRuleIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    backgroundColor: 'rgba(99, 102, 241, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accessRuleTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  accessRuleSub: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  accessRuleCheck: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reviewHeroCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 16,
+  },
+  reviewHeroKicker: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#F97316',
+    letterSpacing: 1.1,
+  },
+  reviewHeroTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    marginTop: 4,
+  },
+  reviewHeroSub: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#94A3B8',
+    marginTop: 3,
+  },
+  reviewMetricsGrid: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  reviewMetricTile: {
+    flex: 1,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+  },
+  reviewMetricLabel: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  reviewMetricVal: {
+    fontSize: 14,
+    fontWeight: '900',
+    marginTop: 4,
   },
 
   /* Setup Guide Delete Confirmation Dialog */

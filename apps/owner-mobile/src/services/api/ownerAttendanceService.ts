@@ -110,4 +110,30 @@ export class OwnerAttendanceService {
       throw err;
     }
   }
+
+  /**
+   * 6. Get or Create Permanent Gym Check-In QR Pass
+   */
+  public static async getCheckInQrPass(): Promise<{
+    id: string;
+    gymId: string;
+    checkinCode: string;
+    qrToken: string;
+    qrPayload: string;
+    createdAt?: string;
+    updatedAt?: string;
+  }> {
+    const response = await apiClient.get<
+      ApiResponse<{
+        id: string;
+        gymId: string;
+        checkinCode: string;
+        qrToken: string;
+        qrPayload: string;
+        createdAt?: string;
+        updatedAt?: string;
+      }>
+    >('/owner/check-in-qr');
+    return response.data.data;
+  }
 }
