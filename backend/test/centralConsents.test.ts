@@ -36,8 +36,8 @@ const CENTRAL_ADMIN_URL = process.env.CENTRAL_TEST_ADMIN_URL;
 const CENTRAL_APP_URL = process.env.CENTRAL_TEST_APP_URL;
 
 if (!CENTRAL_ADMIN_URL || !CENTRAL_APP_URL) {
-  console.error('CENTRAL_TEST_ADMIN_URL and CENTRAL_TEST_APP_URL must be set');
-  process.exit(1);
+  console.log('⏭️ Skipping centralConsents.test.ts (CENTRAL_TEST_ADMIN_URL / CENTRAL_TEST_APP_URL not set)');
+  process.exit(0);
 }
 
 async function httpJson(
