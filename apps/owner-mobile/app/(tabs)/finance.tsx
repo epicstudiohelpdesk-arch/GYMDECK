@@ -87,7 +87,8 @@ import {
   PendingDueRowSkeleton,
 } from '../../src/components/ui/LoadingSkeleton';
 import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
-import { SearchBar, MemberSearchDropdown, AnimatedCategoryStage, AnimatedCategoryTab, FinanceDashboardWireframe, FlutedHeaderBackground, HeaderNotificationButton, QrScannerIcon } from '../../src/components/ui';
+import { SearchBar, MemberSearchDropdown, AnimatedCategoryStage, AnimatedCategoryTab, FinanceDashboardWireframe, FlutedHeaderBackground, HeaderNotificationButton, QrScannerIcon, useFlutedBackdropSync } from '../../src/components/ui';
+import { NotificationDrawerModal } from '../../src/components/NotificationDrawerModal';
 import { WhatsAppHubView } from '../../src/components/WhatsAppHubView';
 import EmailHubView from '../../src/components/EmailHubView';
 import { InPlaceMembersView } from '../../src/components/InPlaceMembersView';
@@ -112,16 +113,16 @@ const renderMembersCategoryIcon = (isDark: boolean, active: boolean) => {
   const strokeColor = isDark ? '#F8FAFC' : '#000000';
   if (active) {
     return (
-      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
         <Path d="M16.5 3.3a3.8 3.8 0 0 1 0 7.4" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" />
         <Path d="M16 14.5a4.2 4.2 0 0 1 4.5 4.5v1.5" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" />
-        <Circle cx="8.5" cy="7" r="3.8" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} />
-        <Path d="M3.5 20.5v-.5a4.8 4.8 0 0 1 4.8-4.8h.4a4.8 4.8 0 0 1 4.8 4.8v.5H3.5z" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" />
+        <Circle cx="8.5" cy="7" r="3.8" fill="#FFFFFF" stroke={strokeColor} strokeWidth={1.5} />
+        <Path d="M3.5 20.5v-.5a4.8 4.8 0 0 1 4.8-4.8h.4a4.8 4.8 0 0 1 4.8 4.8v.5H3.5z" fill="#FFFFFF" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" />
       </Svg>
     );
   }
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
       <Path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
       <Circle cx="9" cy="7" r="4" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
       <Path d="M22 21v-2a4 4 0 0 0-3-3.87" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
@@ -134,8 +135,8 @@ const renderAttendanceCategoryIcon = (isDark: boolean, active: boolean) => {
   const strokeColor = isDark ? '#F8FAFC' : '#000000';
   if (active) {
     return (
-      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-        <Rect x="3" y="4" width="18" height="17" rx="3.5" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" />
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Rect x="3" y="4" width="18" height="17" rx="3.5" fill="#FFFFFF" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" />
         <Path d="M8 2v4M16 2v4" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" />
         <Path d="M3 9.5h18" stroke={strokeColor} strokeWidth={1.4} />
         <Path d="M8 15.2l2.8 2.8 5.2-5.4" stroke={strokeColor} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
@@ -143,7 +144,7 @@ const renderAttendanceCategoryIcon = (isDark: boolean, active: boolean) => {
     );
   }
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
       <Rect x="3" y="4" width="18" height="17" rx="3.5" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
       <Path d="M8 2v4M16 2v4" stroke={strokeColor} strokeWidth={1.4} strokeLinecap="round" />
       <Path d="M3 9.5h18" stroke={strokeColor} strokeWidth={1.4} />
@@ -156,8 +157,8 @@ const renderPlansCategoryIcon = (isDark: boolean, active: boolean) => {
   const strokeColor = isDark ? '#F8FAFC' : '#000000';
   if (active) {
     return (
-      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-        <Rect x="2.5" y="5" width="19" height="14" rx="3.5" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" />
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Rect x="2.5" y="5" width="19" height="14" rx="3.5" fill="#FFFFFF" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" />
         <Path d="M2.5 9.5h19" stroke={strokeColor} strokeWidth={1.4} />
         <Rect x="5.5" y="12.5" width="4.5" height="3.5" rx="1" fill={strokeColor} />
         <Path d="M13 14.5h5.5" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" />
@@ -165,7 +166,7 @@ const renderPlansCategoryIcon = (isDark: boolean, active: boolean) => {
     );
   }
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
       <Rect x="2.5" y="5" width="19" height="14" rx="3.5" stroke={strokeColor} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
       <Path d="M2.5 9.5h19" stroke={strokeColor} strokeWidth={1.4} />
       <Rect x="5.5" y="12.5" width="4.5" height="3.5" rx="1" stroke={strokeColor} strokeWidth={1.2} />
@@ -178,15 +179,15 @@ const renderTrainersCategoryIcon = (isDark: boolean, active: boolean) => {
   const strokeColor = isDark ? '#F8FAFC' : '#000000';
   if (active) {
     return (
-      <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
-        <Path d="M8.5 14.5l-2 7 5.5-3 5.5 3-2-7" fill="#FACC15" stroke={strokeColor} strokeWidth={1.4} strokeLinejoin="round" strokeLinecap="round" />
-        <Circle cx="12" cy="9" r="6" fill="#FACC15" stroke={strokeColor} strokeWidth={1.5} />
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Path d="M8.5 14.5l-2 7 5.5-3 5.5 3-2-7" fill="#FFFFFF" stroke={strokeColor} strokeWidth={1.4} strokeLinejoin="round" strokeLinecap="round" />
+        <Circle cx="12" cy="9" r="6" fill="#FFFFFF" stroke={strokeColor} strokeWidth={1.5} />
         <Circle cx="12" cy="9" r="2.2" fill={strokeColor} />
       </Svg>
     );
   }
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
       <Path d="M8.5 14.5l-2 7 5.5-3 5.5 3-2-7" stroke={strokeColor} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
       <Circle cx="12" cy="9" r="6" stroke={strokeColor} strokeWidth={1.5} />
       <Circle cx="12" cy="9" r="2.2" stroke={strokeColor} strokeWidth={1.3} />
@@ -338,6 +339,9 @@ export default function FinanceScreen() {
     isLoading: txLoading,
     refetch: refetchTx,
   } = useLocalTransactions({ period, status: txFilter });
+
+  const flutedSync = useFlutedBackdropSync();
+  const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
 
   // 8. Unread Notifications Count (Shared cache across Home, Finance, More & Notifications)
   const {
@@ -596,7 +600,7 @@ export default function FinanceScreen() {
             },
           ]}
         >
-          <FlutedHeaderBackground />
+          <FlutedHeaderBackground sync={flutedSync} />
           <Animated.View
             style={[
               styles.blinkitHeaderTopRow,
@@ -630,7 +634,7 @@ export default function FinanceScreen() {
             {/* Right: Notification Center Button */}
             <HeaderNotificationButton
               unreadCount={unreadNotificationsCount}
-              onPress={() => router.push('/notifications' as any)}
+              onPress={() => setIsNotificationModalOpen(true)}
             />
           </Animated.View>
 
@@ -1468,6 +1472,13 @@ export default function FinanceScreen() {
         }}
       />
       </View>
+      <NotificationDrawerModal
+        visible={isNotificationModalOpen}
+        onClose={() => setIsNotificationModalOpen(false)}
+        onUnreadChanged={() => {
+          void refetchUnreadNotifications();
+        }}
+      />
     </View>
   );
 }

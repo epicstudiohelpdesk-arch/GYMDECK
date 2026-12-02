@@ -109,60 +109,77 @@ export interface FlutedBackdropSync {
   bridgeRightOsc: { x: Animated.Value; y: Animated.Value };
 }
 
+const oscillatorCache = new Map<
+  string,
+  { x: Animated.Value; y: Animated.Value; restart: () => void }
+>();
+
+const restartAllOscillators = () => {
+  oscillatorCache.forEach((entry) => entry.restart());
+};
+
+const getOrCreateOscillatorPair = (durationX: number, durationY: number, initialDelay: number) => {
+  const key = `${durationX}:${durationY}:${initialDelay}`;
+  const existing = oscillatorCache.get(key);
+  if (existing) return existing;
+
+  const x = new Animated.Value(0);
+  const y = new Animated.Value(0);
+  const sine = Easing.inOut(Easing.sin);
+
+  const loopX = Animated.loop(
+    Animated.sequence([
+      Animated.timing(x, {
+        toValue: 1,
+        duration: durationX,
+        easing: sine,
+        useNativeDriver: true,
+      }),
+      Animated.timing(x, {
+        toValue: 0,
+        duration: durationX,
+        easing: sine,
+        useNativeDriver: true,
+      }),
+    ]),
+  );
+
+  const loopY = Animated.loop(
+    Animated.sequence([
+      Animated.timing(y, {
+        toValue: 1,
+        duration: durationY,
+        easing: sine,
+        useNativeDriver: true,
+      }),
+      Animated.timing(y, {
+        toValue: 0,
+        duration: durationY,
+        easing: sine,
+        useNativeDriver: true,
+      }),
+    ]),
+  );
+
+  const restart = () => {
+    loopX.start();
+    loopY.start();
+  };
+
+  setTimeout(restart, initialDelay);
+
+  const pair = { x, y, restart };
+  oscillatorCache.set(key, pair);
+  return pair;
+};
+
 const useOscillatorPair = (durationX: number, durationY: number, initialDelay: number) => {
-  const x = useRef(new Animated.Value(0)).current;
-  const y = useRef(new Animated.Value(0)).current;
-
+  const pair = useRef(getOrCreateOscillatorPair(durationX, durationY, initialDelay)).current;
   useEffect(() => {
-    const sine = Easing.inOut(Easing.sin);
-
-    const loopX = Animated.loop(
-      Animated.sequence([
-        Animated.timing(x, {
-          toValue: 1,
-          duration: durationX,
-          easing: sine,
-          useNativeDriver: true,
-        }),
-        Animated.timing(x, {
-          toValue: 0,
-          duration: durationX,
-          easing: sine,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-
-    const loopY = Animated.loop(
-      Animated.sequence([
-        Animated.timing(y, {
-          toValue: 1,
-          duration: durationY,
-          easing: sine,
-          useNativeDriver: true,
-        }),
-        Animated.timing(y, {
-          toValue: 0,
-          duration: durationY,
-          easing: sine,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-
-    const timer = setTimeout(() => {
-      loopX.start();
-      loopY.start();
-    }, initialDelay);
-
-    return () => {
-      clearTimeout(timer);
-      loopX.stop();
-      loopY.stop();
-    };
-  }, [durationX, durationY, initialDelay, x, y]);
-
-  return useMemo(() => ({ x, y }), [x, y]);
+    const t = setTimeout(restartAllOscillators, 50);
+    return () => clearTimeout(t);
+  }, []);
+  return pair;
 };
 
 /**
@@ -262,7 +279,11 @@ export function useFlutedBackdropSync(
 
       anims[trackIdx] = anim;
       anim.start(({ finished }) => {
-        if (!finished || cancelled) return;
+        if (cancelled) return;
+        if (!finished) {
+          timers[trackIdx] = setTimeout(() => runTrackPass(trackIdx), 150);
+          return;
+        }
 
         steps[trackIdx] = (steps[trackIdx] + 1) % profile.ratios.length;
         const ratio = profile.ratios[steps[trackIdx]];
@@ -329,58 +350,11 @@ const AnimatedLightBlob: React.FC<{
   const localOscX = useRef(new Animated.Value(0)).current;
   const localOscY = useRef(new Animated.Value(0)).current;
 
-  const oscX = cfg.sharedOsc ? cfg.sharedOsc.x : localOscX;
-  const oscY = cfg.sharedOsc ? cfg.sharedOsc.y : localOscY;
-
-  useEffect(() => {
-    if (cfg.sharedOsc) return;
-    const sine = Easing.inOut(Easing.sin);
-
-    const loopX = Animated.loop(
-      Animated.sequence([
-        Animated.timing(localOscX, {
-          toValue: 1,
-          duration: cfg.durationX,
-          easing: sine,
-          useNativeDriver: true,
-        }),
-        Animated.timing(localOscX, {
-          toValue: 0,
-          duration: cfg.durationX,
-          easing: sine,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-
-    const loopY = Animated.loop(
-      Animated.sequence([
-        Animated.timing(localOscY, {
-          toValue: 1,
-          duration: cfg.durationY,
-          easing: sine,
-          useNativeDriver: true,
-        }),
-        Animated.timing(localOscY, {
-          toValue: 0,
-          duration: cfg.durationY,
-          easing: sine,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-
-    const timer = setTimeout(() => {
-      loopX.start();
-      loopY.start();
-    }, cfg.initialDelay);
-
-    return () => {
-      clearTimeout(timer);
-      loopX.stop();
-      loopY.stop();
-    };
-  }, [cfg.sharedOsc, cfg.durationX, cfg.durationY, cfg.initialDelay, localOscX, localOscY]);
+  const fallbackOsc = useRef(
+    getOrCreateOscillatorPair(cfg.durationX, cfg.durationY, cfg.initialDelay)
+  ).current;
+  const oscX = cfg.sharedOsc ? cfg.sharedOsc.x : fallbackOsc.x;
+  const oscY = cfg.sharedOsc ? cfg.sharedOsc.y : fallbackOsc.y;
 
   const translateX = oscX.interpolate({
     inputRange: [0, 1],

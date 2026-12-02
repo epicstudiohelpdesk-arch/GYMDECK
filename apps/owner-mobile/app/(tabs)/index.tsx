@@ -52,6 +52,7 @@ import { OwnerAnalyticsService } from '../../src/services/api/ownerAnalyticsServ
 import { OwnerAttendanceService } from '../../src/services/api/ownerAttendanceService';
 import { OwnerMembersService } from '../../src/services/api/ownerMembersService';
 import { ownerNotificationService } from '../../src/services/api/ownerNotificationService';
+import { NotificationDrawerModal } from '../../src/components/NotificationDrawerModal';
 import { AttendanceItem, GymMemberSummary } from '../../src/types';
 import { formatCurrency } from '../../src/utils/currency';
 import { runMobileConvergenceAudit } from '../../src/utils/auditConvergence';
@@ -1189,7 +1190,7 @@ export default function OwnerHomeScreen() {
   const hasMountedFillRef = useRef(false);
   const flutedSync = useFlutedBackdropSync(
     activeCategory === null,
-    isHomeFocused && activeCategory === null,
+    isHomeFocused,
   );
   const [searchQuery, setSearchQuery] = useState<string>('');
   const { handleOutsidePress: handleSearchOutsidePress } = useSearchModalDismiss(() =>
@@ -1298,6 +1299,8 @@ export default function OwnerHomeScreen() {
     queryFn: () => OwnerMembersService.getMembers(searchQuery, 'ALL', 4),
     enabled: isAuthed && searchQuery.trim().length >= 2,
   });
+
+  const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
 
   // 6. Unread Notifications Count (Shared cache across Home, Finance, More & Notifications)
   const {
@@ -1581,7 +1584,7 @@ export default function OwnerHomeScreen() {
             {/* Right: Notification Center Button */}
             <HeaderNotificationButton
               unreadCount={unreadNotificationsCount}
-              onPress={() => navigateTo('/notifications')}
+              onPress={() => setIsNotificationModalOpen(true)}
             />
           </Animated.View>
 
@@ -2511,6 +2514,13 @@ export default function OwnerHomeScreen() {
           if (data.startsWith('GD-') || data.startsWith('mem-')) {
             router.push('/attendance' as any);
           }
+        }}
+      />
+      <NotificationDrawerModal
+        visible={isNotificationModalOpen}
+        onClose={() => setIsNotificationModalOpen(false)}
+        onUnreadChanged={() => {
+          void refetchUnreadNotifications();
         }}
       />
     </View>

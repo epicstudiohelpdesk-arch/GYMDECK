@@ -675,7 +675,7 @@ export const AppBottomNav: React.FC = () => {
         ]}
       >
         <TouchableOpacity
-          onPress={handleCircularPress}
+          onPress={() => {}}
           onPressIn={handlePressIn}
           onPressOut={handlePressOut}
           delayPressIn={0}
@@ -739,10 +739,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 100,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.07,
-    shadowRadius: 10,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.10,
+    shadowRadius: 14,
     elevation: 12,
   },
   tabsRow: {
@@ -790,11 +790,6 @@ const styles = StyleSheet.create({
   },
   circularButtonWrapper: {
     position: 'absolute',
-    shadowColor: '#EA4303',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.38,
-    shadowRadius: 10,
-    elevation: 10,
     zIndex: 110,
   },
   circularTouchable: {
