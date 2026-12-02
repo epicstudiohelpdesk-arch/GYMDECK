@@ -526,6 +526,177 @@ export class MemberRepository implements IMemberRepository {
     return this.dbManager.runInTransaction(run);
   }
 
+  public async listPastMembers(params?: {
+    gymId?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<GymMemberRecord[]> {
+    const activeGymId = this.resolveGymId(params?.gymId);
+    let sql = 'SELECT * FROM gym_members WHERE gym_id = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC';
+    const queryParams: any[] = [activeGymId];
+
+    if (params?.limit) {
+      sql += ' LIMIT ?';
+      queryParams.push(params.limit);
+      if (params?.offset) {
+        sql += ' OFFSET ?';
+        queryParams.push(params.offset);
+      }
+    }
+
+    const result = await this.dbManager.execute(sql, queryParams);
+    if (!result.rows) return [];
+    return result.rows.map(mapRowToMember);
+  }
+
+  public async listLatestMembershipPlanIds(gymId?: string): Promise<Record<string, string>> {
+    const activeGymId = this.resolveGymId(gymId);
+    const result = await this.dbManager.execute(
+      `SELECT member_id, plan_id
+       FROM member_memberships
+       WHERE gym_id = ?
+       ORDER BY end_date DESC, created_at DESC;`,
+      [activeGymId]
+    );
+    const map: Record<string, string> = {};
+    for (const row of result.rows || []) {
+      const memberId = row.member_id as string;
+      const planId = row.plan_id as string;
+      if (memberId && planId && !map[memberId]) {
+        map[memberId] = planId;
+      }
+    }
+    return map;
+  }
+
+  public async reactivate(
+    id: string,
+    updates: { expiresAt: string; membershipStatus?: MembershipStatusType },
+    gymId?: string,
+    executor?: IDatabaseExecutor
+  ): Promise<GymMemberRecord> {
+    const run = async (exec: IDatabaseExecutor) => {
+      const activeGymId = this.resolveGymId(gymId);
+      const existingRes = await exec.execute(
+        'SELECT * FROM gym_members WHERE id = ? AND gym_id = ? LIMIT 1;',
+        [id, activeGymId]
+      );
+      if (!existingRes.rows || existingRes.rows.length === 0) {
+        throw new DatabaseError(`Member not found: ${id}`, 'NOT_FOUND');
+      }
+      const existing = mapRowToMember(existingRes.rows[0]);
+      const now = new Date().toISOString();
+      const status = updates.membershipStatus || 'ACTIVE';
+
+      await exec.execute(
+        `UPDATE gym_members
+         SET deleted_at = NULL, membership_status = ?, expires_at = ?, updated_at = ?, sync_status = 'PENDING_MUTATION'
+         WHERE id = ? AND gym_id = ?;`,
+        [status, updates.expiresAt, now, id, activeGymId]
+      );
+
+      const eventId = generateUUID();
+      const deviceId = DeviceIdentityService.getDeviceIdSync();
+      await this.outboxRepo.enqueue(
+        {
+          schemaVersion: 1,
+          eventId,
+          gymId: activeGymId,
+          deviceId,
+          entityType: 'gym_member',
+          entityId: id,
+          operation: 'UPDATE',
+          baseServerSequence: existing.server_version ?? null,
+          payload: {
+            id,
+            deletedAt: null,
+            membershipStatus: status,
+            expiresAt: updates.expiresAt,
+            updatedAt: now,
+          },
+          clientTimestamp: now,
+        },
+        exec
+      );
+
+      const updatedRes = await exec.execute(
+        'SELECT * FROM gym_members WHERE id = ? AND gym_id = ? LIMIT 1;',
+        [id, activeGymId]
+      );
+      if (!updatedRes.rows || updatedRes.rows.length === 0) {
+        throw new DatabaseError('Failed to fetch reactivated member', 'UPDATE_FAILED');
+      }
+      return mapRowToMember(updatedRes.rows[0]);
+    };
+
+    if (executor) {
+      return run(executor);
+    }
+    return this.dbManager.runInTransaction(run);
+  }
+
+  public async hardDelete(id: string, gymId?: string, executor?: IDatabaseExecutor): Promise<boolean> {
+    const run = async (exec: IDatabaseExecutor) => {
+      const activeGymId = this.resolveGymId(gymId);
+      const existingRes = await exec.execute(
+        'SELECT * FROM gym_members WHERE id = ? AND gym_id = ? LIMIT 1;',
+        [id, activeGymId]
+      );
+      if (!existingRes.rows || existingRes.rows.length === 0) {
+        return false;
+      }
+      const existing = mapRowToMember(existingRes.rows[0]);
+      const now = new Date().toISOString();
+
+      // Remove dependent child rows in foreign-key order (ON DELETE RESTRICT)
+      await exec.execute('DELETE FROM pt_sessions WHERE member_id = ? AND gym_id = ?;', [id, activeGymId]);
+      await exec.execute('DELETE FROM pt_packages WHERE member_id = ? AND gym_id = ?;', [id, activeGymId]);
+      try {
+        await exec.execute('DELETE FROM trainer_assignments WHERE member_id = ? AND gym_id = ?;', [id, activeGymId]);
+      } catch {
+        // Non-fatal if trainer_assignments table is unavailable
+      }
+      await exec.execute('DELETE FROM payments WHERE member_id = ? AND gym_id = ?;', [id, activeGymId]);
+      await exec.execute('DELETE FROM attendance_logs WHERE member_id = ? AND gym_id = ?;', [id, activeGymId]);
+      await exec.execute('DELETE FROM member_memberships WHERE member_id = ? AND gym_id = ?;', [id, activeGymId]);
+
+      const result = await exec.execute(
+        'DELETE FROM gym_members WHERE id = ? AND gym_id = ?;',
+        [id, activeGymId]
+      );
+      const rowsAffected = result.rowsAffected ?? 0;
+      if (rowsAffected > 0) {
+        const eventId = generateUUID();
+        const deviceId = DeviceIdentityService.getDeviceIdSync();
+        await this.outboxRepo.enqueue(
+          {
+            schemaVersion: 1,
+            eventId,
+            gymId: activeGymId,
+            deviceId,
+            entityType: 'gym_member',
+            entityId: id,
+            operation: 'DELETE',
+            baseServerSequence: existing.server_version ?? null,
+            payload: {
+              id,
+              deletedAt: existing.deleted_at || now,
+              permanent: true,
+            },
+            clientTimestamp: now,
+          },
+          exec
+        );
+      }
+      return rowsAffected > 0;
+    };
+
+    if (executor) {
+      return run(executor);
+    }
+    return this.dbManager.runInTransaction(run);
+  }
+
   public async count(params?: { gymId?: string; status?: MembershipStatusType | string }): Promise<number> {
     const activeGymId = this.resolveGymId(params?.gymId);
     let sql = 'SELECT COUNT(*) as count FROM gym_members WHERE gym_id = ? AND deleted_at IS NULL';

@@ -229,6 +229,59 @@ export class LocalMutationService {
   }
 
   /**
+   * Reactivate a past (soft-deleted or expired) member with a new expiry date.
+   */
+  public async reactivateMember(
+    id: string,
+    input: {
+      expiresAt: string;
+      planId?: string;
+      priceMinorUnits?: number;
+      gymId?: string;
+    }
+  ): Promise<GymMemberRecord> {
+    const reactivated = await this.memberRepo.reactivate(
+      id,
+      {
+        expiresAt: input.expiresAt,
+        membershipStatus: 'ACTIVE',
+      },
+      input.gymId
+    );
+
+    if (input.planId) {
+      const nowIso = new Date().toISOString();
+      await this.membershipRepo.create({
+        id: generateUUID(),
+        gymId: reactivated.gym_id,
+        memberId: id,
+        planId: input.planId,
+        status: 'ACTIVE',
+        startDate: nowIso,
+        endDate: input.expiresAt,
+        priceAtPurchaseMinorUnits: input.priceMinorUnits ?? 0,
+        autoRenew: false,
+      });
+    }
+
+    return reactivated;
+  }
+
+  /**
+   * Permanently delete a past member record (or soft-delete if not yet archived).
+   */
+  public async deletePastMember(id: string, isSoftDeleted?: boolean, gymId?: string): Promise<boolean> {
+    if (isSoftDeleted) {
+      return this.memberRepo.hardDelete(id, gymId);
+    }
+    const softDeleted = await this.memberRepo.softDelete(id, gymId);
+    if (!softDeleted) {
+      return this.memberRepo.hardDelete(id, gymId);
+    }
+    return true;
+  }
+
+  /**
    * Renew membership use case.
    * Atomically extends/creates member subscription and records payment if provided.
    */

@@ -72,11 +72,13 @@ import {
   Activity,
 } from 'lucide-react-native';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalMembers } from '../hooks/useLocalMembers';
 import { useLocalPlans } from '../hooks/useLocalPlans';
 import { localMutationService } from '../services/LocalMutationService';
-import { isDatabaseOpen } from '../database/LocalDatabaseManager';
+import { LocalDatabaseManager, isDatabaseOpen } from '../database/LocalDatabaseManager';
+import { MemberRepository } from '../database/repositories/MemberRepository';
+import { useAuthStore } from '../store/authStore';
 import { Avatar } from './ui/Avatar';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
 import { DirectoryListWireframe, DirectoryPageWireframe } from './ui/LoadingSkeleton';
@@ -99,12 +101,18 @@ const FILTER_OPTIONS: { id: PastMemberFilter; label: string; desc: string; icon:
   { id: 'Terminated', label: 'System Terminated', desc: 'Policy or payment lapse closure', icon: AlertTriangle, color: '#64748B' },
 ];
 
+type PastMemberRecord = GymMemberSummary & {
+  deletedAt?: string | null;
+  isSoftDeleted?: boolean;
+};
+
 export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
   isDark = false,
   onClose,
 }) => {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
+  const gymId = useAuthStore((state) => state.user?.gymId);
 
   // Local-First Data Hooks
   const {
@@ -114,7 +122,54 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
     isRefetching: isMembersRefetching,
     refetch: refetchMembers,
   } = useLocalMembers();
-  const { plans, isLoading: isPlansLoading } = useLocalPlans({ activeOnly: true });
+  const { plans: allPlans } = useLocalPlans({ activeOnly: false });
+  const plans = useMemo(() => {
+    const active = allPlans.filter((p) => p.isActive);
+    return active.length > 0 ? active : allPlans;
+  }, [allPlans]);
+
+  const { data: localPastData, refetch: refetchPastMembers } = useQuery({
+    queryKey: ['local-past-members', gymId],
+    queryFn: async () => {
+      if (!gymId) {
+        return { deletedMembers: [] as PastMemberRecord[], memberPlanMap: {} as Record<string, string> };
+      }
+      const dbManager = LocalDatabaseManager.getInstance();
+      if (!dbManager.isOpen()) {
+        await dbManager.initialize(gymId);
+      }
+      const repo = new MemberRepository(dbManager);
+      const [deletedRecords, memberPlanMap] = await Promise.all([
+        repo.listPastMembers({ gymId }),
+        repo.listLatestMembershipPlanIds(gymId),
+      ]);
+      const deletedMembers: PastMemberRecord[] = deletedRecords.map((r) => ({
+        id: r.id,
+        memberCode: r.member_code,
+        fullName: r.full_name,
+        phone: r.phone,
+        alternatePhone: r.alternate_phone,
+        email: r.email,
+        gender: r.gender,
+        dob: r.dob,
+        address: r.address,
+        membershipStatus: r.membership_status,
+        profilePhotoUrl: r.profile_photo_url || null,
+        joinedAt: r.joined_at,
+        expiresAt: r.expires_at,
+        notes: r.notes,
+        createdAt: r.created_at,
+        deletedAt: r.deleted_at,
+        isSoftDeleted: true,
+      }));
+      return { deletedMembers, memberPlanMap };
+    },
+    staleTime: 5000,
+    enabled: Boolean(gymId),
+  });
+
+  const deletedMembers = localPastData?.deletedMembers ?? [];
+  const memberPlanMap = localPastData?.memberPlanMap ?? {};
 
   const showListWireframe =
     isMembersLoading || ((isMembersBootstrapping || isMembersRefetching) && allMembers.length === 0);
@@ -141,12 +196,14 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
   const viewBackdropAnim = useRef(new Animated.Value(0)).current;
   const viewTranslateY = useRef(new Animated.Value(750)).current;
 
-  // Delete Confirmation Modal State
+  // Delete Confirmation & Purge Complete Bottom-Sheet Modal State
   const [memberToDelete, setMemberToDelete] = useState<GymMemberSummary | null>(null);
+  const [purgedMemberInfo, setPurgedMemberInfo] = useState<{ fullName: string; memberCode?: string } | null>(null);
+  const [deleteModalPhase, setDeleteModalPhase] = useState<'confirm' | 'purged'>('confirm');
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const deleteBackdropAnim = useRef(new Animated.Value(0)).current;
-  const deleteScaleAnim = useRef(new Animated.Value(0.95)).current;
+  const deleteTranslateY = useRef(new Animated.Value(440)).current;
 
   // Dropdown filter bottom sheet animation
   const filterBackdropAnim = useRef(new Animated.Value(0)).current;
@@ -157,55 +214,109 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
   // ─────────────────────────────────────────────────────────────
   const processedPastMembers = useMemo(() => {
     const now = Date.now();
+    const combinedById = new Map<string, PastMemberRecord>();
 
-    return allMembers
+    for (const dm of deletedMembers) {
+      combinedById.set(dm.id, { ...dm, isSoftDeleted: true });
+    }
+    for (const am of allMembers) {
+      if (!combinedById.has(am.id)) {
+        combinedById.set(am.id, { ...am, isSoftDeleted: false });
+      }
+    }
+
+    const combined = Array.from(combinedById.values());
+
+    return combined
       .filter((m) => {
-        const s = String(m.membershipStatus || '').toUpperCase();
-        const isStatusPast =
-          s === 'EXPIRED' ||
-          s === 'CANCELLED' ||
-          s === 'TERMINATED' ||
-          s === 'INACTIVE';
+        if (m.isSoftDeleted || m.deletedAt) {
+          return true;
+        }
 
-        const isDateExpired = m.expiresAt ? new Date(m.expiresAt).getTime() < now : false;
+        const statusStr = String(m.membershipStatus || '').toUpperCase();
+        // Exclude members already renewed or explicitly deleted from active-table expiry check
+        if (statusStr === 'RENEWED' || statusStr === 'DELETED') {
+          return false;
+        }
 
-        return isStatusPast || isDateExpired;
-      })
-      .map((m) => {
-        // Calculate inactivity days
-        let inactiveDays = 30;
+        const planId = memberPlanMap[m.id];
+        const assignedPlan = allPlans.find((p) => p.id === planId);
+        const planDurationDays = assignedPlan?.durationDays || 30;
+
+        let daysRemaining = 0;
         if (m.expiresAt) {
-          const expTime = new Date(m.expiresAt).getTime();
-          inactiveDays = Math.max(1, Math.floor((now - expTime) / (1000 * 60 * 60 * 24)));
+          const expiryTime = new Date(m.expiresAt).getTime();
+          if (!Number.isNaN(expiryTime)) {
+            daysRemaining = Math.ceil((expiryTime - now) / (1000 * 60 * 60 * 24));
+          }
         } else if (m.joinedAt) {
           const joinedTime = new Date(m.joinedAt).getTime();
-          inactiveDays = Math.max(1, Math.floor((now - joinedTime) / (1000 * 60 * 60 * 24)));
+          if (!Number.isNaN(joinedTime)) {
+            const elapsedDays = Math.floor((now - joinedTime) / (1000 * 60 * 60 * 24));
+            daysRemaining = planDurationDays - elapsedDays;
+          }
         }
 
-        // Potential Recovery Value
-        let recoveryValue = 2000;
-        if (plans.length > 0) {
-          recoveryValue = parseFloat(plans[0].price) || 2000;
+        const isStatusPast =
+          statusStr === 'EXPIRED' ||
+          statusStr === 'CANCELLED' ||
+          statusStr === 'TERMINATED' ||
+          statusStr === 'INACTIVE';
+
+        return daysRemaining <= 0 || isStatusPast;
+      })
+      .map((m) => {
+        const statusStr = String(m.membershipStatus || '').toUpperCase();
+        const planId = memberPlanMap[m.id];
+        const assignedPlan = allPlans.find((p) => p.id === planId);
+        const planDurationDays = assignedPlan?.durationDays || 30;
+
+        // Calculate actual inactivity days from real timestamps (no hardcoded fallback)
+        let inactiveDays: number | null = null;
+        if (m.deletedAt) {
+          const delTime = new Date(m.deletedAt).getTime();
+          if (!Number.isNaN(delTime)) {
+            inactiveDays = Math.max(1, Math.floor((now - delTime) / (1000 * 60 * 60 * 24)));
+          }
+        } else if (m.expiresAt) {
+          const expTime = new Date(m.expiresAt).getTime();
+          if (!Number.isNaN(expTime)) {
+            inactiveDays = Math.max(1, Math.floor((now - expTime) / (1000 * 60 * 60 * 24)));
+          }
+        } else if (m.joinedAt) {
+          const joinedTime = new Date(m.joinedAt).getTime();
+          if (!Number.isNaN(joinedTime)) {
+            const elapsedDays = Math.floor((now - joinedTime) / (1000 * 60 * 60 * 24));
+            inactiveDays = Math.max(1, elapsedDays - planDurationDays);
+          }
         }
 
-        // Reason & Reactivation Winback Score
-        let reason = 'Subscription Expired';
-        let winbackScore: 'High' | 'Medium' | 'Low' = 'Medium';
+        // Potential Recovery Value from member's actual assigned plan (0 if no plan recorded)
+        const parsedPlanPrice = assignedPlan ? parseFloat(assignedPlan.price) : 0;
+        const recoveryValue = Number.isFinite(parsedPlanPrice) && parsedPlanPrice > 0 ? parsedPlanPrice : 0;
 
-        if (inactiveDays <= 30) {
-          winbackScore = 'High';
-          reason = 'Grace Period Renewal';
-        } else if (inactiveDays <= 90) {
-          winbackScore = 'Medium';
-          reason = 'Subscription Lapsed';
-        } else {
-          winbackScore = 'Low';
-          reason = 'Extended Inactivity';
+        // Real date-derived win-back tier (null if no timestamp available)
+        let winbackScore: 'High' | 'Medium' | 'Low' | null = null;
+        if (inactiveDays !== null) {
+          if (inactiveDays <= 30) {
+            winbackScore = 'High';
+          } else if (inactiveDays <= 90) {
+            winbackScore = 'Medium';
+          } else {
+            winbackScore = 'Low';
+          }
         }
 
-        if (String(m.membershipStatus || '').toUpperCase() === 'CANCELLED') {
+        // Reason derivation from actual record fields
+        let reason = assignedPlan?.planName
+          ? `Plan (${assignedPlan.planName}) Expired - Not Renewed`
+          : 'Membership Expired - Not Renewed';
+        if (m.notes && !m.notes.startsWith('Trainer:') && m.notes.trim() !== '') {
+          reason = m.notes;
+        } else if (statusStr === 'CANCELLED') {
           reason = 'Member Cancelled';
-          winbackScore = 'Medium';
+        } else if (m.isSoftDeleted || m.deletedAt) {
+          reason = 'Account Archived';
         }
 
         return {
@@ -216,7 +327,7 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
           winbackScore,
         };
       });
-  }, [allMembers, plans]);
+  }, [allMembers, deletedMembers, allPlans, memberPlanMap]);
 
   // ─────────────────────────────────────────────────────────────
   // 2. Portfolio Overall Stats (StatTile Desktop Exact Replica)
@@ -224,9 +335,16 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
   const stats = useMemo(() => {
     const total = processedPastMembers.length;
     const recoveryPipeline = processedPastMembers.reduce((acc, m) => acc + m.recoveryValue, 0);
-    const winbackCount = processedPastMembers.filter((m) => m.inactiveDays <= 30).length;
+    const winbackCount = processedPastMembers.filter(
+      (m) => m.inactiveDays !== null && m.inactiveDays <= 30
+    ).length;
+    const membersWithAge = processedPastMembers.filter((m) => m.inactiveDays !== null);
     const avgInactivity =
-      total > 0 ? Math.round(processedPastMembers.reduce((acc, m) => acc + m.inactiveDays, 0) / total) : 0;
+      membersWithAge.length > 0
+        ? Math.round(
+            membersWithAge.reduce((acc, m) => acc + (m.inactiveDays ?? 0), 0) / membersWithAge.length
+          )
+        : 0;
 
     return {
       total,
@@ -253,7 +371,7 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
       const matchesFilter =
         selectedFilter === 'All' ||
         (selectedFilter === 'Expired' && (statusStr === 'EXPIRED' || (m.expiresAt && new Date(m.expiresAt).getTime() < Date.now()))) ||
-        (selectedFilter === 'Reclaimable' && m.inactiveDays <= 30) ||
+        (selectedFilter === 'Reclaimable' && m.inactiveDays !== null && m.inactiveDays <= 30) ||
         (selectedFilter === 'Cancelled' && statusStr === 'CANCELLED') ||
         (selectedFilter === 'Terminated' && statusStr === 'TERMINATED');
 
@@ -322,20 +440,36 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
 
   const openDeleteModal = (member: GymMemberSummary) => {
     setMemberToDelete(member);
+    setPurgedMemberInfo(null);
+    setDeleteModalPhase('confirm');
+    deleteBackdropAnim.setValue(0);
+    deleteTranslateY.setValue(440);
     setIsDeleteModalOpen(true);
     Animated.parallel([
-      Animated.timing(deleteBackdropAnim, { toValue: 1, duration: 120, useNativeDriver: true }),
-      Animated.spring(deleteScaleAnim, { toValue: 1, friction: 9, tension: 100, useNativeDriver: true }),
+      Animated.timing(deleteBackdropAnim, { toValue: 1, duration: 220, useNativeDriver: true }),
+      Animated.spring(deleteTranslateY, {
+        toValue: 0,
+        damping: 24,
+        stiffness: 240,
+        mass: 0.9,
+        useNativeDriver: true,
+      }),
     ]).start();
   };
 
   const closeDeleteModal = () => {
+    const shouldCloseViewAfter = deleteModalPhase === 'purged' && isViewModalOpen;
     Animated.parallel([
-      Animated.timing(deleteBackdropAnim, { toValue: 0, duration: 100, useNativeDriver: true }),
-      Animated.timing(deleteScaleAnim, { toValue: 0.95, duration: 100, useNativeDriver: true }),
+      Animated.timing(deleteBackdropAnim, { toValue: 0, duration: 180, useNativeDriver: true }),
+      Animated.timing(deleteTranslateY, { toValue: 440, duration: 200, useNativeDriver: true }),
     ]).start(() => {
       setIsDeleteModalOpen(false);
       setMemberToDelete(null);
+      setPurgedMemberInfo(null);
+      setDeleteModalPhase('confirm');
+      if (shouldCloseViewAfter) {
+        closeViewModal();
+      }
     });
   };
 
@@ -345,7 +479,14 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
   const handleReactivateSubmit = async () => {
     if (!memberToReactivate) return;
     const plan = plans.find((p) => p.id === selectedPlanId) || plans[0];
-    const durationDays = plan?.durationDays || 30;
+    if (!plan) {
+      Alert.alert(
+        'No Plan Available',
+        'Please create or activate a membership plan before reactivating a member.'
+      );
+      return;
+    }
+    const durationDays = plan.durationDays || 30;
 
     setIsReactivating(true);
     try {
@@ -353,21 +494,23 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
       const newExpiry = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
 
       if (isDatabaseOpen()) {
-        await localMutationService.updateMember(memberToReactivate.id, {
-          membershipStatus: 'ACTIVE',
+        await localMutationService.reactivateMember(memberToReactivate.id, {
           expiresAt: newExpiry,
+          planId: plan.id,
+          priceMinorUnits: Math.round((parseFloat(plan.price) || 0) * 100),
         });
       }
 
       queryClient.invalidateQueries({ queryKey: ['local-members'] });
-      await refetchMembers();
+      queryClient.invalidateQueries({ queryKey: ['local-past-members'] });
+      await Promise.all([refetchMembers(), refetchPastMembers()]);
 
       closeReactivateModal();
       if (isViewModalOpen) closeViewModal();
 
       Alert.alert(
         'Member Reactivated',
-        `${memberToReactivate.fullName} has been successfully restored to Active membership on ${plan?.planName || 'Standard Plan'}.`
+        `${memberToReactivate.fullName} has been successfully restored to Active membership on ${plan.planName}.`
       );
     } catch (err: any) {
       Alert.alert('Reactivation Error', err?.message || 'Failed to reactivate member.');
@@ -377,29 +520,178 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
   };
 
   // ─────────────────────────────────────────────────────────────
-  // Delete Permanent Submission
+  // Delete Permanent Submission (transitions in-place to Purged phase)
   // ─────────────────────────────────────────────────────────────
   const handleConfirmDelete = async () => {
     if (!memberToDelete) return;
+    const purgedTarget = {
+      fullName: memberToDelete.fullName,
+      memberCode: memberToDelete.memberCode,
+    };
     setIsDeleting(true);
 
     try {
       if (isDatabaseOpen()) {
-        await localMutationService.deleteMember(memberToDelete.id);
+        await localMutationService.deletePastMember(
+          memberToDelete.id,
+          (memberToDelete as PastMemberRecord).isSoftDeleted
+        );
       }
       queryClient.invalidateQueries({ queryKey: ['local-members'] });
-      await refetchMembers();
+      queryClient.invalidateQueries({ queryKey: ['local-past-members'] });
+      await Promise.all([refetchMembers(), refetchPastMembers()]);
 
-      closeDeleteModal();
-      if (isViewModalOpen) closeViewModal();
-
-      Alert.alert('Record Purged', `${memberToDelete.fullName}'s archived file was permanently removed.`);
+      setPurgedMemberInfo(purgedTarget);
+      setMemberToDelete(null);
+      setDeleteModalPhase('purged');
     } catch (err: any) {
       Alert.alert('Deletion Error', err?.message || 'Failed to delete record.');
     } finally {
       setIsDeleting(false);
     }
   };
+
+  const renderDeleteBottomSheet = () => (
+    <View style={styles.deleteBottomSheetRoot}>
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            opacity: deleteBackdropAnim,
+            backgroundColor: 'rgba(15, 23, 42, 0.58)',
+          },
+        ]}
+      >
+        <TouchableWithoutFeedback onPress={isDeleting ? undefined : closeDeleteModal}>
+          <View style={StyleSheet.absoluteFill} />
+        </TouchableWithoutFeedback>
+      </Animated.View>
+
+      <Animated.View
+        style={[
+          styles.deleteBottomSheet,
+          {
+            backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+            borderColor: isDark ? '#334155' : '#E2E8F0',
+            paddingBottom: Math.max(insets.bottom, 20),
+            transform: [{ translateY: deleteTranslateY }],
+          },
+        ]}
+      >
+        <View style={styles.deleteDragHandleBar}>
+          <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
+        </View>
+
+        {/* 5px curved square close button on top right */}
+        <TouchableOpacity
+          onPress={closeDeleteModal}
+          disabled={isDeleting}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          style={[
+            styles.deleteRightCloseBtn,
+            {
+              backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+              borderColor: isDark ? '#334155' : '#E2E8F0',
+            },
+          ]}
+        >
+          <X size={15} color={isDark ? '#CBD5E1' : '#64748B'} strokeWidth={2.4} />
+        </TouchableOpacity>
+
+        {deleteModalPhase === 'confirm' ? (
+          <>
+            {/* Warning Kicker */}
+            <View style={styles.deleteKickerRow}>
+              <View style={styles.deleteKickerBadge}>
+                <AlertTriangle size={12} color="#DC2626" strokeWidth={2.6} />
+                <Text style={styles.deleteKickerText}>CONFIRM ACTION</Text>
+              </View>
+            </View>
+
+            <Text style={[styles.deleteTitle, { color: isDark ? '#FFFFFF' : '#0B0F19' }]}>
+              Purge Archived Record
+            </Text>
+
+            <Text style={[styles.deleteSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+              Are you sure you want to permanently delete{' '}
+              <Text style={{ fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A' }}>
+                &quot;{memberToDelete?.fullName || 'this member'}&quot;
+              </Text>
+              ? All historical profiles and check-in records will be purged.
+            </Text>
+
+            {/* Action Buttons */}
+            <View style={styles.deleteActionsRow}>
+              <TouchableOpacity
+                style={[
+                  styles.deleteCancelBtn,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  },
+                ]}
+                onPress={closeDeleteModal}
+                activeOpacity={0.8}
+                disabled={isDeleting}
+              >
+                <Text style={[styles.deleteCancelBtnText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.deleteConfirmBtn}
+                onPress={handleConfirmDelete}
+                activeOpacity={0.85}
+                disabled={isDeleting}
+              >
+                {isDeleting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Trash2 size={14} color="#FFFFFF" strokeWidth={2.4} />
+                    <Text style={styles.deleteConfirmBtnText}>Delete</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : (
+          <>
+            {/* Emerald Success Kicker */}
+            <View style={styles.deleteKickerRow}>
+              <View style={styles.purgedKickerBadge}>
+                <CheckCircle2 size={12} color="#059669" strokeWidth={2.6} />
+                <Text style={styles.purgedKickerText}>PURGE COMPLETE</Text>
+              </View>
+            </View>
+
+            <Text style={[styles.deleteTitle, { color: isDark ? '#FFFFFF' : '#0B0F19' }]}>
+              Record Purged
+            </Text>
+
+            <Text style={[styles.deleteSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+              <Text style={{ fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A' }}>
+                {purgedMemberInfo?.fullName || 'This member'}
+              </Text>
+              &apos;s archived file has been permanently removed from your past members vault.
+            </Text>
+
+            <View style={styles.deleteActionsRow}>
+              <TouchableOpacity
+                style={[styles.purgedDoneBtn, { flex: 1 }]}
+                onPress={closeDeleteModal}
+                activeOpacity={0.85}
+              >
+                <Check size={15} color="#FFFFFF" strokeWidth={2.6} />
+                <Text style={styles.purgedDoneBtnText}>Done</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
+      </Animated.View>
+    </View>
+  );
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]}>
@@ -780,16 +1072,20 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
                       {member.fullName}
                     </Text>
                     <Text style={[styles.memberCode, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      {member.memberCode} · Inactive for {member.inactiveDays} Days
+                      {member.inactiveDays !== null
+                        ? `${member.memberCode} · Inactive for ${member.inactiveDays} Days`
+                        : member.memberCode}
                     </Text>
                   </View>
 
                   {/* Win-back Likelihood Badge */}
-                  <View style={[styles.winbackBadge, { backgroundColor: winbackBg }]}>
-                    <Text style={[styles.winbackBadgeText, { color: winbackColor }]}>
-                      {member.winbackScore} WINBACK
-                    </Text>
-                  </View>
+                  {member.winbackScore && (
+                    <View style={[styles.winbackBadge, { backgroundColor: winbackBg }]}>
+                      <Text style={[styles.winbackBadgeText, { color: winbackColor }]}>
+                        {member.winbackScore} WINBACK
+                      </Text>
+                    </View>
+                  )}
                 </View>
 
                 {/* Info Bar: Reason + Potential Revenue */}
@@ -807,8 +1103,8 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
                     <Text style={[styles.infoLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
                       RECOVERY POTENTIAL:
                     </Text>
-                    <Text style={[styles.recoveryValueText, { color: '#10B981' }]}>
-                      {formatCurrency(member.recoveryValue)}
+                    <Text style={[styles.recoveryValueText, { color: member.recoveryValue > 0 ? '#10B981' : isDark ? '#94A3B8' : '#64748B' }]}>
+                      {member.recoveryValue > 0 ? formatCurrency(member.recoveryValue) : 'N/A'}
                     </Text>
                   </View>
                 </View>
@@ -1195,9 +1491,9 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
                     },
                   ]}
                   onPress={() => {
-                    const target = selectedMemberForView;
-                    closeViewModal();
-                    if (target) setTimeout(() => openDeleteModal(target), 200);
+                    if (selectedMemberForView) {
+                      openDeleteModal(selectedMemberForView);
+                    }
                   }}
                   activeOpacity={0.8}
                 >
@@ -1220,123 +1516,29 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
               </View>
             </View>
           </Animated.View>
+
+          {/* Delete Confirm & Purge Complete Overlay over Dossier Modal */}
+          {isDeleteModalOpen && (
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                { zIndex: 99999, elevation: 99999 },
+              ]}
+              pointerEvents="box-none"
+            >
+              {renderDeleteBottomSheet()}
+            </View>
+          )}
         </View>
       </Modal>
       )}
 
       {/* ───────────────────────────────────────────────────────────── */}
-      {/* 7. SETUP GUIDE STYLE: CONFIRM PERMANENT PURGE MODAL           */}
+      {/* 7. UNIFIED BOTTOM-TO-TOP PURGE CONFIRM & COMPLETE MODAL       */}
       {/* ───────────────────────────────────────────────────────────── */}
-      {isDeleteModalOpen && (
-      <Modal visible={isDeleteModalOpen} transparent animationType="none" onRequestClose={closeDeleteModal}>
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              opacity: deleteBackdropAnim,
-              backgroundColor: 'rgba(15, 23, 42, 0.75)',
-              justifyContent: 'center',
-              alignItems: 'center',
-              paddingHorizontal: 20,
-            },
-          ]}
-        >
-          <TouchableWithoutFeedback onPress={closeDeleteModal}>
-            <View style={StyleSheet.absoluteFill} />
-          </TouchableWithoutFeedback>
-
-          <Animated.View
-            style={[
-              styles.deleteDialogContainer,
-              {
-                transform: [{ scale: deleteScaleAnim }],
-                width: '100%',
-                maxWidth: 390,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.deleteDialogCard,
-                {
-                  backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                  borderColor: isDark ? '#334155' : '#E2E8F0',
-                },
-              ]}
-            >
-              {/* 5px curved square close button on top right */}
-              <TouchableOpacity
-                onPress={closeDeleteModal}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={[
-                  styles.deleteRightCloseBtn,
-                  {
-                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-                    borderColor: isDark ? '#334155' : '#E2E8F0',
-                  },
-                ]}
-              >
-                <X size={15} color={isDark ? '#CBD5E1' : '#64748B'} strokeWidth={2.4} />
-              </TouchableOpacity>
-
-              {/* Warning Kicker */}
-              <View style={styles.deleteKickerRow}>
-                <View style={styles.deleteKickerBadge}>
-                  <AlertTriangle size={12} color="#DC2626" strokeWidth={2.6} />
-                  <Text style={styles.deleteKickerText}>CONFIRM ACTION</Text>
-                </View>
-              </View>
-
-              <Text style={[styles.deleteTitle, { color: isDark ? '#FFFFFF' : '#0B0F19' }]}>
-                Purge Archived Record
-              </Text>
-
-              <Text style={[styles.deleteSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                Are you sure you want to permanently delete{' '}
-                <Text style={{ fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A' }}>
-                  "{memberToDelete?.fullName || 'this member'}"
-                </Text>
-                ? All historical profiles and check-in records will be purged.
-              </Text>
-
-              {/* Action Buttons */}
-              <View style={styles.deleteActionsRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.deleteCancelBtn,
-                    {
-                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-                      borderColor: isDark ? '#334155' : '#E2E8F0',
-                    },
-                  ]}
-                  onPress={closeDeleteModal}
-                  activeOpacity={0.8}
-                  disabled={isDeleting}
-                >
-                  <Text style={[styles.deleteCancelBtnText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
-                    Cancel
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.deleteConfirmBtn}
-                  onPress={handleConfirmDelete}
-                  activeOpacity={0.85}
-                  disabled={isDeleting}
-                >
-                  {isDeleting ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <Trash2 size={14} color="#FFFFFF" strokeWidth={2.4} />
-                      <Text style={styles.deleteConfirmBtnText}>Delete</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-          </Animated.View>
-        </Animated.View>
+      {isDeleteModalOpen && !isViewModalOpen && (
+      <Modal visible={isDeleteModalOpen && !isViewModalOpen} transparent animationType="none" onRequestClose={isDeleting ? undefined : closeDeleteModal}>
+        {renderDeleteBottomSheet()}
       </Modal>
       )}
 
@@ -1892,6 +2094,30 @@ const styles = StyleSheet.create({
   },
 
   /* Setup Guide Delete Confirmation Dialog */
+  /* Unified Bottom-to-Top Purge Confirm & Complete Sheet */
+  deleteBottomSheetRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  deleteBottomSheet: {
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 20,
+    position: 'relative',
+  },
+  deleteDragHandleBar: {
+    alignItems: 'center',
+    marginBottom: 14,
+  },
   deleteDialogContainer: {
     alignItems: 'center',
   },
@@ -1979,6 +2205,64 @@ const styles = StyleSheet.create({
     backgroundColor: '#DC2626',
   },
   deleteConfirmBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+
+  /* Record Purged Confirmation Dialog */
+  purgedKickerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 5,
+  },
+  purgedKickerText: {
+    color: '#059669',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  purgedSummaryBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 14,
+  },
+  purgedSummaryIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  purgedSummaryName: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  purgedSummaryCode: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  purgedDoneBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 40,
+    borderRadius: 9,
+    backgroundColor: '#059669',
+  },
+  purgedDoneBtnText: {
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '800',

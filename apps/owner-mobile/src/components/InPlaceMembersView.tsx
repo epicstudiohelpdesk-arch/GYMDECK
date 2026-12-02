@@ -92,6 +92,7 @@ import {
   Snowflake,
 } from 'lucide-react-native';
 import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop, SvgXml } from 'react-native-svg';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocalMembers } from '../hooks/useLocalMembers';
 import { useLocalPlans } from '../hooks/useLocalPlans';
 import { localMutationService } from '../services/LocalMutationService';
@@ -132,6 +133,7 @@ const ITEMS_PER_PAGE = 10;
 
 export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark = false, onClose }) => {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { width: screenWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
@@ -141,11 +143,13 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
   const [memberFormMode, setMemberFormMode] = useState<'add' | 'edit'>('add');
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
 
-  // Setup Guide Style Deletion Confirmation Modal State
+  // Unified Bottom-to-Top Delete Confirmation & Moved-to-Past-Members Modal State
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleteModalPhase, setDeleteModalPhase] = useState<'confirm' | 'archived'>('confirm');
+  const [deleteMemberTarget, setDeleteMemberTarget] = useState<{ id: string; fullName: string; memberCode?: string } | null>(null);
   const [isDeletingMember, setIsDeletingMember] = useState(false);
   const deleteModalBackdropAnim = useRef(new Animated.Value(0)).current;
-  const deleteModalScaleAnim = useRef(new Animated.Value(0.92)).current;
+  const deleteModalTranslateY = useRef(new Animated.Value(420)).current;
 
   // View Member Profile Modal State & Animations (Bottom Sheet Modal with Embedded Luxury Profile Card)
   const [isViewMemberModalOpen, setIsViewMemberModalOpen] = useState(false);
@@ -522,95 +526,232 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
     });
   };
 
-  useEffect(() => {
-    if (isDeleteModalOpen) {
-      deleteModalScaleAnim.setValue(0.95);
-      Animated.parallel([
-        Animated.timing(deleteModalBackdropAnim, {
-          toValue: 1,
-          duration: 120,
-          useNativeDriver: true,
-        }),
-        Animated.spring(deleteModalScaleAnim, {
-          toValue: 1,
-          friction: 9,
-          tension: 100,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        Animated.timing(deleteModalBackdropAnim, {
-          toValue: 0,
-          duration: 100,
-          useNativeDriver: true,
-        }),
-        Animated.timing(deleteModalScaleAnim, {
-          toValue: 0.95,
-          duration: 100,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }
-  }, [isDeleteModalOpen]);
-
   const openDeleteModal = () => {
+    if (!selectedMemberForView?.id) return;
+    const target = {
+      id: String(selectedMemberForView.id),
+      fullName: selectedMemberForView.fullName || 'Member',
+      memberCode: selectedMemberForView.memberCode as string | undefined,
+    };
+    setDeleteMemberTarget(target);
+    setDeleteModalPhase('confirm');
+    deleteModalBackdropAnim.setValue(0);
+    deleteModalTranslateY.setValue(420);
     setIsDeleteModalOpen(true);
+    Animated.parallel([
+      Animated.timing(deleteModalBackdropAnim, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+      Animated.spring(deleteModalTranslateY, {
+        toValue: 0,
+        damping: 24,
+        stiffness: 240,
+        mass: 0.9,
+        useNativeDriver: true,
+      }),
+    ]).start();
   };
 
   const closeDeleteModal = () => {
+    const shouldCloseProfileAfter = deleteModalPhase === 'archived' && isViewMemberModalOpen;
     Animated.parallel([
       Animated.timing(deleteModalBackdropAnim, {
         toValue: 0,
-        duration: 100,
+        duration: 180,
         useNativeDriver: true,
       }),
-      Animated.timing(deleteModalScaleAnim, {
-        toValue: 0.95,
-        duration: 100,
+      Animated.timing(deleteModalTranslateY, {
+        toValue: 420,
+        duration: 200,
         useNativeDriver: true,
       }),
     ]).start(() => {
       setIsDeleteModalOpen(false);
+      setDeleteMemberTarget(null);
+      setDeleteModalPhase('confirm');
+      if (shouldCloseProfileAfter) {
+        closeViewMemberModal();
+      }
     });
   };
 
   const handleConfirmPermanentDelete = async () => {
-    if (!selectedMemberForView?.id) return;
+    const targetId = deleteMemberTarget?.id || (selectedMemberForView?.id ? String(selectedMemberForView.id) : '');
+    if (!targetId) return;
     setIsDeletingMember(true);
-    const memberId = String(selectedMemberForView.id);
-    const memberName = selectedMemberForView.fullName || 'Member';
 
     try {
       // 1. Delete locally from SQLite & enqueue sync outbox mutation
       if (isDatabaseOpen()) {
-        await localMutationService.deleteMember(memberId);
+        await localMutationService.deleteMember(targetId);
       }
       // 2. Call backend cloud service for instant sync if reachable
       try {
-        await OwnerMembersService.deleteMember(memberId);
+        await OwnerMembersService.deleteMember(targetId);
       } catch (cloudErr) {
         // If device is offline, local soft-delete with sync outbox guarantees eventual consistency
         console.warn('Backend delete sync note:', cloudErr);
       }
 
-      // 3. Trigger refetch to update mobile member directory immediately
+      // 3. Trigger refetch & invalidate Past Members so deleted member appears there immediately
+      queryClient.invalidateQueries({ queryKey: ['local-members'] });
+      queryClient.invalidateQueries({ queryKey: ['local-past-members'] });
       refetch();
 
-      // 4. Close both delete confirmation overlay and view member modal smoothly
-      closeDeleteModal();
-      closeViewMemberModal();
-
-      Alert.alert(
-        'Member Deleted',
-        `${memberName}'s profile and account records have been permanently removed from the gym roster.`
-      );
+      // 4. Transition in-place to "Moved to Past Members" without changing modal size
+      setDeleteModalPhase('archived');
     } catch (err: any) {
       Alert.alert('Deletion Error', err?.message || 'Failed to delete member profile. Please try again.');
     } finally {
       setIsDeletingMember(false);
     }
   };
+
+  const renderDeleteBottomSheet = () => (
+    <View style={styles.movedToPastModalRoot}>
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            opacity: deleteModalBackdropAnim,
+            backgroundColor: 'rgba(15, 23, 42, 0.58)',
+          },
+        ]}
+      >
+        <TouchableWithoutFeedback onPress={isDeletingMember ? undefined : closeDeleteModal}>
+          <View style={StyleSheet.absoluteFill} />
+        </TouchableWithoutFeedback>
+      </Animated.View>
+
+      <Animated.View
+        style={[
+          styles.movedToPastSheet,
+          {
+            backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+            borderColor: isDark ? '#334155' : '#E2E8F0',
+            paddingBottom: Math.max(insets.bottom, 20),
+            transform: [{ translateY: deleteModalTranslateY }],
+          },
+        ]}
+      >
+        <View style={styles.movedToPastHandleBar}>
+          <View
+            style={[
+              styles.movedToPastHandle,
+              { backgroundColor: isDark ? '#334155' : '#CBD5E1' },
+            ]}
+          />
+        </View>
+
+        {/* 5px curved square close button on top right */}
+        <TouchableOpacity
+          onPress={closeDeleteModal}
+          disabled={isDeletingMember}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          style={[
+            styles.movedToPastCloseBtn,
+            {
+              backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+              borderColor: isDark ? '#334155' : '#E2E8F0',
+            },
+          ]}
+        >
+          <X size={15} color={isDark ? '#CBD5E1' : '#64748B'} strokeWidth={2.4} />
+        </TouchableOpacity>
+
+        {deleteModalPhase === 'confirm' ? (
+          <>
+            <View style={styles.movedToPastKickerRow}>
+              <View style={styles.setupGuideKickerBadge}>
+                <AlertTriangle size={12} color="#DC2626" strokeWidth={2.6} />
+                <Text style={styles.setupGuideKickerText}>CONFIRM ACTION</Text>
+              </View>
+            </View>
+
+            <Text style={[styles.movedToPastTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+              Delete Member Record
+            </Text>
+
+            <Text style={[styles.movedToPastSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+              Are you sure you want to archive{' '}
+              <Text style={{ fontWeight: '800', color: isDark ? '#FFFFFF' : '#0F172A' }}>
+                {deleteMemberTarget?.fullName || 'this member'}
+              </Text>
+              ? Their profile will be removed from the active roster and moved to Past Members.
+            </Text>
+
+            <View style={styles.setupGuideActionRow}>
+              <TouchableOpacity
+                style={[
+                  styles.setupGuideCancelBtn,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    borderColor: isDark ? '#334155' : '#CBD5E1',
+                  },
+                ]}
+                onPress={closeDeleteModal}
+                activeOpacity={0.8}
+                disabled={isDeletingMember}
+              >
+                <Text style={[styles.setupGuideCancelBtnText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.setupGuideDeleteBtn}
+                onPress={handleConfirmPermanentDelete}
+                activeOpacity={0.85}
+                disabled={isDeletingMember}
+              >
+                {isDeletingMember ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Trash2 size={14} color="#FFFFFF" strokeWidth={2.4} />
+                    <Text style={styles.setupGuideDeleteBtnText}>Delete</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.movedToPastKickerRow}>
+              <View style={styles.movedToPastKickerBadge}>
+                <UserX size={12} color="#EA580C" strokeWidth={2.5} />
+                <Text style={styles.movedToPastKickerText}>ARCHIVED TO PAST MEMBERS</Text>
+              </View>
+            </View>
+
+            <Text style={[styles.movedToPastTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+              Moved to Past Members
+            </Text>
+
+            <Text style={[styles.movedToPastSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+              <Text style={{ fontWeight: '800', color: isDark ? '#FFFFFF' : '#0F172A' }}>
+                {deleteMemberTarget?.fullName || 'This member'}
+              </Text>
+              &apos;s profile has been archived from the active roster and moved to the Past Members page.
+            </Text>
+
+            <View style={styles.setupGuideActionRow}>
+              <TouchableOpacity
+                style={[styles.movedToPastDoneBtn, { flex: 1, height: 40, borderRadius: 10 }]}
+                onPress={closeDeleteModal}
+                activeOpacity={0.85}
+              >
+                <Check size={15} color="#FFFFFF" strokeWidth={2.6} />
+                <Text style={styles.movedToPastDoneBtnText}>Done</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
+      </Animated.View>
+    </View>
+  );
 
   // Prefill Member Form for Edit Mode (Exact Desktop Logic)
   const openEditMemberModal = (member: any) => {
@@ -5136,127 +5277,17 @@ const renderRegistrationFormSheet = () => (
               </View>
           </Animated.View>
 
-          {/* ───────────────────────────────────────────────────────────── */}
-          {/* SETUP GUIDE STYLE: CONFIRM PERMANENT MEMBER DELETION OVERLAY */}
-          {/* Compact, executive, highly professional with minimal text     */}
-          {/* ───────────────────────────────────────────────────────────── */}
+          {/* DELETE CONFIRMATION & MOVED TO PAST MEMBERS OVERLAY (Renders over the open Member Profile Modal) */}
           {isDeleteModalOpen && (
-            <Animated.View
+            <View
               style={[
                 StyleSheet.absoluteFill,
-                {
-                  opacity: deleteModalBackdropAnim,
-                  backgroundColor: 'rgba(15, 23, 42, 0.75)',
-                  zIndex: 99999,
-                  elevation: 99999,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  paddingHorizontal: 20,
-                },
+                { zIndex: 99999, elevation: 99999 },
               ]}
+              pointerEvents="box-none"
             >
-              <TouchableWithoutFeedback onPress={closeDeleteModal}>
-                <View style={StyleSheet.absoluteFill} />
-              </TouchableWithoutFeedback>
-
-              <Animated.View
-                style={[
-                  styles.setupGuideModalContainer,
-                  {
-                    transform: [{ scale: deleteModalScaleAnim }],
-                    width: '100%',
-                    maxWidth: 390,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.setupGuideCard,
-                    {
-                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#E2E8F0',
-                    },
-                  ]}
-                >
-                  {/* Top Right Close Button (Square shaped with 5px curved corners) */}
-                  <TouchableOpacity
-                    onPress={closeDeleteModal}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={[
-                      styles.setupGuideCloseBtn,
-                      {
-                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-                        borderColor: isDark ? '#334155' : '#E2E8F0',
-                      },
-                    ]}
-                  >
-                    <X size={15} color={isDark ? '#CBD5E1' : '#64748B'} strokeWidth={2.4} />
-                  </TouchableOpacity>
-
-                  {/* Header Kicker Badge */}
-                  <View style={styles.setupGuideKickerRow}>
-                    <View style={styles.setupGuideKickerBadge}>
-                      <AlertTriangle size={12} color="#DC2626" strokeWidth={2.6} />
-                      <Text style={styles.setupGuideKickerText}>CONFIRM ACTION</Text>
-                    </View>
-                  </View>
-
-                  {/* Title */}
-                  <Text style={[styles.setupGuideTitle, { color: isDark ? '#FFFFFF' : '#0B0F19' }]}>
-                    Delete Member Record
-                  </Text>
-
-                  {/* Subtitle / Explanatory Description (Bold, Professional & Compact) */}
-                  <Text style={[styles.setupGuideSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                    Are you sure you want to permanently delete{' '}
-                    <Text style={{ fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A' }}>
-                      {selectedMemberForView?.fullName || 'this member'}
-                    </Text>
-                    ? All active plans, attendance logs, and vault records will be purged immediately.
-                  </Text>
-
-
-
-                  {/* Action Buttons: Cancel vs Permanent Delete */}
-                  <View style={styles.setupGuideActionRow}>
-                    <TouchableOpacity
-                      style={[
-                        styles.setupGuideCancelBtn,
-                        {
-                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                          borderColor: isDark ? '#334155' : '#CBD5E1',
-                        },
-                      ]}
-                      onPress={closeDeleteModal}
-                      activeOpacity={0.8}
-                      disabled={isDeletingMember}
-                    >
-                      <Text style={[styles.setupGuideCancelBtnText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
-                        Cancel
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={styles.setupGuideDeleteBtn}
-                      onPress={handleConfirmPermanentDelete}
-                      activeOpacity={0.85}
-                      disabled={isDeletingMember}
-                    >
-                      {isDeletingMember ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <>
-                          <Trash2 size={14} color="#FFFFFF" strokeWidth={2.4} />
-                          <Text style={styles.setupGuideDeleteBtnText}>
-                            Delete
-                          </Text>
-                        </>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </Animated.View>
-            </Animated.View>
+              {renderDeleteBottomSheet()}
+            </View>
           )}
 
           {/* EDIT MEMBER OVERLAY: Renders the Registration / Edit Sheet on top of the Member Profile Modal */}
@@ -5480,6 +5511,18 @@ const renderRegistrationFormSheet = () => (
           }
         }}
       />
+
+      {/* 6B. Unified Bottom-to-Top Delete Confirm & "Moved to Past Members" Modal (fallback when profile modal is closed) */}
+      {isDeleteModalOpen && !isViewMemberModalOpen && (
+        <Modal
+          visible={isDeleteModalOpen && !isViewMemberModalOpen}
+          transparent
+          animationType="none"
+          onRequestClose={isDeletingMember ? undefined : closeDeleteModal}
+        >
+          {renderDeleteBottomSheet()}
+        </Modal>
+      )}
 
       {/* 7. Member Registered / Updated Success Modal (Custom Bottom-Sheet) */}
       <MemberRegisteredSuccessModal
@@ -7883,6 +7926,121 @@ const styles = StyleSheet.create({
   setupGuideDeleteBtnText: {
     color: '#FFFFFF',
     fontSize: 13,
+    fontWeight: '800',
+  },
+
+  /* Bottom-to-Top "Moved to Past Members" Sheet */
+  movedToPastModalRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  movedToPastSheet: {
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 20,
+    position: 'relative',
+  },
+  movedToPastHandleBar: {
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  movedToPastHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+  },
+  movedToPastCloseBtn: {
+    position: 'absolute',
+    top: 16,
+    right: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 5,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  movedToPastKickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  movedToPastKickerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(234, 88, 12, 0.12)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 5,
+  },
+  movedToPastKickerText: {
+    color: '#EA580C',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  movedToPastTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+    marginBottom: 6,
+  },
+  movedToPastSubtitle: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    lineHeight: 18,
+    marginBottom: 16,
+  },
+  movedToPastSummaryCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  movedToPastSummaryIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    backgroundColor: 'rgba(234, 88, 12, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  movedToPastSummaryName: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  movedToPastSummaryMeta: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  movedToPastDoneBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 44,
+    borderRadius: 11,
+    backgroundColor: '#EA580C',
+  },
+  movedToPastDoneBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
     fontWeight: '800',
   },
 });
