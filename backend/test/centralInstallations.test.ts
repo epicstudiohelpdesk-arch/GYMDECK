@@ -39,7 +39,8 @@ async function reqJson(
 
 async function run(): Promise<void> {
   if (!process.env.CENTRAL_DATABASE_URL) {
-    throw new Error('CENTRAL_DATABASE_URL must be set');
+    console.log('⏭️ Skipping centralInstallations.test.ts (CENTRAL_DATABASE_URL not set)');
+    return;
   }
 
   process.env.NODE_ENV = 'test';
