@@ -42,7 +42,8 @@ async function httpJson(
 
 async function main() {
   if (!CENTRAL_ADMIN_URL || !CENTRAL_APP_URL) {
-    throw new Error('CENTRAL_TEST_ADMIN_URL and CENTRAL_TEST_APP_URL must be set');
+    console.log('⏭️ Skipping centralContent.test.ts (CENTRAL_TEST_ADMIN_URL / CENTRAL_TEST_APP_URL not set)');
+    return;
   }
 
   console.log('🧪 Running GymDeck Central Phase D7 Content Management Integration Tests...');
