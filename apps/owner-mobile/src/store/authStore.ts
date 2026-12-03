@@ -13,6 +13,7 @@ import { create } from 'zustand';
 import { OwnerUser, AuthStatus, OwnerSignupInput } from '../types';
 import { SecureTokenStorage } from '../services/storage/SecureTokenStorage';
 import { OwnerAuthApiService } from '../services/api/ownerAuthService';
+import { OwnerAttendanceService } from '../services/api/ownerAttendanceService';
 import { setSessionExpiredCallback } from '../services/api/client';
 import { queryClient } from '../services/api/queryClient';
 import { Logger } from '../observability';
@@ -79,6 +80,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           });
           Logger.info('[AuthBootstrap] AUTH_STATE: BOOTSTRAPPING → AUTHENTICATED (access-token session)');
           Logger.info('[AuthStore] Session restored via access token', { userId: user.id, gymId: user.gymId });
+          if (user.gymId) {
+            OwnerAttendanceService.syncAndCacheCheckInQrPass(user.gymId).catch(() => {});
+          }
           return;
         } catch {
           // Access token might be expired; attempt single-flight refresh below
@@ -104,6 +108,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         Logger.info('[AuthBootstrap] AUTH_REFRESH_RESULT: success');
         Logger.info('[AuthBootstrap] AUTH_STATE: BOOTSTRAPPING → AUTHENTICATED (refresh)');
         Logger.info('[AuthStore] Session refreshed successfully during bootstrap', { userId: user.id, gymId: user.gymId });
+        if (user.gymId) {
+          OwnerAttendanceService.syncAndCacheCheckInQrPass(user.gymId).catch(() => {});
+        }
       } catch (refreshErr) {
         Logger.info('[AuthBootstrap] AUTH_REFRESH_RESULT: failure');
         Logger.warn('[AuthStore] Refresh token bootstrap failed, resetting local storage', { error: refreshErr });
@@ -152,6 +159,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         sessionExpiredMessage: null,
       });
       Logger.info('[AuthStore] Owner login successful', { userId: response.user.id, gymId: response.user.gymId });
+      if (response.checkinQr?.qrPayload) {
+        OwnerAttendanceService.saveCheckInQrPass(response.checkinQr);
+      } else if (response.user.gymId) {
+        OwnerAttendanceService.syncAndCacheCheckInQrPass(response.user.gymId).catch(() => {});
+      }
     } catch (err: any) {
       const message = err?.message || 'Invalid email or password.';
       set({ isSubmitting: false, error: message });
@@ -163,6 +175,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isSubmitting: true, error: null, sessionExpiredMessage: null });
     try {
       const response = await OwnerAuthApiService.signup(payload);
+      if (response.checkinQr?.qrPayload) {
+        OwnerAttendanceService.saveCheckInQrPass(response.checkinQr);
+      }
       // Explicitly do not auto-login: user must sign in with their credentials
       await SecureTokenStorage.clearTokens();
       queryClient.clear();

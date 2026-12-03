@@ -42,6 +42,8 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { MMKV } from 'react-native-mmkv';
+import { BrandSignatureFooter } from './BrandSignatureFooter';
+import { layout } from '../theme';
 
 const pkgStorage = new MMKV({ id: 'gymdeck_pt_packages_storage' });
 const STORAGE_KEY = 'gymdeck_pt_packages_catalog';
@@ -511,6 +513,11 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
         })}
       </View>
 
+      {/* Brand Signature Footer with ample clearance */}
+      <View style={{ marginTop: 28, marginBottom: 16 }}>
+        <BrandSignatureFooter isDark={isDark} />
+      </View>
+
       {/* ── 6. Filter Modal ── */}
       {isFilterDropdownOpen && (
       <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={() => setIsFilterDropdownOpen(false)}>
@@ -593,7 +600,12 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
             <Text style={[styles.sheetTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Create PT Package</Text>
             <Text style={[styles.sheetSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Publish personal coaching offering</Text>
 
-            <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 14 }}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              style={{ marginTop: 14 }}
+            >
               <View style={{ gap: 12 }}>
                 <View>
                   <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>PACKAGE TITLE *</Text>
@@ -701,7 +713,7 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
 const styles = StyleSheet.create({
   container: {
     paddingTop: 48,
-    paddingBottom: 40,
+    paddingBottom: layout.bottomNavHeight + 64,
   },
   topControlBar: {
     flexDirection: 'row',

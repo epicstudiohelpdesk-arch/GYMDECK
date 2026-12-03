@@ -2,6 +2,7 @@
  * GymDeck Owner Mobile - Attendance API Service
  */
 
+import { MMKV } from 'react-native-mmkv';
 import { apiClient } from './client';
 import {
   ApiResponse,
@@ -20,6 +21,18 @@ const DEV_ATTENDANCE_STATS: any = {
   peakHour: '18:00 - 19:00',
   averageDurationMinutes: 68,
 };
+
+export interface GymCheckInQrPass {
+  id: string;
+  gymId: string;
+  checkinCode: string;
+  qrToken: string;
+  qrPayload: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+const qrPassStorage = new MMKV({ id: 'gymdeck_checkin_qr_storage' });
 
 export class OwnerAttendanceService {
   /**
@@ -114,26 +127,51 @@ export class OwnerAttendanceService {
   /**
    * 6. Get or Create Permanent Gym Check-In QR Pass
    */
-  public static async getCheckInQrPass(): Promise<{
-    id: string;
-    gymId: string;
-    checkinCode: string;
-    qrToken: string;
-    qrPayload: string;
-    createdAt?: string;
-    updatedAt?: string;
-  }> {
-    const response = await apiClient.get<
-      ApiResponse<{
-        id: string;
-        gymId: string;
-        checkinCode: string;
-        qrToken: string;
-        qrPayload: string;
-        createdAt?: string;
-        updatedAt?: string;
-      }>
-    >('/owner/check-in-qr');
+  public static async getCheckInQrPass(): Promise<GymCheckInQrPass> {
+    const response = await apiClient.get<ApiResponse<GymCheckInQrPass>>('/owner/check-in-qr');
     return response.data.data;
+  }
+
+  /**
+   * 7. Sync & Cache Gym Check-In QR Pass (Online-first with MMKV offline cache)
+   */
+  public static async syncAndCacheCheckInQrPass(gymId: string): Promise<GymCheckInQrPass> {
+    const cacheKey = `qr_pass_${gymId}`;
+    try {
+      const pass = await this.getCheckInQrPass();
+      if (pass?.qrPayload) {
+        qrPassStorage.set(cacheKey, JSON.stringify(pass));
+        return pass;
+      }
+      throw new Error('Server returned an empty QR pass.');
+    } catch (err) {
+      const cached = qrPassStorage.getString(cacheKey);
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached) as GymCheckInQrPass;
+          if (parsed?.qrPayload) return parsed;
+        } catch {
+          // Ignore corrupt cache and rethrow original error
+        }
+      }
+      throw err;
+    }
+  }
+
+  public static saveCheckInQrPass(pass: GymCheckInQrPass): void {
+    if (!pass?.gymId || !pass?.qrPayload) return;
+    qrPassStorage.set(`qr_pass_${pass.gymId}`, JSON.stringify(pass));
+  }
+
+  public static getCachedCheckInQrPass(gymId?: string | null): GymCheckInQrPass | null {
+    if (!gymId) return null;
+    const cached = qrPassStorage.getString(`qr_pass_${gymId}`);
+    if (!cached) return null;
+    try {
+      const parsed = JSON.parse(cached) as GymCheckInQrPass;
+      return parsed?.qrPayload ? parsed : null;
+    } catch {
+      return null;
+    }
   }
 }

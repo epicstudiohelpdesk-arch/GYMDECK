@@ -14,7 +14,15 @@ export default function CCTVScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#090D16' : '#F4F7FB' }]} edges={['top']}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        bounces
+        overScrollMode="always"
+        nestedScrollEnabled
+        scrollEventThrottle={16}
+        contentContainerStyle={styles.scrollContent}
+      >
         <InPlaceCCTVView isDark={isDark} />
       </ScrollView>
     </SafeAreaView>

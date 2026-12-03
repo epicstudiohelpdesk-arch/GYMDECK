@@ -54,8 +54,8 @@ export class GymCheckInQrService {
   }
 
   /** Returns the gym's pass, minting and persisting it when absent. */
-  public async getOrCreateForGym(gymId: string): Promise<GymCheckInQrRecord> {
-    const existing = await this.findByGym(gymId);
+  public async getOrCreateForGym(gymId: string, executor: any = db): Promise<GymCheckInQrRecord> {
+    const existing = await this.findByGym(gymId, executor);
     if (existing) return existing;
 
     const id = crypto.randomUUID();
@@ -65,12 +65,12 @@ export class GymCheckInQrService {
 
     // Another node may have minted the pass concurrently; unique constraints
     // on gym_id keep ownership single-valued.
-    await db
+    await executor
       .insert(gymCheckInQr)
       .values({ id, gymId, checkinCode, qrToken, qrPayload })
       .onConflictDoNothing({ target: gymCheckInQr.gymId });
 
-    const created = await this.findByGym(gymId);
+    const created = await this.findByGym(gymId, executor);
     if (!created) {
       throw AppError.database('Failed to provision gym attendance QR pass.');
     }
@@ -90,8 +90,8 @@ export class GymCheckInQrService {
     return this.toRecord(row);
   }
 
-  private async findByGym(gymId: string): Promise<GymCheckInQrRecord | null> {
-    const rows = await db
+  private async findByGym(gymId: string, executor: any = db): Promise<GymCheckInQrRecord | null> {
+    const rows = await executor
       .select()
       .from(gymCheckInQr)
       .where(eq(gymCheckInQr.gymId, gymId))

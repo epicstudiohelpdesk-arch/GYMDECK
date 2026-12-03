@@ -44,6 +44,8 @@ import {
   Tag,
 } from 'lucide-react-native';
 import { MMKV } from 'react-native-mmkv';
+import { BrandSignatureFooter } from './BrandSignatureFooter';
+import { layout } from '../theme';
 
 const inventoryStorage = new MMKV({ id: 'gymdeck_inventory_storage' });
 const STORAGE_KEY = 'gymdeck_inventory_items';
@@ -524,6 +526,11 @@ export const InPlaceInventoryView: React.FC<InPlaceInventoryViewProps> = ({ isDa
         })}
       </View>
 
+      {/* Brand Signature Footer with ample clearance */}
+      <View style={{ marginTop: 28, marginBottom: 16 }}>
+        <BrandSignatureFooter isDark={isDark} />
+      </View>
+
       {/* ── 6. Filter Modal ── */}
       {isFilterDropdownOpen && (
       <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={() => setIsFilterDropdownOpen(false)}>
@@ -606,7 +613,12 @@ export const InPlaceInventoryView: React.FC<InPlaceInventoryViewProps> = ({ isDa
             <Text style={[styles.sheetTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Stock Pro-Shop Product</Text>
             <Text style={[styles.sheetSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Enroll product into inventory records</Text>
 
-            <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 14 }}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              style={{ marginTop: 14 }}
+            >
               <View style={{ gap: 12 }}>
                 <View>
                   <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>PRODUCT NAME *</Text>
@@ -725,7 +737,7 @@ export const InPlaceInventoryView: React.FC<InPlaceInventoryViewProps> = ({ isDa
 const styles = StyleSheet.create({
   container: {
     paddingTop: 48,
-    paddingBottom: 40,
+    paddingBottom: layout.bottomNavHeight + 64,
   },
   topControlBar: {
     flexDirection: 'row',

@@ -46,12 +46,10 @@ import {
   UserCheck,
   Layers,
   ArrowUpDown,
-  RefreshCw,
   Download,
 } from 'lucide-react-native';
-import Svg, { Path, Circle, Rect } from 'react-native-svg';
+import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { MMKV } from 'react-native-mmkv';
 import { useLocalAttendance } from '../hooks/useLocalAttendance';
 import { useLocalMembers } from '../hooks/useLocalMembers';
 import { useAuthStore } from '../store/authStore';
@@ -131,8 +129,6 @@ function isFlaggedRecord(item: AttendanceItem, memberExpiresAt?: string | null):
   return false;
 }
 
-const qrPassStorage = new MMKV({ id: 'gymdeck_checkin_qr_storage' });
-
 export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = ({
   isDark = false,
   onClose,
@@ -176,6 +172,7 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isDownloadingQr, setIsDownloadingQr] = useState(false);
   const [checkingOutId, setCheckingOutId] = useState<string | null>(null);
+  const [activeInsightTab, setActiveInsightTab] = useState<'peak' | 'duration' | 'flagged'>('peak');
 
   const filterBackdropAnim = useRef(new Animated.Value(0)).current;
   const filterTranslateY = useRef(new Animated.Value(500)).current;
@@ -183,34 +180,24 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
   const qrTranslateY = useRef(new Animated.Value(520)).current;
   const qrSvgRef = useRef<any>(null);
 
-  const { data: remoteQrPass, isLoading: isQrLoading, refetch: refetchQrPass } = useQuery({
+  const {
+    data: remoteQrPass,
+    isLoading: isQrLoading,
+    isFetching: isQrFetching,
+    error: qrSyncError,
+    refetch: refetchQrPass,
+  } = useQuery({
     queryKey: ['owner-check-in-qr', user?.gymId],
     queryFn: async () => {
-      const gymId = user?.gymId;
-      if (!gymId) return null;
-      const cacheKey = `qr_pass_${gymId}`;
-      try {
-        const pass = await OwnerAttendanceService.getCheckInQrPass();
-        if (pass?.qrPayload) {
-          qrPassStorage.set(cacheKey, JSON.stringify(pass));
-        }
-        return pass;
-      } catch {
-        const cached = qrPassStorage.getString(cacheKey);
-        if (cached) {
-          return JSON.parse(cached) as {
-            id: string;
-            gymId: string;
-            checkinCode: string;
-            qrToken: string;
-            qrPayload: string;
-          };
-        }
-        return null;
+      if (!user?.gymId) {
+        throw new Error('Gym session not ready.');
       }
+      return await OwnerAttendanceService.syncAndCacheCheckInQrPass(user.gymId);
     },
+    initialData: () => OwnerAttendanceService.getCachedCheckInQrPass(user?.gymId) ?? undefined,
     enabled: Boolean(user?.gymId),
     staleTime: 60_000,
+    retry: 1,
   });
 
   const gymPassInfo = useMemo(() => {
@@ -309,6 +296,80 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
     };
   }, [enrichedTodayLogs]);
 
+  // 1B. Visual Graph Datasets (Derived from Real Attendance Logs)
+  const insightCharts = useMemo(() => {
+    // Hourly block buckets for Peak Traffic
+    const peakDefs = [
+      { label: '6-9a', min: 0, max: 9 },
+      { label: '9-12p', min: 9, max: 12 },
+      { label: '12-3p', min: 12, max: 15 },
+      { label: '3-6p', min: 15, max: 18 },
+      { label: '6-9p', min: 18, max: 21 },
+      { label: '9p+', min: 21, max: 24 },
+    ];
+    const peakCounts = peakDefs.map((b) => ({
+      label: b.label,
+      count: enrichedTodayLogs.filter((l) => {
+        if (!l.checkInMs || Number.isNaN(l.checkInMs)) return false;
+        const h = new Date(l.checkInMs).getHours();
+        return h >= b.min && h < b.max;
+      }).length,
+    }));
+    const peakMax = Math.max(1, ...peakCounts.map((b) => b.count));
+
+    // Duration distribution buckets for Avg. Session
+    const durCounts = [
+      { label: '<30m', min: 1, max: 30 },
+      { label: '30-60m', min: 30, max: 60 },
+      { label: '60-90m', min: 60, max: 90 },
+      { label: '90m+', min: 90, max: 10000 },
+    ].map((b) => ({
+      label: b.label,
+      count: enrichedTodayLogs.filter((l) => {
+        if (!l.checkInMs || !l.checkOutMs) return false;
+        const mins = Math.round((l.checkOutMs - l.checkInMs) / 60000);
+        return mins >= b.min && mins < b.max;
+      }).length,
+    }));
+    const durMax = Math.max(1, ...durCounts.map((b) => b.count));
+
+    // Flagged / Status breakdown
+    let validActive = 0;
+    let expired = 0;
+    let frozen = 0;
+    let inactive = 0;
+    enrichedTodayLogs.forEach((l) => {
+      if (!l.flagged) {
+        validActive++;
+        return;
+      }
+      const st = String(l.membershipStatus || '').toUpperCase();
+      if (st === 'FROZEN') frozen++;
+      else if (st === 'INACTIVE' || st === 'CANCELLED') inactive++;
+      else expired++;
+    });
+    const flaggedTotal = Math.max(1, enrichedTodayLogs.length);
+    const complianceRate =
+      enrichedTodayLogs.length > 0
+        ? Math.round((validActive / enrichedTodayLogs.length) * 100)
+        : 0;
+
+    return {
+      peakCounts,
+      peakMax,
+      durCounts,
+      durMax,
+      flaggedRows: [
+        { label: 'Valid Active', count: validActive, color: '#10B981' },
+        { label: 'Expired', count: expired, color: '#EF4444' },
+        { label: 'Frozen', count: frozen, color: '#0EA5E9' },
+        { label: 'Inactive', count: inactive, color: '#F59E0B' },
+      ],
+      flaggedTotal,
+      complianceRate,
+    };
+  }, [enrichedTodayLogs]);
+
   // 2. Filtered & Sorted Logs (Exact Desktop DailyCheckin.jsx Logic)
   const filteredLogs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -359,6 +420,9 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
   };
 
   const openQrModal = () => {
+    if (!qrMatrix && user?.gymId) {
+      refetchQrPass();
+    }
     qrBackdropAnim.setValue(0);
     qrTranslateY.setValue(520);
     setIsQrModalOpen(true);
@@ -470,7 +534,6 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
             <View style={styles.headerTopRow}>
               <View style={{ flex: 1 }}>
                 <View style={styles.liveBadgeRow}>
-                  <View style={styles.liveDot} />
                   <Text style={styles.headerKicker}>DAILY CHECK-IN · {todayFormatted.toUpperCase()}</Text>
                 </View>
                 <Text style={[styles.headerTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
@@ -480,145 +543,72 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
                   Live QR, desk & turnstile check-in stream
                 </Text>
               </View>
-
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <TouchableOpacity
-                  onPress={() => refetchAttendance()}
-                  style={[
-                    styles.headerIconBtn,
-                    {
-                      backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#E2E8F0',
-                    },
-                  ]}
-                  activeOpacity={0.8}
-                >
-                  <RefreshCw size={15} color={isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.2} />
-                </TouchableOpacity>
-              </View>
             </View>
           </View>
 
-          {/* 2. 6-TILE REAL ATTENDANCE KPI GRID (Exact Desktop DailyCheckin.jsx Metrics) */}
-          <View style={styles.kpiGrid}>
+          {/* 2. 3-TILE ATTENDANCE KPI ROW */}
+          <View style={styles.kpiRow3}>
             <View
               style={[
-                styles.kpiCard,
+                styles.kpiCard3,
                 { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
               ]}
             >
               <View style={styles.kpiTopRow}>
                 <View style={[styles.kpiIconBadge, { backgroundColor: '#EEF2FF' }]}>
-                  <Users size={14} color="#4F46E5" strokeWidth={2.4} />
+                  <Users size={13} color="#4F46E5" strokeWidth={2.4} />
                 </View>
                 <Text style={[styles.kpiPillText, { color: '#4F46E5' }]}>VISITS</Text>
               </View>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>TODAY&apos;S VISITS</Text>
+              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
+                TODAY&apos;S
+              </Text>
               <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{kpis.totalVisits}</Text>
-              <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Check-ins today</Text>
+              <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
+                Check-ins
+              </Text>
             </View>
 
             <View
               style={[
-                styles.kpiCard,
+                styles.kpiCard3,
                 { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
               ]}
             >
               <View style={styles.kpiTopRow}>
                 <View style={[styles.kpiIconBadge, { backgroundColor: '#ECFDF5' }]}>
-                  <Activity size={14} color="#059669" strokeWidth={2.4} />
+                  <Activity size={13} color="#059669" strokeWidth={2.4} />
                 </View>
                 <Text style={[styles.kpiPillText, { color: '#059669' }]}>LIVE</Text>
               </View>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ACTIVE ON FLOOR</Text>
+              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
+                ON FLOOR
+              </Text>
               <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{kpis.activeOnFloor}</Text>
-              <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Currently training</Text>
+              <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
+                Training now
+              </Text>
             </View>
 
             <View
               style={[
-                styles.kpiCard,
+                styles.kpiCard3,
                 { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
               ]}
             >
               <View style={styles.kpiTopRow}>
                 <View style={[styles.kpiIconBadge, { backgroundColor: '#EFF6FF' }]}>
-                  <CheckCircle2 size={14} color="#2563EB" strokeWidth={2.4} />
+                  <CheckCircle2 size={13} color="#2563EB" strokeWidth={2.4} />
                 </View>
                 <Text style={[styles.kpiPillText, { color: '#2563EB' }]}>DONE</Text>
               </View>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>COMPLETED</Text>
-              <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{kpis.completedSessions}</Text>
-              <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Checked out</Text>
-            </View>
-
-            <View
-              style={[
-                styles.kpiCard,
-                { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
-              ]}
-            >
-              <View style={styles.kpiTopRow}>
-                <View
-                  style={[
-                    styles.kpiIconBadge,
-                    { backgroundColor: kpis.deniedOrFlagged > 0 ? '#FEF2F2' : '#F1F5F9' },
-                  ]}
-                >
-                  <ShieldAlert
-                    size={14}
-                    color={kpis.deniedOrFlagged > 0 ? '#DC2626' : '#64748B'}
-                    strokeWidth={2.4}
-                  />
-                </View>
-                <Text
-                  style={[
-                    styles.kpiPillText,
-                    { color: kpis.deniedOrFlagged > 0 ? '#DC2626' : '#64748B' },
-                  ]}
-                >
-                  ALERTS
-                </Text>
-              </View>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>FLAGGED / BLOCKED</Text>
-              <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{kpis.deniedOrFlagged}</Text>
-              <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Expired or frozen</Text>
-            </View>
-
-            <View
-              style={[
-                styles.kpiCard,
-                { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
-              ]}
-            >
-              <View style={styles.kpiTopRow}>
-                <View style={[styles.kpiIconBadge, { backgroundColor: '#FFFBEB' }]}>
-                  <TrendingUp size={14} color="#D97706" strokeWidth={2.4} />
-                </View>
-                <Text style={[styles.kpiPillText, { color: '#D97706' }]}>PEAK</Text>
-              </View>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>PEAK TRAFFIC</Text>
-              <Text style={[styles.kpiValue, { fontSize: 16, color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
-                {kpis.peakHourStr}
+              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
+                COMPLETED
               </Text>
-              <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Highest hour</Text>
-            </View>
-
-            <View
-              style={[
-                styles.kpiCard,
-                { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
-              ]}
-            >
-              <View style={styles.kpiTopRow}>
-                <View style={[styles.kpiIconBadge, { backgroundColor: '#F1F5F9' }]}>
-                  <Timer size={14} color="#475569" strokeWidth={2.4} />
-                </View>
-                <Text style={[styles.kpiPillText, { color: '#475569' }]}>AVG</Text>
-              </View>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>AVG. SESSION</Text>
-              <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{kpis.avgDurationStr}</Text>
-              <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Completed time</Text>
+              <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{kpis.completedSessions}</Text>
+              <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
+                Checked out
+              </Text>
             </View>
           </View>
 
@@ -640,29 +630,35 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
             </View>
           </TouchableOpacity>
 
-          {/* 3B. FACILITY QR CHECK-IN PASS CARD */}
+          {/* 3B. REDESIGNED TOUCHLESS QR GATEWAY CARD */}
           <View
             style={[
               styles.qrPassCard,
               {
-                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                borderColor: isDark ? '#334155' : '#E2E8F0',
+                backgroundColor: isDark ? '#111827' : '#0F172A',
+                borderColor: isDark ? '#334155' : '#1E293B',
               },
             ]}
           >
-            <View style={[styles.qrPassIconBox, { backgroundColor: isDark ? '#0F172A' : '#EEF2FF' }]}>
-              <QrCode size={18} color="#4F46E5" strokeWidth={2.3} />
+            <View style={styles.qrPassLeft}>
+              <View style={styles.qrPassIconBox}>
+                <QrCode size={22} color="#818CF8" strokeWidth={2.2} />
+              </View>
+              <View style={styles.qrPassTextCol}>
+                <View style={styles.qrPassKickerRow}>
+                  <Text style={styles.qrPassKicker}>TOUCHLESS GATEWAY</Text>
+                </View>
+                <Text style={styles.qrPassTitle} numberOfLines={1}>
+                  Facility Check-In QR Pass
+                </Text>
+                <Text style={styles.qrPassSub} numberOfLines={1}>
+                  Scannable &amp; downloadable member pass
+                </Text>
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.qrPassTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                Touchless QR Gateway
-              </Text>
-              <Text style={[styles.qrPassSub, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                Scannable &amp; downloadable gym check-in pass
-              </Text>
-            </View>
+
             <TouchableOpacity style={styles.qrCodeBtn} onPress={openQrModal} activeOpacity={0.85}>
-              <QrCode size={14} color="#FFFFFF" strokeWidth={2.4} />
+              <QrCode size={14} color="#0F172A" strokeWidth={2.4} />
               <Text style={styles.qrCodeBtnText}>QR Code</Text>
             </TouchableOpacity>
           </View>
@@ -863,6 +859,318 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
           </View>
         ))}
 
+      {/* 5B. ATTENDANCE INSIGHTS & VISUAL BAR GRAPH SECTION */}
+      {!showFullPageWireframe && (
+        <View style={styles.insightsSection}>
+          <View style={styles.insightsHeaderRow}>
+            <View>
+              <Text style={styles.insightsKicker}>FLOOR ANALYTICS</Text>
+              <Text style={[styles.insightsTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                Attendance Insights
+              </Text>
+            </View>
+          </View>
+
+          {/* Segmented Insight Selector Buttons */}
+          <View
+            style={[
+              styles.insightsTabBar,
+              {
+                backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+              },
+            ]}
+          >
+            {(
+              [
+                { id: 'peak', label: 'Peak Traffic', icon: TrendingUp, accent: '#EA580C' },
+                { id: 'duration', label: 'Avg. Session', icon: Timer, accent: '#4F46E5' },
+                { id: 'flagged', label: 'Flagged', icon: ShieldAlert, accent: '#DC2626' },
+              ] as const
+            ).map((tab) => {
+              const isActive = activeInsightTab === tab.id;
+              const IconComp = tab.icon;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  onPress={() => setActiveInsightTab(tab.id)}
+                  activeOpacity={0.85}
+                  style={[
+                    styles.insightsTabBtn,
+                    isActive
+                      ? {
+                          backgroundColor: isDark ? '#000000' : '#0F172A',
+                          borderColor: isDark ? '#334155' : '#0F172A',
+                          shadowColor: '#000',
+                          shadowOffset: { width: 0, height: 2 },
+                          shadowOpacity: 0.14,
+                          shadowRadius: 4,
+                          elevation: 2,
+                        }
+                      : { borderColor: 'transparent' },
+                  ]}
+                >
+                  <IconComp
+                    size={13}
+                    color={isActive ? '#FFFFFF' : isDark ? '#94A3B8' : '#64748B'}
+                    strokeWidth={2.4}
+                  />
+                  <Text
+                    style={[
+                      styles.insightsTabBtnText,
+                      {
+                        color: isActive
+                          ? '#FFFFFF'
+                          : isDark ? '#94A3B8' : '#64748B',
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Visual Graph Card */}
+          <View
+            style={[
+              styles.graphCard,
+              {
+                backgroundColor: 'transparent',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+                borderBottomWidth: 0,
+              },
+            ]}
+          >
+            {/* Full-card background with smooth bottom fade so card bottom blends while contents stay crisp */}
+            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <Svg width="100%" height="100%">
+                <Defs>
+                  <LinearGradient id="graphCardBgFade" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={isDark ? '#1E293B' : '#FFFFFF'} stopOpacity="1" />
+                    <Stop offset="0.52" stopColor={isDark ? '#1E293B' : '#FFFFFF'} stopOpacity="0.96" />
+                    <Stop offset="0.82" stopColor={isDark ? '#0F172A' : '#F1F5F9'} stopOpacity={isDark ? '0.48' : '0.45'} />
+                    <Stop offset="1" stopColor={isDark ? '#0F172A' : '#F8FAFC'} stopOpacity="0.06" />
+                  </LinearGradient>
+                </Defs>
+                <Rect x="0" y="0" width="100%" height="100%" fill="url(#graphCardBgFade)" />
+              </Svg>
+            </View>
+
+            <View style={{ zIndex: 1 }}>
+            {activeInsightTab === 'peak' && (
+              <>
+                <View style={styles.graphCardHeader}>
+                  <View>
+                    <Text style={[styles.graphMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      PEAK TRAFFIC HOUR
+                    </Text>
+                    <Text style={[styles.graphMetricValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                      {kpis.peakHourStr}
+                    </Text>
+                  </View>
+                  <View style={[styles.graphBadge, { backgroundColor: '#FFF7ED' }]}>
+                    <Text style={[styles.graphBadgeText, { color: '#EA580C' }]}>
+                      {kpis.totalVisits} VISITS
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.barChartArea}>
+                  {insightCharts.peakCounts.map((bucket) => {
+                    const isMax = bucket.count > 0 && bucket.count === insightCharts.peakMax;
+                    const barHeight =
+                      bucket.count > 0
+                        ? Math.max(10, Math.round((bucket.count / insightCharts.peakMax) * 92))
+                        : 0;
+                    return (
+                      <View key={bucket.label} style={styles.barCol}>
+                        <Text
+                          style={[
+                            styles.barValueLabel,
+                            { color: isMax ? '#EA580C' : isDark ? '#94A3B8' : '#64748B' },
+                          ]}
+                        >
+                          {bucket.count > 0 ? bucket.count : ''}
+                        </Text>
+                        <View
+                          style={[
+                            styles.barTrack,
+                            { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' },
+                          ]}
+                        >
+                          {barHeight > 0 ? (
+                            <View
+                              style={[
+                                styles.barFill,
+                                {
+                                  height: barHeight,
+                                  backgroundColor: isMax ? '#EA580C' : '#FDBA74',
+                                },
+                              ]}
+                            />
+                          ) : null}
+                        </View>
+                        <Text style={[styles.barAxisLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                          {bucket.label}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+
+            {activeInsightTab === 'duration' && (
+              <>
+                <View style={styles.graphCardHeader}>
+                  <View>
+                    <Text style={[styles.graphMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      AVERAGE WORKOUT DURATION
+                    </Text>
+                    <Text style={[styles.graphMetricValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                      {kpis.avgDurationStr}
+                    </Text>
+                  </View>
+                  <View style={[styles.graphBadge, { backgroundColor: '#EEF2FF' }]}>
+                    <Text style={[styles.graphBadgeText, { color: '#4F46E5' }]}>
+                      {kpis.completedSessions} COMPLETED
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.barChartArea}>
+                  {insightCharts.durCounts.map((bucket) => {
+                    const isMax = bucket.count > 0 && bucket.count === insightCharts.durMax;
+                    const barHeight =
+                      bucket.count > 0
+                        ? Math.max(10, Math.round((bucket.count / insightCharts.durMax) * 92))
+                        : 0;
+                    return (
+                      <View key={bucket.label} style={styles.barCol}>
+                        <Text
+                          style={[
+                            styles.barValueLabel,
+                            { color: isMax ? '#4F46E5' : isDark ? '#94A3B8' : '#64748B' },
+                          ]}
+                        >
+                          {bucket.count > 0 ? bucket.count : ''}
+                        </Text>
+                        <View
+                          style={[
+                            styles.barTrack,
+                            { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' },
+                          ]}
+                        >
+                          {barHeight > 0 ? (
+                            <View
+                              style={[
+                                styles.barFill,
+                                {
+                                  height: barHeight,
+                                  backgroundColor: isMax ? '#4F46E5' : '#A5B4FC',
+                                },
+                              ]}
+                            />
+                          ) : null}
+                        </View>
+                        <Text style={[styles.barAxisLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                          {bucket.label}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+
+            {activeInsightTab === 'flagged' && (
+              <>
+                <View style={styles.graphCardHeader}>
+                  <View>
+                    <Text style={[styles.graphMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      FLAGGED / BLOCKED VISITS
+                    </Text>
+                    <Text style={[styles.graphMetricValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                      {kpis.deniedOrFlagged} Flagged
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.graphBadge,
+                      {
+                        backgroundColor:
+                          enrichedTodayLogs.length === 0
+                            ? isDark ? '#0F172A' : '#F1F5F9'
+                            : kpis.deniedOrFlagged > 0
+                            ? '#FEF2F2'
+                            : '#ECFDF5',
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.graphBadgeText,
+                        {
+                          color:
+                            enrichedTodayLogs.length === 0
+                              ? isDark ? '#94A3B8' : '#64748B'
+                              : kpis.deniedOrFlagged > 0
+                              ? '#DC2626'
+                              : '#059669',
+                        },
+                      ]}
+                    >
+                      {enrichedTodayLogs.length === 0 ? 'NO VISITS' : `${insightCharts.complianceRate}% VALID`}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={{ gap: 10 }}>
+                  {insightCharts.flaggedRows.map((item) => {
+                    const pct =
+                      enrichedTodayLogs.length > 0
+                        ? Math.round((item.count / insightCharts.flaggedTotal) * 100)
+                        : 0;
+                    return (
+                      <View key={item.label}>
+                        <View style={styles.hBarTopRow}>
+                          <Text style={[styles.hBarLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                            {item.label}
+                          </Text>
+                          <Text style={[styles.hBarCount, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                            {enrichedTodayLogs.length > 0 ? `${item.count} (${pct}%)` : '0'}
+                          </Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.hBarTrack,
+                            { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' },
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.hBarFill,
+                              {
+                                width: `${enrichedTodayLogs.length > 0 ? Math.max(item.count > 0 ? 6 : 0, pct) : 0}%`,
+                                backgroundColor: item.color,
+                              },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+            </View>
+          </View>
+        </View>
+      )}
+
       {/* 6. FILTER, METHOD & SORT BOTTOM SHEET */}
       {isFilterModalOpen && (
         <Modal visible={isFilterModalOpen} transparent animationType="none" onRequestClose={closeFilterModal}>
@@ -908,7 +1216,7 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
                 </View>
 
                 <Text style={[styles.sheetSectionLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>STATUS</Text>
-                <View style={{ gap: 6, marginBottom: 14 }}>
+                <View style={{ gap: 6, marginBottom: 4 }}>
                   {STATUS_FILTER_OPTIONS.map((opt) => {
                     const isSelected = statusFilter === opt.id;
                     const IconComp = opt.icon;
@@ -942,58 +1250,6 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
                           </Text>
                         </View>
                         {isSelected && <Check size={16} color="#EA580C" strokeWidth={2.6} />}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                <Text style={[styles.sheetSectionLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                  ENTRY METHOD
-                </Text>
-                <View style={styles.chipsRow}>
-                  {METHOD_OPTIONS.map((m) => {
-                    const active = methodFilter === m.id;
-                    return (
-                      <TouchableOpacity
-                        key={m.id}
-                        onPress={() => setMethodFilter(m.id)}
-                        style={[
-                          styles.chipBtn,
-                          {
-                            backgroundColor: active ? '#0F172A' : isDark ? '#1E293B' : '#F1F5F9',
-                            borderColor: active ? '#0F172A' : isDark ? '#334155' : '#E2E8F0',
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.chipBtnText, { color: active ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' }]}>
-                          {m.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                <Text style={[styles.sheetSectionLabel, { color: isDark ? '#94A3B8' : '#64748B', marginTop: 12 }]}>
-                  SORT ORDER
-                </Text>
-                <View style={styles.chipsRow}>
-                  {SORT_OPTIONS.map((s) => {
-                    const active = sortBy === s.id;
-                    return (
-                      <TouchableOpacity
-                        key={s.id}
-                        onPress={() => setSortBy(s.id)}
-                        style={[
-                          styles.chipBtn,
-                          {
-                            backgroundColor: active ? '#EA580C' : isDark ? '#1E293B' : '#F1F5F9',
-                            borderColor: active ? '#EA580C' : isDark ? '#334155' : '#E2E8F0',
-                          },
-                        ]}
-                      >
-                        <Text style={[styles.chipBtnText, { color: active ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' }]}>
-                          {s.label}
-                        </Text>
                       </TouchableOpacity>
                     );
                   })}
@@ -1072,7 +1328,24 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
               </Text>
 
               <View style={styles.qrArtworkOuter}>
-                <View style={styles.qrArtworkInner}>
+                <View style={styles.qrNotchedCard}>
+                  {/* Notched cutout card silhouette */}
+                  <Svg
+                    width={246}
+                    height={264}
+                    viewBox="0 0 246 264"
+                    style={StyleSheet.absoluteFill}
+                    pointerEvents="none"
+                  >
+                    <Path
+                      d="M 20 1 H 226 A 19 19 0 0 1 245 20 V 244 A 19 19 0 0 1 226 263 H 184 C 172 263 170 235 158 235 H 88 C 76 235 74 263 62 263 H 20 A 19 19 0 0 1 1 244 V 20 A 19 19 0 0 1 20 1 Z"
+                      fill={isDark ? '#1E293B' : '#FFFFFF'}
+                      stroke={isDark ? '#475569' : '#CBD5E1'}
+                      strokeWidth={1.5}
+                    />
+                  </Svg>
+
+                  <View style={styles.qrArtworkInner}>
                   {qrMatrix ? (
                     <Svg
                       ref={qrSvgRef}
@@ -1115,14 +1388,14 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
                         })
                       )}
                     </Svg>
-                  ) : isQrLoading ? (
+                  ) : isQrLoading || isQrFetching ? (
                     <View style={{ width: 210, height: 210, alignItems: 'center', justifyContent: 'center' }}>
                       <ActivityIndicator size="large" color="#4F46E5" />
                     </View>
                   ) : (
                     <View style={{ width: 210, height: 210, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}>
                       <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569', textAlign: 'center', marginBottom: 10 }}>
-                        Connect to the internet once to sync your gym&apos;s permanent QR pass.
+                        {(qrSyncError as Error)?.message || "Unable to sync your gym's permanent QR pass."}
                       </Text>
                       <TouchableOpacity
                         onPress={() => refetchQrPass()}
@@ -1132,12 +1405,21 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
                       </TouchableOpacity>
                     </View>
                   )}
-                </View>
-                {gymPassInfo.checkinCode ? (
-                  <View style={styles.qrCodePill}>
-                    <Text style={styles.qrCodePillText}>{gymPassInfo.checkinCode}</Text>
                   </View>
-                ) : null}
+
+                  {gymPassInfo.checkinCode ? (
+                    <View style={styles.qrNotchCodeWrap}>
+                      <Text
+                        style={[
+                          styles.qrNotchCodeText,
+                          { color: isDark ? '#CBD5E1' : '#334155' },
+                        ]}
+                      >
+                        {gymPassInfo.checkinCode}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
               </View>
 
               <View style={styles.qrModalActionsRow}>
@@ -1254,17 +1536,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  kpiGrid: {
+  kpiRow3: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
+    gap: 8,
     marginBottom: 12,
   },
-  kpiCard: {
-    width: '48.4%',
+  kpiCard3: {
+    flex: 1,
     borderRadius: 14,
     borderWidth: 1,
-    padding: 13,
+    padding: 12,
   },
   kpiTopRow: {
     flexDirection: 'row',
@@ -1563,42 +1844,216 @@ const styles = StyleSheet.create({
   qrPassCard: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     borderRadius: 14,
     borderWidth: 1,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 13,
     marginBottom: 12,
-    gap: 12,
+    gap: 10,
+  },
+  qrPassLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    minWidth: 0,
   },
   qrPassIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
+    width: 42,
+    height: 42,
+    borderRadius: 11,
+    backgroundColor: 'rgba(129, 140, 248, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(129, 140, 248, 0.28)',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
+  },
+  qrPassTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  qrPassKickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  qrPassKicker: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: '#818CF8',
+    letterSpacing: 0.9,
+  },
+  qrPassCodeChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+    backgroundColor: 'rgba(125, 211, 252, 0.15)',
+  },
+  qrPassCodeChipText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#7DD3FC',
+    letterSpacing: 0.6,
   },
   qrPassTitle: {
     fontSize: 13.5,
     fontWeight: '800',
+    color: '#FFFFFF',
   },
   qrPassSub: {
     fontSize: 11,
     fontWeight: '500',
+    color: '#94A3B8',
     marginTop: 1,
   },
   qrCodeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#4F46E5',
-    paddingHorizontal: 13,
+    gap: 5,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: 10,
+    flexShrink: 0,
   },
   qrCodeBtnText: {
-    color: '#FFFFFF',
+    color: '#0F172A',
     fontSize: 12,
     fontWeight: '800',
+  },
+  insightsSection: {
+    marginTop: 28,
+  },
+  insightsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  insightsKicker: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: '#EA580C',
+    letterSpacing: 1,
+  },
+  insightsTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    marginTop: 1,
+  },
+  insightsTabBar: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 4,
+    gap: 4,
+    marginBottom: 10,
+  },
+  insightsTabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 9,
+    paddingHorizontal: 6,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  insightsTabBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  graphCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 15,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  graphCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  graphMetricLabel: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+  },
+  graphMetricValue: {
+    fontSize: 20,
+    fontWeight: '900',
+    marginTop: 3,
+  },
+  graphBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  graphBadgeText: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+  },
+  barChartArea: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingTop: 6,
+  },
+  barCol: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  barValueLabel: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    marginBottom: 5,
+  },
+  barTrack: {
+    width: '100%',
+    height: 96,
+    borderRadius: 8,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  barFill: {
+    width: '100%',
+    borderRadius: 8,
+  },
+  barAxisLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 6,
+  },
+  hBarTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  hBarLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  hBarCount: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  hBarTrack: {
+    height: 9,
+    borderRadius: 5,
+    overflow: 'hidden',
+  },
+  hBarFill: {
+    height: '100%',
+    borderRadius: 5,
   },
   qrModalSheet: {
     borderTopLeftRadius: 24,
@@ -1643,33 +2098,41 @@ const styles = StyleSheet.create({
   qrArtworkOuter: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0F172A',
-    borderRadius: 18,
-    paddingVertical: 20,
-    paddingHorizontal: 16,
-    marginBottom: 16,
+    paddingVertical: 4,
+    marginBottom: 18,
+  },
+  qrNotchedCard: {
+    width: 246,
+    height: 264,
+    alignItems: 'center',
+    paddingTop: 15,
+    position: 'relative',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
   },
   qrArtworkInner: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 12,
+    borderRadius: 12,
+    padding: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  qrCodePill: {
-    marginTop: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+  qrNotchCodeWrap: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 29,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  qrCodePillText: {
-    color: '#7DD3FC',
+  qrNotchCodeText: {
     fontSize: 12,
     fontWeight: '800',
-    letterSpacing: 2,
+    letterSpacing: 1,
   },
   qrModalActionsRow: {
     flexDirection: 'row',

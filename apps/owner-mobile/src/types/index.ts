@@ -49,9 +49,20 @@ export interface AuthTokens {
   expiresIn: number;
 }
 
+export interface GymCheckInQrSummary {
+  id: string;
+  gymId: string;
+  checkinCode: string;
+  qrToken: string;
+  qrPayload: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface OwnerAuthResponse {
   user: OwnerUser;
   tokens: AuthTokens;
+  checkinQr?: GymCheckInQrSummary;
 }
 
 export interface DashboardMetrics {

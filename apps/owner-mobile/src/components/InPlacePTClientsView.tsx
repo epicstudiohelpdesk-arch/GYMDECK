@@ -48,6 +48,8 @@ import {
 import { MMKV } from 'react-native-mmkv';
 import { useLocalTrainers } from '../hooks/useLocalTrainers';
 import { useLocalMembers } from '../hooks/useLocalMembers';
+import { BrandSignatureFooter } from './BrandSignatureFooter';
+import { layout } from '../theme';
 
 const ptStorage = new MMKV({ id: 'gymdeck_pt_clients_storage' });
 const STORAGE_KEY = 'gymdeck_pt_assignments';
@@ -578,6 +580,11 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
         )}
       </View>
 
+      {/* Brand Signature Footer with ample clearance */}
+      <View style={{ marginTop: 28, marginBottom: 16 }}>
+        <BrandSignatureFooter isDark={isDark} />
+      </View>
+
       {/* ── 6. BottomSheet Filter Modal ── */}
       {isFilterDropdownOpen && (
       <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={() => setIsFilterDropdownOpen(false)}>
@@ -663,7 +670,12 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
             <Text style={[styles.sheetTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Assign Personal Trainer</Text>
             <Text style={[styles.sheetSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Enroll member into coaching sessions</Text>
 
-            <ScrollView showsVerticalScrollIndicator={false} style={{ marginTop: 14 }}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              style={{ marginTop: 14 }}
+            >
               <View style={{ gap: 12 }}>
                 <View>
                   <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>CLIENT NAME *</Text>
@@ -728,7 +740,7 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
 const styles = StyleSheet.create({
   container: {
     paddingTop: 48,
-    paddingBottom: 40,
+    paddingBottom: layout.bottomNavHeight + 64,
   },
   topControlBar: {
     flexDirection: 'row',

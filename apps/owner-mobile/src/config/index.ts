@@ -55,7 +55,10 @@ const envConfigs: Record<Environment, AppConfig> = {
   development: {
     env: 'development',
     api: {
-      baseUrl: process.env.EXPO_PUBLIC_API_URL || 'http://192.168.31.71:3001',
+      baseUrl:
+        process.env.EXPO_PUBLIC_API_URL ||
+        process.env.EXPO_PUBLIC_API_BASE_URL ||
+        'http://192.168.31.71:3001',
       version: 'v1',
       timeoutMs: 15000,
       retryLimit: 2,

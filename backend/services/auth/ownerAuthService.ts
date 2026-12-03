@@ -24,6 +24,7 @@ import { AppError } from '../../shared/errors';
 import { logger } from '../../shared/logging';
 import { emailService } from './email';
 import { ALL_PERMISSIONS } from '../../gateway/src/middleware/rbacMiddleware';
+import { gymCheckInQrService, GymCheckInQrRecord } from '../member/gymCheckInQrService';
 
 export interface OwnerSignupDto {
   email: string;
@@ -86,6 +87,7 @@ export interface OwnerAuthResponse {
     accountStatus: string;
   };
   tokens: OwnerAuthTokens;
+  checkinQr?: GymCheckInQrRecord;
 }
 
 export class OwnerAuthService {
@@ -137,6 +139,9 @@ export class OwnerAuthService {
 
       // Update gym owner link
       await tx.update(gyms).set({ ownerUserId: user!.id }).where(eq(gyms.id, gym!.id));
+
+      // 2b. Provision permanent Gym Check-In QR pass atomically at signup
+      const checkinQr = await gymCheckInQrService.getOrCreateForGym(gym!.id, tx);
 
       // 3. Issue Session Tokens
       const familyId = crypto.randomUUID();
@@ -195,6 +200,7 @@ export class OwnerAuthService {
           refreshToken: rawRefreshToken,
           expiresIn: 15 * 60,
         },
+        checkinQr,
       };
     });
   }
@@ -265,6 +271,8 @@ export class OwnerAuthService {
         }
       }
 
+      const checkinQr = await gymCheckInQrService.getOrCreateForGym(gym.id, tx);
+
       // 3. Issue Session Tokens
       const familyId = crypto.randomUUID();
       const rawRefreshToken = generateSecureToken(32);
@@ -322,6 +330,7 @@ export class OwnerAuthService {
           refreshToken: rawRefreshToken,
           expiresIn: 15 * 60,
         },
+        checkinQr,
       };
     });
   }
@@ -409,6 +418,9 @@ export class OwnerAuthService {
       metadata: JSON.stringify({ email: normalizedEmail, role: userRecord.role }),
     });
 
+    // Ensure permanent Gym Check-In QR pass exists & return it with login
+    const checkinQr = await gymCheckInQrService.getOrCreateForGym(userRecord.gymId).catch(() => undefined);
+
     return {
       user: {
         id: userRecord.id,
@@ -427,6 +439,7 @@ export class OwnerAuthService {
         refreshToken: rawRefreshToken,
         expiresIn: 15 * 60,
       },
+      checkinQr,
     };
   }
 

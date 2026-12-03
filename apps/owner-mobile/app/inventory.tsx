@@ -14,7 +14,15 @@ export default function InventoryScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#090D16' : '#F4F7FB' }]} edges={['top']}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        bounces
+        overScrollMode="always"
+        nestedScrollEnabled
+        scrollEventThrottle={16}
+        contentContainerStyle={styles.scrollContent}
+      >
         <InPlaceInventoryView isDark={isDark} />
       </ScrollView>
     </SafeAreaView>
