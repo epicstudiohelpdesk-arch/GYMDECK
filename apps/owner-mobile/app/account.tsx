@@ -12,12 +12,13 @@
  */
 
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../src/theme';
 import { useAuthStore } from '../src/store/authStore';
 import { ConfirmationDialog } from '../src/components/ui/ConfirmationDialog';
+import { usePullToRefresh } from '../src/hooks/usePullToRefresh';
 import {
   ArrowLeft,
   User,
@@ -34,6 +35,7 @@ export default function AccountScreen() {
   const { colors, typography, radii, shadows } = useTheme();
   const { user, logout } = useAuthStore();
   const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
+  const { refreshing, onRefresh } = usePullToRefresh();
 
   const initial = (user?.fullName || 'O').trim().charAt(0).toUpperCase();
 
@@ -72,6 +74,14 @@ export default function AccountScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
       >
         {/* SECTION 1: PROFILE IDENTITY (Open Hero) */}
         <View style={styles.openHero}>

@@ -19,12 +19,14 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../src/theme';
 import { useAuthStore } from '../src/store/authStore';
 import { syncManager, SyncDiagnostics } from '../src/services/sync';
+import { usePullToRefresh } from '../src/hooks/usePullToRefresh';
 import {
   ArrowLeft,
   RefreshCw,
@@ -48,6 +50,12 @@ export default function SyncStatusScreen() {
 
   const [diagnostics, setDiagnostics] = useState<SyncDiagnostics | null>(null);
   const [isSyncingManual, setIsSyncingManual] = useState(false);
+  const { refreshing, onRefresh } = usePullToRefresh([
+    async () => {
+      const diag = await syncManager.getDiagnostics();
+      setDiagnostics(diag);
+    },
+  ]);
 
   useEffect(() => {
     // 1. Initial diagnostics load
@@ -169,6 +177,14 @@ export default function SyncStatusScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
       >
         {/* HERO STATUS CARD */}
         <View style={styles.heroSection}>

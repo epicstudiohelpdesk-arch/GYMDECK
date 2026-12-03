@@ -12,11 +12,12 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../src/theme';
 import { useAuthStore } from '../src/store/authStore';
+import { usePullToRefresh } from '../src/hooks/usePullToRefresh';
 import {
   ArrowLeft,
   Shield,
@@ -32,6 +33,7 @@ export default function SecurityScreen() {
   const router = useRouter();
   const { colors, typography, radii } = useTheme();
   const user = useAuthStore((state) => state.user);
+  const { refreshing, onRefresh } = usePullToRefresh();
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
@@ -61,6 +63,14 @@ export default function SecurityScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
       >
         {/* OPEN SECURITY STATUS PRESENTATION */}
         <View style={styles.heroSection}>

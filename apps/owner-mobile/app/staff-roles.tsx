@@ -6,13 +6,15 @@
  */
 
 import React from 'react';
-import { StyleSheet, ScrollView } from 'react-native';
+import { StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../src/theme';
 import { InPlaceStaffRolesView } from '../src/components/InPlaceStaffRolesView';
+import { usePullToRefresh } from '../src/hooks/usePullToRefresh';
 
 export default function StaffRolesScreen() {
-  const { isDark } = useTheme();
+  const { isDark, colors } = useTheme();
+  const { refreshing, onRefresh } = usePullToRefresh();
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#090D16' : '#F4F7FB' }]} edges={['top']}>
@@ -23,6 +25,14 @@ export default function StaffRolesScreen() {
         overScrollMode="always"
         nestedScrollEnabled
         scrollEventThrottle={16}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
         contentContainerStyle={styles.scrollContent}
       >
         <InPlaceStaffRolesView isDark={isDark} />

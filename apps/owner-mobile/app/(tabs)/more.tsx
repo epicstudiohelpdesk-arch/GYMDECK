@@ -21,10 +21,12 @@ import {
   Animated,
   TouchableWithoutFeedback,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import { usePullToRefresh } from '../../src/hooks/usePullToRefresh';
 import Svg, { Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import {
   Users,
@@ -253,6 +255,7 @@ export default function MoreScreen() {
     }
   };
 
+  const { refreshing, onRefresh } = usePullToRefresh();
   const initial = (user?.fullName || 'O').trim().charAt(0).toUpperCase();
 
   return (
@@ -276,6 +279,14 @@ export default function MoreScreen() {
         ]}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={isDark ? '#34D399' : '#059669'}
+            colors={[isDark ? '#34D399' : '#059669']}
+          />
+        }
       >
         {/* ============================================================ */}
         {/* 1. EXECUTIVE SLATE COMMAND HERO CARD                         */}

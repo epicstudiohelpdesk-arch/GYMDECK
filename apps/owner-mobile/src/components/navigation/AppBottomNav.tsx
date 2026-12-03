@@ -525,6 +525,10 @@ export const AppBottomNav: React.FC = () => {
       return;
     }
 
+    if (item.id === 'finance') {
+      DeviceEventEmitter.emit('NAVIGATE_TO_FINANCE_ROOT');
+    }
+
     const isAtTabRoot = segments[0] === '(tabs)' && segments[1] === item.id;
     if (routeActiveTabId === item.id && isAtTabRoot) {
       return;

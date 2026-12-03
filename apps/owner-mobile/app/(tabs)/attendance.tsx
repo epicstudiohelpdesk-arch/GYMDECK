@@ -51,6 +51,7 @@ import { OwnerAttendanceService } from '../../src/services/api/ownerAttendanceSe
 import { localMutationService } from '../../src/services/LocalMutationService';
 import { isDatabaseOpen } from '../../src/database/LocalDatabaseManager';
 import { useLocalAttendance } from '../../src/hooks/useLocalAttendance';
+import { usePullToRefresh } from '../../src/hooks/usePullToRefresh';
 import { OfflineBanner } from '../../src/components/ui/ConnectivityBanner';
 import { AttendanceItem } from '../../src/types';
 import { AttendanceRow } from '../../src/components/AttendanceRow';
@@ -127,6 +128,10 @@ export default function AttendanceScreen() {
     date: selectedDate || undefined,
     query: debouncedSearch || undefined,
   });
+
+  const { refreshing: isPullRefreshing, onRefresh: onPullRefresh } = usePullToRefresh([
+    handleRefresh,
+  ]);
 
   // Check-Out Mutation (Local-First with Transactional Outbox)
   const checkOutMutation = useMutation({
@@ -486,8 +491,8 @@ export default function AttendanceScreen() {
           windowSize={5}
           refreshControl={
             <RefreshControl
-              refreshing={isRefetchingAttendance}
-              onRefresh={handleRefresh}
+              refreshing={isPullRefreshing || isRefetchingAttendance}
+              onRefresh={onPullRefresh}
               tintColor={colors.primary}
               colors={[colors.primary]}
             />

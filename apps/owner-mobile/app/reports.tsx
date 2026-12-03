@@ -15,10 +15,11 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../src/theme';
+import { usePullToRefresh } from '../src/hooks/usePullToRefresh';
 import {
   ArrowLeft,
   BarChart3,
@@ -90,6 +91,7 @@ const OperationalShortcut: React.FC<OperationalShortcutProps> = ({
 export default function ReportsScreen() {
   const router = useRouter();
   const { colors, typography, radii, shadows } = useTheme();
+  const { refreshing, onRefresh } = usePullToRefresh();
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
@@ -121,6 +123,14 @@ export default function ReportsScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
       >
         {/* Architecture Status Open Hero */}
         <View style={styles.openHero}>

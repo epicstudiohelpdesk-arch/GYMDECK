@@ -11,11 +11,12 @@
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../src/theme';
 import { useAuthStore } from '../src/store/authStore';
+import { usePullToRefresh } from '../src/hooks/usePullToRefresh';
 import {
   ArrowLeft,
   Building2,
@@ -36,6 +37,7 @@ export default function GymSettingsScreen() {
   const router = useRouter();
   const { colors, typography, radii, shadows, mode, setThemeMode } = useTheme();
   const user = useAuthStore((state) => state.user);
+  const { refreshing, onRefresh } = usePullToRefresh();
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
@@ -65,6 +67,14 @@ export default function GymSettingsScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
       >
         {/* SECTION 1: GYM PROFILE */}
         <Text style={[typography.captionBold, { color: colors.textSecondary, letterSpacing: 0.5, marginBottom: 8 }]}>

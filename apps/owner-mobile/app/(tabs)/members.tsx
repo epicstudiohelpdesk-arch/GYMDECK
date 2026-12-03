@@ -45,6 +45,7 @@ import {
 } from '../../src/components/ui';
 import { OfflineBanner } from '../../src/components/ui/ConnectivityBanner';
 import { useLocalMembers } from '../../src/hooks/useLocalMembers';
+import { usePullToRefresh } from '../../src/hooks/usePullToRefresh';
 
 const FILTER_OPTIONS: FilterOption[] = [
   { label: 'All', value: 'ALL' },
@@ -87,6 +88,10 @@ export default function OwnerMembersScreen() {
     search: debouncedSearch,
     status,
   });
+
+  const { refreshing: isPullRefreshing, onRefresh: onPullRefresh } = usePullToRefresh([
+    refetch,
+  ]);
 
   // Directory Summary Text
   const summaryText = useMemo(() => {
@@ -235,8 +240,8 @@ export default function OwnerMembersScreen() {
             windowSize={5}
             refreshControl={
               <RefreshControl
-                refreshing={isRefetching || isBootstrapping}
-                onRefresh={refetch}
+                refreshing={isPullRefreshing || isRefetching || isBootstrapping}
+                onRefresh={onPullRefresh}
                 tintColor={colors.primary}
                 colors={[colors.primary]}
               />

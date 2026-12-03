@@ -11,6 +11,7 @@ import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import {
   View,
   Text,
+  TextInput,
   StyleSheet,
   TouchableOpacity,
   RefreshControl,
@@ -64,8 +65,8 @@ import {
   Dumbbell,
   Video,
   Package,
-  UserX,
-  CalendarClock,
+  Search,
+  X,
 } from 'lucide-react-native';
 
 import { useTheme } from '../../src/theme';
@@ -78,16 +79,16 @@ import { useLocalTransactions } from '../../src/hooks/useLocalTransactions';
 import { useLocalMembers } from '../../src/hooks/useLocalMembers';
 import { formatCurrency } from '../../src/utils/currency';
 import { TransactionRow, TransactionRowItem } from '../../src/components/TransactionRow';
-import { PendingDueRow, PendingDueItem } from '../../src/components/PendingDueRow';
+import { PendingDueItem } from '../../src/components/PendingDueRow';
 import { CollectPaymentModal } from '../../src/components/CollectPaymentModal';
+import { FinanceBillingStudio, SelectedBillingMember } from '../../src/components/FinanceBillingStudio';
 import { ReceiptModal } from '../../src/components/ReceiptModal';
 import { RenewMembershipModal } from '../../src/components/RenewMembershipModal';
 import {
   TransactionRowSkeleton,
-  PendingDueRowSkeleton,
 } from '../../src/components/ui/LoadingSkeleton';
 import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
-import { SearchBar, MemberSearchDropdown, AnimatedCategoryStage, AnimatedCategoryTab, FinanceDashboardWireframe, FlutedHeaderBackground, HeaderNotificationButton, QrScannerIcon, useFlutedBackdropSync } from '../../src/components/ui';
+import { Avatar, SearchBar, MemberSearchDropdown, AnimatedCategoryStage, AnimatedCategoryTab, FinanceDashboardWireframe, FlutedHeaderBackground, HeaderNotificationButton, QrScannerIcon, useFlutedBackdropSync } from '../../src/components/ui';
 import { NotificationDrawerModal } from '../../src/components/NotificationDrawerModal';
 import { WhatsAppHubView } from '../../src/components/WhatsAppHubView';
 import EmailHubView from '../../src/components/EmailHubView';
@@ -108,6 +109,7 @@ import { MonetaryPaymentHistoryView } from '../../src/components/MonetaryPayment
 import { QrScannerModal } from '../../src/components/QrScannerModal';
 import { useNavigationStateStore } from '../../src/store/navigationStateStore';
 import { useSearchModalDismiss } from '../../src/hooks/useSearchModalDismiss';
+import { refreshAppRealTime } from '../../src/hooks/usePullToRefresh';
 import { GymMemberSummary, ReceiptData } from '../../src/types';
 
 const renderMembersCategoryIcon = (isDark: boolean, active: boolean) => {
@@ -265,6 +267,10 @@ export default function FinanceScreen() {
   // Period & Filter state
   const [period, setPeriod] = useState<PeriodFilter>('today');
   const [txFilter, setTxFilter] = useState<TxFilter>('ALL');
+  const [expiredSearch, setExpiredSearch] = useState('');
+  const [expiredSegment, setExpiredSegment] = useState<'all' | 'overdue7d'>('all');
+  const [showAllExpired, setShowAllExpired] = useState(false);
+  const [selectedBillingMember, setSelectedBillingMember] = useState<SelectedBillingMember | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const scrollY = useRef(new Animated.Value(0)).current;
 
@@ -365,13 +371,13 @@ export default function FinanceScreen() {
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      await Promise.all([
-        refetchOverview(),
-        refetchDash(),
-        refetchPending(),
-        refetchMembers(),
-        refetchTx(),
-        refetchUnreadNotifications(),
+      await refreshAppRealTime([
+        refetchOverview,
+        refetchDash,
+        refetchPending,
+        refetchMembers,
+        refetchTx,
+        refetchUnreadNotifications,
       ]);
     } finally {
       setIsRefreshing(false);
@@ -405,6 +411,52 @@ export default function FinanceScreen() {
         })),
     [localMembers]
   );
+
+  const expiredMembersList = useMemo(() => {
+    const now = Date.now();
+    return localMembers
+      .filter((m) => {
+        if (m.membershipStatus === 'EXPIRED' || m.membershipStatus === 'INACTIVE') return true;
+        if (m.expiresAt) {
+          const expMs = new Date(m.expiresAt).getTime();
+          return !Number.isNaN(expMs) && expMs < now;
+        }
+        return false;
+      })
+      .map((m) => {
+        let daysExpiredAgo: number | null = null;
+        if (m.expiresAt) {
+          const expMs = new Date(m.expiresAt).getTime();
+          if (!Number.isNaN(expMs) && expMs < now) {
+            daysExpiredAgo = Math.max(1, Math.floor((now - expMs) / 86400000));
+          }
+        }
+        return {
+          ...m,
+          daysExpiredAgo,
+        };
+      })
+      .sort((a, b) => (a.daysExpiredAgo ?? 9999) - (b.daysExpiredAgo ?? 9999));
+  }, [localMembers]);
+
+  const overdue7dCount = useMemo(
+    () => expiredMembersList.filter((m) => (m.daysExpiredAgo ?? 0) >= 7).length,
+    [expiredMembersList]
+  );
+
+  const filteredExpiredMembers = useMemo(() => {
+    const q = expiredSearch.trim().toLowerCase();
+    return expiredMembersList.filter((m) => {
+      if (expiredSegment === 'overdue7d' && (m.daysExpiredAgo ?? 0) < 7) return false;
+      if (q) {
+        const name = (m.fullName || '').toLowerCase();
+        const code = (m.memberCode || '').toLowerCase();
+        const phone = (m.phone || '').toLowerCase();
+        return name.includes(q) || code.includes(q) || phone.includes(q);
+      }
+      return true;
+    });
+  }, [expiredMembersList, expiredSegment, expiredSearch]);
 
   const filteredTx = useMemo(() => {
     if (txFilter === 'ALL') return transactions;
@@ -499,6 +551,23 @@ export default function FinanceScreen() {
       setVisitedCategories((prev) => (prev.includes(activeCategory) ? prev : [...prev, activeCategory]));
     }
   }, [activeCategory]);
+
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('NAVIGATE_TO_FINANCE_ROOT', () => {
+      if (pendingCategoryRafRef.current !== null) {
+        cancelAnimationFrame(pendingCategoryRafRef.current);
+        pendingCategoryRafRef.current = null;
+      }
+      setVisualCategory(null);
+      setActiveCategory(null);
+      setSearchQuery('');
+      mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+      categoryRailRef.current?.scrollTo?.({ x: 0, animated: true });
+    });
+    return () => {
+      sub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -1050,145 +1119,6 @@ export default function FinanceScreen() {
                   />
                 </View>
               </View>
-
-              {/* ── Sub-Ledger Pulse Cards: Defaulter Watchlist & Renewals Due ── */}
-              <View style={styles.subStatsRow}>
-                {/* Defaulter Roster Card */}
-                <TouchableOpacity
-                  style={[
-                    styles.subStatCard,
-                    {
-                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                    },
-                  ]}
-                  onPress={() => router.push('/members' as any)}
-                  activeOpacity={0.78}
-                  accessibilityRole="button"
-                  accessibilityLabel="View defaulter roster"
-                >
-                  <View style={styles.subStatTopRow}>
-                    <View
-                      style={[
-                        styles.subStatIconEnclosure,
-                        {
-                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                          borderColor: isDark ? '#334155' : '#E2E8F0',
-                        },
-                      ]}
-                    >
-                      <UserX size={15} color={isDark ? '#F87171' : '#DC2626'} strokeWidth={2.2} />
-                    </View>
-                    <View
-                      style={[
-                        styles.subStatStatusPill,
-                        {
-                          backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2',
-                          borderColor: isDark ? 'rgba(239, 68, 68, 0.28)' : '#FCA5A5',
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.subStatStatusPillText,
-                          { color: isDark ? '#F87171' : '#DC2626' },
-                        ]}
-                      >
-                        OVERDUE
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.subStatContentBody}>
-                    <Text style={[styles.subStatTitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      Defaulter Roster
-                    </Text>
-                    <View style={styles.subStatValueRow}>
-                      <Text style={[styles.subStatValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-                        {membersLoading ? '—' : pendingDues.length}
-                      </Text>
-                      <Text style={[styles.subStatUnitText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                        Members
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.subStatActionFooter}>
-                    <Text style={[styles.subStatActionLink, { color: isDark ? '#F87171' : '#DC2626' }]}>
-                      Resolve dues
-                    </Text>
-                    <ArrowUpRight size={12} color={isDark ? '#F87171' : '#DC2626'} strokeWidth={2.2} />
-                  </View>
-                </TouchableOpacity>
-
-                {/* Due Renewals Button Card */}
-                <TouchableOpacity
-                  style={[
-                    styles.subStatCard,
-                    {
-                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                      borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                    },
-                  ]}
-                  onPress={() => router.push('/members' as any)}
-                  activeOpacity={0.78}
-                  accessibilityRole="button"
-                  accessibilityLabel="View due renewals"
-                >
-                  <View style={styles.subStatTopRow}>
-                    <View
-                      style={[
-                        styles.subStatIconEnclosure,
-                        {
-                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                          borderColor: isDark ? '#334155' : '#E2E8F0',
-                        },
-                      ]}
-                    >
-                      <CalendarClock size={15} color={isDark ? '#34D399' : '#059669'} strokeWidth={2.2} />
-                    </View>
-                    <View
-                      style={[
-                        styles.subStatStatusPill,
-                        {
-                          backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5',
-                          borderColor: isDark ? 'rgba(16, 185, 129, 0.28)' : '#A7F3D0',
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.subStatStatusPillText,
-                          { color: isDark ? '#34D399' : '#059669' },
-                        ]}
-                      >
-                        NEXT 72H
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.subStatContentBody}>
-                    <Text style={[styles.subStatTitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      Due Renewals
-                    </Text>
-                    <View style={styles.subStatValueRow}>
-                      <Text style={[styles.subStatValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-                        {kpiLoading ? '—' : expiringCount}
-                      </Text>
-                      <Text style={[styles.subStatUnitText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                        Expiring
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.subStatActionFooter}>
-                    <Text style={[styles.subStatActionLink, { color: isDark ? '#34D399' : '#059669' }]}>
-                      Review roster
-                    </Text>
-                    <ArrowUpRight size={12} color={isDark ? '#34D399' : '#059669'} strokeWidth={2.2} />
-                  </View>
-                </TouchableOpacity>
-              </View>
             </View>
 
             {/* ════════════════════════════════════════════════════
@@ -1271,151 +1201,384 @@ export default function FinanceScreen() {
                 </View>
               )}
 
-              {/* ── 2. Pending Dues ── */}
+              {/* ── 2. Expired Members Directory (Matching Desktop CollectFees.jsx) ── */}
               <View style={styles.sectionBlock}>
-                <View style={styles.sectionHeaderRow}>
-                  <View>
-                    <Text style={styles.sectionMainTitle}>Pending Dues</Text>
-                    <Text style={styles.sectionSubtitle}>Expired & inactive memberships</Text>
-                  </View>
-                  {pendingDues.length > 0 && (
-                    <View style={[styles.countBadgePill, { backgroundColor: isDark ? 'rgba(239,68,68,0.2)' : '#FEE2E2' }]}>
-                      <AlertCircle size={12} color="#DC2626" strokeWidth={2.4} />
-                      <Text style={[styles.countBadgeText, { color: '#DC2626' }]}>{pendingDues.length}</Text>
-                    </View>
-                  )}
-                </View>
-
-                {membersLoading ? (
-                  <>
-                    <PendingDueRowSkeleton />
-                    <PendingDueRowSkeleton />
-                  </>
-                ) : pendingDues.length === 0 ? (
-                  <View style={[styles.emptyCard, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                    <CheckCircle2 size={20} color="#10B981" strokeWidth={2} />
-                    <Text style={[styles.emptyCardText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      All member dues are completely cleared.
-                    </Text>
-                  </View>
-                ) : (
-                  <View style={{ gap: 8 }}>
-                    {pendingDues.slice(0, 5).map((item) => (
-                      <PendingDueRow
-                        key={item.id}
-                        item={item}
-                        onCollect={() => openCollect({ id: item.id, fullName: item.fullName, memberCode: item.memberCode })}
-                        onPressMember={(id) => openMemberInDirectory({ id })}
-                      />
-                    ))}
-                    {pendingDues.length > 5 && (
-                      <TouchableOpacity
-                        style={[styles.viewMoreBtn, { borderColor: isDark ? '#334155' : '#E2E8F0' }]}
-                        onPress={() => router.push('/members' as any)}
-                        activeOpacity={0.75}
+                <View
+                  style={[
+                    styles.expiredDirCard,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                >
+                  {/* Directory Header with Count */}
+                  <View
+                    style={[
+                      styles.expiredDirHeader,
+                      { borderBottomColor: isDark ? '#334155' : '#F1F5F9' },
+                    ]}
+                  >
+                    <View style={styles.expiredDirHeaderLeft}>
+                      <View
+                        style={[
+                          styles.expiredDirIconBox,
+                          {
+                            backgroundColor: isDark ? 'rgba(99, 102, 241, 0.16)' : '#EEF2FF',
+                            borderColor: isDark ? 'rgba(99, 102, 241, 0.3)' : '#E0E7FF',
+                          },
+                        ]}
                       >
-                        <Text style={[styles.viewMoreText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                          View {pendingDues.length - 5} more defaulters
+                        <Clock size={16} color={isDark ? '#818CF8' : '#4F46E5'} strokeWidth={2.4} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[
+                            styles.expiredDirTitle,
+                            { color: isDark ? '#F8FAFC' : '#0F172A' },
+                          ]}
+                        >
+                          EXPIRED MEMBERS DIRECTORY
                         </Text>
-                        <ChevronRight size={14} color={isDark ? '#64748B' : '#94A3B8'} strokeWidth={2} />
+                        <Text
+                          style={[
+                            styles.expiredDirSubtitle,
+                            { color: isDark ? '#94A3B8' : '#64748B' },
+                          ]}
+                        >
+                          Members requiring renewal &amp; fee settlement
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.expiredCountBadge,
+                        {
+                          backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.expiredCountBadgeText,
+                          { color: isDark ? '#E2E8F0' : '#334155' },
+                        ]}
+                      >
+                        {filteredExpiredMembers.length} Expired
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Instant Search Bar */}
+                  <View
+                    style={[
+                      styles.expiredSearchWrap,
+                      {
+                        backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                        borderColor: isDark ? '#334155' : '#E2E8F0',
+                      },
+                    ]}
+                  >
+                    <Search size={14} color={isDark ? '#64748B' : '#94A3B8'} strokeWidth={2.2} />
+                    <TextInput
+                      value={expiredSearch}
+                      onChangeText={setExpiredSearch}
+                      placeholder="Search expired members by name, ID, phone..."
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      style={[
+                        styles.expiredSearchInput,
+                        { color: isDark ? '#F8FAFC' : '#0F172A' },
+                      ]}
+                      returnKeyType="search"
+                    />
+                    {expiredSearch.length > 0 && (
+                      <TouchableOpacity
+                        onPress={() => setExpiredSearch('')}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <X size={14} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.2} />
                       </TouchableOpacity>
                     )}
                   </View>
-                )}
-              </View>
 
-              {/* ── 3. Fiscal Settlement Ledger (Detailed Monetary Transactions) ── */}
-              <View style={[styles.sectionBlock, { marginTop: 24 }]}>
-                <View style={styles.sectionHeaderRow}>
-                  <View>
-                    <Text style={styles.sectionMainTitle}>Settlement Ledger</Text>
-                    <Text style={styles.sectionSubtitle}>Audited incoming payments & fee statements</Text>
-                  </View>
-                  <TouchableOpacity
-                    onPress={() => setActiveCategory('payment-history')}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  >
-                    <Text style={styles.sectionActionLink}>Full Ledger →</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Filter Row */}
-                <View style={styles.txFilterRow}>
-                  {(['ALL', 'COMPLETED', 'REFUNDED'] as TxFilter[]).map((f) => {
-                    const lbl = f === 'ALL' ? 'All' : f === 'COMPLETED' ? 'Completed' : 'Refunds';
-                    const cnt =
-                      f === 'ALL'
-                        ? transactions.length
-                        : f === 'COMPLETED'
-                        ? transactions.filter((t) => t.status === 'COMPLETED' && t.type !== 'REFUND').length
-                        : transactions.filter((t) => t.type === 'REFUND' || t.status === 'REFUNDED').length;
-                    const on = txFilter === f;
-                    return (
-                      <TouchableOpacity
-                        key={f}
-                        style={[
-                          styles.txFilterPill,
-                          on
-                            ? { backgroundColor: isDark ? '#059669' : '#0F291E' }
-                            : { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderWidth: 1, borderColor: isDark ? '#334155' : '#E2E8F0' },
-                        ]}
-                        onPress={() => setTxFilter(f)}
-                        activeOpacity={0.75}
-                      >
-                        <Text style={[styles.txFilterPillText, { color: on ? '#FFFFFF' : (isDark ? '#94A3B8' : '#64748B') }]}>
-                          {lbl}
-                        </Text>
-                        {cnt > 0 && (
-                          <View
+                  {/* Segment Filter Chips */}
+                  <View style={styles.expiredSegmentRow}>
+                    {(
+                      [
+                        { id: 'all', label: 'All Expired', count: expiredMembersList.length },
+                        { id: 'overdue7d', label: 'Overdue 7d+', count: overdue7dCount },
+                      ] as const
+                    ).map((chip) => {
+                      const active = expiredSegment === chip.id;
+                      return (
+                        <TouchableOpacity
+                          key={chip.id}
+                          onPress={() => setExpiredSegment(chip.id)}
+                          activeOpacity={0.8}
+                          style={[
+                            styles.expiredSegmentChip,
+                            active
+                              ? { backgroundColor: '#0F172A', borderColor: '#0F172A' }
+                              : {
+                                  backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
+                                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                                },
+                          ]}
+                        >
+                          <Text
                             style={[
-                              styles.txFilterCountBadge,
-                              { backgroundColor: on ? (isDark ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.25)') : (isDark ? '#334155' : '#F1F5F9') },
+                              styles.expiredSegmentChipText,
+                              { color: active ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' },
                             ]}
                           >
-                            <Text style={[styles.txFilterCountText, { color: on ? '#FFFFFF' : (isDark ? '#94A3B8' : '#64748B') }]}>
-                              {cnt}
+                            {chip.label}
+                          </Text>
+                          <View
+                            style={[
+                              styles.expiredSegmentCountPill,
+                              {
+                                backgroundColor: active
+                                  ? 'rgba(255,255,255,0.2)'
+                                  : isDark
+                                  ? '#1E293B'
+                                  : '#FFFFFF',
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.expiredSegmentCountText,
+                                { color: active ? '#FFFFFF' : isDark ? '#94A3B8' : '#64748B' },
+                              ]}
+                            >
+                              {chip.count}
                             </Text>
                           </View>
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
 
-                {/* Transactions Ledger Feed */}
-                {txLoading ? (
-                  <>
-                    <TransactionRowSkeleton />
-                    <TransactionRowSkeleton />
-                    <TransactionRowSkeleton />
-                  </>
-                ) : filteredTx.length === 0 ? (
-                  <View style={[styles.emptyCard, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                    <Receipt size={20} color="#64748B" strokeWidth={1.8} />
-                    <Text style={[styles.emptyCardText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      {txFilter === 'REFUNDED' ? 'No refunds recorded in this period.' : 'No transactions recorded yet.'}
-                    </Text>
-                  </View>
-                ) : (
-                  <View style={[styles.txFeedContainer, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                    {filteredTx.slice(0, 5).map((item, idx) => (
-                      <View
-                        key={item.id}
-                        style={[
-                          idx < Math.min(filteredTx.length, 5) - 1 && styles.txRowDivider,
-                          { borderBottomColor: isDark ? '#334155' : '#F1F5F9' },
-                        ]}
-                      >
-                        <TransactionRow
-                          item={item}
-                          onPressReceipt={openReceipt}
-                          onPressMember={(mid) => openMemberInDirectory({ id: mid })}
-                        />
+                  {/* Organized Expired Member Table Box */}
+                  <View
+                    style={[
+                      styles.expiredTableBox,
+                      {
+                        backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                        borderColor: isDark ? '#334155' : '#E2E8F0',
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.expiredTableHead,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderBottomColor: isDark ? '#334155' : '#F1F5F9',
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.expiredTableHeadText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                        EXPIRED MEMBER
+                      </Text>
+                      <Text style={[styles.expiredTableHeadText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                        OVERDUE &amp; ACTION
+                      </Text>
+                    </View>
+
+                    {membersLoading ? (
+                      <View style={{ padding: 20, alignItems: 'center' }}>
+                        <ActivityIndicator size="small" color="#4F46E5" />
                       </View>
-                    ))}
+                    ) : filteredExpiredMembers.length === 0 ? (
+                      <View style={styles.expiredEmptyState}>
+                        {expiredMembersList.length === 0 ? (
+                          <>
+                            <CheckCircle2 size={22} color="#10B981" strokeWidth={2} />
+                            <Text style={[styles.expiredEmptyTitle, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                              All memberships are active and settled.
+                            </Text>
+                          </>
+                        ) : (
+                          <>
+                            <Clock size={22} color={isDark ? '#64748B' : '#94A3B8'} strokeWidth={2} />
+                            <Text style={[styles.expiredEmptyTitle, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                              No expired members match search
+                            </Text>
+                            <TouchableOpacity
+                              onPress={() => {
+                                setExpiredSearch('');
+                                setExpiredSegment('all');
+                              }}
+                              style={[
+                                styles.expiredResetBtn,
+                                { backgroundColor: isDark ? 'rgba(99,102,241,0.18)' : '#EEF2FF' },
+                              ]}
+                            >
+                              <Text style={[styles.expiredResetBtnText, { color: isDark ? '#818CF8' : '#4F46E5' }]}>
+                                Reset Filters
+                              </Text>
+                            </TouchableOpacity>
+                          </>
+                        )}
+                      </View>
+                    ) : (
+                      <>
+                        {(showAllExpired ? filteredExpiredMembers : filteredExpiredMembers.slice(0, 6)).map(
+                          (m, idx, arr) => {
+                            const isSelected = selectedBillingMember?.id === m.id;
+                            return (
+                            <TouchableOpacity
+                              key={m.id}
+                              activeOpacity={0.78}
+                              onPress={() =>
+                                setSelectedBillingMember({
+                                  id: m.id,
+                                  fullName: m.fullName,
+                                  memberCode: m.memberCode,
+                                  phone: m.phone,
+                                  membershipStatus: m.membershipStatus,
+                                  profilePhotoUrl: m.profilePhotoUrl,
+                                  gender: m.gender,
+                                  daysExpiredAgo: m.daysExpiredAgo,
+                                })
+                              }
+                              style={[
+                                styles.expiredRow,
+                                isSelected && {
+                                  backgroundColor: isDark ? 'rgba(99,102,241,0.14)' : '#EEF2FF',
+                                },
+                                idx < arr.length - 1 && {
+                                  borderBottomWidth: 1,
+                                  borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                                },
+                              ]}
+                            >
+                              <View style={styles.expiredRowLeft}>
+                                <Avatar
+                                  name={m.fullName}
+                                  photoUrl={m.profilePhotoUrl}
+                                  gender={m.gender}
+                                  size="sm"
+                                />
+                                <View style={{ flex: 1, minWidth: 0 }}>
+                                  <View style={styles.expiredNameLine}>
+                                    <Text
+                                      style={[
+                                        styles.expiredMemberName,
+                                        { color: isDark ? '#F8FAFC' : '#0F172A' },
+                                      ]}
+                                      numberOfLines={1}
+                                    >
+                                      {m.fullName}
+                                    </Text>
+                                    {m.memberCode ? (
+                                      <View
+                                        style={[
+                                          styles.expiredCodeChip,
+                                          {
+                                            backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                                            borderColor: isDark ? '#334155' : '#E2E8F0',
+                                          },
+                                        ]}
+                                      >
+                                        <Text
+                                          style={[
+                                            styles.expiredCodeText,
+                                            { color: isDark ? '#94A3B8' : '#64748B' },
+                                          ]}
+                                        >
+                                          {m.memberCode}
+                                        </Text>
+                                      </View>
+                                    ) : null}
+                                  </View>
+                                  <Text
+                                    style={[
+                                      styles.expiredMemberMeta,
+                                      { color: isDark ? '#94A3B8' : '#64748B' },
+                                    ]}
+                                    numberOfLines={1}
+                                  >
+                                    {m.phone || 'No phone'} · {m.membershipStatus}
+                                  </Text>
+                                </View>
+                              </View>
+
+                              <View style={styles.expiredRowRight}>
+                                <View
+                                  style={[
+                                    styles.expiredOverdueBadge,
+                                    {
+                                      backgroundColor: isDark ? 'rgba(225,29,72,0.16)' : '#FFF1F2',
+                                      borderColor: isDark ? 'rgba(225,29,72,0.35)' : '#FECDD3',
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.expiredOverdueText,
+                                      { color: isDark ? '#FDA4AF' : '#BE123C' },
+                                    ]}
+                                  >
+                                    {m.daysExpiredAgo !== null ? `Expired ${m.daysExpiredAgo}d ago` : 'Expired'}
+                                  </Text>
+                                </View>
+
+                                <TouchableOpacity
+                                  onPress={() =>
+                                    openCollect({
+                                      id: m.id,
+                                      fullName: m.fullName,
+                                      memberCode: m.memberCode,
+                                    })
+                                  }
+                                  activeOpacity={0.8}
+                                  style={styles.expiredCollectBtn}
+                                >
+                                  <Text style={styles.expiredCollectBtnText}>Collect</Text>
+                                </TouchableOpacity>
+                              </View>
+                            </TouchableOpacity>
+                            );
+                          }
+                        )}
+
+                        {filteredExpiredMembers.length > 6 && (
+                          <TouchableOpacity
+                            style={[
+                              styles.expiredShowMoreBtn,
+                              {
+                                borderTopColor: isDark ? '#1E293B' : '#F1F5F9',
+                                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                              },
+                            ]}
+                            onPress={() => setShowAllExpired((v) => !v)}
+                            activeOpacity={0.75}
+                          >
+                            <Text style={[styles.viewMoreText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
+                              {showAllExpired
+                                ? 'Show fewer expired members'
+                                : `View all ${filteredExpiredMembers.length} expired members`}
+                            </Text>
+                            <ChevronRight size={14} color={isDark ? '#64748B' : '#94A3B8'} strokeWidth={2} />
+                          </TouchableOpacity>
+                        )}
+                      </>
+                    )}
                   </View>
-                )}
+                </View>
               </View>
+
+              {/* ── 2B. Billing Studio (Select Member, Fee Itemization & Payment Options) ── */}
+              <FinanceBillingStudio
+                isDark={isDark}
+                selectedMember={selectedBillingMember}
+                onClearMember={() => setSelectedBillingMember(null)}
+                onCollectPayment={(m) => openCollect(m)}
+              />
 
               {/* ── 5. Brand Signature Footer ── */}
               <BrandSignatureFooter isDark={isDark} />
@@ -1985,6 +2148,212 @@ const styles = StyleSheet.create({
   sectionBlock: {
     marginTop: 22,
     paddingHorizontal: 16,
+  },
+  expiredDirCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+  },
+  expiredDirHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  expiredDirHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  expiredDirIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  expiredDirTitle: {
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.7,
+  },
+  expiredDirSubtitle: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  expiredCountBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  expiredCountBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  expiredSearchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 40,
+    borderRadius: 11,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    marginTop: 12,
+  },
+  expiredSearchInput: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  expiredSegmentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+    marginBottom: 12,
+  },
+  expiredSegmentChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  expiredSegmentChipText: {
+    fontSize: 10,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  expiredSegmentCountPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 999,
+  },
+  expiredSegmentCountText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  expiredTableBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  expiredTableHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+  },
+  expiredTableHeadText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+  },
+  expiredEmptyState: {
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    gap: 6,
+  },
+  expiredEmptyTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  expiredResetBtn: {
+    marginTop: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  expiredResetBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  expiredRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    gap: 10,
+  },
+  expiredRowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+  },
+  expiredNameLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  expiredMemberName: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    flexShrink: 1,
+  },
+  expiredCodeChip: {
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+    borderWidth: 1,
+  },
+  expiredCodeText: {
+    fontSize: 9,
+    fontWeight: '700',
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  },
+  expiredMemberMeta: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  expiredRowRight: {
+    alignItems: 'flex-end',
+    gap: 5,
+  },
+  expiredOverdueBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  expiredOverdueText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  expiredCollectBtn: {
+    backgroundColor: '#0F172A',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  expiredCollectBtnText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  expiredShowMoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 10,
+    borderTopWidth: 1,
   },
   sectionHeaderRow: {
     flexDirection: 'row',

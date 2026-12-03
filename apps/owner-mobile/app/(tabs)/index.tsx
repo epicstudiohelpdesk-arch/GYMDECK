@@ -74,6 +74,7 @@ import { InPlaceDailyCheckinView } from '../../src/components/InPlaceDailyChecki
 import { QrScannerModal } from '../../src/components/QrScannerModal';
 import { useNavigationStateStore } from '../../src/store/navigationStateStore';
 import { useSearchModalDismiss } from '../../src/hooks/useSearchModalDismiss';
+import { refreshAppRealTime } from '../../src/hooks/usePullToRefresh';
 
 import {
   SearchBar,
@@ -1330,12 +1331,12 @@ export default function OwnerHomeScreen() {
     isRefreshingRef.current = true;
     setIsRefreshing(true);
 
-    Promise.allSettled([
-      refetchOverview(),
-      refetchAttendanceStats(),
-      refetchDailyAttendance(),
-      refetchRecentMembers(),
-      refetchUnreadNotifications(),
+    refreshAppRealTime([
+      refetchOverview,
+      refetchAttendanceStats,
+      refetchDailyAttendance,
+      refetchRecentMembers,
+      refetchUnreadNotifications,
     ]).finally(() => {
       isRefreshingRef.current = false;
       setIsRefreshing(false);

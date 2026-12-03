@@ -42,6 +42,7 @@ import { FilterPills, FilterOption } from '../src/components/FilterPills';
 import { EmptyState } from '../src/components/ui/EmptyState';
 import { ErrorState } from '../src/components/ui/ErrorState';
 import { useTheme } from '../src/theme';
+import { refreshAppRealTime } from '../src/hooks/usePullToRefresh';
 
 type NotificationFilterType = 'ALL' | 'UNREAD';
 
@@ -102,7 +103,7 @@ export default function OwnerNotificationsScreen() {
   };
 
   const handleRefresh = useCallback(async () => {
-    await Promise.all([refetch(), refetchUnread()]);
+    await refreshAppRealTime([refetch, refetchUnread]);
   }, [refetch, refetchUnread]);
 
   const filterOptions: FilterOption[] = useMemo(
