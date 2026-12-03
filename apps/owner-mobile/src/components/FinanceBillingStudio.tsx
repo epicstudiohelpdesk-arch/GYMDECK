@@ -67,6 +67,8 @@ interface FinanceBillingStudioProps {
   selectedMember: SelectedBillingMember | null;
   onClearMember: () => void;
   onCollectPayment: (member: { id: string; fullName: string; memberCode: string }) => void;
+  activeCard?: 'member' | 'invoice' | 'settlement' | null;
+  onBrowseDirectory?: () => void;
 }
 
 const PAYMENT_MODES: {
@@ -111,6 +113,8 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
   selectedMember,
   onClearMember,
   onCollectPayment,
+  activeCard,
+  onBrowseDirectory,
 }) => {
   const { plans = [] } = useLocalPlans({ activeOnly: true });
 
@@ -185,12 +189,16 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
     borderColor: isDark ? '#334155' : '#E2E8F0',
   };
 
+  if (activeCard === null) {
+    return null;
+  }
+
   return (
-    <View style={styles.studioStack}>
+    <View style={[styles.studioStack, activeCard ? { marginTop: 0 } : null]}>
       {/* ══════════════════════════════════════════════════════════
           CARD 1: SELECT A MEMBER TO BEGIN / SELECTED MEMBER
           ══════════════════════════════════════════════════════════ */}
-      {selectedMember ? (
+      {(activeCard === undefined || activeCard === 'member') && (selectedMember ? (
         <View style={[styles.studioCard, cardSurface]}>
           <View style={styles.selectedMemberTopRow}>
             <View style={styles.selectedMemberIdentity}>
@@ -329,12 +337,32 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
               );
             })}
           </View>
+
+          {onBrowseDirectory && (
+            <TouchableOpacity
+              onPress={onBrowseDirectory}
+              activeOpacity={0.82}
+              style={[
+                styles.browseDirectoryBtn,
+                {
+                  backgroundColor: isDark ? 'rgba(99,102,241,0.16)' : '#EEF2FF',
+                  borderColor: isDark ? 'rgba(99,102,241,0.35)' : '#C7D2FE',
+                },
+              ]}
+            >
+              <Users size={14} color={isDark ? '#818CF8' : '#4F46E5'} strokeWidth={2.3} />
+              <Text style={[styles.browseDirectoryBtnText, { color: isDark ? '#C7D2FE' : '#4338CA' }]}>
+                Browse Expired Members Directory
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
-      )}
+      ))}
 
       {/* ══════════════════════════════════════════════════════════
           CARD 2: FEE ITEMIZATION & INVOICE
           ══════════════════════════════════════════════════════════ */}
+      {(activeCard === undefined || activeCard === 'invoice') && (
       <View style={[styles.studioCard, cardSurface]}>
         <View style={[styles.cardHeaderRow, { borderBottomColor: isDark ? '#334155' : '#F1F5F9' }]}>
           <View style={styles.cardHeaderLeft}>
@@ -666,10 +694,12 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
           </View>
         </View>
       </View>
+      )}
 
       {/* ══════════════════════════════════════════════════════════
           CARD 3: PAYMENT OPTIONS & SETTLEMENT
           ══════════════════════════════════════════════════════════ */}
+      {(activeCard === undefined || activeCard === 'settlement') && (
       <View style={[styles.studioCard, cardSurface]}>
         <View style={[styles.cardHeaderRow, { borderBottomColor: isDark ? '#334155' : '#F1F5F9' }]}>
           <View style={styles.cardHeaderLeft}>
@@ -794,6 +824,7 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
           </TouchableOpacity>
         </View>
       </View>
+      )}
 
       {/* Gym Plans Picker Modal */}
       {isPlanPickerOpen && (
@@ -962,6 +993,20 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '800',
     marginTop: 1,
+  },
+  browseDirectoryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    marginTop: 12,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  browseDirectoryBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
   },
   selectedMemberTopRow: {
     flexDirection: 'row',

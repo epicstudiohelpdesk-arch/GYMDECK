@@ -514,8 +514,8 @@ export default function MoreScreen() {
         >
           <HubTileItem
             icon={Building2}
-            title="Facility Settings"
-            subtitle="Gym profile, GST compliance, banking & contacts"
+            title="Gym Profile"
+            subtitle="Institutional identity, contacts, banking & QR passes"
             onPress={() => router.push('/settings' as any)}
           />
           <HubTileItem

@@ -2,7 +2,7 @@
  * GymDeck Cloud Database Schema - Gym Tenants
  */
 
-import { pgTable, uuid, varchar, text, timestamp, index, integer, boolean } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, varchar, text, timestamp, index, integer, boolean, jsonb } from 'drizzle-orm/pg-core';
 
 export const gyms = pgTable(
   'gyms',
@@ -15,6 +15,7 @@ export const gyms = pgTable(
     address: text('address'),
     contactPhone: varchar('contact_phone', { length: 32 }),
     contactEmail: varchar('contact_email', { length: 255 }),
+    profileData: jsonb('profile_data').$type<Record<string, unknown>>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

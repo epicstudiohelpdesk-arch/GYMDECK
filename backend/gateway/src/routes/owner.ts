@@ -4,6 +4,9 @@
 
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
+import { eq, sql } from 'drizzle-orm';
+import { db } from '../../../shared/database';
+import { gyms } from '../../../shared/database/schema';
 import { ownerService } from '../../../services/owner/ownerService';
 import { billingService } from '../../../services/billing/billingService';
 import { ownerAttendanceService } from '../../../services/owner/ownerAttendanceService';
@@ -1591,6 +1594,142 @@ router.post(
         success: true,
         data: updatedConfig,
         meta: { requestId: req.id, timestamp: new Date().toISOString() }
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+let profileColumnEnsured = false;
+async function ensureProfileDataColumn() {
+  if (profileColumnEnsured) return;
+  await db.execute(sql`ALTER TABLE gyms ADD COLUMN IF NOT EXISTS profile_data JSONB`);
+  profileColumnEnsured = true;
+}
+
+router.get(
+  '/gym-profile',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const gymId = req.user!.gymId;
+      if (!gymId) throw AppError.forbidden('Tenant gym context missing from token.');
+      await ensureProfileDataColumn();
+
+      const [row] = await db
+        .select({
+          id: gyms.id,
+          name: gyms.name,
+          code: gyms.code,
+          address: gyms.address,
+          contactPhone: gyms.contactPhone,
+          contactEmail: gyms.contactEmail,
+          profileData: gyms.profileData,
+        })
+        .from(gyms)
+        .where(eq(gyms.id, gymId))
+        .limit(1);
+
+      if (!row) throw AppError.notFound('Gym not found.');
+
+      res.status(200).json({
+        success: true,
+        data: {
+          gym: {
+            id: row.id,
+            name: row.name,
+            code: row.code,
+            address: row.address,
+            contactPhone: row.contactPhone,
+            contactEmail: row.contactEmail,
+          },
+          profileData: row.profileData || {},
+        },
+        meta: { requestId: req.id, timestamp: new Date().toISOString() },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.put(
+  '/gym-profile',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const gymId = req.user!.gymId;
+      if (!gymId) throw AppError.forbidden('Tenant gym context missing from token.');
+      await ensureProfileDataColumn();
+
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+
+      const [existing] = await db
+        .select({
+          id: gyms.id,
+          name: gyms.name,
+          address: gyms.address,
+          contactPhone: gyms.contactPhone,
+          contactEmail: gyms.contactEmail,
+          profileData: gyms.profileData,
+        })
+        .from(gyms)
+        .where(eq(gyms.id, gymId))
+        .limit(1);
+
+      if (!existing) throw AppError.notFound('Gym not found.');
+
+      const nextProfileData: Record<string, unknown> = {
+        ...body,
+      };
+
+      const nextName =
+        typeof body.name === 'string' && body.name.trim().length > 0
+          ? body.name.trim()
+          : existing.name;
+      const nextAddress =
+        typeof body.address === 'string' ? body.address.trim() : existing.address;
+      const nextPhone =
+        typeof body.primaryPhone === 'string' ? body.primaryPhone.trim() : existing.contactPhone;
+      const nextEmail =
+        typeof body.email === 'string' ? body.email.trim() : existing.contactEmail;
+
+      const [updated] = await db
+        .update(gyms)
+        .set({
+          name: nextName,
+          address: nextAddress,
+          contactPhone: nextPhone,
+          contactEmail: nextEmail,
+          profileData: nextProfileData,
+          updatedAt: new Date(),
+        })
+        .where(eq(gyms.id, gymId))
+        .returning({
+          id: gyms.id,
+          name: gyms.name,
+          code: gyms.code,
+          address: gyms.address,
+          contactPhone: gyms.contactPhone,
+          contactEmail: gyms.contactEmail,
+          profileData: gyms.profileData,
+        });
+
+      if (!updated) throw AppError.notFound('Gym not found.');
+
+      res.status(200).json({
+        success: true,
+        data: {
+          gym: {
+            id: updated.id,
+            name: updated.name,
+            code: updated.code,
+            address: updated.address,
+            contactPhone: updated.contactPhone,
+            contactEmail: updated.contactEmail,
+          },
+          profileData: updated.profileData || {},
+        },
+        meta: { requestId: req.id, timestamp: new Date().toISOString() },
       });
     } catch (err) {
       next(err);
