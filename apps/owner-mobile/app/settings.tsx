@@ -6,13 +6,14 @@
  * with smooth pull-to-refreshable tab content below.
  */
 
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import {
   View,
   StyleSheet,
   RefreshControl,
   Animated,
 } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../src/theme';
 import { usePullToRefresh } from '../src/hooks/usePullToRefresh';
 import { GymProfileView, GymProfileTabId } from '../src/components/GymProfileView';
@@ -21,7 +22,16 @@ import { BrandSignatureFooter } from '../src/components/BrandSignatureFooter';
 export default function GymProfileScreen() {
   const { colors, layout, isDark } = useTheme();
   const { refreshing, onRefresh } = usePullToRefresh();
-  const [activeTab, setActiveTab] = useState<GymProfileTabId>('General');
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const initialTab: GymProfileTabId =
+    tab === 'Banking' || tab === 'Contact' || tab === 'General' ? tab : 'General';
+  const [activeTab, setActiveTab] = useState<GymProfileTabId>(initialTab);
+
+  useEffect(() => {
+    if (tab === 'Banking' || tab === 'Contact' || tab === 'General') {
+      setActiveTab(tab);
+    }
+  }, [tab]);
   const [headerHeight, setHeaderHeight] = useState(320);
   const [heroPreview, setHeroPreview] = useState<{ name?: string; tagline?: string } | null>(null);
   const scrollY = useRef(new Animated.Value(0)).current;

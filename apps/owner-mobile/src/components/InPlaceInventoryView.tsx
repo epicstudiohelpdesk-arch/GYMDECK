@@ -42,6 +42,9 @@ import {
   ShieldCheck,
   CheckCircle2,
   Tag,
+  ShoppingBag,
+  Phone,
+  MapPin,
 } from 'lucide-react-native';
 import { MMKV } from 'react-native-mmkv';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
@@ -70,12 +73,109 @@ const CATEGORY_OPTIONS = [
   'Gym Gear & Straps',
 ];
 
+export type InventoryWorkspaceTab = 'inventory' | 'orders' | 'suppliers';
+
+export interface SupplierItem {
+  id: string;
+  name: string;
+  category: string;
+  contact: string;
+  city: string;
+  leadDays: string;
+}
+
+export interface PurchaseOrderItem {
+  id: string;
+  poNumber: string;
+  supplierName: string;
+  summary: string;
+  amount: number;
+  status: 'PENDING' | 'DELIVERED';
+  date: string;
+}
+
 export interface InPlaceInventoryViewProps {
   isDark?: boolean;
   onClose?: () => void;
+  initialTab?: InventoryWorkspaceTab;
 }
 
-export const InPlaceInventoryView: React.FC<InPlaceInventoryViewProps> = ({ isDark = false }) => {
+export const InPlaceInventoryView: React.FC<InPlaceInventoryViewProps> = ({
+  isDark = false,
+  initialTab = 'inventory',
+}) => {
+  const [workspaceTab, setWorkspaceTab] = useState<InventoryWorkspaceTab>(initialTab);
+
+  useEffect(() => {
+    setWorkspaceTab(initialTab);
+  }, [initialTab]);
+
+  const [suppliers] = useState<SupplierItem[]>([
+    {
+      id: 'sup-01',
+      name: 'NutraCore Wholesale India',
+      category: 'Supplements & Protein',
+      contact: '+91 98201 44120',
+      city: 'Mumbai, MH',
+      leadDays: '2–3 days',
+    },
+    {
+      id: 'sup-02',
+      name: 'HydroFuel Distributors',
+      category: 'Beverages & Hydration',
+      contact: '+91 98114 77890',
+      city: 'Bengaluru, KA',
+      leadDays: '1–2 days',
+    },
+    {
+      id: 'sup-03',
+      name: 'IronCraft Fitness Gear',
+      category: 'Gym Gear & Apparel',
+      contact: '+91 98300 61250',
+      city: 'Kolkata, WB',
+      leadDays: '3–5 days',
+    },
+  ]);
+
+  const [orders, setOrders] = useState<PurchaseOrderItem[]>(() => {
+    try {
+      const raw = inventoryStorage.getString('gymdeck_purchase_orders');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [
+      {
+        id: 'po-01',
+        poNumber: 'PO-2026-084',
+        supplierName: 'NutraCore Wholesale India',
+        summary: '12× Whey Isolate Protein (2kg Tub)',
+        amount: 50400,
+        status: 'PENDING',
+        date: 'Today',
+      },
+      {
+        id: 'po-02',
+        poNumber: 'PO-2026-079',
+        supplierName: 'HydroFuel Distributors',
+        summary: '24× Electrolyte Energy BCAA Cans',
+        amount: 28800,
+        status: 'DELIVERED',
+        date: '2 days ago',
+      },
+    ];
+  });
+
+  useEffect(() => {
+    try {
+      inventoryStorage.set('gymdeck_purchase_orders', JSON.stringify(orders));
+    } catch {
+      // ignore
+    }
+  }, [orders]);
   // Load inventory
   const [items, setItems] = useState<InventoryItem[]>(() => {
     try {
@@ -401,6 +501,62 @@ export const InPlaceInventoryView: React.FC<InPlaceInventoryViewProps> = ({ isDa
         </View>
       </View>
 
+      {/* ── 3B. Workspace Switcher: Inventory · Orders · Suppliers ── */}
+      <View style={styles.workspaceTabsRow}>
+        {(
+          [
+            { id: 'inventory', label: 'Inventory', icon: Package },
+            { id: 'orders', label: 'Orders', icon: ShoppingBag },
+            { id: 'suppliers', label: 'Suppliers', icon: Truck },
+          ] as const
+        ).map((tab) => {
+          const active = workspaceTab === tab.id;
+          const IconComp = tab.icon;
+          return (
+            <TouchableOpacity
+              key={tab.id}
+              onPress={() => setWorkspaceTab(tab.id)}
+              activeOpacity={0.8}
+              style={[
+                styles.workspaceTabBtn,
+                {
+                  backgroundColor: active
+                    ? isDark
+                      ? '#14B8A6'
+                      : '#0F172A'
+                    : isDark
+                    ? '#0F172A'
+                    : '#FFFFFF',
+                  borderColor: active
+                    ? isDark
+                      ? '#14B8A6'
+                      : '#0F172A'
+                    : isDark
+                    ? '#1E293B'
+                    : '#E2E8F0',
+                },
+              ]}
+            >
+              <IconComp
+                size={13}
+                color={active ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569'}
+                strokeWidth={2.2}
+              />
+              <Text
+                style={[
+                  styles.workspaceTabText,
+                  { color: active ? '#FFFFFF' : isDark ? '#CBD5E1' : '#334155' },
+                ]}
+              >
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {workspaceTab === 'inventory' && (
+      <>
       {/* ── 4. Unified Compact Search & Dropdown Filter Row ── */}
       <View style={styles.searchFilterRow}>
         <View
@@ -525,6 +681,173 @@ export const InPlaceInventoryView: React.FC<InPlaceInventoryViewProps> = ({ isDa
           );
         })}
       </View>
+      </>
+      )}
+
+      {workspaceTab === 'orders' && (
+        <View style={styles.cardListContainer}>
+          {orders.map((po) => {
+            const isDelivered = po.status === 'DELIVERED';
+            return (
+              <View
+                key={po.id}
+                style={[
+                  styles.productCard,
+                  {
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                  },
+                ]}
+              >
+                <View style={styles.prodHeader}>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <Text style={[styles.prodName, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                        {po.poNumber}
+                      </Text>
+                      <View
+                        style={[
+                          styles.lowStockTag,
+                          {
+                            backgroundColor: isDelivered
+                              ? isDark
+                                ? 'rgba(16,185,129,0.16)'
+                                : '#ECFDF5'
+                              : isDark
+                              ? 'rgba(251,146,60,0.16)'
+                              : '#FFF7ED',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.lowStockTagText,
+                            { color: isDelivered ? '#10B981' : '#EA580C' },
+                          ]}
+                        >
+                          {po.status}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.prodCategory, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      {po.supplierName} · {po.date}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={{ fontSize: 12.5, fontWeight: '600', color: isDark ? '#E2E8F0' : '#334155', marginBottom: 10 }}>
+                  {po.summary}
+                </Text>
+
+                <View style={styles.prodFooterRow}>
+                  <Text style={{ fontSize: 13.5, fontWeight: '900', color: isDark ? '#F8FAFC' : '#0F172A' }}>
+                    ₹{po.amount.toLocaleString('en-IN')}
+                  </Text>
+                  {!isDelivered && (
+                    <TouchableOpacity
+                      style={[
+                        styles.restockBtn,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                        },
+                      ]}
+                      onPress={() => {
+                        setOrders((prev) =>
+                          prev.map((o) => (o.id === po.id ? { ...o, status: 'DELIVERED' } : o))
+                        );
+                        Alert.alert('Order Received', `${po.poNumber} marked as delivered.`);
+                      }}
+                      activeOpacity={0.75}
+                    >
+                      <Check size={12} color="#10B981" strokeWidth={2.6} />
+                      <Text style={[styles.restockBtnText, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                        Mark Delivered
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      {workspaceTab === 'suppliers' && (
+        <View style={styles.cardListContainer}>
+          {suppliers.map((sup) => (
+            <View
+              key={sup.id}
+              style={[
+                styles.productCard,
+                {
+                  backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                  borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                },
+              ]}
+            >
+              <View style={styles.prodHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.prodName, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                    {sup.name}
+                  </Text>
+                  <Text style={[styles.prodCategory, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                    {sup.category} · Lead time {sup.leadDays}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 12, marginBottom: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Phone size={12} color={isDark ? '#94A3B8' : '#64748B'} />
+                  <Text style={{ fontSize: 11.5, fontWeight: '600', color: isDark ? '#CBD5E1' : '#334155' }}>
+                    {sup.contact}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <MapPin size={12} color={isDark ? '#94A3B8' : '#64748B'} />
+                  <Text style={{ fontSize: 11.5, fontWeight: '600', color: isDark ? '#CBD5E1' : '#334155' }}>
+                    {sup.city}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.prodFooterRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.restockBtn,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                  onPress={() => {
+                    const poNum = `PO-2026-${Math.floor(100 + Math.random() * 900)}`;
+                    const newPo: PurchaseOrderItem = {
+                      id: `po-${Date.now().toString(36)}`,
+                      poNumber: poNum,
+                      supplierName: sup.name,
+                      summary: `Standard Restock · ${sup.category}`,
+                      amount: 12500,
+                      status: 'PENDING',
+                      date: 'Just now',
+                    };
+                    setOrders((prev) => [newPo, ...prev]);
+                    setWorkspaceTab('orders');
+                    Alert.alert('Order Placed', `${poNum} created for ${sup.name}.`);
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <Plus size={12} color={isDark ? '#2DD4BF' : '#0D9488'} strokeWidth={2.6} />
+                  <Text style={[styles.restockBtnText, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                    Create Restock Order
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
 
       {/* Brand Signature Footer with ample clearance */}
       <View style={{ marginTop: 28, marginBottom: 16 }}>
@@ -953,6 +1276,26 @@ const styles = StyleSheet.create({
     fontSize: 8,
     fontWeight: '600',
     marginTop: 1,
+  },
+  workspaceTabsRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    gap: 8,
+    marginBottom: 12,
+  },
+  workspaceTabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 9,
+    borderRadius: 11,
+    borderWidth: 1,
+  },
+  workspaceTabText: {
+    fontSize: 11.5,
+    fontWeight: '800',
   },
   searchFilterRow: {
     flexDirection: 'row',

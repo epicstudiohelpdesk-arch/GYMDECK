@@ -29,14 +29,11 @@ import { useQuery } from '@tanstack/react-query';
 import { usePullToRefresh } from '../../src/hooks/usePullToRefresh';
 import Svg, { Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import {
-  Users,
   Dumbbell,
   CreditCard,
   BarChart3,
   Bell,
   Building2,
-  RefreshCw,
-  Shield,
   ShieldCheck,
   UserCheck,
   LogOut,
@@ -47,11 +44,12 @@ import {
   Briefcase,
   X,
   AlertTriangle,
+  ShoppingBag,
+  Package,
 } from 'lucide-react-native';
 import { useTheme } from '../../src/theme';
 import { useAuthStore } from '../../src/store/authStore';
 import { ownerNotificationService } from '../../src/services/api/ownerNotificationService';
-import { OwnerAnalyticsService } from '../../src/services/api/ownerAnalyticsService';
 import { BrandSignatureFooter } from '../../src/components/BrandSignatureFooter';
 import { AnimatedCategoryStage } from '../../src/components/ui';
 
@@ -238,13 +236,6 @@ export default function MoreScreen() {
     enabled: Boolean(user?.gymId),
   });
 
-  // Overview quick stats
-  const { data: overview } = useQuery({
-    queryKey: ['owner-analytics-overview', user?.gymId, 'this_month'],
-    queryFn: () => OwnerAnalyticsService.getOverview('this_month'),
-    enabled: Boolean(user?.gymId),
-  });
-
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
@@ -267,6 +258,94 @@ export default function MoreScreen() {
       edges={['top']}
     >
       <AnimatedCategoryStage categoryKey="more" order={MORE_STAGE_ORDER}>
+      {/* ============================================================ */}
+      {/* 1. FIXED EXECUTIVE SLATE COMMAND HERO CARD                   */}
+      {/* ============================================================ */}
+      <View style={styles.fixedHeroWrapper}>
+        <View style={styles.heroCardOuterWrapper}>
+          {/* Precision Top-Middle Cutout */}
+          <View style={styles.heroTopCutoutWrapper} pointerEvents="none">
+            <View
+              style={[
+                styles.heroTopCutoutNotch,
+                { backgroundColor: isDark ? '#080E14' : '#F4F7FB' },
+              ]}
+            />
+          </View>
+
+          <View style={styles.slateCommandCard}>
+            {/* Subtle Linear Geometric Depth */}
+            <View style={styles.meshAura} pointerEvents="none">
+              <Svg width="100%" height="100%" viewBox="0 0 360 170" preserveAspectRatio="none" fill="none">
+                <Defs>
+                  <LinearGradient id="slateHeroGrad" x1="0" y1="0" x2="1" y2="1">
+                    <Stop offset="0%" stopColor="#0B132B" />
+                    <Stop offset="50%" stopColor="#1E293B" />
+                    <Stop offset="100%" stopColor="#0F172A" />
+                  </LinearGradient>
+                </Defs>
+                <Rect width="100%" height="100%" fill="url(#slateHeroGrad)" rx="20" />
+                <Circle cx="330" cy="20" r="90" fill="#38BDF8" fillOpacity="0.08" />
+                <Circle cx="40" cy="150" r="70" fill="#10B981" fillOpacity="0.04" />
+              </Svg>
+            </View>
+
+            {/* Watermark Security Insignia */}
+            <View style={styles.heroWatermark} pointerEvents="none">
+              <ShieldCheck size={115} color="rgba(255, 255, 255, 0.03)" strokeWidth={1.2} />
+            </View>
+
+            {/* Top Row: System Identification */}
+            <View style={styles.heroTopRow}>
+              <View style={styles.brandTitleRow}>
+                <View style={styles.brandLogoBox}>
+                  <Briefcase size={14} color="#94A3B8" strokeWidth={2.2} />
+                </View>
+                <Text style={styles.brandBadgeText}>GYMDECK ENTERPRISE</Text>
+              </View>
+            </View>
+
+            {/* Center Profile Row */}
+            <View style={styles.heroIdentityRow}>
+              <View style={styles.heroAvatarCircle}>
+                <Text style={styles.heroAvatarInitial}>{initial}</Text>
+              </View>
+
+              <View style={styles.heroIdentityTextGroup}>
+                <Text style={styles.heroMainTitle} numberOfLines={1}>
+                  {user?.fullName || 'Gym Owner'}
+                </Text>
+                <Text style={styles.heroSubText} numberOfLines={1}>
+                  {user?.gymName || 'Flagship Gym Facility'} · {user?.gymCode || 'GD-001'}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                style={styles.heroProfileBtn}
+                onPress={() => router.push('/account' as any)}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Edit Profile"
+              >
+                <Text style={styles.heroProfileBtnText}>Edit</Text>
+                <ArrowUpRight size={12} color="#F8FAFC" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Hero Footer Meta */}
+            <View style={styles.heroFooterStrip}>
+              <View style={styles.heroFooterBadge}>
+                <Building2 size={12} color="#94A3B8" strokeWidth={2} />
+                <Text style={styles.heroFooterBadgeText}>
+                  {user?.role || 'OWNER'} · MASTER TENANT
+                </Text>
+              </View>
+              <Text style={styles.heroVersionText}>v1.4.2 Production</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+
       <ScrollView
         ref={(r) => {
           if (r) {
@@ -289,140 +368,74 @@ export default function MoreScreen() {
         }
       >
         {/* ============================================================ */}
-        {/* 1. EXECUTIVE SLATE COMMAND HERO CARD                         */}
+        {/* 2. ORDERS · INVENTORY ACTION CARDS                           */}
         {/* ============================================================ */}
-        <View style={styles.heroSection}>
-          <View style={styles.heroCardOuterWrapper}>
-            {/* Precision Top-Middle Cutout */}
-            <View style={styles.heroTopCutoutWrapper} pointerEvents="none">
-              <View
+        <View style={styles.supplyStripRow}>
+          {[
+            {
+              key: 'orders',
+              title: 'Orders',
+              subtitle: 'POs & Restock',
+              icon: ShoppingBag,
+              cardBg: '#EA580C',
+              cardBorder: '#C2410C',
+              iconColor: '#FFFFFF',
+              titleColor: '#FFFFFF',
+              subColor: 'rgba(255,255,255,0.84)',
+              route: '/inventory?tab=orders',
+            },
+            {
+              key: 'inventory',
+              title: 'Inventory',
+              subtitle: 'Stock & SKUs',
+              icon: Package,
+              cardBg: isDark ? '#0F172A' : '#FFFFFF',
+              cardBorder: isDark ? '#1E293B' : '#E2E8F0',
+              iconColor: isDark ? '#F8FAFC' : '#09090B',
+              titleColor: isDark ? '#F8FAFC' : '#0F172A',
+              subColor: isDark ? '#94A3B8' : '#64748B',
+              route: '/inventory?tab=inventory',
+            },
+          ].map((item) => {
+            const IconComp = item.icon;
+            return (
+              <TouchableOpacity
+                key={item.key}
                 style={[
-                  styles.heroTopCutoutNotch,
-                  { backgroundColor: isDark ? '#080E14' : '#F4F7FB' },
+                  styles.supplyActionCard,
+                  {
+                    backgroundColor: item.cardBg,
+                    borderColor: item.cardBorder,
+                  },
                 ]}
-              />
-            </View>
+                onPress={() => router.push(item.route as any)}
+                activeOpacity={0.82}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.title}, ${item.subtitle}`}
+              >
+                <IconComp
+                  size={22}
+                  color={item.iconColor}
+                  strokeWidth={2.6}
+                />
 
-            <View style={styles.slateCommandCard}>
-              {/* Subtle Linear Geometric Depth */}
-              <View style={styles.meshAura} pointerEvents="none">
-                <Svg width="100%" height="100%" viewBox="0 0 360 170" preserveAspectRatio="none" fill="none">
-                  <Defs>
-                    <LinearGradient id="slateHeroGrad" x1="0" y1="0" x2="1" y2="1">
-                      <Stop offset="0%" stopColor="#0B132B" />
-                      <Stop offset="50%" stopColor="#1E293B" />
-                      <Stop offset="100%" stopColor="#0F172A" />
-                    </LinearGradient>
-                  </Defs>
-                  <Rect width="100%" height="100%" fill="url(#slateHeroGrad)" rx="20" />
-                  <Circle cx="330" cy="20" r="90" fill="#38BDF8" fillOpacity="0.08" />
-                  <Circle cx="40" cy="150" r="70" fill="#10B981" fillOpacity="0.04" />
-                </Svg>
-              </View>
-
-              {/* Watermark Security Insignia */}
-              <View style={styles.heroWatermark} pointerEvents="none">
-                <ShieldCheck size={115} color="rgba(255, 255, 255, 0.03)" strokeWidth={1.2} />
-              </View>
-
-              {/* Top Row: System Identification & Live Network Status */}
-              <View style={styles.heroTopRow}>
-                <View style={styles.brandTitleRow}>
-                  <View style={styles.brandLogoBox}>
-                    <Briefcase size={14} color="#94A3B8" strokeWidth={2.2} />
-                  </View>
-                  <Text style={styles.brandBadgeText}>GYMDECK ENTERPRISE</Text>
-                </View>
-
-                <View style={styles.heroSignalBadge}>
-                  <View style={styles.heroLivePulseDot} />
-                  <Text style={styles.heroSignalText}>ONLINE · SYNCED</Text>
-                </View>
-              </View>
-
-              {/* Center Profile Row */}
-              <View style={styles.heroIdentityRow}>
-                <View style={styles.heroAvatarCircle}>
-                  <Text style={styles.heroAvatarInitial}>{initial}</Text>
-                </View>
-
-                <View style={styles.heroIdentityTextGroup}>
-                  <Text style={styles.heroMainTitle} numberOfLines={1}>
-                    {user?.fullName || 'Gym Owner'}
+                <View style={styles.supplyTextCol}>
+                  <Text
+                    style={[styles.supplyCardTitle, { color: item.titleColor }]}
+                    numberOfLines={1}
+                  >
+                    {item.title}
                   </Text>
-                  <Text style={styles.heroSubText} numberOfLines={1}>
-                    {user?.gymName || 'Flagship Gym Facility'} · {user?.gymCode || 'GD-001'}
+                  <Text
+                    style={[styles.supplyCardSub, { color: item.subColor }]}
+                    numberOfLines={1}
+                  >
+                    {item.subtitle}
                   </Text>
                 </View>
-
-                <TouchableOpacity
-                  style={styles.heroProfileBtn}
-                  onPress={() => router.push('/account' as any)}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Edit Profile"
-                >
-                  <Text style={styles.heroProfileBtnText}>Edit</Text>
-                  <ArrowUpRight size={12} color="#F8FAFC" />
-                </TouchableOpacity>
-              </View>
-
-              {/* Hero Footer Meta */}
-              <View style={styles.heroFooterStrip}>
-                <View style={styles.heroFooterBadge}>
-                  <Building2 size={12} color="#94A3B8" strokeWidth={2} />
-                  <Text style={styles.heroFooterBadgeText}>
-                    {user?.role || 'OWNER'} · MASTER TENANT
-                  </Text>
-                </View>
-                <Text style={styles.heroVersionText}>v1.4.2 Production</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* ============================================================ */}
-        {/* 2. THREE MONOCHROME METRIC TILES                             */}
-        {/* ============================================================ */}
-        <View style={styles.statsStripRow}>
-          {/* Tile 1: Active Staff */}
-          <View style={[styles.statCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <View style={[styles.statIconWrap, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-              <Users size={14} color={isDark ? '#F1F5F9' : '#1E293B'} strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.statValueText, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-              {overview?.metrics?.members?.active ?? 0}
-            </Text>
-            <Text style={[styles.statLabelText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-              ACTIVE ROSTER
-            </Text>
-          </View>
-
-          {/* Tile 2: Active Plans */}
-          <View style={[styles.statCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <View style={[styles.statIconWrap, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-              <CreditCard size={14} color={isDark ? '#F1F5F9' : '#1E293B'} strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.statValueText, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-              {overview?.metrics?.memberships?.activeSubscriptions ?? '—'}
-            </Text>
-            <Text style={[styles.statLabelText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-              MEMBERSHIPS
-            </Text>
-          </View>
-
-          {/* Tile 3: Pending Alerts */}
-          <View style={[styles.statCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <View style={[styles.statIconWrap, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-              <Bell size={14} color={unreadCount > 0 ? (isDark ? '#F87171' : '#DC2626') : (isDark ? '#F1F5F9' : '#1E293B')} strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.statValueText, { color: unreadCount > 0 ? (isDark ? '#F87171' : '#DC2626') : (isDark ? '#F8FAFC' : '#0F172A') }]}>
-              {unreadCount}
-            </Text>
-            <Text style={[styles.statLabelText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-              ALERTS
-            </Text>
-          </View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {/* ============================================================ */}
@@ -745,13 +758,14 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 6,
   },
 
-  /* 1. Hero Command Card */
-  heroSection: {
-    marginTop: 4,
-    marginBottom: 14,
+  /* 1. Fixed Hero Command Card */
+  fixedHeroWrapper: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 10,
   },
   heroCardOuterWrapper: {
     position: 'relative',
@@ -934,45 +948,40 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
 
-  /* 2. Metric Tiles */
-  statsStripRow: {
+  /* 2. Orders · Inventory Action Cards */
+  supplyStripRow: {
     flexDirection: 'row',
-    gap: 9,
+    gap: 10,
     marginBottom: 16,
   },
-  statCard: {
+  supplyActionCard: {
     flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
     borderRadius: 16,
     borderWidth: 1,
-    alignItems: 'center',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 5,
-    elevation: 1,
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  statIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
+  supplyTextCol: {
+    flex: 1,
+    minWidth: 0,
   },
-  statValueText: {
-    fontSize: 16,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-  },
-  statLabelText: {
-    fontSize: 9,
+  supplyCardTitle: {
+    fontSize: 13.5,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: -0.2,
+  },
+  supplyCardSub: {
+    fontSize: 11,
+    fontWeight: '600',
     marginTop: 2,
-    textAlign: 'center',
   },
 
   /* 3. Grouped Cards */

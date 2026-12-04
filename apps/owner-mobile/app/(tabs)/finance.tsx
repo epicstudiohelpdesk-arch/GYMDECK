@@ -1052,8 +1052,8 @@ export default function FinanceScreen() {
                   style={[
                     styles.executiveCard,
                     {
-                      backgroundColor: '#191614',
-                      borderColor: '#2E2723',
+                      backgroundColor: '#0B0F17',
+                      borderColor: '#1E293B',
                     },
                   ]}
                 >
@@ -1062,21 +1062,43 @@ export default function FinanceScreen() {
                     <Svg width="100%" height="100%">
                       <Defs>
                         <LinearGradient id="heroGradient" x1="0" y1="0" x2="1" y2="1">
-                          <Stop offset="0%" stopColor="#191614" stopOpacity={1} />
-                          <Stop offset="55%" stopColor="#231D1A" stopOpacity={0.96} />
-                          <Stop offset="100%" stopColor="#2D1B13" stopOpacity={0.98} />
+                          <Stop offset="0%" stopColor="#0B0F17" stopOpacity={1} />
+                          <Stop offset="55%" stopColor="#111827" stopOpacity={1} />
+                          <Stop offset="100%" stopColor="#1E293B" stopOpacity={1} />
                         </LinearGradient>
                       </Defs>
                       <Rect width="100%" height="100%" fill="url(#heroGradient)" rx={18} />
-                      <Circle cx="90%" cy="10%" r="90" fill="none" stroke="rgba(234,67,3,0.10)" strokeWidth={1.5} />
-                      <Circle cx="90%" cy="10%" r="55" fill="none" stroke="rgba(234,67,3,0.06)" strokeWidth={1} />
+                      <Circle
+                        cx="90%"
+                        cy="10%"
+                        r="90"
+                        fill="none"
+                        stroke="rgba(148,163,184,0.10)"
+                        strokeWidth={1.5}
+                      />
+                      <Circle
+                        cx="90%"
+                        cy="10%"
+                        r="55"
+                        fill="none"
+                        stroke="rgba(148,163,184,0.06)"
+                        strokeWidth={1}
+                      />
                     </Svg>
                   </View>
 
                   {/* Top Status & Currency Indicator */}
                   <View style={styles.execCardTop}>
-                    <View style={styles.execStatusBadge}>
-                      <Text style={styles.execStatusText}>
+                    <View
+                      style={[
+                        styles.execStatusBadge,
+                        {
+                          backgroundColor: 'rgba(255,255,255,0.07)',
+                          borderColor: 'rgba(255,255,255,0.12)',
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.execStatusText, { color: '#CBD5E1' }]}>
                         NET COLLECTED INFLOW
                       </Text>
                     </View>
@@ -1084,31 +1106,64 @@ export default function FinanceScreen() {
 
                   {/* Authority Rupee Amount Display */}
                   <View style={styles.execAmountRow}>
-                    <Text style={styles.execCurrencySymbol}>₹</Text>
-                    <Text style={styles.execAmountMain} numberOfLines={1}>
+                    <Text style={[styles.execCurrencySymbol, { color: '#94A3B8' }]}>
+                      ₹
+                    </Text>
+                    <Text style={[styles.execAmountMain, { color: '#FFFFFF' }]} numberOfLines={1}>
                       {kpiLoading ? '—' : formatCurrency(totalCollected).replace('₹', '').trim()}
                     </Text>
                   </View>
 
                   {/* Quick Fiscal Metrics Sub-Strip */}
-                  <View style={styles.execMetricsStrip}>
+                  <View
+                    style={[
+                      styles.execMetricsStrip,
+                      {
+                        borderTopColor: 'rgba(255,255,255,0.08)',
+                        backgroundColor: 'rgba(15,23,42,0.72)',
+                        borderColor: 'rgba(255,255,255,0.08)',
+                        borderWidth: 1,
+                      },
+                    ]}
+                  >
                     <View style={styles.execMetricCol}>
-                      <Text style={styles.execMetricLabel}>PAID RECEIPTS</Text>
-                      <Text style={styles.execMetricValue}>
+                      <Text style={[styles.execMetricLabel, { color: '#94A3B8' }]}>
+                        PAID RECEIPTS
+                      </Text>
+                      <Text style={[styles.execMetricValue, { color: '#F8FAFC' }]}>
                         {kpiLoading ? '—' : `${txCount} Completed`}
                       </Text>
                     </View>
-                    <View style={styles.execMetricDivider} />
+                    <View
+                      style={[
+                        styles.execMetricDivider,
+                        { backgroundColor: 'rgba(255,255,255,0.10)' },
+                      ]}
+                    />
                     <View style={styles.execMetricCol}>
-                      <Text style={styles.execMetricLabel}>UNPAID DUES</Text>
+                      <Text style={[styles.execMetricLabel, { color: '#94A3B8' }]}>
+                        UNPAID DUES
+                      </Text>
                       <Text style={[styles.execMetricValue, { color: '#F87171' }]}>
                         {membersLoading ? '—' : `${pendingDues.length} Members`}
                       </Text>
                     </View>
-                    <View style={styles.execMetricDivider} />
+                    <View
+                      style={[
+                        styles.execMetricDivider,
+                        { backgroundColor: 'rgba(255,255,255,0.10)' },
+                      ]}
+                    />
                     <View style={styles.execMetricCol}>
-                      <Text style={styles.execMetricLabel}>REFUNDS</Text>
-                      <Text style={[styles.execMetricValue, { color: totalRefunds > 0 ? '#FCA5A5' : '#94A3B8' }]}>
+                      <Text style={[styles.execMetricLabel, { color: '#94A3B8' }]}>
+                        REFUNDS
+                      </Text>
+                      <Text
+                        style={[
+                          styles.execMetricValue,
+                          { color: totalRefunds > 0 ? '#FCA5A5' : '#94A3B8' },
+                        ]}
+                      >
                         {kpiLoading ? '—' : formatCurrency(totalRefunds)}
                       </Text>
                     </View>
@@ -1126,12 +1181,20 @@ export default function FinanceScreen() {
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                      style={[styles.execSecondaryBtn, { borderColor: 'rgba(255,255,255,0.18)' }]}
+                      style={[
+                        styles.execSecondaryBtn,
+                        {
+                          backgroundColor: 'rgba(255,255,255,0.06)',
+                          borderColor: 'rgba(255,255,255,0.16)',
+                        },
+                      ]}
                       onPress={() => setActiveCategory('payment-history')}
                       activeOpacity={0.8}
                     >
                       <Receipt size={15} color="#F8FAFC" strokeWidth={2.2} />
-                      <Text style={styles.execSecondaryBtnText}>Payment Ledger</Text>
+                      <Text style={[styles.execSecondaryBtnText, { color: '#F8FAFC' }]}>
+                        Payment Ledger
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1230,36 +1293,108 @@ export default function FinanceScreen() {
                 </View>
               )}
 
-              {/* ── 2. Step-by-Step Collection Workflow Card (Sculpted Arch Cutout Dock) ── */}
+              {/* ── 2. Step-by-Step Collection Workflow Card (OUTREACH CHANNELS-style Framed Notch) ── */}
               <View style={styles.sectionBlock}>
-                <View style={styles.stepperNotchedWrap}>
-                  <Svg
-                    width={windowWidth - 32}
-                    height={122}
-                    style={StyleSheet.absoluteFill}
-                    pointerEvents="none"
-                  >
-                    <Defs>
-                      <LinearGradient id="collectionOrangeGrad" x1="0" y1="0" x2="1" y2="1">
-                        <Stop offset="0%" stopColor="#F97316" />
-                        <Stop offset="55%" stopColor="#EA580C" />
-                        <Stop offset="100%" stopColor="#C2410C" />
-                      </LinearGradient>
-                    </Defs>
-                    <Path
-                      d={buildCollectionStepperPath(windowWidth - 32, 122)}
-                      fill="url(#collectionOrangeGrad)"
-                      stroke="#FB923C"
-                      strokeWidth={1}
-                    />
-                  </Svg>
+                <View
+                  style={[
+                    styles.workflowFramedOuter,
+                    { backgroundColor: isDark ? '#0B0F19' : '#F8FAFC' },
+                  ]}
+                >
+                  <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 3 }]}>
+                    <Svg width={windowWidth - 32} height={138}>
+                      <Defs>
+                        <LinearGradient id="workflowFrameBorderGrad" x1="0" y1="0" x2="0" y2="1">
+                          <Stop
+                            offset="0%"
+                            stopColor={isDark ? '#60A5FA' : '#94A3B8'}
+                            stopOpacity="0.95"
+                          />
+                          <Stop
+                            offset="40%"
+                            stopColor={isDark ? '#334155' : '#CBD5E1'}
+                            stopOpacity="0.72"
+                          />
+                          <Stop
+                            offset="78%"
+                            stopColor={isDark ? '#334155' : '#CBD5E1'}
+                            stopOpacity="0.20"
+                          />
+                          <Stop
+                            offset="100%"
+                            stopColor={isDark ? '#334155' : '#CBD5E1'}
+                            stopOpacity="0"
+                          />
+                        </LinearGradient>
+                      </Defs>
+                      <Path
+                        d={(() => {
+                          const w = Math.max(windowWidth - 32, 280);
+                          const h = 138;
+                          const p = 0.75;
+                          const x0 = p;
+                          const y0 = p;
+                          const x1 = w - p;
+                          const y1 = h - p;
+                          const r = 23;
+                          const cx = w / 2;
+                          const dipY = 19;
+                          const notchLeft = cx - 98;
+                          const notchRight = cx + 98;
+                          const flatLeft = cx - 72;
+                          const flatRight = cx + 72;
+                          const cpLeft = cx - 84;
+                          const cpRight = cx + 84;
+                          return [
+                            `M ${x0},${y0 + r}`,
+                            `A ${r},${r} 0 0 1 ${x0 + r},${y0}`,
+                            `L ${notchLeft},${y0}`,
+                            `C ${cpLeft},${y0} ${cpLeft},${dipY} ${flatLeft},${dipY}`,
+                            `L ${flatRight},${dipY}`,
+                            `C ${cpRight},${dipY} ${cpRight},${y0} ${notchRight},${y0}`,
+                            `L ${x1 - r},${y0}`,
+                            `A ${r},${r} 0 0 1 ${x1},${y0 + r}`,
+                            `L ${x1},${y1 - r}`,
+                            `A ${r},${r} 0 0 1 ${x1 - r},${y1}`,
+                            `L ${x0 + r},${y1}`,
+                            `A ${r},${r} 0 0 1 ${x0},${y1 - r}`,
+                            'Z',
+                          ].join(' ');
+                        })()}
+                        stroke="url(#workflowFrameBorderGrad)"
+                        strokeWidth={1.3}
+                        strokeLinejoin="round"
+                        fill="none"
+                      />
+                    </Svg>
+                  </View>
 
-                  <View style={styles.stepperTopContent}>
+                  <View pointerEvents="none" style={styles.workflowNotchLabelWrap}>
+                    <Text
+                      style={[
+                        styles.workflowNotchLabel,
+                        { color: isDark ? '#93C5FD' : '#334155' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      COLLECTION WORKFLOW
+                    </Text>
+                  </View>
+
+                  <View style={styles.workflowInnerOrangeCard}>
+                    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+                      <Defs>
+                        <LinearGradient id="collectionOrangeGrad" x1="0" y1="0" x2="1" y2="1">
+                          <Stop offset="0%" stopColor="#F97316" />
+                          <Stop offset="55%" stopColor="#EA580C" />
+                          <Stop offset="100%" stopColor="#C2410C" />
+                        </LinearGradient>
+                      </Defs>
+                      <Rect x="0" y="0" width="100%" height="100%" rx={16} fill="url(#collectionOrangeGrad)" />
+                    </Svg>
+
                     <View style={styles.stepperHeaderFlex}>
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.stepperKicker, { color: 'rgba(255,255,255,0.88)' }]}>
-                          COLLECTION WORKFLOW
-                        </Text>
                         <Text
                           style={[
                             styles.stepperActiveTitle,
@@ -1293,7 +1428,6 @@ export default function FinanceScreen() {
                       </View>
                     </View>
 
-                    {/* Segmented 4-Step Illuminated Progress Beam */}
                     <View style={styles.stepperSegmentedBeamRow}>
                       {[0, 1, 2, 3].map((segIdx) => {
                         const filled = segIdx <= billingStep;
@@ -1322,86 +1456,74 @@ export default function FinanceScreen() {
                       })}
                     </View>
                   </View>
+                </View>
 
-                  <View
-                    style={[
-                      styles.stepperDockContainer,
-                      {
-                        backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                        borderColor: isDark ? '#334155' : '#E2E8F0',
-                      },
-                    ]}
-                  >
-                    {(
-                      [
-                        { id: 0, num: '1', label: 'Directory' },
-                        { id: 1, num: '2', label: 'Member' },
-                        { id: 2, num: '3', label: 'Invoice' },
-                        { id: 3, num: '4', label: 'Payment' },
-                      ] as const
-                    ).map((step) => {
-                      const isActive = billingStep === step.id;
-                      const isDone =
-                        step.id < billingStep || (step.id === 0 && selectedBillingMember !== null);
-                      return (
-                        <TouchableOpacity
-                          key={step.id}
-                          onPress={() => setBillingStep(step.id)}
-                          activeOpacity={0.85}
+                <View
+                  style={[
+                    styles.stepperDockContainer,
+                    {
+                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                      borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                    },
+                  ]}
+                >
+                  {(
+                    [
+                      { id: 0, num: '1', label: 'Directory' },
+                      { id: 1, num: '2', label: 'Member' },
+                      { id: 2, num: '3', label: 'Invoice' },
+                      { id: 3, num: '4', label: 'Payment' },
+                    ] as const
+                  ).map((step) => {
+                    const isActive = billingStep === step.id;
+                    const isDone =
+                      step.id < billingStep || (step.id === 0 && selectedBillingMember !== null);
+                    return (
+                      <TouchableOpacity
+                        key={step.id}
+                        onPress={() => setBillingStep(step.id)}
+                        activeOpacity={0.85}
+                        style={[
+                          styles.stepperDockTab,
+                          isActive && {
+                            backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                          },
+                        ]}
+                      >
+                        <Text
                           style={[
-                            styles.stepperDockTab,
-                            isActive && {
-                              backgroundColor: '#0F172A',
+                            styles.stepperDockBadgeText,
+                            {
+                              color: isActive
+                                ? '#FB923C'
+                                : isDone
+                                ? '#10B981'
+                                : isDark
+                                ? '#64748B'
+                                : '#94A3B8',
                             },
                           ]}
                         >
-                          <View style={styles.stepperDockTopMicro}>
-                            <View
-                              style={[
-                                styles.stepperDockBadge,
-                                isActive
-                                  ? { backgroundColor: '#EA580C' }
-                                  : isDone
-                                  ? { backgroundColor: '#10B981' }
-                                  : { backgroundColor: isDark ? '#1E293B' : '#E2E8F0' },
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.stepperDockBadgeText,
-                                  {
-                                    color:
-                                      isActive || isDone
-                                        ? '#FFFFFF'
-                                        : isDark
-                                        ? '#94A3B8'
-                                        : '#475569',
-                                  },
-                                ]}
-                              >
-                                {isDone && !isActive ? '✓' : step.num}
-                              </Text>
-                            </View>
-                          </View>
-                          <Text
-                            style={[
-                              styles.stepperDockLabel,
-                              {
-                                color: isActive
-                                  ? '#FFFFFF'
-                                  : isDark
-                                  ? '#CBD5E1'
-                                  : '#334155',
-                              },
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {step.label}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
+                          {isDone && !isActive ? '✓' : step.num}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.stepperDockLabel,
+                            {
+                              color: isActive
+                                ? '#FFFFFF'
+                                : isDark
+                                ? '#94A3B8'
+                                : '#475569',
+                            },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {step.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
               </View>
 
@@ -1554,12 +1676,57 @@ export default function FinanceScreen() {
                     ) : filteredExpiredMembers.length === 0 ? (
                       <View style={styles.expiredEmptyState}>
                         {expiredMembersList.length === 0 ? (
-                          <>
-                            <CheckCircle2 size={22} color="#10B981" strokeWidth={2} />
-                            <Text style={[styles.expiredEmptyTitle, { color: isDark ? '#E2E8F0' : '#334155' }]}>
-                              All memberships are active and settled.
+                          <View style={styles.expiredHealthyCard}>
+                            <View
+                              style={[
+                                styles.expiredHealthyIconCircle,
+                                {
+                                  backgroundColor: isDark
+                                    ? 'rgba(16,185,129,0.14)'
+                                    : '#ECFDF5',
+                                  borderColor: isDark
+                                    ? 'rgba(16,185,129,0.3)'
+                                    : '#A7F3D0',
+                                },
+                              ]}
+                            >
+                              <ShieldCheck size={24} color="#10B981" strokeWidth={2.2} />
+                            </View>
+                            <Text
+                              style={[
+                                styles.expiredHealthyTitle,
+                                { color: isDark ? '#F8FAFC' : '#0F172A' },
+                              ]}
+                            >
+                              All Memberships Active &amp; Settled
                             </Text>
-                          </>
+                            <Text
+                              style={[
+                                styles.expiredHealthySub,
+                                { color: isDark ? '#94A3B8' : '#64748B' },
+                              ]}
+                            >
+                              Zero overdue renewals or pending dues across your roster.
+                            </Text>
+                            <View
+                              style={[
+                                styles.expiredHealthyPill,
+                                {
+                                  backgroundColor: isDark
+                                    ? 'rgba(16,185,129,0.12)'
+                                    : '#ECFDF5',
+                                  borderColor: isDark
+                                    ? 'rgba(16,185,129,0.28)'
+                                    : '#A7F3D0',
+                                },
+                              ]}
+                            >
+                              <CheckCircle2 size={12} color="#10B981" strokeWidth={2.4} />
+                              <Text style={styles.expiredHealthyPillText}>
+                                100% Roster Up-to-Date
+                              </Text>
+                            </View>
+                          </View>
                         ) : (
                           <>
                             <Clock size={22} color={isDark ? '#64748B' : '#94A3B8'} strokeWidth={2} />
@@ -1798,15 +1965,7 @@ export default function FinanceScreen() {
                       billingStep === 3 && { opacity: 0.42 },
                     ]}
                   >
-                    <Text style={styles.stepNavBtnPrimaryText}>
-                      {billingStep === 0
-                        ? 'Next: Member'
-                        : billingStep === 1
-                        ? 'Next: Invoice'
-                        : billingStep === 2
-                        ? 'Next: Payment'
-                        : 'Final Step'}
-                    </Text>
+                    <Text style={styles.stepNavBtnPrimaryText}>Next</Text>
                     <ChevronRight size={14} color="#FFFFFF" strokeWidth={2.4} />
                   </TouchableOpacity>
                 </View>
@@ -2492,6 +2651,79 @@ const styles = StyleSheet.create({
     marginTop: 22,
     paddingHorizontal: 16,
   },
+  workflowFramedOuter: {
+    borderRadius: 24,
+    paddingTop: 26,
+    paddingHorizontal: 10,
+    paddingBottom: 10,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  workflowNotchLabelWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 4,
+  },
+  workflowNotchLabel: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 1.0,
+  },
+  workflowInnerOrangeCard: {
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 12,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  expiredHealthyCard: {
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  expiredHealthyIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  expiredHealthyTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+    textAlign: 'center',
+  },
+  expiredHealthySub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    textAlign: 'center',
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  expiredHealthyPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  expiredHealthyPillText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#10B981',
+  },
   stepperNotchedWrap: {
     height: 128,
     position: 'relative',
@@ -2531,49 +2763,38 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   stepperDockContainer: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 0,
-    height: 54,
-    borderRadius: 15,
+    marginTop: 10,
+    borderRadius: 14,
     borderWidth: 1,
     padding: 4,
     flexDirection: 'row',
     gap: 4,
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
   },
   stepperDockTab: {
     flex: 1,
-    borderRadius: 11,
+    flexDirection: 'row',
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-  },
-  stepperDockTopMicro: {
-    marginBottom: 3,
-  },
-  stepperDockBadge: {
-    width: 17,
-    height: 17,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 9,
   },
   stepperDockBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    fontFamily: Platform.select({ ios: 'AvenirNext-DemiBold', android: 'sans-serif-medium' }),
+    fontSize: 10.5,
+    fontWeight: '900',
+    fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace' }),
   },
   stepperDockLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    letterSpacing: -0.1,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+    flexShrink: 1,
     fontFamily: Platform.select({ ios: 'AvenirNext-DemiBold', android: 'sans-serif-medium' }),
   },
   stepperCard: {

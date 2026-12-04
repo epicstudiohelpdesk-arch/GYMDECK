@@ -37,10 +37,20 @@ import {
   Pencil,
   X,
   Calendar,
+  Landmark,
+  ArrowUpRight,
 } from 'lucide-react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { MMKV } from 'react-native-mmkv';
+import Svg, { Rect } from 'react-native-svg';
+import { useAuthStore } from '../store/authStore';
+import { apiClient } from '../services/api/client';
+import { getQRMatrix, isFinderModule, QR_QUIET_ZONE } from '../utils/qrMatrix';
 import { Avatar } from './ui';
 import { useLocalPlans } from '../hooks/useLocalPlans';
 import { formatCurrency } from '../utils/currency';
+
+const billingProfileStorage = new MMKV({ id: 'gymdeck_gym_profile_storage' });
 
 export interface SelectedBillingMember {
   id: string;
@@ -60,7 +70,7 @@ interface InvoiceLineItem {
   price: number;
 }
 
-type PaymentModeId = 'UPI' | 'Cash' | 'Card' | 'BankTransfer';
+type PaymentModeId = 'UPI' | 'Cash';
 
 interface FinanceBillingStudioProps {
   isDark: boolean;
@@ -81,7 +91,7 @@ const PAYMENT_MODES: {
   {
     id: 'UPI',
     label: 'UPI QR',
-    desc: 'Instant Vector QR',
+    desc: 'Instant Scan & Pay',
     note: 'Direct merchant UPI settlement via GPay, PhonePe, Paytm, or BHIM.',
     icon: QrCode,
   },
@@ -91,20 +101,6 @@ const PAYMENT_MODES: {
     desc: 'Counter Tender',
     note: 'Immediate front-desk cash collection with instant digital receipt.',
     icon: Banknote,
-  },
-  {
-    id: 'Card',
-    label: 'Card / POS',
-    desc: 'Terminal Swipe',
-    note: 'Record debit or credit card POS swipe with terminal reference.',
-    icon: CreditCard,
-  },
-  {
-    id: 'BankTransfer',
-    label: 'Bank IMPS',
-    desc: 'NEFT / UTR Transfer',
-    note: 'Direct bank-to-bank IMPS/NEFT settlement with UTR verification.',
-    icon: Building2,
   },
 ];
 
@@ -116,6 +112,92 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
   activeCard,
   onBrowseDirectory,
 }) => {
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const gymId = user?.gymId || 'default';
+  const profileStorageKey = `gymdeck_profile_v1_${gymId}`;
+
+  const [upiId, setUpiId] = useState<string>(() => {
+    try {
+      const raw = billingProfileStorage.getString(profileStorageKey);
+      if (raw) return JSON.parse(raw)?.upiId?.trim() || '';
+    } catch {
+      // ignore
+    }
+    return '';
+  });
+  const [upiHolder, setUpiHolder] = useState<string>(() => {
+    try {
+      const raw = billingProfileStorage.getString(profileStorageKey);
+      if (raw) return JSON.parse(raw)?.upiHolder?.trim() || '';
+    } catch {
+      // ignore
+    }
+    return '';
+  });
+
+  const [hasPaymentMethod, setHasPaymentMethod] = useState<boolean>(() => {
+    try {
+      const raw = billingProfileStorage.getString(profileStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return Boolean(parsed?.upiId?.trim() || parsed?.inflowAccountNumber?.trim());
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  });
+
+  useFocusEffect(
+    React.useCallback(() => {
+      try {
+        const raw = billingProfileStorage.getString(profileStorageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          setUpiId(parsed?.upiId?.trim() || '');
+          setUpiHolder(parsed?.upiHolder?.trim() || '');
+          setHasPaymentMethod(
+            Boolean(parsed?.upiId?.trim() || parsed?.inflowAccountNumber?.trim())
+          );
+        }
+      } catch {
+        // ignore
+      }
+      if (!user?.gymId) return;
+      let cancelled = false;
+      (async () => {
+        try {
+          const res = await apiClient.get<{
+            success: boolean;
+            data?: { profileData?: { upiId?: string; upiHolder?: string; inflowAccountNumber?: string } };
+          }>('/owner/gym-profile');
+          const pd = res.data?.data?.profileData;
+          if (!cancelled && pd) {
+            setUpiId(pd?.upiId?.trim() || '');
+            setUpiHolder(pd?.upiHolder?.trim() || '');
+            setHasPaymentMethod(
+              Boolean(pd?.upiId?.trim() || pd?.inflowAccountNumber?.trim())
+            );
+          }
+        } catch {
+          // ignore network fallback
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [profileStorageKey, user?.gymId])
+  );
+
+  const upiQrMatrix = useMemo(() => {
+    if (!upiId) return null;
+    const payload = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
+      upiHolder || user?.gymName || 'GymDeck'
+    )}&cu=INR`;
+    return getQRMatrix(payload);
+  }, [upiId, upiHolder, user?.gymName]);
+
   const { plans = [] } = useLocalPlans({ activeOnly: true });
 
   const [invoiceItems, setInvoiceItems] = useState<InvoiceLineItem[]>([]);
@@ -700,7 +782,7 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
           CARD 3: PAYMENT OPTIONS & SETTLEMENT
           ══════════════════════════════════════════════════════════ */}
       {(activeCard === undefined || activeCard === 'settlement') && (
-      <View style={[styles.studioCard, cardSurface]}>
+      <View style={[styles.studioCard, cardSurface, { position: 'relative', overflow: 'hidden' }]}>
         <View style={[styles.cardHeaderRow, { borderBottomColor: isDark ? '#334155' : '#F1F5F9' }]}>
           <View style={styles.cardHeaderLeft}>
             <View
@@ -711,27 +793,19 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
             >
               <Text style={[styles.stepNumberText, { color: isDark ? '#818CF8' : '#4338CA' }]}>2</Text>
             </View>
-            <Text style={[styles.cardHeaderTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-              PAYMENT OPTIONS &amp; SETTLEMENT
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.surchargeBadge,
-              {
-                backgroundColor: isDark ? 'rgba(16,185,129,0.14)' : '#ECFDF5',
-                borderColor: isDark ? 'rgba(16,185,129,0.3)' : '#A7F3D0',
-              },
-            ]}
-          >
-            <ShieldCheck size={11} color="#059669" strokeWidth={2.4} />
-            <Text style={styles.surchargeBadgeText}>0% Surcharge</Text>
+            <View>
+              <Text style={[styles.cardHeaderTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                PAYMENT OPTIONS &amp; SETTLEMENT
+              </Text>
+              <Text style={{ fontSize: 10.5, fontWeight: '500', color: isDark ? '#94A3B8' : '#64748B', marginTop: 1 }}>
+                Select settlement rail &amp; collect dues
+              </Text>
+            </View>
           </View>
         </View>
 
-        {/* 2x2 Payment Mode Grid */}
-        <View style={styles.paymentModesGrid}>
+        {/* 2-Column Payment Mode Selector */}
+        <View style={[styles.paymentModesGrid, { marginTop: 14, gap: 10 }]}>
           {PAYMENT_MODES.map((mode) => {
             const isSelected = paymentMethod === mode.id;
             const IconComp = mode.icon;
@@ -742,87 +816,286 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
                 activeOpacity={0.82}
                 style={[
                   styles.paymentModeCard,
+                  {
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    paddingVertical: 12,
+                    paddingHorizontal: 12,
+                    borderRadius: 13,
+                    borderWidth: 1.2,
+                  },
                   isSelected
                     ? {
-                        backgroundColor: isDark ? 'rgba(99,102,241,0.16)' : '#EEF2FF',
-                        borderColor: '#4F46E5',
+                        backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                        borderColor: isDark ? '#475569' : '#0F172A',
                       }
                     : {
-                        backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                        backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
                         borderColor: isDark ? '#334155' : '#E2E8F0',
                       },
                 ]}
               >
-                <View style={styles.paymentModeTopRow}>
+                <View
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: isSelected
+                      ? 'rgba(255,255,255,0.14)'
+                      : isDark
+                      ? '#1E293B'
+                      : '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: isSelected
+                      ? 'rgba(255,255,255,0.2)'
+                      : isDark
+                      ? '#334155'
+                      : '#E2E8F0',
+                  }}
+                >
                   <IconComp
                     size={16}
-                    color={isSelected ? (isDark ? '#818CF8' : '#4F46E5') : isDark ? '#64748B' : '#94A3B8'}
+                    color={isSelected ? '#FFFFFF' : isDark ? '#CBD5E1' : '#0F172A'}
                     strokeWidth={2.3}
                   />
-                  {isSelected && (
-                    <View style={styles.paymentModeCheck}>
-                      <Check size={10} color="#FFFFFF" strokeWidth={3} />
-                    </View>
-                  )}
                 </View>
-                <Text
-                  style={[
-                    styles.paymentModeLabel,
-                    { color: isSelected ? (isDark ? '#F8FAFC' : '#0F172A') : isDark ? '#CBD5E1' : '#334155' },
-                  ]}
-                >
-                  {mode.label}
-                </Text>
-                <Text
-                  style={[styles.paymentModeDesc, { color: isDark ? '#64748B' : '#94A3B8' }]}
-                  numberOfLines={1}
-                >
-                  {mode.desc}
-                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[
+                      styles.paymentModeLabel,
+                      {
+                        marginTop: 0,
+                        color: isSelected ? '#FFFFFF' : isDark ? '#F8FAFC' : '#0F172A',
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {mode.label}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.paymentModeDesc,
+                      {
+                        marginTop: 1,
+                        color: isSelected
+                          ? 'rgba(255,255,255,0.72)'
+                          : isDark
+                          ? '#94A3B8'
+                          : '#64748B',
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {mode.desc}
+                  </Text>
+                </View>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        {/* Selected Settlement Rail Summary */}
-        <View
-          style={[
-            styles.settlementNoteBox,
-            {
-              backgroundColor: isDark ? '#0F172A' : '#0F172A',
-              borderColor: isDark ? '#334155' : '#1E293B',
-            },
-          ]}
-        >
-          <Text style={styles.settlementNoteKicker}>
-            {activePaymentMode.label.toUpperCase()} SETTLEMENT RAIL
-          </Text>
-          <Text style={styles.settlementNoteBody}>{activePaymentMode.note}</Text>
-
-          <TouchableOpacity
-            onPress={() => {
-              if (!selectedMember) return;
-              onCollectPayment({
-                id: selectedMember.id,
-                fullName: selectedMember.fullName,
-                memberCode: selectedMember.memberCode,
-              });
-            }}
-            disabled={!selectedMember}
-            activeOpacity={0.85}
+        {/* Structured UPI QR or Cash Desk Settlement Panel */}
+        {paymentMethod === 'UPI' && upiQrMatrix ? (
+          <View
             style={[
-              styles.settleCollectBtn,
-              !selectedMember && { opacity: 0.48 },
+              {
+                marginTop: 14,
+                padding: 14,
+                borderRadius: 14,
+                borderWidth: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 14,
+              },
+              subtleSurface,
             ]}
           >
-            <CreditCard size={15} color="#FFFFFF" strokeWidth={2.4} />
-            <Text style={styles.settleCollectBtnText}>
-              {selectedMember
-                ? `Collect ${formatCurrency(totalPayable)} via ${activePaymentMode.label}`
-                : 'Select an Expired Member to Collect'}
-            </Text>
-          </TouchableOpacity>
-        </View>
+            <View
+              style={{
+                backgroundColor: '#FFFFFF',
+                padding: 10,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Svg
+                width={108}
+                height={108}
+                viewBox={`0 0 ${upiQrMatrix.length + QR_QUIET_ZONE * 2} ${upiQrMatrix.length + QR_QUIET_ZONE * 2}`}
+              >
+                <Rect
+                  x={0}
+                  y={0}
+                  width={upiQrMatrix.length + QR_QUIET_ZONE * 2}
+                  height={upiQrMatrix.length + QR_QUIET_ZONE * 2}
+                  fill="#FFFFFF"
+                />
+                {upiQrMatrix.map((row, rIdx) =>
+                  row.map((cell, cIdx) => {
+                    if (!cell) return null;
+                    const finder = isFinderModule(rIdx, cIdx, upiQrMatrix.length);
+                    return (
+                      <Rect
+                        key={`${rIdx}-${cIdx}`}
+                        x={cIdx + QR_QUIET_ZONE}
+                        y={rIdx + QR_QUIET_ZONE}
+                        width={1}
+                        height={1}
+                        rx={finder ? 0.12 : 0.2}
+                        fill="#0F172A"
+                      />
+                    );
+                  })
+                )}
+              </Svg>
+            </View>
+
+            <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+              <View>
+                <Text
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: '800',
+                    letterSpacing: 0.7,
+                    color: isDark ? '#94A3B8' : '#64748B',
+                  }}
+                >
+                  BENEFICIARY
+                </Text>
+                <Text
+                  style={{
+                    color: isDark ? '#F8FAFC' : '#0F172A',
+                    fontSize: 13.5,
+                    fontWeight: '800',
+                    marginTop: 2,
+                  }}
+                  numberOfLines={1}
+                >
+                  {upiHolder || user?.gymName || 'GymDeck Merchant'}
+                </Text>
+              </View>
+
+              <View style={{ height: 1, backgroundColor: isDark ? '#1E293B' : '#E2E8F0' }} />
+
+              <View>
+                <Text
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: '800',
+                    letterSpacing: 0.7,
+                    color: isDark ? '#94A3B8' : '#64748B',
+                  }}
+                >
+                  MERCHANT UPI ID
+                </Text>
+                <Text
+                  style={{
+                    color: isDark ? '#CBD5E1' : '#334155',
+                    fontSize: 11.5,
+                    fontWeight: '600',
+                    marginTop: 2,
+                    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+                  }}
+                  numberOfLines={1}
+                >
+                  {upiId}
+                </Text>
+              </View>
+
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: '600',
+                  color: isDark ? '#64748B' : '#94A3B8',
+                }}
+                numberOfLines={1}
+              >
+                GPay · PhonePe · Paytm · BHIM
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <View
+            style={[
+              {
+                marginTop: 14,
+                padding: 14,
+                borderRadius: 14,
+                borderWidth: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+              },
+              subtleSurface,
+            ]}
+          >
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderWidth: 1,
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Banknote size={17} color={isDark ? '#F8FAFC' : '#09090B'} strokeWidth={2.2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: '800',
+                  letterSpacing: 0.7,
+                  color: isDark ? '#94A3B8' : '#64748B',
+                }}
+              >
+                {activePaymentMode.label.toUpperCase()} SETTLEMENT
+              </Text>
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '500',
+                  color: isDark ? '#CBD5E1' : '#334155',
+                  marginTop: 3,
+                  lineHeight: 17,
+                }}
+              >
+                {activePaymentMode.note}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {!hasPaymentMethod && (
+          <View style={styles.noPaymentOverlay}>
+            <View style={styles.noPaymentDashedBox}>
+              <View style={styles.noPaymentIconCircle}>
+                <Landmark size={20} color="#FFFFFF" strokeWidth={2.2} />
+              </View>
+              <Text style={styles.noPaymentTitle}>Add Payment Method</Text>
+              <Text style={styles.noPaymentSub}>
+                Configure a Merchant UPI or receiving bank account in Gym Profile to start collecting.
+              </Text>
+              <TouchableOpacity
+                onPress={() => router.push('/settings?tab=Banking' as any)}
+                activeOpacity={0.85}
+                style={styles.noPaymentBtn}
+              >
+                <Text style={styles.noPaymentBtnText}>Add Payment Method</Text>
+                <ArrowUpRight size={14} color="#0F172A" strokeWidth={2.5} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
       </View>
       )}
 
@@ -1460,6 +1733,71 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '900',
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  },
+  noPaymentOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(9, 13, 22, 0.84)',
+    padding: 14,
+    zIndex: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noPaymentDashedBox: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(255, 255, 255, 0.78)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+  },
+  noPaymentIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  noPaymentTitle: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+    textAlign: 'center',
+  },
+  noPaymentSub: {
+    color: 'rgba(255, 255, 255, 0.78)',
+    fontSize: 11.5,
+    fontWeight: '500',
+    textAlign: 'center',
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  noPaymentBtn: {
+    marginTop: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  noPaymentBtnText: {
+    color: '#0F172A',
+    fontSize: 12.5,
+    fontWeight: '800',
   },
 });
 

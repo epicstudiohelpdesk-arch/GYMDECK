@@ -196,6 +196,98 @@ const NON_CUSTODIAL_FAQS = [
   },
 ];
 
+interface SmoothBottomSheetModalProps {
+  visible: boolean;
+  onClose: () => void;
+  isDark: boolean;
+  bottomInset: number;
+  children: React.ReactNode;
+}
+
+const SmoothBottomSheetModal: React.FC<SmoothBottomSheetModalProps> = ({
+  visible,
+  onClose,
+  isDark,
+  bottomInset,
+  children,
+}) => {
+  const [rendered, setRendered] = useState(visible);
+  const cachedChildrenRef = useRef<React.ReactNode>(children);
+  if (visible) {
+    cachedChildrenRef.current = children;
+  }
+  const slideAnim = useRef(new Animated.Value(420)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      setRendered(true);
+      slideAnim.setValue(420);
+      fadeAnim.setValue(0);
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 260,
+          useNativeDriver: true,
+        }),
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          friction: 9,
+          tension: 70,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else if (rendered) {
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 0,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+        Animated.timing(slideAnim, {
+          toValue: 420,
+          duration: 220,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start(({ finished }) => {
+        if (finished) setRendered(false);
+      });
+    }
+  }, [visible, rendered, fadeAnim, slideAnim]);
+
+  if (!rendered) return null;
+
+  return (
+    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
+      <View style={styles.photoSheetRoot}>
+        <TouchableWithoutFeedback onPress={onClose}>
+          <Animated.View style={[styles.photoSheetBackdrop, { opacity: fadeAnim }]} />
+        </TouchableWithoutFeedback>
+        <Animated.View
+          style={[
+            styles.photoSheetCard,
+            {
+              backgroundColor: isDark ? '#18181B' : '#FFFFFF',
+              borderColor: isDark ? '#27272A' : '#E2E8F0',
+              paddingBottom: Math.max(bottomInset, 18),
+              transform: [{ translateY: slideAnim }],
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.photoSheetHandle,
+              { backgroundColor: isDark ? '#3F3F46' : '#CBD5E1' },
+            ]}
+          />
+          {visible ? children : cachedChildrenRef.current}
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+};
+
 export interface GymProfileViewProps {
   isDark?: boolean;
   saveSignal?: number;
@@ -381,6 +473,9 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
 
   // Banking Edit Modal State
   const [bankingModal, setBankingModal] = useState<'upi' | 'inflow' | 'outflow' | null>(null);
+  const [isUpiDeleteModalOpen, setIsUpiDeleteModalOpen] = useState(false);
+  const [isUpiQrModalOpen, setIsUpiQrModalOpen] = useState(false);
+  const [expandedPolicyId, setExpandedPolicyId] = useState<string | null>(null);
 
   const cityUserEditedRef = useRef(Boolean(form.city.trim()));
   const pincodeUserEditedRef = useRef(Boolean(form.pincode.trim()));
@@ -716,6 +811,18 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
     return getQRMatrix(qrPassData.qrPayload);
   }, [qrPassData?.qrPayload]);
 
+  const upiQrPayload = useMemo(() => {
+    if (!form.upiId.trim()) return '';
+    return `upi://pay?pa=${encodeURIComponent(form.upiId.trim())}&pn=${encodeURIComponent(
+      (form.upiHolder || form.name || 'GymDeck').trim()
+    )}&cu=INR`;
+  }, [form.upiId, form.upiHolder, form.name]);
+
+  const upiQrMatrix = useMemo(() => {
+    if (!upiQrPayload) return null;
+    return getQRMatrix(upiQrPayload);
+  }, [upiQrPayload]);
+
   const isProfileComplete = Boolean(
     form.name.trim() && form.city.trim() && form.primaryPhone.trim() && form.email.trim()
   );
@@ -808,11 +915,10 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
           styles.heroProfileCard,
           {
             backgroundColor: '#141416',
-            borderColor: isDark ? '#27272A' : '#E2E8F0',
             borderTopWidth: 0,
             borderLeftWidth: 0,
             borderRightWidth: 0,
-            borderBottomWidth: 1,
+            borderBottomWidth: 0,
             borderRadius: 0,
           },
         ]}
@@ -986,6 +1092,16 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
                 </View>
               </TouchableOpacity>
             </Animated.View>
+          </View>
+
+          {/* Wide Bottom Center Notch Cutout matching the tab row width */}
+          <View style={styles.heroBottomNotchWrap} pointerEvents="none">
+            <View
+              style={[
+                styles.heroBottomNotch,
+                { backgroundColor: isDark ? '#090D16' : '#F4F7FB' },
+              ]}
+            />
           </View>
         </View>
       </View>
@@ -1822,30 +1938,61 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
           ════════════════════════════════════════════════════════════════ */}
       {showBody && activeTab === 'Banking' && (
         <View style={styles.tabBodyStack}>
-          {/* Banking Filter Segment Card */}
-          <View style={[styles.sectionCard, cardSurface]}>
-            <View style={[styles.sectionHeader, { borderBottomColor: isDark ? '#334155' : '#F1F5F9' }]}>
-              <View style={[styles.sectionIconBox, { backgroundColor: '#0F172A', borderColor: '#0F172A' }]}>
+          {/* Banking Filter Segment Card (Orange Executive Card with Bottom Notch) */}
+          <View
+            style={[
+              styles.sectionCard,
+              {
+                backgroundColor: '#EA580C',
+                borderColor: '#C2410C',
+                borderBottomWidth: 0,
+                paddingBottom: 20,
+                position: 'relative',
+                overflow: 'hidden',
+              },
+            ]}
+          >
+            <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+              <Defs>
+                <LinearGradient id="bankingHeaderOrangeGrad" x1="0" y1="0" x2="1" y2="1">
+                  <Stop offset="0%" stopColor="#F97316" stopOpacity="1" />
+                  <Stop offset="55%" stopColor="#EA580C" stopOpacity="1" />
+                  <Stop offset="100%" stopColor="#C2410C" stopOpacity="1" />
+                </LinearGradient>
+              </Defs>
+              <Rect x="0" y="0" width="100%" height="100%" fill="url(#bankingHeaderOrangeGrad)" />
+            </Svg>
+
+            <View style={[styles.sectionHeader, { borderBottomColor: 'rgba(255,255,255,0.2)' }]}>
+              <View style={[styles.sectionIconBox, { backgroundColor: '#09090B', borderColor: '#09090B' }]}>
                 <Landmark size={16} color="#FFFFFF" strokeWidth={2.2} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.sectionTitle, { color: textPrimary }]}>Banking, Settlements &amp; Payouts</Text>
-                <Text style={[styles.sectionDesc, { color: textSecondary }]}>
+                <Text style={[styles.sectionTitle, { color: '#FFFFFF' }]}>Banking, Settlements &amp; Payouts</Text>
+                <Text style={[styles.sectionDesc, { color: 'rgba(255,255,255,0.86)' }]}>
                   Direct merchant collections &amp; trainer payroll routing
                 </Text>
               </View>
             </View>
 
-            <View style={[styles.bankingSegmentRow, subtleSurface]}>
+            <View
+              style={[
+                styles.bankingSegmentRow,
+                {
+                  backgroundColor: 'rgba(15,23,42,0.22)',
+                  borderColor: 'rgba(255,255,255,0.22)',
+                },
+              ]}
+            >
               <TouchableOpacity
                 onPress={() => setBankingFilter('inflow')}
                 style={[
                   styles.bankingSegmentBtn,
-                  bankingFilter === 'inflow' && { backgroundColor: isDark ? '#1E293B' : '#FFFFFF' },
+                  bankingFilter === 'inflow' && { backgroundColor: '#FFFFFF' },
                 ]}
               >
-                <ArrowDownLeft size={14} color={bankingFilter === 'inflow' ? '#10B981' : textSecondary} strokeWidth={2.4} />
-                <Text style={[styles.bankingSegmentText, { color: bankingFilter === 'inflow' ? textPrimary : textSecondary }]}>
+                <ArrowDownLeft size={14} color={bankingFilter === 'inflow' ? '#10B981' : 'rgba(255,255,255,0.85)'} strokeWidth={2.4} />
+                <Text style={[styles.bankingSegmentText, { color: bankingFilter === 'inflow' ? '#0F172A' : 'rgba(255,255,255,0.9)' }]}>
                   Receive Money
                 </Text>
               </TouchableOpacity>
@@ -1854,72 +2001,153 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
                 onPress={() => setBankingFilter('outflow')}
                 style={[
                   styles.bankingSegmentBtn,
-                  bankingFilter === 'outflow' && { backgroundColor: isDark ? '#1E293B' : '#FFFFFF' },
+                  bankingFilter === 'outflow' && { backgroundColor: '#FFFFFF' },
                 ]}
               >
-                <ArrowUpRight size={14} color={bankingFilter === 'outflow' ? '#4F46E5' : textSecondary} strokeWidth={2.4} />
-                <Text style={[styles.bankingSegmentText, { color: bankingFilter === 'outflow' ? textPrimary : textSecondary }]}>
+                <ArrowUpRight size={14} color={bankingFilter === 'outflow' ? '#4F46E5' : 'rgba(255,255,255,0.85)'} strokeWidth={2.4} />
+                <Text style={[styles.bankingSegmentText, { color: bankingFilter === 'outflow' ? '#0F172A' : 'rgba(255,255,255,0.9)' }]}>
                   Send Money
                 </Text>
               </TouchableOpacity>
+            </View>
+
+            {/* Bottom Center Notch */}
+            <View style={styles.bankingBottomNotchWrap} pointerEvents="none">
+              <View
+                style={[
+                  styles.bankingBottomNotch,
+                  { backgroundColor: isDark ? '#090D16' : '#F4F7FB' },
+                ]}
+              />
             </View>
           </View>
 
           {bankingFilter === 'inflow' ? (
             <>
-              {/* Merchant UPI Standee */}
+              {/* Merchant UPI */}
               <View style={[styles.sectionCard, cardSurface]}>
                 <View style={[styles.sectionHeader, { borderBottomColor: isDark ? '#334155' : '#F1F5F9' }]}>
-                  <View style={[styles.sectionIconBox, { backgroundColor: isDark ? 'rgba(147,51,234,0.18)' : '#FAF5FF', borderColor: isDark ? 'rgba(147,51,234,0.35)' : '#E9D5FF' }]}>
-                    <QrCode size={16} color={isDark ? '#C084FC' : '#7E22CE'} strokeWidth={2.2} />
+                  <View style={[styles.sectionIconBox, { backgroundColor: '#09090B', borderColor: '#09090B' }]}>
+                    <QrCode size={16} color="#FFFFFF" strokeWidth={2.2} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.sectionTitle, { color: textPrimary }]}>Merchant UPI Standee</Text>
-                    <Text style={[styles.sectionDesc, { color: textSecondary }]}>Instant QR Fee Collection · 0% MDR</Text>
+                    <Text style={[styles.sectionTitle, { color: textPrimary }]}>Merchant UPI</Text>
+                    <Text style={[styles.sectionDesc, { color: textSecondary }]}>Instant countertop scan-and-pay</Text>
                   </View>
-                  {form.upiId ? (
-                    <View style={styles.activeEmeraldPill}>
-                      <Text style={styles.activeEmeraldPillText}>ACTIVE UPI</Text>
-                    </View>
-                  ) : null}
                 </View>
 
                 {form.upiId ? (
-                  <View style={[styles.bankDataBox, subtleSurface]}>
-                    <Text style={[styles.bankDataKicker, { color: textSecondary }]}>BENEFICIARY NAME</Text>
-                    <Text style={[styles.bankDataVal, { color: textPrimary }]}>{form.upiHolder || form.name}</Text>
-                    <Text style={[styles.bankDataKicker, { color: textSecondary, marginTop: 10 }]}>MERCHANT UPI ID / VPA</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
-                      <Text style={[styles.bankMonoVal, { color: textPrimary }]}>{form.upiId}</Text>
-                      <TouchableOpacity onPress={() => handleCopy(form.upiId, 'upi')}>
-                        {copiedKey === 'upi' ? <Check size={14} color="#10B981" /> : <Copy size={14} color={textSecondary} />}
+                  <View style={[styles.bankDataBox, subtleSurface, { gap: 10, borderBottomWidth: 0, overflow: 'hidden', position: 'relative' }]}>
+                    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+                      <Defs>
+                        <LinearGradient id="upiInnerFade" x1="0" y1="0" x2="0" y2="1">
+                          <Stop offset="0%" stopColor={isDark ? '#0F172A' : '#F8FAFC'} stopOpacity="0" />
+                          <Stop offset="68%" stopColor={isDark ? '#0F172A' : '#F8FAFC'} stopOpacity="0" />
+                          <Stop offset="100%" stopColor={isDark ? '#1E293B' : '#FFFFFF'} stopOpacity="1" />
+                        </LinearGradient>
+                      </Defs>
+                      <Rect x="0" y="0" width="100%" height="100%" fill="url(#upiInnerFade)" />
+                    </Svg>
+
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={[styles.upiMiniIconBox, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                        <User size={13} color={isDark ? '#F8FAFC' : '#09090B'} strokeWidth={2.2} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.bankDataKicker, { color: textSecondary }]}>BENEFICIARY NAME</Text>
+                        <Text style={[styles.bankDataVal, { color: textPrimary }]}>{form.upiHolder || form.name}</Text>
+                      </View>
+                    </View>
+
+                    <View style={{ height: 1, backgroundColor: isDark ? '#1E293B' : '#E2E8F0' }} />
+
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.bankDataKicker, { color: textSecondary }]}>MERCHANT UPI ID / VPA</Text>
+                        <Text style={[styles.bankMonoVal, { color: textPrimary }]} numberOfLines={1}>{form.upiId}</Text>
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => setIsUpiQrModalOpen(true)}
+                        activeOpacity={0.75}
+                        style={[
+                          styles.upiCopyPill,
+                          {
+                            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                            borderColor: isDark ? '#334155' : '#E2E8F0',
+                          },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel="View scannable UPI QR code"
+                      >
+                        <QrCode size={16} color={isDark ? '#F8FAFC' : '#09090B'} strokeWidth={2.3} />
                       </TouchableOpacity>
                     </View>
                   </View>
                 ) : (
-                  <View style={[styles.emptyBox, subtleSurface]}>
+                  <View style={[styles.emptyBox, subtleSurface, { borderBottomWidth: 0, overflow: 'hidden', position: 'relative' }]}>
+                    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+                      <Defs>
+                        <LinearGradient id="upiEmptyFade" x1="0" y1="0" x2="0" y2="1">
+                          <Stop offset="0%" stopColor={isDark ? '#0F172A' : '#F8FAFC'} stopOpacity="0" />
+                          <Stop offset="65%" stopColor={isDark ? '#0F172A' : '#F8FAFC'} stopOpacity="0" />
+                          <Stop offset="100%" stopColor={isDark ? '#1E293B' : '#FFFFFF'} stopOpacity="1" />
+                        </LinearGradient>
+                      </Defs>
+                      <Rect x="0" y="0" width="100%" height="100%" fill="url(#upiEmptyFade)" />
+                    </Svg>
+                    <View style={[styles.upiEmptyIconCircle, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                      <QrCode size={18} color={isDark ? '#F8FAFC' : '#09090B'} strokeWidth={2.2} />
+                    </View>
+                    <Text style={[styles.emptyBoxTitle, { color: textPrimary }]}>No UPI Linked</Text>
                     <Text style={[styles.emptyBoxDesc, { color: textSecondary }]}>
-                      Add your standalone UPI VPA to accept instant countertop scan-and-pay collections.
+                      Link your merchant VPA to accept instant front-desk QR collections.
                     </Text>
                   </View>
                 )}
 
-                <TouchableOpacity
-                  onPress={() => setBankingModal('upi')}
-                  style={[styles.cardActionBtn, { backgroundColor: '#0F172A' }]}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.cardActionBtnText}>
-                    {form.upiId ? 'Edit Merchant UPI Standee' : '+ Add UPI Standee'}
-                  </Text>
-                </TouchableOpacity>
+                {form.upiId ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
+                    <TouchableOpacity
+                      onPress={() => setBankingModal('upi')}
+                      style={[styles.cardActionBtn, { flex: 1, marginTop: 0, backgroundColor: '#0F172A', flexDirection: 'row', gap: 7 }]}
+                      activeOpacity={0.85}
+                    >
+                      <QrCode size={14} color="#FFFFFF" strokeWidth={2.2} />
+                      <Text style={styles.cardActionBtnText}>Edit UPI</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setIsUpiDeleteModalOpen(true)}
+                      style={[
+                        styles.upiDeleteBtn,
+                        {
+                          backgroundColor: '#EF4444',
+                          borderColor: '#DC2626',
+                        },
+                      ]}
+                      activeOpacity={0.82}
+                      accessibilityRole="button"
+                      accessibilityLabel="Delete UPI"
+                    >
+                      <Trash2 size={16} color="#FFFFFF" strokeWidth={2.3} />
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    onPress={() => setBankingModal('upi')}
+                    style={[styles.cardActionBtn, { backgroundColor: '#0F172A', flexDirection: 'row', gap: 7 }]}
+                    activeOpacity={0.85}
+                  >
+                    <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
+                    <Text style={styles.cardActionBtnText}>Link Merchant UPI</Text>
+                  </TouchableOpacity>
+                )}
               </View>
 
               {/* Direct Bank Transfer */}
               <View style={[styles.sectionCard, cardSurface]}>
                 <View style={[styles.sectionHeader, { borderBottomColor: isDark ? '#334155' : '#F1F5F9' }]}>
-                  <View style={[styles.sectionIconBox, { backgroundColor: isDark ? 'rgba(59,130,246,0.16)' : '#EFF6FF', borderColor: isDark ? 'rgba(59,130,246,0.3)' : '#BFDBFE' }]}>
-                    <Landmark size={16} color={isDark ? '#60A5FA' : '#1D4ED8'} strokeWidth={2.2} />
+                  <View style={[styles.sectionIconBox, { backgroundColor: '#09090B', borderColor: '#09090B' }]}>
+                    <Landmark size={16} color="#FFFFFF" strokeWidth={2.2} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.sectionTitle, { color: textPrimary }]}>Direct Bank Transfer</Text>
@@ -1928,7 +2156,17 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
                 </View>
 
                 {form.inflowAccountNumber ? (
-                  <View style={[styles.bankDataBox, subtleSurface]}>
+                  <View style={[styles.bankDataBox, subtleSurface, { borderBottomWidth: 0, overflow: 'hidden', position: 'relative' }]}>
+                    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+                      <Defs>
+                        <LinearGradient id="bankInnerFade" x1="0" y1="0" x2="0" y2="1">
+                          <Stop offset="0%" stopColor={isDark ? '#0F172A' : '#F8FAFC'} stopOpacity="0" />
+                          <Stop offset="68%" stopColor={isDark ? '#0F172A' : '#F8FAFC'} stopOpacity="0" />
+                          <Stop offset="100%" stopColor={isDark ? '#1E293B' : '#FFFFFF'} stopOpacity="1" />
+                        </LinearGradient>
+                      </Defs>
+                      <Rect x="0" y="0" width="100%" height="100%" fill="url(#bankInnerFade)" />
+                    </Svg>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <Text style={[styles.bankDataVal, { color: textPrimary }]}>{form.inflowBankName || 'Commercial Bank'}</Text>
                       <Text style={{ fontSize: 10, fontWeight: '700', color: textSecondary }}>{form.inflowAccountType}</Text>
@@ -1953,7 +2191,17 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
                     </View>
                   </View>
                 ) : (
-                  <View style={[styles.emptyBox, subtleSurface]}>
+                  <View style={[styles.emptyBox, subtleSurface, { borderBottomWidth: 0, overflow: 'hidden', position: 'relative' }]}>
+                    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+                      <Defs>
+                        <LinearGradient id="bankEmptyFade" x1="0" y1="0" x2="0" y2="1">
+                          <Stop offset="0%" stopColor={isDark ? '#0F172A' : '#F8FAFC'} stopOpacity="0" />
+                          <Stop offset="65%" stopColor={isDark ? '#0F172A' : '#F8FAFC'} stopOpacity="0" />
+                          <Stop offset="100%" stopColor={isDark ? '#1E293B' : '#FFFFFF'} stopOpacity="1" />
+                        </LinearGradient>
+                      </Defs>
+                      <Rect x="0" y="0" width="100%" height="100%" fill="url(#bankEmptyFade)" />
+                    </Svg>
                     <Text style={[styles.emptyBoxDesc, { color: textSecondary }]}>
                       Configure your receiving bank account for direct NEFT/IMPS settlements.
                     </Text>
@@ -1972,7 +2220,7 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
               </View>
 
               {/* Card Payments Gateway */}
-              <View style={[styles.sectionCard, cardSurface]}>
+              <View style={[styles.sectionCard, cardSurface, { position: 'relative', overflow: 'hidden' }]}>
                 <View style={[styles.sectionHeader, { borderBottomColor: isDark ? '#334155' : '#F1F5F9' }]}>
                   <View style={[styles.sectionIconBox, { backgroundColor: isDark ? 'rgba(245,158,11,0.16)' : '#FFFBEB', borderColor: isDark ? 'rgba(245,158,11,0.3)' : '#FDE68A' }]}>
                     <CreditCard size={16} color={isDark ? '#FBBF24' : '#B45309'} strokeWidth={2.2} />
@@ -1993,6 +2241,11 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
                 <Text style={[styles.sectionDesc, { color: textSecondary, marginTop: 10, lineHeight: 17 }]}>
                   Accept in-person POS card swipes at the front desk with zero sensitive card credential storage (Tokenized PCI-DSS Level 1).
                 </Text>
+
+                {/* Dark Coming Soon Overlay */}
+                <View style={styles.cardComingSoonOverlay}>
+                  <Text style={styles.cardComingSoonText}>COMING SOON</Text>
+                </View>
               </View>
             </>
           ) : (
@@ -2058,24 +2311,77 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
             </>
           )}
 
-          {/* Non-Custodial Policy */}
-          <View style={[styles.sectionCard, cardSurface]}>
-            <View style={[styles.sectionHeader, { borderBottomColor: isDark ? '#334155' : '#F1F5F9' }]}>
-              <View style={[styles.sectionIconBox, subtleSurface]}>
-                <Lock size={15} color={textSecondary} strokeWidth={2.2} />
+          {/* Non-Custodial Policy FAQ Card (Blended & Faded Bottom) */}
+          <View
+            style={[
+              styles.contactBlendCard,
+              {
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+                borderBottomWidth: 0,
+              },
+            ]}
+          >
+            <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+              <Defs>
+                <LinearGradient id="bankingPolicyFade" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0%" stopColor={isDark ? '#1E293B' : '#FFFFFF'} stopOpacity="1" />
+                  <Stop offset="62%" stopColor={isDark ? '#1E293B' : '#FFFFFF'} stopOpacity="0.94" />
+                  <Stop offset="100%" stopColor={isDark ? '#090D16' : '#F4F7FB'} stopOpacity="0" />
+                </LinearGradient>
+              </Defs>
+              <Rect x="0" y="0" width="100%" height="100%" fill="url(#bankingPolicyFade)" />
+            </Svg>
+
+            <View
+              style={[
+                styles.sectionHeader,
+                {
+                  borderBottomColor: isDark ? '#334155' : '#F1F5F9',
+                },
+              ]}
+            >
+              <View style={[styles.sectionIconBox, { backgroundColor: '#09090B', borderColor: '#09090B' }]}>
+                <Lock size={15} color="#FFFFFF" strokeWidth={2.2} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.sectionTitle, { color: textPrimary }]}>Security &amp; Non-Custodial Data Policy</Text>
                 <Text style={[styles.sectionDesc, { color: textSecondary }]}>Zero-custody settlement safeguards</Text>
               </View>
             </View>
+
             <View style={{ gap: 8, marginTop: 12 }}>
-              {NON_CUSTODIAL_FAQS.map((item) => (
-                <View key={item.id} style={[styles.faqItem, subtleSurface]}>
-                  <Text style={[styles.faqQ, { color: textPrimary }]}>{item.q}</Text>
-                  <Text style={[styles.faqA, { color: textSecondary, marginTop: 4 }]}>{item.a}</Text>
-                </View>
-              ))}
+              {NON_CUSTODIAL_FAQS.map((item) => {
+                const expanded = expandedPolicyId === item.id;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    onPress={() => setExpandedPolicyId(expanded ? null : item.id)}
+                    activeOpacity={0.78}
+                    style={[
+                      styles.faqItem,
+                      subtleSurface,
+                      {
+                        paddingVertical: 11,
+                        paddingHorizontal: 12,
+                      },
+                    ]}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                      <Text style={[styles.faqQ, { color: textPrimary, flex: 1 }]}>{item.q}</Text>
+                      {expanded ? (
+                        <ChevronUp size={15} color={isDark ? '#F8FAFC' : '#09090B'} strokeWidth={2.3} />
+                      ) : (
+                        <ChevronDown size={15} color={isDark ? '#F8FAFC' : '#09090B'} strokeWidth={2.3} />
+                      )}
+                    </View>
+                    {expanded && (
+                      <Text style={[styles.faqA, { color: textSecondary, marginTop: 6, lineHeight: 17 }]}>
+                        {item.a}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
         </View>
@@ -2084,18 +2390,12 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
       {/* ════════════════════════════════════════════════════════════════
           MODALS: ADD BRANCH & BANKING ACCOUNT EDIT
           ════════════════════════════════════════════════════════════════ */}
-      {isYearModalOpen && (
-        <Modal
-          visible
-          transparent
-          animationType="fade"
-          onRequestClose={() => setIsYearModalOpen(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <TouchableWithoutFeedback onPress={() => setIsYearModalOpen(false)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-            <View style={[styles.modalCard, cardSurface]}>
+      <SmoothBottomSheetModal
+        visible={isYearModalOpen}
+        onClose={() => setIsYearModalOpen(false)}
+        isDark={isDark}
+        bottomInset={insets.bottom}
+      >
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: textPrimary }]}>Founded Year</Text>
                 <TouchableOpacity onPress={() => setIsYearModalOpen(false)}>
@@ -2128,23 +2428,14 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
                   })}
                 </View>
               </ScrollView>
-            </View>
-          </View>
-        </Modal>
-      )}
+      </SmoothBottomSheetModal>
 
-      {isStateModalOpen && (
-        <Modal
-          visible
-          transparent
-          animationType="fade"
-          onRequestClose={() => setIsStateModalOpen(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <TouchableWithoutFeedback onPress={() => setIsStateModalOpen(false)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-            <View style={[styles.modalCard, cardSurface]}>
+      <SmoothBottomSheetModal
+        visible={isStateModalOpen}
+        onClose={() => setIsStateModalOpen(false)}
+        isDark={isDark}
+        bottomInset={insets.bottom}
+      >
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: textPrimary }]}>Select State / UT</Text>
                 <TouchableOpacity onPress={() => setIsStateModalOpen(false)}>
@@ -2187,23 +2478,14 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
                   })}
                 </View>
               </ScrollView>
-            </View>
-          </View>
-        </Modal>
-      )}
+      </SmoothBottomSheetModal>
 
-      {isCustomSlotModalOpen && (
-        <Modal
-          visible
-          transparent
-          animationType="fade"
-          onRequestClose={() => setIsCustomSlotModalOpen(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <TouchableWithoutFeedback onPress={() => setIsCustomSlotModalOpen(false)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-            <View style={[styles.modalCard, cardSurface]}>
+      <SmoothBottomSheetModal
+        visible={isCustomSlotModalOpen}
+        onClose={() => setIsCustomSlotModalOpen(false)}
+        isDark={isDark}
+        bottomInset={insets.bottom}
+      >
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: textPrimary }]}>Custom Slot Duration</Text>
                 <TouchableOpacity onPress={() => setIsCustomSlotModalOpen(false)}>
@@ -2240,23 +2522,14 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
               >
                 <Text style={styles.primarySaveBtnText}>Add &amp; Select Duration</Text>
               </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
-      )}
+      </SmoothBottomSheetModal>
 
-      {isBusinessTypeModalOpen && (
-        <Modal
-          visible
-          transparent
-          animationType="fade"
-          onRequestClose={() => setIsBusinessTypeModalOpen(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <TouchableWithoutFeedback onPress={() => setIsBusinessTypeModalOpen(false)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-            <View style={[styles.modalCard, cardSurface]}>
+      <SmoothBottomSheetModal
+        visible={isBusinessTypeModalOpen}
+        onClose={() => setIsBusinessTypeModalOpen(false)}
+        isDark={isDark}
+        bottomInset={insets.bottom}
+      >
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: textPrimary }]}>
                   Facility Classification
@@ -2308,18 +2581,14 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
                   );
                 })}
               </View>
-            </View>
-          </View>
-        </Modal>
-      )}
+      </SmoothBottomSheetModal>
 
-      {isBranchModalOpen && (
-        <Modal visible transparent animationType="fade" onRequestClose={() => setIsBranchModalOpen(false)}>
-          <View style={styles.modalOverlay}>
-            <TouchableWithoutFeedback onPress={() => setIsBranchModalOpen(false)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-            <View style={[styles.modalCard, cardSurface]}>
+      <SmoothBottomSheetModal
+        visible={isBranchModalOpen}
+        onClose={() => setIsBranchModalOpen(false)}
+        isDark={isDark}
+        bottomInset={insets.bottom}
+      >
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: textPrimary }]}>Add Secondary Branch</Text>
                 <TouchableOpacity onPress={() => setIsBranchModalOpen(false)}>
@@ -2357,22 +2626,18 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
               <TouchableOpacity onPress={handleAddBranch} style={styles.primarySaveBtn} activeOpacity={0.85}>
                 <Text style={styles.primarySaveBtnText}>Save Branch</Text>
               </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
-      )}
+      </SmoothBottomSheetModal>
 
-      {bankingModal !== null && (
-        <Modal visible transparent animationType="fade" onRequestClose={() => setBankingModal(null)}>
-          <View style={styles.modalOverlay}>
-            <TouchableWithoutFeedback onPress={() => setBankingModal(null)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-            <View style={[styles.modalCard, cardSurface]}>
+      <SmoothBottomSheetModal
+        visible={bankingModal !== null}
+        onClose={() => setBankingModal(null)}
+        isDark={isDark}
+        bottomInset={insets.bottom}
+      >
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: textPrimary }]}>
                   {bankingModal === 'upi'
-                    ? 'Merchant UPI Standee'
+                    ? 'Merchant UPI'
                     : bankingModal === 'inflow'
                     ? 'Receiving Bank Account'
                     : 'Payout Source Account'}
@@ -2459,10 +2724,121 @@ export const GymProfileView: React.FC<GymProfileViewProps> = ({
               >
                 <Text style={styles.primarySaveBtnText}>Save Banking Details</Text>
               </TouchableOpacity>
-            </View>
+      </SmoothBottomSheetModal>
+
+      <SmoothBottomSheetModal
+        visible={isUpiDeleteModalOpen}
+        onClose={() => setIsUpiDeleteModalOpen(false)}
+        isDark={isDark}
+        bottomInset={insets.bottom}
+      >
+        <View style={styles.modalHeader}>
+          <Text style={[styles.modalTitle, { color: textPrimary }]}>Remove Merchant UPI</Text>
+          <TouchableOpacity onPress={() => setIsUpiDeleteModalOpen(false)}>
+            <X size={18} color={textSecondary} />
+          </TouchableOpacity>
+        </View>
+        <Text style={[styles.sectionDesc, { color: textSecondary, fontSize: 12.5, lineHeight: 18, marginBottom: 14 }]}>
+          Are you sure you want to remove{' '}
+          <Text style={{ fontWeight: '800', color: textPrimary }}>{form.upiId}</Text> from your Merchant UPI?
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <TouchableOpacity
+            onPress={() => setIsUpiDeleteModalOpen(false)}
+            style={[
+              styles.primarySaveBtn,
+              { flex: 1, backgroundColor: isDark ? '#27272A' : '#F1F5F9' },
+            ]}
+            activeOpacity={0.85}
+          >
+            <Text style={[styles.primarySaveBtnText, { color: textPrimary }]}>Cancel</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              const updated = { ...form, upiId: '' };
+              setForm(updated);
+              persistProfile(updated);
+              setIsUpiDeleteModalOpen(false);
+            }}
+            style={[styles.primarySaveBtn, { flex: 1, backgroundColor: '#EF4444' }]}
+            activeOpacity={0.85}
+          >
+            <Trash2 size={14} color="#FFFFFF" strokeWidth={2.4} />
+            <Text style={styles.primarySaveBtnText}>Remove UPI</Text>
+          </TouchableOpacity>
+        </View>
+      </SmoothBottomSheetModal>
+
+      <SmoothBottomSheetModal
+        visible={isUpiQrModalOpen}
+        onClose={() => setIsUpiQrModalOpen(false)}
+        isDark={isDark}
+        bottomInset={insets.bottom}
+      >
+        <View style={styles.modalHeader}>
+          <Text style={[styles.modalTitle, { color: textPrimary }]}>Scannable Merchant UPI QR</Text>
+          <TouchableOpacity onPress={() => setIsUpiQrModalOpen(false)}>
+            <X size={18} color={textSecondary} />
+          </TouchableOpacity>
+        </View>
+
+        <View style={{ alignItems: 'center', paddingVertical: 6 }}>
+          <View
+            style={{
+              backgroundColor: '#FFFFFF',
+              padding: 16,
+              borderRadius: 18,
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {upiQrMatrix ? (
+              <Svg
+                width={196}
+                height={196}
+                viewBox={`0 0 ${upiQrMatrix.length + QR_QUIET_ZONE * 2} ${upiQrMatrix.length + QR_QUIET_ZONE * 2}`}
+              >
+                <Rect
+                  x={0}
+                  y={0}
+                  width={upiQrMatrix.length + QR_QUIET_ZONE * 2}
+                  height={upiQrMatrix.length + QR_QUIET_ZONE * 2}
+                  fill="#FFFFFF"
+                />
+                {upiQrMatrix.map((row, rIdx) =>
+                  row.map((cell, cIdx) => {
+                    if (!cell) return null;
+                    const finder = isFinderModule(rIdx, cIdx, upiQrMatrix.length);
+                    return (
+                      <Rect
+                        key={`${rIdx}-${cIdx}`}
+                        x={cIdx + QR_QUIET_ZONE}
+                        y={rIdx + QR_QUIET_ZONE}
+                        width={1}
+                        height={1}
+                        rx={finder ? 0.12 : 0.2}
+                        fill="#0F172A"
+                      />
+                    );
+                  })
+                )}
+              </Svg>
+            ) : null}
           </View>
-        </Modal>
-      )}
+
+          <Text style={[styles.bankDataVal, { color: textPrimary, marginTop: 14, fontSize: 15 }]}>
+            {form.upiHolder || form.name || 'GymDeck Merchant'}
+          </Text>
+          <Text style={[styles.bankMonoVal, { color: textSecondary, marginTop: 3 }]}>
+            {form.upiId}
+          </Text>
+          <Text style={[styles.sectionDesc, { color: textSecondary, marginTop: 8, textAlign: 'center' }]}>
+            Scan with Google Pay, PhonePe, Paytm, or any BHIM UPI app
+          </Text>
+        </View>
+      </SmoothBottomSheetModal>
 
       {photoSheetTarget !== null && (
         <Modal
@@ -2764,7 +3140,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingBottom: 18,
+    paddingBottom: 22,
   },
   emblemOuterWrap: {
     zIndex: 20,
@@ -2781,9 +3157,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.28,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
   },
   emblemInnerClip: {
     width: '100%',
@@ -3474,6 +3850,92 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 15.5,
     fontWeight: '900',
+  },
+  heroBottomNotchWrap: {
+    position: 'absolute',
+    bottom: 0,
+    left: 16,
+    right: 16,
+    zIndex: 10,
+  },
+  heroBottomNotch: {
+    width: '100%',
+    height: 10,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+  },
+  bankingBottomNotchWrap: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 10,
+  },
+  bankingBottomNotch: {
+    width: 56,
+    height: 7,
+    borderTopLeftRadius: 9,
+    borderTopRightRadius: 9,
+  },
+  upiMiniIconBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  upiCopyPill: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  upiEmptyIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  upiDeleteBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardComingSoonOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(9, 13, 22, 0.80)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
+  },
+  cardComingSoonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '900',
+    letterSpacing: 1.6,
+    fontFamily: Platform.select({ ios: 'AvenirNext-Bold', android: 'sans-serif-medium' }),
+  },
+  policyChevronBox: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   photoSheetRoot: {
     flex: 1,
