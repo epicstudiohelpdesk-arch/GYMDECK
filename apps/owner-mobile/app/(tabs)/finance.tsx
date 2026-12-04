@@ -68,6 +68,9 @@ import {
   Dumbbell,
   Video,
   Package,
+  MessageCircle,
+  MessageSquare,
+  Mail,
   Search,
   X,
   Filter,
@@ -224,8 +227,31 @@ const renderCategoryLucideIcon = (
   );
 };
 
+const renderFinanceCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Rect x="2.5" y="5.5" width="19" height="13.5" rx="3.2" fill="#FFFFFF" />
+        <Rect x="14.5" y="10.2" width="7" height="4.2" rx="1.4" fill="#14100D" />
+        <Circle cx="17.2" cy="12.3" r="1" fill="#FFFFFF" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Rect x="2.5" y="5.5" width="19" height="13.5" rx="3.2" stroke="#F3F1EF" strokeWidth={1.7} />
+      <Path d="M15 10.2h6.5v4.2H15a2.1 2.1 0 0 1 0-4.2Z" stroke="#F3F1EF" strokeWidth={1.6} />
+      <Circle cx="17.2" cy="12.3" r="0.9" fill="#F3F1EF" />
+    </Svg>
+  );
+};
+
 const CATEGORIES = [
+  { id: 'payments', label: 'Finance', renderIcon: renderFinanceCategoryIcon },
   { id: 'members', label: 'Members', renderIcon: renderMembersCategoryIcon },
+  { id: 'whatsapp-hub', label: 'WhatsApp', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(MessageCircle, isDark, active) },
+  { id: 'sms-hub', label: 'SMS', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(MessageSquare, isDark, active) },
+  { id: 'email-hub', label: 'Email', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Mail, isDark, active) },
   { id: 'past-members', label: 'Past members', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(UserMinus, isDark, active) },
   { id: 'plans', label: 'Plans', renderIcon: renderPlansCategoryIcon },
   { id: 'expiring-memberships', label: 'Expiring', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Clock, isDark, active) },
@@ -678,6 +704,19 @@ export default function FinanceScreen() {
       pendingCategoryRafRef.current = null;
     }
 
+    if (catId === 'sms-hub') {
+      router.push('/notifications' as any);
+      return;
+    }
+    if (catId === 'payments') {
+      if (visualCategory === null) return;
+      resetScrollToTop();
+      setVisualCategory(null);
+      setActiveCategory(null);
+      categoryRailRef.current?.scrollTo?.({ x: 0, animated: true });
+      return;
+    }
+
     if (visualCategory === catId) return;
     const nextCat = catId;
     resetScrollToTop();
@@ -874,7 +913,7 @@ export default function FinanceScreen() {
                 <AnimatedCategoryTab
                   key={cat.id}
                   label={cat.label}
-                  isActive={visualCategory === cat.id}
+                  isActive={cat.id === 'payments' ? visualCategory === null : visualCategory === cat.id}
                   isDark={true}
                   activeUnderlineColor="#FFFFFF"
                   activeTextColor="#FFFFFF"

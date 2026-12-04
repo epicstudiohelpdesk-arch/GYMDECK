@@ -1151,9 +1151,110 @@ function OfficialWhatsAppIcon({ size = 20, color = '#FFFFFF' }: { size?: number;
   );
 }
 
+const renderWhatsAppCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return <OfficialWhatsAppIcon size={21} color="#FFFFFF" />;
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 3.2a8.8 8.8 0 0 0-7.6 13.2L3.2 20.8l4.5-1.2A8.8 8.8 0 1 0 12 3.2Z"
+        stroke={INACTIVE_CAT_STROKE}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M9.3 9.2c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.2-.9.9-.9 2.1s.9 2.5 1.1 2.7c.1.2 1.8 2.8 4.4 3.8 2.1.8 2.6.7 3 .6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2-.1-.1-.3-.2-.6-.3l-1.7-.8c-.2-.1-.4-.1-.6.1l-.7.8c-.1.2-.3.2-.5.1-.2-.1-1-.4-1.9-1.2-.7-.6-1.2-1.4-1.3-1.6-.1-.2 0-.4.1-.5l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.3 0-.5l-.8-1.8Z"
+        fill={INACTIVE_CAT_STROKE}
+      />
+    </Svg>
+  );
+};
+
+const renderSmsCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M4.5 5.2h15a2.3 2.3 0 0 1 2.3 2.3v8.4a2.3 2.3 0 0 1-2.3 2.3H9.2l-4.2 3.1c-.4.3-1 0-1-.5v-2.6A2.3 2.3 0 0 1 2.2 15.9V7.5a2.3 2.3 0 0 1 2.3-2.3Z"
+          fill="#FFFFFF"
+        />
+        <Circle cx="8.5" cy="11.7" r="1.2" fill="#14100D" />
+        <Circle cx="12" cy="11.7" r="1.2" fill="#14100D" />
+        <Circle cx="15.5" cy="11.7" r="1.2" fill="#14100D" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4.5 5.2h15a2.3 2.3 0 0 1 2.3 2.3v8.4a2.3 2.3 0 0 1-2.3 2.3H9.2l-4.2 3.1c-.4.3-1 0-1-.5v-2.6A2.3 2.3 0 0 1 2.2 15.9V7.5a2.3 2.3 0 0 1 2.3-2.3Z"
+        stroke={INACTIVE_CAT_STROKE}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+      <Circle cx="8.5" cy="11.7" r="1.1" fill={INACTIVE_CAT_STROKE} />
+      <Circle cx="12" cy="11.7" r="1.1" fill={INACTIVE_CAT_STROKE} />
+      <Circle cx="15.5" cy="11.7" r="1.1" fill={INACTIVE_CAT_STROKE} />
+    </Svg>
+  );
+};
+
+const renderEmailCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Rect x="2.5" y="5" width="19" height="14" rx="3.2" fill="#FFFFFF" />
+        <Path
+          d="M4.5 7.5 12 13l7.5-5.5"
+          stroke="#14100D"
+          strokeWidth={1.85}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Rect x="2.5" y="5" width="19" height="14" rx="3.2" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+      <Path
+        d="M4.5 7.5 12 13l7.5-5.5"
+        stroke={INACTIVE_CAT_STROKE}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+};
+
+const renderFinanceCategoryIcon = (_isDark: boolean, active: boolean) => {
+  if (active) {
+    return (
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+        <Rect x="2.5" y="5.5" width="19" height="13.5" rx="3.2" fill="#FFFFFF" />
+        <Rect x="14.5" y="10.2" width="7" height="4.2" rx="1.4" fill="#14100D" />
+        <Circle cx="17.2" cy="12.3" r="1" fill="#FFFFFF" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Rect x="2.5" y="5.5" width="19" height="13.5" rx="3.2" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
+      <Path d="M15 10.2h6.5v4.2H15a2.1 2.1 0 0 1 0-4.2Z" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.6} />
+      <Circle cx="17.2" cy="12.3" r="0.9" fill={INACTIVE_CAT_STROKE} />
+    </Svg>
+  );
+};
+
 const CATEGORIES = [
   { id: 'for-you', label: 'For You', renderIcon: renderForYouCategoryIcon },
   { id: 'members', label: 'Members', renderIcon: renderMembersCategoryIcon },
+  { id: 'payments', label: 'Finance', renderIcon: renderFinanceCategoryIcon },
+  { id: 'whatsapp-hub', label: 'WhatsApp', renderIcon: renderWhatsAppCategoryIcon },
+  { id: 'sms-hub', label: 'SMS', renderIcon: renderSmsCategoryIcon },
+  { id: 'email-hub', label: 'Email', renderIcon: renderEmailCategoryIcon },
   { id: 'past-members', label: 'Past members', renderIcon: renderPastMembersCategoryIcon },
   { id: 'plans', label: 'Plans', renderIcon: renderPlansCategoryIcon },
   { id: 'expiring-memberships', label: 'Expiring', renderIcon: renderExpiringCategoryIcon },
