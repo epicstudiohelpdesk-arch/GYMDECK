@@ -109,7 +109,7 @@ const HubTileItem: React.FC<HubTileItemProps> = ({
         !isLast && [styles.tileRowDivider, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' }],
       ]}
       onPress={onPress}
-      delayPressIn={25}
+      delayPressIn={0}
       activeOpacity={0.7}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${subtitle}`}
@@ -323,6 +323,7 @@ export default function MoreScreen() {
               <TouchableOpacity
                 style={styles.heroProfileBtn}
                 onPress={() => router.push('/account' as any)}
+                delayPressIn={0}
                 activeOpacity={0.8}
                 accessibilityRole="button"
                 accessibilityLabel="Edit Profile"
@@ -409,6 +410,7 @@ export default function MoreScreen() {
                   },
                 ]}
                 onPress={() => router.push(item.route as any)}
+                delayPressIn={0}
                 activeOpacity={0.82}
                 accessibilityRole="button"
                 accessibilityLabel={`${item.title}, ${item.subtitle}`}
@@ -583,6 +585,7 @@ export default function MoreScreen() {
               },
             ]}
             onPress={() => setLogoutDialogVisible(true)}
+            delayPressIn={0}
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel="Sign out of GymDeck"

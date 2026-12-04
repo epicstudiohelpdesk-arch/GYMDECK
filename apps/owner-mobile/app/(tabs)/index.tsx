@@ -974,7 +974,7 @@ function EmptyAdmissionsCard({
             { backgroundColor: isDark ? '#FA8A3A' : '#0F172A' },
           ]}
           onPress={onAddMember}
-          delayPressIn={25}
+          delayPressIn={0}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="Add New Member"
@@ -1480,8 +1480,8 @@ export default function OwnerHomeScreen() {
         navigateTo('/account');
         return;
       default: {
-        const nextCat = visualCategory === catId ? null : catId;
-        openInPlaceCategory(nextCat);
+        if (visualCategory === catId) return;
+        openInPlaceCategory(catId);
         return;
       }
     }
@@ -2335,7 +2335,7 @@ export default function OwnerHomeScreen() {
                       { backgroundColor: '#25D366', borderColor: '#20BA5A' },
                     ]}
                     onPress={() => openInPlaceCategory('whatsapp-hub')}
-                    delayPressIn={25}
+                    delayPressIn={0}
                     activeOpacity={0.86}
                   >
                     <View style={styles.commCardIconRow}>
@@ -2358,7 +2358,7 @@ export default function OwnerHomeScreen() {
                       { backgroundColor: '#FFFFFF', borderColor: '#E5E7EB' },
                     ]}
                     onPress={() => navigateTo('/notifications')}
-                    delayPressIn={25}
+                    delayPressIn={0}
                     activeOpacity={0.86}
                   >
                     <View style={styles.commCardIconRow}>
@@ -2391,7 +2391,7 @@ export default function OwnerHomeScreen() {
                       { backgroundColor: '#FFFFFF', borderColor: '#E5E7EB' },
                     ]}
                     onPress={() => openInPlaceCategory('email-hub')}
-                    delayPressIn={25}
+                    delayPressIn={0}
                     activeOpacity={0.86}
                   >
                     <View style={styles.commCardIconRow}>
@@ -2451,7 +2451,7 @@ export default function OwnerHomeScreen() {
                 },
               ]}
               onPress={() => openInPlaceCategory('members')}
-              delayPressIn={20}
+              delayPressIn={0}
               activeOpacity={0.8}
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               accessibilityRole="button"
@@ -2509,7 +2509,7 @@ export default function OwnerHomeScreen() {
                     idx < Math.min(recentMembers.length, 4) - 1 && styles.activityRowDivider,
                   ]}
                   onPress={() => openMemberInDirectory(member)}
-                  delayPressIn={25}
+                  delayPressIn={0}
                   activeOpacity={0.7}
                 >
                   {/* Member Profile Avatar (Real Database Profile Pic or Desktop-Matching SVG Avatar) */}

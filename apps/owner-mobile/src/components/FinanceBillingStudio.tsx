@@ -813,6 +813,7 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
               <TouchableOpacity
                 key={mode.id}
                 onPress={() => setPaymentMethod(mode.id)}
+                delayPressIn={0}
                 activeOpacity={0.82}
                 style={[
                   styles.paymentModeCard,
@@ -1607,12 +1608,13 @@ const styles = StyleSheet.create({
   },
   paymentModesGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    flexWrap: 'nowrap',
+    gap: 10,
     marginTop: 12,
   },
   paymentModeCard: {
-    width: '48.5%',
+    flex: 1,
+    minWidth: 0,
     borderRadius: 12,
     borderWidth: 1.5,
     padding: 11,

@@ -515,12 +515,10 @@ export const AppBottomNav: React.FC = () => {
       }
       DeviceEventEmitter.emit('NAVIGATE_TO_HOME_ROOT');
       if (!onHomeRoot) {
-        requestAnimationFrame(() => {
-          if (segments[0] !== '(tabs)' && typeof (router as any).canDismiss === 'function' && (router as any).canDismiss()) {
-            (router as any).dismissAll();
-          }
-          router.navigate('/(tabs)' as any);
-        });
+        if (segments[0] !== '(tabs)' && typeof (router as any).canDismiss === 'function' && (router as any).canDismiss()) {
+          (router as any).dismissAll();
+        }
+        router.navigate('/(tabs)' as any);
       }
       return;
     }
@@ -534,13 +532,10 @@ export const AppBottomNav: React.FC = () => {
       return;
     }
 
-    // Let the active icon/pill commit and paint first, then switch tab route on the very next frame
-    requestAnimationFrame(() => {
-      if (segments[0] !== '(tabs)' && typeof (router as any).canDismiss === 'function' && (router as any).canDismiss()) {
-        (router as any).dismissAll();
-      }
-      router.navigate(item.route as any);
-    });
+    if (segments[0] !== '(tabs)' && typeof (router as any).canDismiss === 'function' && (router as any).canDismiss()) {
+      (router as any).dismissAll();
+    }
+    router.navigate(item.route as any);
   }, [segments, routeActiveTabId, router]);
 
   // Dimensions & Geometry for the Scaled Squared Cutout Navbar

@@ -63,14 +63,13 @@ import {
   EmptyState,
   ErrorState,
   ConfirmationDialog,
-  AttendanceRowSkeleton,
-  MetricCardSkeleton,
+  AttendancePageWireframe,
 } from '../../src/components/ui';
 
 export default function AttendanceScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { colors, typography, radii, layout, shadows } = useTheme();
+  const { colors, typography, radii, layout, shadows, isDark } = useTheme();
 
   // Search & Filter State
   const [searchInput, setSearchInput] = useState('');
@@ -452,19 +451,7 @@ export default function AttendanceScreen() {
 
       {/* Main Content Area */}
       {isLoadingAttendance && allItems.length === 0 ? (
-        <View style={styles.loadingContainer}>
-          <View style={styles.skeletonKpiRow}>
-            <MetricCardSkeleton />
-            <MetricCardSkeleton />
-          </View>
-          <View style={{ marginTop: 16 }}>
-            <AttendanceRowSkeleton />
-            <AttendanceRowSkeleton />
-            <AttendanceRowSkeleton />
-            <AttendanceRowSkeleton />
-            <AttendanceRowSkeleton />
-          </View>
-        </View>
+        <AttendancePageWireframe isDark={isDark} count={5} />
       ) : attendanceError ? (
         <View style={styles.errorContainer}>
           <ErrorState

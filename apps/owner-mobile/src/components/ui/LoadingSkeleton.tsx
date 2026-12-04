@@ -1038,6 +1038,126 @@ export const MemberProfileWireframe: React.FC<{ isDark?: boolean }> = ({ isDark 
   );
 };
 
+/**
+ * Content-shaped wireframe matching the Attendance Roster screen:
+ * 2-card KPI summary row, filter pills bar, and check-in/out attendance rows.
+ */
+export const AttendancePageWireframe: React.FC<{ isDark?: boolean; count?: number }> = ({
+  isDark = false,
+  count = 5,
+}) => {
+  const shimmer = useWireframeShimmer();
+  const cardBg = isDark ? '#0F172A' : '#FFFFFF';
+  const borderColor = isDark ? '#1E293B' : '#E2E8F0';
+
+  return (
+    <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+        {[0, 1].map((idx) => (
+          <View
+            key={idx}
+            style={{
+              flex: 1,
+              borderRadius: 16,
+              borderWidth: 1,
+              borderColor,
+              backgroundColor: cardBg,
+              padding: 14,
+              minHeight: 88,
+              justifyContent: 'space-between',
+            }}
+          >
+            <View style={styles.wireframeRow}>
+              <WireframeBlock shimmer={shimmer} width={32} height={32} borderRadius={10} isDark={isDark} />
+              <View style={{ flex: 1 }} />
+              <WireframeBlock shimmer={shimmer} width={44} height={16} borderRadius={8} isDark={isDark} tone="subtle" />
+            </View>
+            <WireframeBlock shimmer={shimmer} width={54} height={22} borderRadius={6} isDark={isDark} style={{ marginTop: 10 }} />
+            <WireframeBlock shimmer={shimmer} width="68%" height={10} borderRadius={4} isDark={isDark} tone="subtle" style={{ marginTop: 6 }} />
+          </View>
+        ))}
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+        {[64, 86, 78].map((w, idx) => (
+          <WireframeBlock key={idx} shimmer={shimmer} width={w} height={32} borderRadius={16} isDark={isDark} tone="subtle" />
+        ))}
+      </View>
+
+      <View style={{ gap: 10 }}>
+        {Array.from({ length: count }).map((_, idx) => (
+          <View
+            key={idx}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor,
+              backgroundColor: cardBg,
+              paddingHorizontal: 14,
+              paddingVertical: 12,
+            }}
+          >
+            <WireframeBlock shimmer={shimmer} width={40} height={40} borderRadius={12} isDark={isDark} />
+            <View style={{ flex: 1, marginLeft: 12, gap: 6 }}>
+              <WireframeBlock shimmer={shimmer} width="56%" height={13} borderRadius={4} isDark={isDark} />
+              <WireframeBlock shimmer={shimmer} width="74%" height={10} borderRadius={4} isDark={isDark} tone="subtle" />
+            </View>
+            <View style={{ alignItems: 'flex-end', gap: 6 }}>
+              <WireframeBlock shimmer={shimmer} width={64} height={20} borderRadius={8} isDark={isDark} />
+              <WireframeBlock shimmer={shimmer} width={44} height={10} borderRadius={4} isDark={isDark} tone="subtle" />
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+};
+
+/**
+ * Content-shaped wireframe matching the Notification Center feed:
+ * category icon badge, title, 2-line preview, and timestamp pill.
+ */
+export const NotificationsPageWireframe: React.FC<{ isDark?: boolean; count?: number }> = ({
+  isDark = false,
+  count = 5,
+}) => {
+  const shimmer = useWireframeShimmer();
+  const cardBg = isDark ? '#0F172A' : '#FFFFFF';
+  const borderColor = isDark ? '#1E293B' : '#E2E8F0';
+
+  return (
+    <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 10 }}>
+      {Array.from({ length: count }).map((_, idx) => (
+        <View
+          key={idx}
+          style={{
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor,
+            backgroundColor: cardBg,
+            padding: 14,
+          }}
+        >
+          <View style={styles.wireframeRow}>
+            <WireframeBlock shimmer={shimmer} width={36} height={36} borderRadius={10} isDark={isDark} />
+            <View style={{ flex: 1, marginLeft: 12, gap: 6 }}>
+              <View style={styles.wireframeRow}>
+                <WireframeBlock shimmer={shimmer} width="54%" height={13} borderRadius={4} isDark={isDark} />
+                <View style={{ flex: 1 }} />
+                <WireframeBlock shimmer={shimmer} width={48} height={10} borderRadius={4} isDark={isDark} tone="subtle" />
+              </View>
+              <WireframeBlock shimmer={shimmer} width="86%" height={11} borderRadius={4} isDark={isDark} tone="subtle" />
+              <WireframeBlock shimmer={shimmer} width="62%" height={11} borderRadius={4} isDark={isDark} tone="subtle" />
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
   wireframeRow: {
     flexDirection: 'row',

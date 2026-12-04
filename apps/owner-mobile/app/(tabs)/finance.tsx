@@ -678,7 +678,8 @@ export default function FinanceScreen() {
       pendingCategoryRafRef.current = null;
     }
 
-    const nextCat = visualCategory === catId ? null : catId;
+    if (visualCategory === catId) return;
+    const nextCat = catId;
     resetScrollToTop();
     setVisualCategory(nextCat);
     if (nextCat && nextCat !== 'cctv' && !visitedCategoriesRef.current.has(nextCat)) {

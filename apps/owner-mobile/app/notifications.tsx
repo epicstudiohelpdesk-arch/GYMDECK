@@ -41,6 +41,7 @@ import { NotificationItem } from '../src/types';
 import { FilterPills, FilterOption } from '../src/components/FilterPills';
 import { EmptyState } from '../src/components/ui/EmptyState';
 import { ErrorState } from '../src/components/ui/ErrorState';
+import { NotificationsPageWireframe } from '../src/components/ui/LoadingSkeleton';
 import { useTheme } from '../src/theme';
 import { refreshAppRealTime } from '../src/hooks/usePullToRefresh';
 
@@ -48,7 +49,7 @@ type NotificationFilterType = 'ALL' | 'UNREAD';
 
 export default function OwnerNotificationsScreen() {
   const router = useRouter();
-  const { colors, typography, radii, shadows } = useTheme();
+  const { colors, typography, radii, shadows, isDark } = useTheme();
   const queryClient = useQueryClient();
 
   const [filterType, setFilterType] = useState<NotificationFilterType>('ALL');
@@ -331,40 +332,7 @@ export default function OwnerNotificationsScreen() {
 
       {/* Main Content Area */}
       {isLoading ? (
-        <View style={styles.loadingContainer}>
-          {[1, 2, 3, 4].map((key) => (
-            <View
-              key={key}
-              style={[
-                styles.skeletonCard,
-                { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radii.md },
-              ]}
-            >
-              <View style={styles.cardHeaderRow}>
-                <View
-                  style={[
-                    styles.categoryIconBox,
-                    { backgroundColor: colors.surfaceSubtle, borderRadius: radii.sm },
-                  ]}
-                />
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <View
-                    style={[
-                      styles.skeletonLine,
-                      { width: '50%', height: 14, backgroundColor: colors.surfaceSubtle, borderRadius: radii.xs },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.skeletonLine,
-                      { width: '80%', height: 12, marginTop: 6, backgroundColor: colors.surfaceSubtle, borderRadius: radii.xs },
-                    ]}
-                  />
-                </View>
-              </View>
-            </View>
-          ))}
-        </View>
+        <NotificationsPageWireframe isDark={isDark} count={5} />
       ) : error ? (
         <View style={styles.errorContainer}>
           <ErrorState
