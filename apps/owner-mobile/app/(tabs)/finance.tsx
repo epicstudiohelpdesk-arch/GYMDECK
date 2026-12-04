@@ -87,9 +87,9 @@ import { useLocalTransactions } from '../../src/hooks/useLocalTransactions';
 import { useLocalMembers } from '../../src/hooks/useLocalMembers';
 import { formatCurrency } from '../../src/utils/currency';
 import { TransactionRow, TransactionRowItem } from '../../src/components/TransactionRow';
-import { PendingDueItem } from '../../src/components/PendingDueRow';
 import { CollectPaymentModal } from '../../src/components/CollectPaymentModal';
 import { FinanceBillingStudio, SelectedBillingMember } from '../../src/components/FinanceBillingStudio';
+import { FinancePayFeesStudio } from '../../src/components/FinancePayFeesStudio';
 import { ReceiptModal } from '../../src/components/ReceiptModal';
 import { RenewMembershipModal } from '../../src/components/RenewMembershipModal';
 import {
@@ -526,8 +526,6 @@ export default function FinanceScreen() {
     return revenueAmount ?? 0;
   }, [overview, dashboard, period, revenueAmount]);
 
-  const txCount = overview?.metrics?.financial?.transactionCount ?? transactions.length;
-  const totalRefunds = overview?.metrics?.financial?.refunds ?? 0;
   const expiringCount = dashboard?.expiringSoonCount ?? overview?.metrics?.memberships?.expiringSoon ?? 0;
 
   const effectiveExpiredSource = useMemo(() => {
@@ -541,19 +539,6 @@ export default function FinanceScreen() {
       return false;
     });
   }, [localMembers]);
-
-  const pendingDues: PendingDueItem[] = useMemo(
-    () =>
-      effectiveExpiredSource.map((m) => ({
-        id: m.id,
-        fullName: m.fullName,
-        memberCode: m.memberCode,
-        phone: m.phone,
-        membershipStatus: m.membershipStatus,
-        expiresAt: m.expiresAt,
-      })),
-    [effectiveExpiredSource]
-  );
 
   const expiredMembersList = useMemo(() => {
     const now = Date.now();
@@ -1164,52 +1149,52 @@ export default function FinanceScreen() {
                   style={[
                     styles.executiveCard,
                     {
-                      backgroundColor: '#071318',
-                      borderColor: 'rgba(16,185,129,0.28)',
+                      backgroundColor: '#1E1B4B',
+                      borderColor: 'rgba(165,180,252,0.28)',
                       paddingTop: 28,
                       paddingBottom: 22,
                     },
                   ]}
                 >
-                  {/* Subtle Geometric Background Overlay */}
+                  {/* Midnight Indigo & Warm Gold Geometric Backdrop */}
                   <View style={StyleSheet.absoluteFill} pointerEvents="none">
                     <Svg width="100%" height="100%">
                       <Defs>
                         <LinearGradient id="heroGradient" x1="0" y1="0" x2="1" y2="1">
-                          <Stop offset="0%" stopColor="#071B17" stopOpacity={1} />
-                          <Stop offset="50%" stopColor="#0B1320" stopOpacity={1} />
-                          <Stop offset="100%" stopColor="#111827" stopOpacity={1} />
+                          <Stop offset="0%" stopColor="#0F172A" stopOpacity={1} />
+                          <Stop offset="48%" stopColor="#1E1B4B" stopOpacity={1} />
+                          <Stop offset="100%" stopColor="#312E81" stopOpacity={1} />
                         </LinearGradient>
                       </Defs>
                       <Rect width="100%" height="100%" fill="url(#heroGradient)" rx={18} />
                       <Circle
-                        cx="88%"
-                        cy="14%"
-                        r="95"
+                        cx="92%"
+                        cy="12%"
+                        r="105"
                         fill="none"
-                        stroke="rgba(16,185,129,0.14)"
+                        stroke="rgba(251,191,36,0.14)"
                         strokeWidth={1.5}
                       />
                       <Circle
-                        cx="88%"
-                        cy="14%"
-                        r="58"
+                        cx="92%"
+                        cy="12%"
+                        r="64"
                         fill="none"
-                        stroke="rgba(16,185,129,0.08)"
+                        stroke="rgba(165,180,252,0.12)"
                         strokeWidth={1}
                       />
                     </Svg>
                   </View>
 
-                  {/* Top Status & Currency Indicator */}
-                  <View style={[styles.execCardTop, { justifyContent: 'space-between' }]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  {/* Top Status Indicator */}
+                  <View style={styles.execCardTop}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <View
                         style={{
-                          width: 7,
-                          height: 7,
-                          borderRadius: 4,
-                          backgroundColor: '#10B981',
+                          width: 3,
+                          height: 14,
+                          borderRadius: 2,
+                          backgroundColor: '#FBBF24',
                         }}
                       />
                       <Text
@@ -1217,30 +1202,20 @@ export default function FinanceScreen() {
                           fontSize: 11,
                           fontWeight: '800',
                           letterSpacing: 1.2,
-                          color: '#A7F3D0',
+                          color: '#E0E7FF',
                         }}
                       >
                         NET COLLECTED INFLOW
                       </Text>
                     </View>
-                    <Text
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: '800',
-                        letterSpacing: 0.8,
-                        color: '#64748B',
-                      }}
-                    >
-                      INR · TREASURY
-                    </Text>
                   </View>
 
                   {/* Authority Rupee Amount Display */}
-                  <View style={[styles.execAmountRow, { marginTop: 10, marginBottom: 18 }]}>
+                  <View style={[styles.execAmountRow, { marginTop: 12, marginBottom: 8 }]}>
                     <Text
                       style={[
                         styles.execCurrencySymbol,
-                        { color: '#10B981', fontSize: 24, fontWeight: '800', marginRight: 4 },
+                        { color: '#FBBF24', fontSize: 24, fontWeight: '800', marginRight: 5 },
                       ]}
                     >
                       ₹
@@ -1250,9 +1225,9 @@ export default function FinanceScreen() {
                         styles.execAmountMain,
                         {
                           color: '#FFFFFF',
-                          fontSize: 40,
+                          fontSize: 42,
                           fontWeight: '900',
-                          letterSpacing: -1.5,
+                          letterSpacing: -1.6,
                           fontVariant: ['tabular-nums'],
                         },
                       ]}
@@ -1262,67 +1237,6 @@ export default function FinanceScreen() {
                     </Text>
                   </View>
 
-                  {/* Quick Fiscal Metrics Sub-Strip */}
-                  <View
-                    style={[
-                      styles.execMetricsStrip,
-                      {
-                        backgroundColor: 'rgba(255,255,255,0.04)',
-                        borderColor: 'rgba(255,255,255,0.08)',
-                        borderWidth: 1,
-                        borderRadius: 14,
-                        paddingVertical: 12,
-                      },
-                    ]}
-                  >
-                    <View style={styles.execMetricCol}>
-                      <Text style={[styles.execMetricLabel, { color: '#94A3B8', fontSize: 9.5, letterSpacing: 0.7 }]}>
-                        PAID RECEIPTS
-                      </Text>
-                      <Text style={[styles.execMetricValue, { color: '#F8FAFC', fontSize: 13, fontWeight: '800', marginTop: 3 }]}>
-                        {kpiLoading ? '—' : `${txCount} Completed`}
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.execMetricDivider,
-                        { backgroundColor: 'rgba(255,255,255,0.10)' },
-                      ]}
-                    />
-                    <View style={styles.execMetricCol}>
-                      <Text style={[styles.execMetricLabel, { color: '#94A3B8', fontSize: 9.5, letterSpacing: 0.7 }]}>
-                        UNPAID DUES
-                      </Text>
-                      <Text style={[styles.execMetricValue, { color: '#FB7185', fontSize: 13, fontWeight: '800', marginTop: 3 }]}>
-                        {membersLoading ? '—' : `${pendingDues.length} Members`}
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.execMetricDivider,
-                        { backgroundColor: 'rgba(255,255,255,0.10)' },
-                      ]}
-                    />
-                    <View style={styles.execMetricCol}>
-                      <Text style={[styles.execMetricLabel, { color: '#94A3B8', fontSize: 9.5, letterSpacing: 0.7 }]}>
-                        REFUNDS
-                      </Text>
-                      <Text
-                        style={[
-                          styles.execMetricValue,
-                          {
-                            color: totalRefunds > 0 ? '#FCA5A5' : '#94A3B8',
-                            fontSize: 13,
-                            fontWeight: '800',
-                            marginTop: 3,
-                          },
-                        ]}
-                      >
-                        {kpiLoading ? '—' : formatCurrency(totalRefunds)}
-                      </Text>
-                    </View>
-                  </View>
-
                   {/* Direct Command Actions: Collect Fees & Pay Fees */}
                   <View style={styles.execActionsRow}>
                     <TouchableOpacity
@@ -1330,13 +1244,14 @@ export default function FinanceScreen() {
                         financeActionTab === 'collect' ? styles.execPrimaryBtn : styles.execSecondaryBtn,
                         financeActionTab === 'collect'
                           ? {
-                              backgroundColor: '#10B981',
+                              backgroundColor: '#FFFFFF',
                               borderWidth: 1,
-                              borderColor: 'rgba(255,255,255,0.22)',
+                              borderColor: '#FFFFFF',
+                              shadowColor: '#000000',
                             }
                           : {
-                              backgroundColor: 'rgba(255,255,255,0.10)',
-                              borderColor: 'rgba(255,255,255,0.22)',
+                              backgroundColor: 'rgba(255,255,255,0.08)',
+                              borderColor: 'rgba(165,180,252,0.28)',
                             },
                       ]}
                       onPress={() => setFinanceActionTab('collect')}
@@ -1345,15 +1260,14 @@ export default function FinanceScreen() {
                     >
                       <ArrowDownLeft
                         size={16}
-                        color={financeActionTab === 'collect' ? '#FFFFFF' : '#F8FAFC'}
-                        strokeWidth={2.4}
+                        color={financeActionTab === 'collect' ? '#0F172A' : '#E0E7FF'}
+                        strokeWidth={2.5}
                       />
                       <Text
-                        style={
-                          financeActionTab === 'collect'
-                            ? styles.execPrimaryBtnText
-                            : [styles.execSecondaryBtnText, { color: '#F8FAFC' }]
-                        }
+                        style={[
+                          financeActionTab === 'collect' ? styles.execPrimaryBtnText : styles.execSecondaryBtnText,
+                          { color: financeActionTab === 'collect' ? '#0F172A' : '#E0E7FF' },
+                        ]}
                         numberOfLines={1}
                       >
                         Collect Fees
@@ -1365,13 +1279,14 @@ export default function FinanceScreen() {
                         financeActionTab === 'pay' ? styles.execPrimaryBtn : styles.execSecondaryBtn,
                         financeActionTab === 'pay'
                           ? {
-                              backgroundColor: '#10B981',
+                              backgroundColor: '#FFFFFF',
                               borderWidth: 1,
-                              borderColor: 'rgba(255,255,255,0.22)',
+                              borderColor: '#FFFFFF',
+                              shadowColor: '#000000',
                             }
                           : {
-                              backgroundColor: 'rgba(255,255,255,0.10)',
-                              borderColor: 'rgba(255,255,255,0.22)',
+                              backgroundColor: 'rgba(255,255,255,0.08)',
+                              borderColor: 'rgba(165,180,252,0.28)',
                             },
                       ]}
                       onPress={() => setFinanceActionTab('pay')}
@@ -1380,15 +1295,14 @@ export default function FinanceScreen() {
                     >
                       <ArrowUpRight
                         size={16}
-                        color={financeActionTab === 'pay' ? '#FFFFFF' : '#F8FAFC'}
-                        strokeWidth={2.3}
+                        color={financeActionTab === 'pay' ? '#0F172A' : '#E0E7FF'}
+                        strokeWidth={2.4}
                       />
                       <Text
-                        style={
-                          financeActionTab === 'pay'
-                            ? styles.execPrimaryBtnText
-                            : [styles.execSecondaryBtnText, { color: '#F8FAFC' }]
-                        }
+                        style={[
+                          financeActionTab === 'pay' ? styles.execPrimaryBtnText : styles.execSecondaryBtnText,
+                          { color: financeActionTab === 'pay' ? '#0F172A' : '#E0E7FF' },
+                        ]}
                         numberOfLines={1}
                       >
                         Pay Fees
@@ -1782,17 +1696,6 @@ export default function FinanceScreen() {
                     ]}
                   >
                     <View style={styles.expiredDirHeaderLeft}>
-                      <View
-                        style={[
-                          styles.expiredDirIconBox,
-                          {
-                            backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
-                            borderColor: isDark ? '#334155' : '#E2E8F0',
-                          },
-                        ]}
-                      >
-                        <Clock size={16} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.4} />
-                      </View>
                       <View style={{ flex: 1 }}>
                         <Text
                           style={[
@@ -2235,6 +2138,10 @@ export default function FinanceScreen() {
                 </View>
               </View>
               </>
+              )}
+
+              {financeActionTab === 'pay' && (
+                <FinancePayFeesStudio isDark={isDark} />
               )}
 
               {/* ── 5. Brand Signature Footer ── */}

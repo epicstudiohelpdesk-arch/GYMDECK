@@ -8,7 +8,7 @@
  * 3. Payment Options & Settlement (2x2 payment mode rails & Collect action)
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,8 @@ import {
   TouchableWithoutFeedback,
   ScrollView,
   Platform,
+  Animated,
+  Easing,
 } from 'react-native';
 import {
   User,
@@ -206,6 +208,48 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
   const [isDiscountOpen, setIsDiscountOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentModeId>('UPI');
   const [isPlanPickerOpen, setIsPlanPickerOpen] = useState(false);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const qrBackdropAnim = useRef(new Animated.Value(0)).current;
+  const qrSheetAnim = useRef(new Animated.Value(600)).current;
+
+  const openQrModal = () => {
+    setIsQrModalOpen(true);
+    qrBackdropAnim.setValue(0);
+    qrSheetAnim.setValue(600);
+    Animated.parallel([
+      Animated.timing(qrBackdropAnim, {
+        toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(qrSheetAnim, {
+        toValue: 0,
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const closeQrModal = () => {
+    Animated.parallel([
+      Animated.timing(qrBackdropAnim, {
+        toValue: 0,
+        duration: 180,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(qrSheetAnim, {
+        toValue: 600,
+        duration: 220,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setIsQrModalOpen(false);
+    });
+  };
   const [planSearch, setPlanSearch] = useState('');
 
   // Auto-seed default renewal line item when a member is selected and invoice is empty
@@ -422,98 +466,44 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
         </View>
       ) : (
         <View style={[styles.studioCard, cardSurface]}>
-          <View style={styles.selectHeroRow}>
+          <View style={[styles.cardHeaderRow, { borderBottomColor: isDark ? '#334155' : '#F1F5F9' }]}>
+            <View style={styles.cardHeaderLeft}>
+              <Text style={[styles.cardHeaderTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                SELECT A MEMBER TO BEGIN
+              </Text>
+            </View>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#64748B' : '#94A3B8' }}>
+              Required
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.invoiceEmptyBox,
+              {
+                backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                borderColor: isDark ? '#334155' : '#CBD5E1',
+              },
+            ]}
+          >
             <View
               style={[
-                styles.selectHeroIconBox,
+                styles.invoiceEmptyIconBox,
                 {
-                  backgroundColor: isDark ? 'rgba(99,102,241,0.16)' : '#EEF2FF',
-                  borderColor: isDark ? 'rgba(99,102,241,0.3)' : '#E0E7FF',
+                  backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
                 },
               ]}
             >
-              <User size={22} color={isDark ? '#818CF8' : '#4F46E5'} strokeWidth={2} />
+              <User size={20} color={isDark ? '#94A3B8' : '#0F172A'} strokeWidth={2} />
             </View>
-
-            <View style={{ flex: 1 }}>
-              <View style={styles.selectTitleRow}>
-                <Text style={[styles.selectHeroTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-                  Select a Member to Begin
-                </Text>
-                <View
-                  style={[
-                    styles.awaitingPill,
-                    {
-                      backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
-                      borderColor: isDark ? '#334155' : '#E2E8F0',
-                    },
-                  ]}
-                >
-                  <Text style={[styles.awaitingPillText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                    AWAITING SELECTION
-                  </Text>
-                </View>
-              </View>
-              <Text style={[styles.selectHeroDesc, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                Choose an expired member from the directory above to review details, renew their plan, and collect outstanding dues.
-              </Text>
-            </View>
+            <Text style={[styles.invoiceEmptyTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+              No Member Selected
+            </Text>
+            <Text style={[styles.invoiceEmptyDesc, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+              Pick a member from the Expired Directory to review details and generate a renewal invoice.
+            </Text>
           </View>
-
-          <View style={[styles.stepsGrid, { borderTopColor: isDark ? '#334155' : '#F1F5F9' }]}>
-            {[
-              { step: 'Step 1', label: 'Choose Member', icon: Users },
-              { step: 'Step 2', label: 'Itemize Fees', icon: Layers },
-              { step: 'Step 3', label: 'Collect Pay', icon: CreditCard },
-            ].map((item) => {
-              const IconComp = item.icon;
-              return (
-                <View key={item.step} style={[styles.stepTile, subtleSurface]}>
-                  <View
-                    style={[
-                      styles.stepIconBox,
-                      {
-                        backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                        borderColor: isDark ? '#334155' : '#E2E8F0',
-                      },
-                    ]}
-                  >
-                    <IconComp size={13} color={isDark ? '#818CF8' : '#4F46E5'} strokeWidth={2.2} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={[styles.stepKicker, { color: isDark ? '#64748B' : '#94A3B8' }]}>
-                      {item.step}
-                    </Text>
-                    <Text
-                      style={[styles.stepLabel, { color: isDark ? '#E2E8F0' : '#1E293B' }]}
-                      numberOfLines={1}
-                    >
-                      {item.label}
-                    </Text>
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-
-          {onBrowseDirectory && (
-            <TouchableOpacity
-              onPress={onBrowseDirectory}
-              activeOpacity={0.82}
-              style={[
-                styles.browseDirectoryBtn,
-                {
-                  backgroundColor: isDark ? 'rgba(99,102,241,0.16)' : '#EEF2FF',
-                  borderColor: isDark ? 'rgba(99,102,241,0.35)' : '#C7D2FE',
-                },
-              ]}
-            >
-              <Users size={14} color={isDark ? '#818CF8' : '#4F46E5'} strokeWidth={2.3} />
-              <Text style={[styles.browseDirectoryBtnText, { color: isDark ? '#C7D2FE' : '#4338CA' }]}>
-                Browse Expired Members Directory
-              </Text>
-            </TouchableOpacity>
-          )}
         </View>
       ))}
 
@@ -1047,7 +1037,12 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
               subtleSurface,
             ]}
           >
-            <View
+            <TouchableOpacity
+              onPress={openQrModal}
+              delayPressIn={0}
+              activeOpacity={0.82}
+              accessibilityRole="button"
+              accessibilityLabel="Expand UPI QR code"
               style={{
                 backgroundColor: '#FFFFFF',
                 padding: 10,
@@ -1088,7 +1083,7 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
                   })
                 )}
               </Svg>
-            </View>
+            </TouchableOpacity>
 
             <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
               <View>
@@ -1233,6 +1228,137 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
       </View>
       )}
 
+      {isQrModalOpen && upiQrMatrix && (
+        <Modal
+          visible={isQrModalOpen}
+          transparent
+          animationType="none"
+          onRequestClose={closeQrModal}
+        >
+          <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+            <TouchableWithoutFeedback onPress={closeQrModal}>
+              <Animated.View
+                style={[
+                  StyleSheet.absoluteFill,
+                  {
+                    backgroundColor: 'rgba(0,0,0,0.56)',
+                    opacity: qrBackdropAnim,
+                  },
+                ]}
+              />
+            </TouchableWithoutFeedback>
+            <Animated.View
+              style={[
+                {
+                  borderTopLeftRadius: 24,
+                  borderTopRightRadius: 24,
+                  borderTopWidth: 1,
+                  paddingHorizontal: 20,
+                  paddingTop: 12,
+                  paddingBottom: 34,
+                  alignItems: 'center',
+                  transform: [{ translateY: qrSheetAnim }],
+                },
+                cardSurface,
+              ]}
+            >
+              <View
+                style={{
+                  width: 40,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: isDark ? '#334155' : '#CBD5E1',
+                  marginBottom: 16,
+                }}
+              />
+              <View
+                style={{
+                  width: '100%',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 18,
+                }}
+              >
+                <View>
+                  <Text style={{ fontSize: 15, fontWeight: '900', color: isDark ? '#F8FAFC' : '#0F172A' }}>
+                    Scan &amp; Pay via UPI
+                  </Text>
+                  <Text style={{ fontSize: 11.5, fontWeight: '600', color: isDark ? '#94A3B8' : '#64748B', marginTop: 2 }}>
+                    {upiId}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={closeQrModal}
+                  delayPressIn={0}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  style={[
+                    {
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderWidth: 1,
+                    },
+                    subtleSurface,
+                  ]}
+                >
+                  <X size={16} color={isDark ? '#CBD5E1' : '#0F172A'} strokeWidth={2.4} />
+                </TouchableOpacity>
+              </View>
+
+              <View
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  padding: 16,
+                  borderRadius: 18,
+                  borderWidth: 1,
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                }}
+              >
+                <Svg
+                  width={220}
+                  height={220}
+                  viewBox={`0 0 ${upiQrMatrix.length + QR_QUIET_ZONE * 2} ${upiQrMatrix.length + QR_QUIET_ZONE * 2}`}
+                >
+                  <Rect
+                    x={0}
+                    y={0}
+                    width={upiQrMatrix.length + QR_QUIET_ZONE * 2}
+                    height={upiQrMatrix.length + QR_QUIET_ZONE * 2}
+                    fill="#FFFFFF"
+                  />
+                  {upiQrMatrix.map((row, rIdx) =>
+                    row.map((cell, cIdx) => {
+                      if (!cell) return null;
+                      const finder = isFinderModule(rIdx, cIdx, upiQrMatrix.length);
+                      return (
+                        <Rect
+                          key={`modal-${rIdx}-${cIdx}`}
+                          x={cIdx + QR_QUIET_ZONE}
+                          y={rIdx + QR_QUIET_ZONE}
+                          width={1}
+                          height={1}
+                          rx={finder ? 0.12 : 0.2}
+                          fill="#0F172A"
+                        />
+                      );
+                    })
+                  )}
+                </Svg>
+              </View>
+
+              <Text style={{ fontSize: 22, fontWeight: '900', color: isDark ? '#F8FAFC' : '#0F172A', marginTop: 18 }}>
+                {formatCurrency(totalPayable)}
+              </Text>
+              <Text style={{ fontSize: 11.5, fontWeight: '600', color: isDark ? '#94A3B8' : '#64748B', marginTop: 4 }}>
+                GPay · PhonePe · Paytm · BHIM
+              </Text>
+            </Animated.View>
+          </View>
+        </Modal>
+      )}
     </View>
   );
 };

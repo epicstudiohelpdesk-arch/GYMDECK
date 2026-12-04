@@ -612,54 +612,99 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
             </View>
           </View>
 
-          {/* 3. QUICK CHECK-IN BANNER */}
-          <TouchableOpacity
-            style={styles.quickActionBanner}
-            onPress={() => setIsCheckInModalOpen(true)}
-            activeOpacity={0.88}
-          >
-            <View style={styles.quickActionIconWrap}>
-              <UserCheck size={18} color="#FFFFFF" strokeWidth={2.4} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.quickActionTitle}>Check In Member</Text>
-              <Text style={styles.quickActionSub}>Instant desk admission by name or member code</Text>
-            </View>
-            <View style={styles.quickActionPlusBadge}>
-              <Plus size={16} color="#EA580C" strokeWidth={2.8} />
-            </View>
-          </TouchableOpacity>
-
-          {/* 3B. REDESIGNED TOUCHLESS QR GATEWAY CARD */}
+          {/* 3. TOUCHLESS QR GATEWAY CARD */}
           <View
             style={[
               styles.qrPassCard,
               {
-                backgroundColor: isDark ? '#111827' : '#0F172A',
-                borderColor: isDark ? '#334155' : '#1E293B',
+                backgroundColor: '#EA580C',
+                borderColor: '#FB923C',
+                paddingVertical: 16,
+                paddingHorizontal: 16,
+                borderRadius: 18,
               },
             ]}
           >
             <View style={styles.qrPassLeft}>
-              <View style={styles.qrPassIconBox}>
-                <QrCode size={22} color="#818CF8" strokeWidth={2.2} />
+              <View
+                style={[
+                  styles.qrPassIconBox,
+                  {
+                    backgroundColor: 'rgba(255,255,255,0.18)',
+                    borderColor: 'rgba(255,255,255,0.28)',
+                    borderWidth: 1,
+                    borderRadius: 13,
+                  },
+                ]}
+              >
+                <QrCode size={22} color="#FFFFFF" strokeWidth={2.3} />
               </View>
               <View style={styles.qrPassTextCol}>
                 <View style={styles.qrPassKickerRow}>
-                  <Text style={styles.qrPassKicker}>TOUCHLESS GATEWAY</Text>
+                  <Text
+                    style={[
+                      styles.qrPassKicker,
+                      {
+                        color: '#FFEDD5',
+                        fontSize: 10,
+                        fontWeight: '800',
+                        letterSpacing: 1.1,
+                      },
+                    ]}
+                  >
+                    TOUCHLESS GATEWAY
+                  </Text>
                 </View>
-                <Text style={styles.qrPassTitle} numberOfLines={1}>
+                <Text
+                  style={[
+                    styles.qrPassTitle,
+                    {
+                      color: '#FFFFFF',
+                      fontSize: 15.5,
+                      fontWeight: '900',
+                      letterSpacing: -0.3,
+                      marginTop: 2,
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
                   Facility Check-In QR Pass
                 </Text>
-                <Text style={styles.qrPassSub} numberOfLines={1}>
+                <Text
+                  style={[
+                    styles.qrPassSub,
+                    {
+                      color: 'rgba(255,255,255,0.85)',
+                      fontSize: 11.5,
+                      fontWeight: '500',
+                      marginTop: 2,
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
                   Scannable &amp; downloadable member pass
                 </Text>
               </View>
             </View>
 
-            <TouchableOpacity style={styles.qrCodeBtn} onPress={openQrModal} activeOpacity={0.85}>
-              <QrCode size={14} color="#0F172A" strokeWidth={2.4} />
-              <Text style={styles.qrCodeBtnText}>QR Code</Text>
+            <TouchableOpacity
+              style={[
+                styles.qrCodeBtn,
+                {
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 12,
+                  paddingHorizontal: 13,
+                  paddingVertical: 10,
+                },
+              ]}
+              onPress={openQrModal}
+              delayPressIn={0}
+              activeOpacity={0.85}
+            >
+              <QrCode size={14} color="#0F172A" strokeWidth={2.5} />
+              <Text style={[styles.qrCodeBtnText, { color: '#0F172A', fontWeight: '800' }]}>
+                QR Code
+              </Text>
             </TouchableOpacity>
           </View>
 
