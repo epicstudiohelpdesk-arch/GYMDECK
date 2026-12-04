@@ -40,8 +40,13 @@ import {
   ShieldCheck,
   CheckCircle2,
   Sparkles,
+  Eye,
+  X,
+  Users,
+  Trash2,
 } from 'lucide-react-native';
 import { MMKV } from 'react-native-mmkv';
+import { useLocalTrainers } from '../hooks/useLocalTrainers';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
 import { layout } from '../theme';
 
@@ -52,8 +57,13 @@ export interface PTPackageItem {
   id: string;
   title: string;
   category: string;
+  trainerId?: string;
+  trainerName?: string;
   totalSessions: number;
+  sessionPeriod?: 'week' | 'month';
+  sessionsPerPeriod?: number;
   validityDays: number;
+  validityUnit?: 'days' | 'months';
   price: number;
   perSessionPrice: number;
   activeEnrolments: number;
@@ -75,67 +85,23 @@ export interface InPlacePTPackagesViewProps {
 }
 
 export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ isDark = false }) => {
-  // Load packages
+  // Trainers from gym database
+  const { trainers = [] } = useLocalTrainers();
+
+  // Load packages (real persisted data only, zero hardcoded fake entries)
   const [packages, setPackages] = useState<PTPackageItem[]>(() => {
     try {
       const raw = pkgStorage.getString(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((p: PTPackageItem) => !String(p.id).startsWith('pkg-0'));
+        }
       }
     } catch (e) {
       // ignore
     }
-    return [
-      {
-        id: 'pkg-01',
-        title: 'Complete Transformation Elite',
-        category: 'Transformation',
-        totalSessions: 24,
-        validityDays: 90,
-        price: 18000,
-        perSessionPrice: 750,
-        activeEnrolments: 8,
-        description: 'Comprehensive 1-on-1 bodybuilding and fat-loss guidance with nutrition support.',
-        isActive: true,
-      },
-      {
-        id: 'pkg-02',
-        title: 'Functional Mobility Sprint',
-        category: 'Mobility & Rehab',
-        totalSessions: 12,
-        validityDays: 45,
-        price: 10500,
-        perSessionPrice: 875,
-        activeEnrolments: 5,
-        description: 'Core stability, posture alignment, and injury-prevention coaching.',
-        isActive: true,
-      },
-      {
-        id: 'pkg-03',
-        title: 'Strength Foundations 36',
-        category: 'Strength & Power',
-        totalSessions: 36,
-        validityDays: 120,
-        price: 25000,
-        perSessionPrice: 694,
-        activeEnrolments: 4,
-        description: 'Periodized barbell powerlifting and heavy athletic conditioning.',
-        isActive: true,
-      },
-      {
-        id: 'pkg-04',
-        title: 'HIIT Conditioning 8',
-        category: 'HIIT & Cardio',
-        totalSessions: 8,
-        validityDays: 30,
-        price: 6500,
-        perSessionPrice: 812,
-        activeEnrolments: 3,
-        description: 'High-intensity athletic circuit training for rapid aerobic endurance.',
-        isActive: true,
-      },
-    ];
+    return [];
   });
 
   useEffect(() => {
@@ -150,13 +116,24 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+  const [selectedPackage, setSelectedPackage] = useState<PTPackageItem | null>(null);
+  const [createdPackage, setCreatedPackage] = useState<PTPackageItem | null>(null);
 
   // Add Package Modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [formTitle, setFormTitle] = useState('');
+  const [formTrainerId, setFormTrainerId] = useState('');
+  const [formTrainerName, setFormTrainerName] = useState('');
   const [formCategory, setFormCategory] = useState('Transformation');
-  const [formSessions, setFormSessions] = useState('12');
+  const [customCategories, setCustomCategories] = useState<string[]>([]);
+  const [isTrainerDropdownOpen, setIsTrainerDropdownOpen] = useState(false);
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const [isAddingCustomCategory, setIsAddingCustomCategory] = useState(false);
+  const [customCategoryInput, setCustomCategoryInput] = useState('');
+  const [formSessions, setFormSessions] = useState('3');
+  const [formSessionPeriod, setFormSessionPeriod] = useState<'week' | 'month'>('week');
   const [formValidity, setFormValidity] = useState('45');
+  const [formValidityUnit, setFormValidityUnit] = useState<'days' | 'months'>('days');
   const [formPrice, setFormPrice] = useState('10000');
   const [formDescription, setFormDescription] = useState('');
 
@@ -165,6 +142,8 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
   const filterSheetTranslateY = useRef(new Animated.Value(600)).current;
   const addModalBackdropAnim = useRef(new Animated.Value(0)).current;
   const addModalTranslateY = useRef(new Animated.Value(600)).current;
+  const createdModalBackdropAnim = useRef(new Animated.Value(0)).current;
+  const createdModalTranslateY = useRef(new Animated.Value(750)).current;
 
   // Filter Sheet Effect
   useEffect(() => {
@@ -198,6 +177,46 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
     }
   }, [isAddModalOpen]);
 
+  // Package Created Modal Effect (smooth bottom-to-top animation matching Add New Member)
+  useEffect(() => {
+    if (createdPackage) {
+      createdModalBackdropAnim.setValue(0);
+      createdModalTranslateY.setValue(750);
+      Animated.parallel([
+        Animated.timing(createdModalBackdropAnim, {
+          toValue: 1,
+          duration: 260,
+          useNativeDriver: true,
+        }),
+        Animated.timing(createdModalTranslateY, {
+          toValue: 0,
+          duration: 320,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [createdPackage]);
+
+  const closeCreatedModal = (onClosed?: () => void) => {
+    Animated.parallel([
+      Animated.timing(createdModalBackdropAnim, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(createdModalTranslateY, {
+        toValue: 750,
+        duration: 240,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setCreatedPackage(null);
+      if (onClosed) {
+        onClosed();
+      }
+    });
+  };
+
   // Filtered packages
   const filteredPackages = useMemo(() => {
     return packages.filter((p) => {
@@ -221,23 +240,61 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
     return { total, avgPrice, totalEnrolled, estRevenue };
   }, [packages]);
 
+  const availableCategories = useMemo(() => {
+    const base = CATEGORY_FILTERS.filter((c) => c !== 'All Categories');
+    const merged = [...base];
+    customCategories.forEach((c) => {
+      if (!merged.some((existing) => existing.toLowerCase() === c.toLowerCase())) {
+        merged.push(c);
+      }
+    });
+    return merged;
+  }, [customCategories]);
+
+  const computedSchedule = useMemo(() => {
+    const rawVal = Math.max(1, Number(formValidity) || (formValidityUnit === 'months' ? 1 : 45));
+    const validityDays = formValidityUnit === 'months' ? rawVal * 30 : rawVal;
+    const perPeriod = Math.max(1, Number(formSessions) || 1);
+    const totalSessions =
+      formSessionPeriod === 'week'
+        ? perPeriod * Math.max(1, Math.round(validityDays / 7))
+        : perPeriod * Math.max(1, formValidityUnit === 'months' ? rawVal : Math.round(validityDays / 30));
+    return { validityDays, perPeriod, totalSessions };
+  }, [formSessions, formSessionPeriod, formValidity, formValidityUnit]);
+
+  const handleAddCustomCategory = () => {
+    const trimmed = customCategoryInput.trim();
+    if (!trimmed) return;
+    setCustomCategories((prev) =>
+      prev.some((c) => c.toLowerCase() === trimmed.toLowerCase()) ? prev : [...prev, trimmed],
+    );
+    setFormCategory(trimmed);
+    setCustomCategoryInput('');
+    setIsAddingCustomCategory(false);
+    setIsCategoryDropdownOpen(false);
+  };
+
   // Create Package
   const handleCreatePackage = () => {
     if (!formTitle.trim()) {
       Alert.alert('Required', 'Please enter package title.');
       return;
     }
-    const ses = Number(formSessions) || 12;
-    const val = Number(formValidity) || 45;
+    const { validityDays, perPeriod, totalSessions } = computedSchedule;
     const pr = Number(formPrice) || 10000;
-    const perSes = Math.round(pr / ses);
+    const perSes = Math.round(pr / Math.max(1, totalSessions));
 
     const newPkg: PTPackageItem = {
       id: `pkg-${Date.now().toString(36)}`,
       title: formTitle.trim(),
       category: formCategory,
-      totalSessions: ses,
-      validityDays: val,
+      trainerId: formTrainerId || undefined,
+      trainerName: formTrainerName || undefined,
+      totalSessions,
+      sessionPeriod: formSessionPeriod,
+      sessionsPerPeriod: perPeriod,
+      validityDays,
+      validityUnit: formValidityUnit,
       price: pr,
       perSessionPrice: perSes,
       activeEnrolments: 0,
@@ -247,158 +304,194 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
 
     setPackages((prev) => [newPkg, ...prev]);
     setIsAddModalOpen(false);
+    setIsTrainerDropdownOpen(false);
+    setIsCategoryDropdownOpen(false);
+    setIsAddingCustomCategory(false);
     setFormTitle('');
     setFormDescription('');
-    Alert.alert('Package Created', `${newPkg.title} is now available in your PT catalog.`);
+    setCreatedPackage(newPkg);
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? '#090D16' : '#F4F7FB' }]}>
-      {/* ── 1. Top Section Header Bar with Action Button (No Cross Button) ── */}
-      <View style={styles.topControlBar}>
-        <View style={styles.topTitleGroup}>
-          <View style={[styles.iconLeadCircle, { backgroundColor: isDark ? '#3B0764' : '#FAF5FF', borderColor: isDark ? '#581C87' : '#E9D5FF' }]}>
-            <Dumbbell size={18} color={isDark ? '#C084FC' : '#9333EA'} strokeWidth={2.4} />
-          </View>
-          <View>
-            <Text style={[styles.topOverline, { color: isDark ? '#C084FC' : '#9333EA' }]}>
-              COACHING PORTFOLIO
-            </Text>
-            <Text style={[styles.topMainHeading, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-              PT Packages & Tiers
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.topActionCluster}>
-          <TouchableOpacity
-            style={[styles.createRequestBtn, { backgroundColor: isDark ? '#A855F7' : '#9333EA' }]}
-            onPress={() => setIsAddModalOpen(true)}
-            activeOpacity={0.85}
-          >
-            <Plus size={13} color="#FFFFFF" strokeWidth={2.6} />
-            <Text style={styles.createRequestBtnText}>Add Package</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* ── 2. Compact Executive Hero Card ── */}
+    <View style={[styles.container, { backgroundColor: isDark ? '#0B0F19' : '#F8FAFC' }]}>
+      {/* ── 1. Notched Executive PT Packages Hero Card ── */}
       <View style={styles.heroOuterWrapper}>
-        <View style={[styles.heroCard, { backgroundColor: isDark ? '#0F172A' : '#1E1B4B', borderColor: isDark ? '#1E293B' : '#312E81' }]}>
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Svg width="100%" height="100%">
-              <Defs>
-                <LinearGradient id="ptPkgGrad" x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0%" stopColor="#3B0764" stopOpacity={1} />
-                  <Stop offset="50%" stopColor="#2E1065" stopOpacity={0.9} />
-                  <Stop offset="100%" stopColor="#0F172A" stopOpacity={0.95} />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height="100%" fill="url(#ptPkgGrad)" rx={18} />
-              <Circle cx="88%" cy="18%" r="70" fill="none" stroke="rgba(192, 132, 252, 0.12)" strokeWidth={1.5} />
-              <Circle cx="88%" cy="18%" r="45" fill="none" stroke="rgba(192, 132, 252, 0.08)" strokeWidth={1} />
-            </Svg>
+        <View style={{ position: 'relative' }}>
+          <View
+            style={{
+              position: 'absolute',
+              top: -1,
+              left: 0,
+              right: 0,
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 10,
+              elevation: 10,
+            }}
+            pointerEvents="none"
+          >
+            <View
+              style={{
+                width: 190,
+                height: 10,
+                borderBottomLeftRadius: 12,
+                borderBottomRightRadius: 12,
+                backgroundColor: isDark ? '#0B0F19' : '#F8FAFC',
+              }}
+            />
           </View>
 
-          {/* Top Status Badges */}
-          <View style={styles.heroTopRow}>
-            <View style={styles.heroBadgeRow}>
-              <View style={[styles.heroStatusDot, { backgroundColor: '#C084FC' }]} />
-              <Text style={styles.heroStatusTag}>SPECIALIZED PT CATALOG</Text>
+          <View
+            style={[
+              styles.heroCard,
+              {
+                backgroundColor: '#1E1B4B',
+                borderColor: '#4C1D95',
+                paddingTop: 22,
+                paddingBottom: 18,
+                paddingHorizontal: 18,
+                borderRadius: 18,
+              },
+            ]}
+          >
+            <View style={StyleSheet.absoluteFill} pointerEvents="none">
+              <Svg width="100%" height="100%">
+                <Defs>
+                  <LinearGradient id="ptPkgGrad" x1="0" y1="0" x2="1" y2="1">
+                    <Stop offset="0%" stopColor="#1E1B4B" stopOpacity={1} />
+                    <Stop offset="55%" stopColor="#3B0764" stopOpacity={1} />
+                    <Stop offset="100%" stopColor="#4C1D95" stopOpacity={1} />
+                  </LinearGradient>
+                </Defs>
+                <Rect width="100%" height="100%" fill="url(#ptPkgGrad)" rx={18} />
+                <Circle cx="92%" cy="16%" r="86" fill="none" stroke="rgba(192, 132, 252, 0.14)" strokeWidth={1.5} />
+                <Circle cx="92%" cy="16%" r="50" fill="none" stroke="rgba(192, 132, 252, 0.08)" strokeWidth={1} />
+              </Svg>
             </View>
-            <View style={styles.heroProtectionPill}>
-              <ShieldCheck size={11} color="#C084FC" strokeWidth={2.4} />
-              <Text style={styles.heroProtectionText}>DYNAMIC PRICING</Text>
-            </View>
-          </View>
 
-          {/* Numerical Focus */}
-          <View style={styles.heroMetricRow}>
-            <View>
-              <Text style={styles.heroBigNumber}>₹{stats.avgPrice.toLocaleString('en-IN')}</Text>
-              <Text style={styles.heroSubLabel}>Average Ticket Per Package</Text>
+            <View style={{ position: 'absolute', right: 12, bottom: -14, opacity: 0.07 }} pointerEvents="none">
+              <Dumbbell size={108} color="#FFFFFF" strokeWidth={1.5} />
             </View>
-            <View style={styles.heroRightBadge}>
-              <Text style={styles.heroRevenueTag}>ACTIVE SUBSCRIPTIONS</Text>
-              <Text style={styles.heroRevenueAmount}>₹{stats.estRevenue.toLocaleString('en-IN')}</Text>
-            </View>
-          </View>
 
-          {/* Bottom Micro Metrics Bar */}
-          <View style={styles.heroBottomStrip}>
-            <View style={styles.heroStripCol}>
-              <Text style={styles.heroStripLabel}>TIERS PUBLISHED</Text>
-              <Text style={styles.heroStripValue}>{stats.total} Packages</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+              <View
+                style={{
+                  width: 26,
+                  height: 26,
+                  borderRadius: 8,
+                  backgroundColor: 'rgba(192,132,252,0.18)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(192,132,252,0.34)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Dumbbell size={14} color="#E9D5FF" strokeWidth={2.3} />
+              </View>
+              <Text style={{ fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, color: '#E9D5FF' }}>
+                COACHING PORTFOLIO
+              </Text>
             </View>
-            <View style={styles.heroStripDivider} />
-            <View style={styles.heroStripCol}>
-              <Text style={styles.heroStripLabel}>CLIENTS ENROLLED</Text>
-              <Text style={styles.heroStripValue}>{stats.totalEnrolled} Active</Text>
-            </View>
-            <View style={styles.heroStripDivider} />
-            <View style={styles.heroStripCol}>
-              <Text style={styles.heroStripLabel}>COMMISSION SPLIT</Text>
-              <Text style={[styles.heroStripValue, { color: '#34D399' }]}>Automated</Text>
+
+            <Text style={{ fontSize: 22, fontWeight: '900', color: '#FFFFFF', letterSpacing: -0.5 }}>
+              PT Packages &amp; Tiers
+            </Text>
+            <Text style={{ fontSize: 12, fontWeight: '500', color: '#CBD5E1', marginTop: 4 }} numberOfLines={2}>
+              Structured 1-on-1 training tiers, session pricing &amp; active member enrolments
+            </Text>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginTop: 14,
+                paddingTop: 12,
+                borderTopWidth: 1,
+                borderTopColor: 'rgba(255,255,255,0.12)',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <ShieldCheck size={14} color="#34D399" strokeWidth={2.2} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#F1F5F9' }}>
+                  {stats.total} Packages · {stats.totalEnrolled} Enrolled
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setIsAddModalOpen(true)}
+                delayPressIn={0}
+                activeOpacity={0.85}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  backgroundColor: '#FFFFFF',
+                  paddingHorizontal: 13,
+                  paddingVertical: 9,
+                  borderRadius: 11,
+                }}
+              >
+                <Plus size={14} color="#0F172A" strokeWidth={2.7} />
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                  Add Package
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>
       </View>
 
-      {/* ── 3. Four Compact KPI Metric Tiles ── */}
-      <View style={styles.kpiGridRow}>
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>TIERS</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(192, 132, 252, 0.15)' : '#FAF5FF' }]}>
-              <Dumbbell size={12} color="#9333EA" strokeWidth={2.4} />
+      {/* ── 2. 2x2 Clean KPI Summary Grid ── */}
+      <View style={{ paddingHorizontal: 16, gap: 10, marginBottom: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
+            <View style={styles.kpiTopRow}>
+              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>TIERS PUBLISHED</Text>
+              <Dumbbell size={14} color="#9333EA" strokeWidth={2.2} />
             </View>
+            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.total}</Text>
           </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.total}</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>In catalog</Text>
+
+          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
+            <View style={styles.kpiTopRow}>
+              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>AVG TICKET</Text>
+              <Tag size={14} color="#10B981" strokeWidth={2.2} />
+            </View>
+            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+              ₹{stats.avgPrice.toLocaleString('en-IN')}
+            </Text>
+          </View>
         </View>
 
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>AVG PRICE</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#DCFCE7' }]}>
-              <Tag size={12} color="#10B981" strokeWidth={2.4} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
+            <View style={styles.kpiTopRow}>
+              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ENROLLED</Text>
+              <CheckCircle2 size={14} color="#2563EB" strokeWidth={2.2} />
             </View>
+            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.totalEnrolled}</Text>
           </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>₹{(stats.avgPrice / 1000).toFixed(1)}k</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>Per course</Text>
-        </View>
 
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ENROLLED</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#DBEAFE' }]}>
-              <CheckCircle2 size={12} color="#2563EB" strokeWidth={2.4} />
+          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
+            <View style={styles.kpiTopRow}>
+              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ACTIVE VALUE</Text>
+              <Sparkles size={14} color="#D97706" strokeWidth={2.2} />
             </View>
+            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+              ₹{stats.estRevenue.toLocaleString('en-IN')}
+            </Text>
           </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.totalEnrolled}</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>Active clients</Text>
-        </View>
-
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>REVENUE</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7' }]}>
-              <Sparkles size={12} color="#D97706" strokeWidth={2.4} />
-            </View>
-          </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>₹{(stats.estRevenue / 1000).toFixed(0)}k</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>Active value</Text>
         </View>
       </View>
 
-      {/* ── 4. Unified Compact Search & Dropdown Filter Row ── */}
+      {/* ── 3. Unified Search & Black Inline Filter Row ── */}
       <View style={styles.searchFilterRow}>
         <View
           style={[
             styles.searchBox,
             {
-              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-              borderColor: isDark ? '#334155' : '#E2E8F0',
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderColor: isDark ? '#1E293B' : '#E2E8F0',
             },
           ]}
         >
@@ -417,163 +510,292 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
           style={[
             styles.filterDropdownTrigger,
             {
-              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-              borderColor: selectedCategory !== 'All Categories' ? '#A855F7' : isDark ? '#334155' : '#E2E8F0',
+              backgroundColor: isDark ? '#1E293B' : '#0F172A',
+              borderColor: isDark ? '#334155' : '#0F172A',
             },
           ]}
-          onPress={() => setIsFilterDropdownOpen(true)}
-          activeOpacity={0.75}
+          onPress={() => setIsFilterDropdownOpen((v) => !v)}
+          delayPressIn={0}
+          activeOpacity={0.82}
         >
           <View style={styles.filterTriggerInner}>
-            <Filter size={14} color={selectedCategory !== 'All Categories' ? '#A855F7' : isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.2} />
-            <Text
-              style={[
-                styles.filterDropdownLabel,
-                { color: selectedCategory !== 'All Categories' ? '#A855F7' : isDark ? '#CBD5E1' : '#334155' },
-              ]}
-              numberOfLines={1}
-            >
-              {selectedCategory}
+            <Filter size={13} color="#FFFFFF" strokeWidth={2.3} />
+            <Text style={[styles.filterDropdownLabel, { color: '#FFFFFF' }]} numberOfLines={1}>
+              {selectedCategory === 'All Categories' ? 'All' : selectedCategory}
             </Text>
-            <ChevronDown size={12} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.4} />
+            <ChevronDown size={13} color="rgba(255,255,255,0.8)" strokeWidth={2.3} />
           </View>
         </TouchableOpacity>
       </View>
 
-      {/* ── 5. Main PT Package Cards Stream ── */}
+      {isFilterDropdownOpen && (
+        <View
+          style={{
+            marginHorizontal: 16,
+            marginBottom: 14,
+            borderRadius: 12,
+            borderWidth: 1,
+            overflow: 'hidden',
+            backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+            borderColor: isDark ? '#1E293B' : '#E2E8F0',
+          }}
+        >
+          {CATEGORY_FILTERS.map((cat, idx, arr) => {
+            const selected = selectedCategory === cat;
+            return (
+              <TouchableOpacity
+                key={cat}
+                onPress={() => {
+                  setSelectedCategory(cat);
+                  setIsFilterDropdownOpen(false);
+                }}
+                delayPressIn={0}
+                activeOpacity={0.78}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingHorizontal: 14,
+                  paddingVertical: 11,
+                  backgroundColor: selected
+                    ? isDark
+                      ? '#1E293B'
+                      : '#F8FAFC'
+                    : 'transparent',
+                  borderBottomWidth: idx < arr.length - 1 ? 1 : 0,
+                  borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: selected ? '800' : '600',
+                    color: isDark ? '#F8FAFC' : '#0F172A',
+                  }}
+                >
+                  {cat}
+                </Text>
+                {selected && <Check size={14} color={isDark ? '#C084FC' : '#0F172A'} strokeWidth={2.6} />}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+
+      {/* ── 4. Main PT Package Cards Stream ── */}
       <View style={styles.cardListContainer}>
-        {filteredPackages.map((pkg) => {
-          return (
-            <View
-              key={pkg.id}
-              style={[
-                styles.packageCard,
-                {
-                  backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                  borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                },
-              ]}
-            >
-              <View style={styles.pkgHeader}>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={[styles.pkgTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+        {filteredPackages.length === 0 ? (
+          <View
+            style={{
+              alignItems: 'center',
+              paddingVertical: 34,
+              paddingHorizontal: 20,
+              borderRadius: 18,
+              borderWidth: 1,
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+            }}
+          >
+            <Dumbbell size={32} color={isDark ? '#334155' : '#CBD5E1'} strokeWidth={1.8} />
+            <Text style={{ fontSize: 15, fontWeight: '800', color: isDark ? '#F8FAFC' : '#0F172A', marginTop: 10 }}>
+              {packages.length === 0 ? 'No PT Packages Yet' : 'No Matching Packages'}
+            </Text>
+            <Text style={{ fontSize: 12, color: isDark ? '#94A3B8' : '#64748B', textAlign: 'center', marginTop: 4, lineHeight: 17 }}>
+              {packages.length === 0
+                ? 'Create your first personal training package to start enrolling members.'
+                : 'Try clearing your search or selecting another category.'}
+            </Text>
+            {packages.length === 0 && (
+              <TouchableOpacity
+                onPress={() => setIsAddModalOpen(true)}
+                delayPressIn={0}
+                activeOpacity={0.85}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  marginTop: 14,
+                  backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderRadius: 11,
+                }}
+              >
+                <Plus size={14} color="#FFFFFF" strokeWidth={2.6} />
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#FFFFFF' }}>
+                  Create First Package
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ) : (
+          filteredPackages.map((pkg) => {
+            return (
+              <View
+                key={pkg.id}
+                style={[
+                  styles.packageCard,
+                  {
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                    padding: 16,
+                  },
+                ]}
+              >
+                {/* Top Header: Icon Badge + Category + Title + Status */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 12,
+                      backgroundColor: isDark ? 'rgba(147,51,234,0.16)' : '#FAF5FF',
+                      borderWidth: 1,
+                      borderColor: isDark ? 'rgba(192,132,252,0.28)' : '#E9D5FF',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Dumbbell size={19} color={isDark ? '#C084FC' : '#7C3AED'} strokeWidth={2.2} />
+                  </View>
+
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        letterSpacing: 0.7,
+                        color: isDark ? '#C084FC' : '#7C3AED',
+                      }}
+                      numberOfLines={1}
+                    >
+                      {pkg.category.toUpperCase()}
+                      {pkg.trainerName ? ` · ${pkg.trainerName.toUpperCase()}` : ''}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.pkgTitle,
+                        { color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 2 },
+                      ]}
+                      numberOfLines={1}
+                    >
                       {pkg.title}
                     </Text>
-                    <View style={[styles.catTag, { backgroundColor: isDark ? '#3B0764' : '#FAF5FF' }]}>
-                      <Text style={[styles.catTagText, { color: isDark ? '#C084FC' : '#9333EA' }]}>
-                        {pkg.category}
-                      </Text>
-                    </View>
                   </View>
-                  <Text style={[styles.pkgDesc, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={2}>
-                    {pkg.description}
-                  </Text>
-                </View>
-              </View>
 
-              {/* Price & Sessions Strip */}
-              <View style={[styles.pkgMetricsStrip, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC' }]}>
-                <View style={styles.pkgMetricCol}>
-                  <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>PRICE</Text>
-                  <Text style={[styles.pkgMetricVal, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-                    ₹{pkg.price.toLocaleString('en-IN')}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <View
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: 3,
+                        backgroundColor: pkg.isActive ? '#10B981' : '#94A3B8',
+                      }}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: pkg.isActive ? '#10B981' : '#94A3B8',
+                      }}
+                    >
+                      {pkg.isActive ? 'Active' : 'Paused'}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.pkgMetricDivider} />
-                <View style={styles.pkgMetricCol}>
-                  <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>SESSIONS</Text>
-                  <Text style={[styles.pkgMetricVal, { color: isDark ? '#C084FC' : '#9333EA' }]}>
-                    {pkg.totalSessions} Sessions
-                  </Text>
-                </View>
-                <View style={styles.pkgMetricDivider} />
-                <View style={styles.pkgMetricCol}>
-                  <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>VALIDITY</Text>
-                  <Text style={[styles.pkgMetricVal, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-                    {pkg.validityDays} Days
-                  </Text>
-                </View>
-                <View style={styles.pkgMetricDivider} />
-                <View style={styles.pkgMetricCol}>
-                  <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>PER SESSION</Text>
-                  <Text style={[styles.pkgMetricVal, { color: '#10B981' }]}>
-                    ₹{pkg.perSessionPrice}
-                  </Text>
-                </View>
-              </View>
 
-              <View style={styles.pkgFooterRow}>
-                <Text style={[styles.enrolledText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                  {pkg.activeEnrolments} Active Members enrolled in this tier
-                </Text>
+                {/* Metrics Row (Plans Card Style) */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    marginTop: 14,
+                    paddingTop: 12,
+                    borderTopWidth: 1,
+                    borderTopColor: isDark ? '#1E293B' : '#F1F5F9',
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      PRICE
+                    </Text>
+                    <Text style={{ fontSize: 15, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 3 }}>
+                      ₹{pkg.price.toLocaleString('en-IN')}
+                    </Text>
+                  </View>
+
+                  <View style={[styles.pkgMetricDivider, { backgroundColor: isDark ? '#1E293B' : '#E2E8F0' }]} />
+
+                  <View style={{ flex: 1, paddingLeft: 12 }}>
+                    <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      SESSIONS
+                    </Text>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: isDark ? '#F8FAFC' : '#0F172A', marginTop: 3 }}>
+                      {pkg.totalSessions} ({pkg.validityDays}d)
+                    </Text>
+                  </View>
+
+                  <View style={[styles.pkgMetricDivider, { backgroundColor: isDark ? '#1E293B' : '#E2E8F0' }]} />
+
+                  <View style={{ flex: 0.9, paddingLeft: 12 }}>
+                    <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      PER SESSION
+                    </Text>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: '#10B981', marginTop: 3 }}>
+                      ₹{pkg.perSessionPrice}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Footer Row: Active Enrolments + View Button */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginTop: 12,
+                    paddingTop: 12,
+                    borderTopWidth: 1,
+                    borderTopColor: isDark ? '#1E293B' : '#F1F5F9',
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Users size={13} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.2} />
+                    <Text style={[styles.enrolledText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      {pkg.activeEnrolments} Active Members
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={() => setSelectedPackage(pkg)}
+                    delayPressIn={0}
+                    activeOpacity={0.82}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                      paddingHorizontal: 13,
+                      paddingVertical: 8,
+                      borderRadius: 10,
+                    }}
+                  >
+                    <Eye size={13} color="#FFFFFF" strokeWidth={2.3} />
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>
+                      View
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
-          );
-        })}
+            );
+          })
+        )}
       </View>
 
       {/* Brand Signature Footer with ample clearance */}
       <View style={{ marginTop: 28, marginBottom: 16 }}>
         <BrandSignatureFooter isDark={isDark} />
       </View>
-
-      {/* ── 6. Filter Modal ── */}
-      {isFilterDropdownOpen && (
-      <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={() => setIsFilterDropdownOpen(false)}>
-        <View style={styles.modalRoot} pointerEvents="box-none">
-          <Animated.View style={[StyleSheet.absoluteFill, { opacity: filterBackdropAnim, backgroundColor: 'rgba(0,0,0,0.5)' }]}>
-            <TouchableWithoutFeedback onPress={() => setIsFilterDropdownOpen(false)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-          </Animated.View>
-
-          <Animated.View
-            style={[
-              styles.sheetContainer,
-              {
-                transform: [{ translateY: filterSheetTranslateY }],
-                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                borderColor: isDark ? '#1E293B' : '#E2E8F0',
-              },
-            ]}
-          >
-            <View style={styles.sheetHandle} />
-            <Text style={[styles.sheetTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Filter by Category</Text>
-            <Text style={[styles.sheetSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Select workout discipline</Text>
-
-            <View style={{ marginTop: 14, gap: 8 }}>
-              {CATEGORY_FILTERS.map((cat) => {
-                const isSelected = selectedCategory === cat;
-                return (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[
-                      styles.sheetOptionRow,
-                      {
-                        backgroundColor: isSelected
-                          ? isDark ? '#3B0764' : '#FAF5FF'
-                          : isDark ? '#1E293B' : '#F8FAFC',
-                        borderColor: isSelected ? '#A855F7' : isDark ? '#334155' : '#E2E8F0',
-                      },
-                    ]}
-                    onPress={() => {
-                      setSelectedCategory(cat);
-                      setIsFilterDropdownOpen(false);
-                    }}
-                  >
-                    <Text style={[styles.sheetOptLabel, { color: isSelected ? '#A855F7' : isDark ? '#FFFFFF' : '#0F172A' }]}>
-                      {cat}
-                    </Text>
-                    {isSelected && <Check size={16} color="#A855F7" strokeWidth={2.8} />}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </Animated.View>
-        </View>
-      </Modal>
-      )}
 
       {/* ── 7. Add Package Modal ── */}
       {isAddModalOpen && (
@@ -618,49 +840,460 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                   />
                 </View>
 
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>CATEGORY</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: 'row', marginTop: 4 }}>
-                    {CATEGORY_FILTERS.filter((c) => c !== 'All Categories').map((c) => {
+                {/* Assign Trainer (Left) + Category (Right) Side-by-Side Dropdowns */}
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>ASSIGN TRAINER</Text>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setIsTrainerDropdownOpen((prev) => !prev);
+                        setIsCategoryDropdownOpen(false);
+                      }}
+                      delayPressIn={0}
+                      activeOpacity={0.82}
+                      style={[
+                        styles.textInput,
+                        {
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isTrainerDropdownOpen
+                            ? '#9333EA'
+                            : isDark
+                              ? '#334155'
+                              : '#E2E8F0',
+                        },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          flex: 1,
+                          fontSize: 13,
+                          fontWeight: '600',
+                          color: formTrainerName
+                            ? isDark
+                              ? '#FFFFFF'
+                              : '#0F172A'
+                            : isDark
+                              ? '#64748B'
+                              : '#94A3B8',
+                        }}
+                      >
+                        {formTrainerName || 'Select Trainer'}
+                      </Text>
+                      <ChevronDown
+                        size={15}
+                        color={isTrainerDropdownOpen ? '#9333EA' : isDark ? '#94A3B8' : '#64748B'}
+                        style={{ transform: [{ rotate: isTrainerDropdownOpen ? '180deg' : '0deg' }] }}
+                      />
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>CATEGORY</Text>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setIsCategoryDropdownOpen((prev) => !prev);
+                        setIsTrainerDropdownOpen(false);
+                      }}
+                      delayPressIn={0}
+                      activeOpacity={0.82}
+                      style={[
+                        styles.textInput,
+                        {
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isCategoryDropdownOpen
+                            ? '#9333EA'
+                            : isDark
+                              ? '#334155'
+                              : '#E2E8F0',
+                        },
+                      ]}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          flex: 1,
+                          fontSize: 13,
+                          fontWeight: '600',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        }}
+                      >
+                        {formCategory}
+                      </Text>
+                      <ChevronDown
+                        size={15}
+                        color={isCategoryDropdownOpen ? '#9333EA' : isDark ? '#94A3B8' : '#64748B'}
+                        style={{ transform: [{ rotate: isCategoryDropdownOpen ? '180deg' : '0deg' }] }}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Assign Trainer Dropdown Menu */}
+                {isTrainerDropdownOpen && (
+                  <View
+                    style={{
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      backgroundColor: isDark ? '#111827' : '#FFFFFF',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <TouchableOpacity
+                      onPress={() => {
+                        setFormTrainerId('');
+                        setFormTrainerName('');
+                        setIsTrainerDropdownOpen(false);
+                      }}
+                      delayPressIn={0}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
+                        borderBottomWidth: 1,
+                        borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                        backgroundColor: !formTrainerId
+                          ? isDark
+                            ? 'rgba(147, 51, 234, 0.14)'
+                            : '#FAF5FF'
+                          : 'transparent',
+                      }}
+                    >
+                      <Text style={{ fontSize: 12.5, fontWeight: '700', color: isDark ? '#CBD5E1' : '#475569' }}>
+                        Any Coach / Unassigned
+                      </Text>
+                      {!formTrainerId && <Check size={14} color="#9333EA" strokeWidth={2.5} />}
+                    </TouchableOpacity>
+
+                    {trainers.length === 0 ? (
+                      <View style={{ paddingHorizontal: 12, paddingVertical: 14, alignItems: 'center' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#64748B' : '#94A3B8' }}>
+                          No trainers found in your gym database
+                        </Text>
+                      </View>
+                    ) : (
+                      <ScrollView nestedScrollEnabled style={{ maxHeight: 170 }}>
+                        {trainers.map((tr) => {
+                          const isSel = formTrainerId === tr.id;
+                          return (
+                            <TouchableOpacity
+                              key={tr.id}
+                              onPress={() => {
+                                setFormTrainerId(tr.id);
+                                setFormTrainerName(tr.fullName);
+                                setIsTrainerDropdownOpen(false);
+                              }}
+                              delayPressIn={0}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                paddingHorizontal: 12,
+                                paddingVertical: 10,
+                                borderBottomWidth: 1,
+                                borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                                backgroundColor: isSel
+                                  ? isDark
+                                    ? 'rgba(147, 51, 234, 0.14)'
+                                    : '#FAF5FF'
+                                  : 'transparent',
+                              }}
+                            >
+                              <View style={{ flex: 1, paddingRight: 8 }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                  <View
+                                    style={{
+                                      width: 6,
+                                      height: 6,
+                                      borderRadius: 3,
+                                      backgroundColor: tr.isActive ? '#10B981' : '#94A3B8',
+                                    }}
+                                  />
+                                  <Text
+                                    numberOfLines={1}
+                                    style={{
+                                      fontSize: 13,
+                                      fontWeight: '700',
+                                      color: isDark ? '#F8FAFC' : '#0F172A',
+                                    }}
+                                  >
+                                    {tr.fullName}
+                                  </Text>
+                                </View>
+                                {!!tr.specialization && (
+                                  <Text
+                                    numberOfLines={1}
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: '500',
+                                      color: isDark ? '#94A3B8' : '#64748B',
+                                      marginTop: 1,
+                                      paddingLeft: 12,
+                                    }}
+                                  >
+                                    {tr.specialization}
+                                  </Text>
+                                )}
+                              </View>
+                              {isSel && <Check size={14} color="#9333EA" strokeWidth={2.5} />}
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </ScrollView>
+                    )}
+                  </View>
+                )}
+
+                {/* Category Dropdown Menu + Custom Category */}
+                {isCategoryDropdownOpen && (
+                  <View
+                    style={{
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      backgroundColor: isDark ? '#111827' : '#FFFFFF',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {availableCategories.map((c) => {
                       const isSel = formCategory === c;
                       return (
                         <TouchableOpacity
                           key={c}
-                          style={[
-                            styles.catChip,
-                            {
-                              backgroundColor: isSel ? '#9333EA' : isDark ? '#1E293B' : '#F1F5F9',
-                              borderColor: isSel ? '#9333EA' : isDark ? '#334155' : '#E2E8F0',
-                            },
-                          ]}
-                          onPress={() => setFormCategory(c)}
+                          onPress={() => {
+                            setFormCategory(c);
+                            setIsCategoryDropdownOpen(false);
+                            setIsAddingCustomCategory(false);
+                          }}
+                          delayPressIn={0}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            paddingHorizontal: 12,
+                            paddingVertical: 10,
+                            borderBottomWidth: 1,
+                            borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                            backgroundColor: isSel
+                              ? isDark
+                                ? 'rgba(147, 51, 234, 0.14)'
+                                : '#FAF5FF'
+                              : 'transparent',
+                          }}
                         >
-                          <Text style={[styles.catChipText, { color: isSel ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' }]}>
+                          <Text
+                            style={{
+                              fontSize: 13,
+                              fontWeight: isSel ? '800' : '600',
+                              color: isSel ? '#9333EA' : isDark ? '#F8FAFC' : '#0F172A',
+                            }}
+                          >
                             {c}
                           </Text>
+                          {isSel && <Check size={14} color="#9333EA" strokeWidth={2.5} />}
                         </TouchableOpacity>
                       );
                     })}
-                  </ScrollView>
-                </View>
 
+                    {!isAddingCustomCategory ? (
+                      <TouchableOpacity
+                        onPress={() => setIsAddingCustomCategory(true)}
+                        delayPressIn={0}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 6,
+                          paddingHorizontal: 12,
+                          paddingVertical: 11,
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                        }}
+                      >
+                        <Plus size={14} color="#9333EA" strokeWidth={2.5} />
+                        <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#9333EA' }}>
+                          Custom Category
+                        </Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: 10,
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                        }}
+                      >
+                        <TextInput
+                          style={[
+                            styles.textInput,
+                            {
+                              flex: 1,
+                              height: 38,
+                              paddingVertical: 0,
+                              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                              borderColor: isDark ? '#334155' : '#CBD5E1',
+                              color: isDark ? '#FFFFFF' : '#0F172A',
+                            },
+                          ]}
+                          placeholder="e.g. Post-Natal Fitness"
+                          placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                          value={customCategoryInput}
+                          onChangeText={setCustomCategoryInput}
+                          autoFocus
+                        />
+                        <TouchableOpacity
+                          onPress={handleAddCustomCategory}
+                          delayPressIn={0}
+                          style={{
+                            height: 38,
+                            paddingHorizontal: 14,
+                            borderRadius: 10,
+                            backgroundColor: '#9333EA',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>Add</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+                )}
+
+                {/* Sessions (Week/Month) + Validity (Days/Months) */}
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>SESSIONS *</Text>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: 4,
+                      }}
+                    >
+                      <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569', marginBottom: 0 }]}>
+                        SESSIONS *
+                      </Text>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          borderRadius: 7,
+                          padding: 2,
+                          backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+                        }}
+                      >
+                        {(['week', 'month'] as const).map((unit) => {
+                          const active = formSessionPeriod === unit;
+                          return (
+                            <TouchableOpacity
+                              key={unit}
+                              onPress={() => setFormSessionPeriod(unit)}
+                              delayPressIn={0}
+                              style={{
+                                paddingHorizontal: 7,
+                                paddingVertical: 2,
+                                borderRadius: 5,
+                                backgroundColor: active ? '#9333EA' : 'transparent',
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 9.5,
+                                  fontWeight: '800',
+                                  color: active ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569',
+                                }}
+                              >
+                                {unit === 'week' ? 'WK' : 'MO'}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
                     <TextInput
-                      style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                      placeholder="12"
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder={formSessionPeriod === 'week' ? '3 / week' : '12 / month'}
                       keyboardType="numeric"
                       placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                       value={formSessions}
                       onChangeText={setFormSessions}
                     />
                   </View>
+
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>VALIDITY (DAYS) *</Text>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: 4,
+                      }}
+                    >
+                      <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569', marginBottom: 0 }]}>
+                        VALIDITY *
+                      </Text>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          borderRadius: 7,
+                          padding: 2,
+                          backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+                        }}
+                      >
+                        {(['days', 'months'] as const).map((unit) => {
+                          const active = formValidityUnit === unit;
+                          return (
+                            <TouchableOpacity
+                              key={unit}
+                              onPress={() => setFormValidityUnit(unit)}
+                              delayPressIn={0}
+                              style={{
+                                paddingHorizontal: 7,
+                                paddingVertical: 2,
+                                borderRadius: 5,
+                                backgroundColor: active ? '#9333EA' : 'transparent',
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 9.5,
+                                  fontWeight: '800',
+                                  color: active ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569',
+                                }}
+                              >
+                                {unit === 'days' ? 'DAYS' : 'MO'}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
                     <TextInput
-                      style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                      placeholder="45"
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder={formValidityUnit === 'days' ? '45' : '3'}
                       keyboardType="numeric"
                       placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                       value={formValidity}
@@ -668,6 +1301,17 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                     />
                   </View>
                 </View>
+
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '600',
+                    color: isDark ? '#94A3B8' : '#64748B',
+                    marginTop: -6,
+                  }}
+                >
+                  Schedule: {computedSchedule.perPeriod} sessions/{formSessionPeriod} · {computedSchedule.totalSessions} total sessions ({computedSchedule.validityDays} days)
+                </Text>
 
                 <View>
                   <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>TOTAL PRICE (₹) *</Text>
@@ -705,6 +1349,436 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
           </Animated.View>
         </View>
       </Modal>
+      )}
+
+      {/* ── 8. Package Details Modal ── */}
+      {selectedPackage && (
+        <Modal
+          visible={Boolean(selectedPackage)}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setSelectedPackage(null)}
+        >
+          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.52)' }}>
+            <TouchableWithoutFeedback onPress={() => setSelectedPackage(null)}>
+              <View style={StyleSheet.absoluteFill} />
+            </TouchableWithoutFeedback>
+            <View
+              style={{
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                borderTopWidth: 1,
+                paddingHorizontal: 20,
+                paddingTop: 12,
+                paddingBottom: 34,
+                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                borderColor: isDark ? '#1E293B' : '#E2E8F0',
+              }}
+            >
+              <View style={styles.sheetHandle} />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  paddingBottom: 14,
+                  borderBottomWidth: 1,
+                  borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                }}
+              >
+                <View style={{ flex: 1, paddingRight: 10 }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '800', letterSpacing: 0.9, color: isDark ? '#C084FC' : '#7C3AED' }}>
+                    {selectedPackage.category.toUpperCase()}
+                  </Text>
+                  <Text style={{ fontSize: 18, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 3 }}>
+                    {selectedPackage.title}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setSelectedPackage(null)}
+                  delayPressIn={0}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  }}
+                >
+                  <X size={16} color={isDark ? '#CBD5E1' : '#0F172A'} strokeWidth={2.4} />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={{ fontSize: 13, lineHeight: 19, color: isDark ? '#CBD5E1' : '#475569', marginTop: 14 }}>
+                {selectedPackage.description || 'Structured 1-on-1 personal training package.'}
+              </Text>
+
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
+                {[
+                  { label: 'PACKAGE PRICE', value: `₹${selectedPackage.price.toLocaleString('en-IN')}` },
+                  { label: 'TOTAL SESSIONS', value: `${selectedPackage.totalSessions} Sessions` },
+                  { label: 'VALIDITY PERIOD', value: `${selectedPackage.validityDays} Days` },
+                  { label: 'PER SESSION RATE', value: `₹${selectedPackage.perSessionPrice}` },
+                ].map((m) => (
+                  <View
+                    key={m.label}
+                    style={{
+                      width: '48.2%',
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    }}
+                  >
+                    <Text style={{ fontSize: 9.5, fontWeight: '800', letterSpacing: 0.6, color: isDark ? '#94A3B8' : '#64748B' }}>
+                      {m.label}
+                    </Text>
+                    <Text style={{ fontSize: 14.5, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 3 }}>
+                      {m.value}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginTop: 14,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  borderRadius: 12,
+                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Users size={15} color={isDark ? '#94A3B8' : '#475569'} strokeWidth={2.2} />
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: isDark ? '#E2E8F0' : '#334155' }}>
+                    Active Enrolments
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 13.5, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A' }}>
+                  {selectedPackage.activeEnrolments} Members
+                </Text>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    const targetId = selectedPackage.id;
+                    setSelectedPackage(null);
+                    setPackages((prev) => prev.filter((p) => p.id !== targetId));
+                  }}
+                  delayPressIn={0}
+                  style={{
+                    flex: 0.85,
+                    height: 46,
+                    borderRadius: 12,
+                    backgroundColor: '#DC2626',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Trash2 size={14} color="#FFFFFF" strokeWidth={2.4} />
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>Delete</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setSelectedPackage(null)}
+                  delayPressIn={0}
+                  style={{
+                    flex: 1.35,
+                    height: 46,
+                    borderRadius: 12,
+                    backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' }}>Close</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      )}
+
+      {/* ── 9. Package Created Confirmation Modal (Bottom-to-Top Smooth Animation) ── */}
+      {createdPackage && (
+        <Modal
+          visible={Boolean(createdPackage)}
+          transparent
+          animationType="none"
+          onRequestClose={() => closeCreatedModal()}
+        >
+          <View style={styles.modalRoot} pointerEvents="box-none">
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  opacity: createdModalBackdropAnim,
+                  backgroundColor: 'rgba(0, 0, 0, 0.45)',
+                },
+              ]}
+            >
+              <TouchableWithoutFeedback onPress={() => closeCreatedModal()}>
+                <View style={StyleSheet.absoluteFill} />
+              </TouchableWithoutFeedback>
+            </Animated.View>
+
+            <Animated.View
+              style={[
+                styles.sheetContainer,
+                {
+                  transform: [{ translateY: createdModalTranslateY }],
+                  backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                  paddingBottom: 34,
+                },
+              ]}
+            >
+              <View style={styles.sheetHandle} />
+
+              {/* Header Row */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  paddingBottom: 14,
+                  borderBottomWidth: 1,
+                  borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, paddingRight: 8 }}>
+                  <View
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 14,
+                      backgroundColor: isDark ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
+                      borderWidth: 1,
+                      borderColor: isDark ? 'rgba(16, 185, 129, 0.35)' : '#A7F3D0',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <CheckCircle2 size={22} color="#10B981" strokeWidth={2.4} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        letterSpacing: 1.1,
+                        color: '#10B981',
+                      }}
+                    >
+                      CATALOG PUBLISHED
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 19,
+                        fontWeight: '900',
+                        color: isDark ? '#FFFFFF' : '#0F172A',
+                        marginTop: 2,
+                      }}
+                    >
+                      Package Created
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '600',
+                        color: isDark ? '#94A3B8' : '#64748B',
+                        marginTop: 1,
+                      }}
+                    >
+                      Now live in your PT catalog
+                    </Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => closeCreatedModal()}
+                  delayPressIn={0}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  }}
+                >
+                  <X size={16} color={isDark ? '#CBD5E1' : '#0F172A'} strokeWidth={2.4} />
+                </TouchableOpacity>
+              </View>
+
+              {/* Package Summary Card */}
+              <View
+                style={{
+                  marginTop: 16,
+                  padding: 15,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                  borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <View
+                    style={{
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                      borderRadius: 8,
+                      backgroundColor: isDark ? 'rgba(168, 85, 247, 0.16)' : '#F3E8FF',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        letterSpacing: 0.7,
+                        color: isDark ? '#C084FC' : '#7C3AED',
+                      }}
+                    >
+                      {createdPackage.category.toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#10B981' }} />
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#10B981' }}>Active</Text>
+                  </View>
+                </View>
+
+                <Text
+                  style={{
+                    fontSize: 16,
+                    fontWeight: '900',
+                    color: isDark ? '#FFFFFF' : '#0F172A',
+                    marginTop: 10,
+                  }}
+                >
+                  {createdPackage.title}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    lineHeight: 18,
+                    color: isDark ? '#94A3B8' : '#475569',
+                    marginTop: 4,
+                  }}
+                  numberOfLines={2}
+                >
+                  {createdPackage.description}
+                </Text>
+
+                {/* 3-Column Metrics Strip */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    marginTop: 14,
+                    paddingTop: 12,
+                    borderTopWidth: 1,
+                    borderTopColor: isDark ? '#1E293B' : '#E2E8F0',
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      PRICE
+                    </Text>
+                    <Text style={{ fontSize: 14.5, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 3 }}>
+                      ₹{createdPackage.price.toLocaleString('en-IN')}
+                    </Text>
+                  </View>
+
+                  <View style={[styles.pkgMetricDivider, { backgroundColor: isDark ? '#1E293B' : '#CBD5E1' }]} />
+
+                  <View style={{ flex: 1, paddingLeft: 12 }}>
+                    <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      SESSIONS
+                    </Text>
+                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: isDark ? '#F8FAFC' : '#0F172A', marginTop: 3 }}>
+                      {createdPackage.totalSessions} ({createdPackage.validityDays}d)
+                    </Text>
+                  </View>
+
+                  <View style={[styles.pkgMetricDivider, { backgroundColor: isDark ? '#1E293B' : '#CBD5E1' }]} />
+
+                  <View style={{ flex: 0.9, paddingLeft: 12 }}>
+                    <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      PER SESSION
+                    </Text>
+                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#10B981', marginTop: 3 }}>
+                      ₹{createdPackage.perSessionPrice}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Footer Actions */}
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
+                <TouchableOpacity
+                  onPress={() => {
+                    const targetPkg = createdPackage;
+                    closeCreatedModal(() => setSelectedPackage(targetPkg));
+                  }}
+                  delayPressIn={0}
+                  activeOpacity={0.82}
+                  style={{
+                    flex: 1,
+                    height: 46,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Eye size={14} color={isDark ? '#E2E8F0' : '#0F172A'} strokeWidth={2.3} />
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? '#E2E8F0' : '#0F172A' }}>
+                    View Details
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => closeCreatedModal()}
+                  delayPressIn={0}
+                  activeOpacity={0.85}
+                  style={{
+                    flex: 1.25,
+                    height: 46,
+                    borderRadius: 12,
+                    backgroundColor: isDark ? '#A855F7' : '#9333EA',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Check size={15} color="#FFFFFF" strokeWidth={2.6} />
+                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' }}>Done</Text>
+                </TouchableOpacity>
+              </View>
+            </Animated.View>
+          </View>
+        </Modal>
       )}
     </View>
   );

@@ -53,6 +53,9 @@ import {
   ExternalLink,
   ShieldCheck,
   Sparkles,
+  X,
+  User,
+  AlertCircle,
 } from 'lucide-react-native';
 import { useLocalTrainers } from '../hooks/useLocalTrainers';
 import { DirectoryListWireframe } from './ui/LoadingSkeleton';
@@ -102,6 +105,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
   const [activeFilter, setActiveFilter] = useState<TrainerFilterStatus>('ALL');
   const [selectedSpecialty, setSelectedSpecialty] = useState<string>('ALL');
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+  const [selectedCoach, setSelectedCoach] = useState<TrainerSummary | null>(null);
 
   // Add Trainer Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -112,6 +116,22 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
   const [formExperience, setFormExperience] = useState('3');
   const [formBio, setFormBio] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [coachFormError, setCoachFormError] = useState<string | null>(null);
+  const [missingCoachErrors, setMissingCoachErrors] = useState<{ fullName?: boolean; phone?: boolean }>({});
+  const coachShakeAnim = useRef(new Animated.Value(0)).current;
+
+  const triggerCoachValidationError = (msg: string, fields: { fullName?: boolean; phone?: boolean }) => {
+    setCoachFormError(msg);
+    setMissingCoachErrors(fields);
+    coachShakeAnim.setValue(0);
+    Animated.sequence([
+      Animated.timing(coachShakeAnim, { toValue: -7, duration: 55, useNativeDriver: true }),
+      Animated.timing(coachShakeAnim, { toValue: 7, duration: 55, useNativeDriver: true }),
+      Animated.timing(coachShakeAnim, { toValue: -5, duration: 50, useNativeDriver: true }),
+      Animated.timing(coachShakeAnim, { toValue: 5, duration: 50, useNativeDriver: true }),
+      Animated.timing(coachShakeAnim, { toValue: 0, duration: 45, useNativeDriver: true }),
+    ]).start();
+  };
 
   // Animations
   const filterBackdropAnim = useRef(new Animated.Value(0)).current;
@@ -158,8 +178,13 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
       if (activeFilter === 'ACTIVE' && !t.isActive) return false;
       if (activeFilter === 'INACTIVE' && t.isActive) return false;
 
-      // Specialization filter
-      if (selectedSpecialty !== 'ALL' && t.specialization !== selectedSpecialty) return false;
+      // Specialization filter (substring match so "Strength" matches "Strength & Conditioning")
+      if (
+        selectedSpecialty !== 'ALL' &&
+        !(t.specialization || '').toLowerCase().includes(selectedSpecialty.toLowerCase())
+      ) {
+        return false;
+      }
 
       // Search query
       if (searchQuery.trim()) {
@@ -179,20 +204,30 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
     const active = trainers.filter((t) => t.isActive).length;
     const inactive = total - active;
     const totalClients = trainers.reduce((acc, curr) => acc + (curr.activeClientsCount || 0), 0);
-    return { total, active, inactive, totalClients };
+    const specialtiesCount = new Set(
+      trainers.map((t) => (t.specialization || '').trim()).filter(Boolean),
+    ).size;
+    return { total, active, inactive, totalClients, specialtiesCount };
   }, [trainers]);
 
   // Add Trainer Submit
   const handleCreateTrainer = async () => {
-    if (!formFullName.trim()) {
-      Alert.alert('Required Field', 'Please enter the trainer full name.');
-      return;
-    }
     const cleanPhone = formPhone.replace(/[^0-9+]/g, '');
-    if (!cleanPhone || cleanPhone.length < 7) {
-      Alert.alert('Required Field', 'Please enter a valid phone number.');
+    const missingName = !formFullName.trim();
+    const missingPhone = !cleanPhone || cleanPhone.length < 7;
+    if (missingName || missingPhone) {
+      triggerCoachValidationError(
+        missingName && missingPhone
+          ? 'Please enter the coach full name and a valid phone number.'
+          : missingName
+          ? 'Please enter the coach full name.'
+          : 'Please enter a valid 7+ digit contact phone number.',
+        { fullName: missingName, phone: missingPhone }
+      );
       return;
     }
+    setCoachFormError(null);
+    setMissingCoachErrors({});
 
     try {
       setIsSubmitting(true);
@@ -240,156 +275,186 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
   }, [activeFilter]);
 
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? '#090D16' : '#F4F7FB' }]}>
-      {/* ── 1. Top Section Header Bar with Action Button (No Cross Button) ── */}
-      <View style={styles.topControlBar}>
-        <View style={styles.topTitleGroup}>
-          <View style={[styles.iconLeadCircle, { backgroundColor: isDark ? '#064E3B' : '#ECFDF5', borderColor: isDark ? '#065F46' : '#A7F3D0' }]}>
-            <Dumbbell size={18} color={isDark ? '#34D399' : '#059669'} strokeWidth={2.4} />
-          </View>
-          <View>
-            <Text style={[styles.topOverline, { color: isDark ? '#34D399' : '#059669' }]}>
-              FITNESS LEADERSHIP
-            </Text>
-            <Text style={[styles.topMainHeading, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-              Trainers & Coaches
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.topActionCluster}>
-          <TouchableOpacity
-            style={[styles.createRequestBtn, { backgroundColor: isDark ? '#10B981' : '#059669' }]}
-            onPress={() => setIsAddModalOpen(true)}
-            activeOpacity={0.85}
-          >
-            <Plus size={13} color="#FFFFFF" strokeWidth={2.6} />
-            <Text style={styles.createRequestBtnText}>Add Coach</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* ── 2. Compact Executive Hero Card ── */}
+    <View style={[styles.container, { backgroundColor: isDark ? '#0B0F19' : '#F8FAFC' }]}>
+      {/* ── 1. Athletic Performance Hero Card (Notched Enterprise Relay Style) ── */}
       <View style={styles.heroOuterWrapper}>
-        <View style={[styles.heroCard, { backgroundColor: isDark ? '#0F172A' : '#06281E', borderColor: isDark ? '#1E293B' : '#044E39' }]}>
-          {/* Ambient SVG Mesh Depth */}
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Svg width="100%" height="100%">
-              <Defs>
-                <LinearGradient id="coachHeroGrad" x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0%" stopColor="#022C22" stopOpacity={1} />
-                  <Stop offset="50%" stopColor="#064E3B" stopOpacity={0.9} />
-                  <Stop offset="100%" stopColor="#0F172A" stopOpacity={0.95} />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height="100%" fill="url(#coachHeroGrad)" rx={18} />
-              <Circle cx="88%" cy="18%" r="70" fill="none" stroke="rgba(52, 211, 153, 0.12)" strokeWidth={1.5} />
-              <Circle cx="88%" cy="18%" r="45" fill="none" stroke="rgba(52, 211, 153, 0.08)" strokeWidth={1} />
-            </Svg>
+        <View style={{ position: 'relative' }}>
+          {/* Sculpted Top-Middle Inverted Cutout Notch */}
+          <View
+            style={{
+              position: 'absolute',
+              top: -1,
+              left: 0,
+              right: 0,
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 10,
+              elevation: 10,
+            }}
+            pointerEvents="none"
+          >
+            <View
+              style={{
+                width: 190,
+                height: 10,
+                borderBottomLeftRadius: 12,
+                borderBottomRightRadius: 12,
+                backgroundColor: isDark ? '#0B0F19' : '#F8FAFC',
+              }}
+            />
           </View>
 
-          {/* Top Status & Accreditation Badges */}
-          <View style={styles.heroTopRow}>
-            <View style={styles.heroBadgeRow}>
-              <View style={[styles.heroStatusDot, { backgroundColor: '#34D399' }]} />
-              <Text style={styles.heroStatusTag}>ATHLETIC PERFORMANCE DESK</Text>
+          <View
+            style={[
+              styles.heroCard,
+              {
+                backgroundColor: '#0B1120',
+                borderColor: '#1E3A8A',
+                paddingTop: 22,
+                paddingBottom: 18,
+                paddingHorizontal: 18,
+                borderRadius: 18,
+              },
+            ]}
+          >
+            <View style={StyleSheet.absoluteFill} pointerEvents="none">
+              <Svg width="100%" height="100%">
+                <Defs>
+                  <LinearGradient id="coachHeroGrad" x1="0" y1="0" x2="1" y2="1">
+                    <Stop offset="0%" stopColor="#0B1120" stopOpacity={1} />
+                    <Stop offset="55%" stopColor="#172554" stopOpacity={1} />
+                    <Stop offset="100%" stopColor="#1E1B4B" stopOpacity={1} />
+                  </LinearGradient>
+                </Defs>
+                <Rect width="100%" height="100%" fill="url(#coachHeroGrad)" rx={18} />
+                <Circle cx="92%" cy="16%" r="86" fill="none" stroke="rgba(56, 189, 248, 0.14)" strokeWidth={1.5} />
+                <Circle cx="92%" cy="16%" r="50" fill="none" stroke="rgba(56, 189, 248, 0.08)" strokeWidth={1} />
+              </Svg>
             </View>
-            <View style={styles.heroProtectionPill}>
-              <ShieldCheck size={11} color="#34D399" strokeWidth={2.4} />
-              <Text style={styles.heroProtectionText}>CERTIFIED STAFF</Text>
-            </View>
-          </View>
 
-          {/* Numerical Focus */}
-          <View style={styles.heroMetricRow}>
-            <View>
-              <Text style={styles.heroBigNumber}>{stats.active}</Text>
-              <Text style={styles.heroSubLabel}>Active Coaches on Duty</Text>
+            <View style={{ position: 'absolute', right: 12, bottom: -14, opacity: 0.07 }} pointerEvents="none">
+              <Dumbbell size={108} color="#FFFFFF" strokeWidth={1.5} />
             </View>
-            <View style={styles.heroRightBadge}>
-              <Text style={styles.heroRevenueTag}>ASSIGNED CLIENTS</Text>
-              <Text style={styles.heroRevenueAmount}>{stats.totalClients} PT Members</Text>
-            </View>
-          </View>
 
-          {/* Bottom Micro Metrics Bar */}
-          <View style={styles.heroBottomStrip}>
-            <View style={styles.heroStripCol}>
-              <Text style={styles.heroStripLabel}>TOTAL HEADCOUNT</Text>
-              <Text style={styles.heroStripValue}>{stats.total} Coaches</Text>
-            </View>
-            <View style={styles.heroStripDivider} />
-            <View style={styles.heroStripCol}>
-              <Text style={styles.heroStripLabel}>ON LEAVE / OFF</Text>
-              <Text style={styles.heroStripValue}>{stats.inactive} Inactive</Text>
-            </View>
-            <View style={styles.heroStripDivider} />
-            <View style={styles.heroStripCol}>
-              <Text style={styles.heroStripLabel}>CLIENT RATIO</Text>
-              <Text style={[styles.heroStripValue, { color: '#34D399' }]}>
-                {stats.active > 0 ? (stats.totalClients / stats.active).toFixed(1) : 0} : 1
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+              <View
+                style={{
+                  width: 26,
+                  height: 26,
+                  borderRadius: 8,
+                  backgroundColor: 'rgba(56,189,248,0.16)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(56,189,248,0.32)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Dumbbell size={14} color="#38BDF8" strokeWidth={2.3} />
+              </View>
+              <Text style={{ fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, color: '#38BDF8' }}>
+                COACHING &amp; PERFORMANCE
               </Text>
             </View>
+
+            <Text style={{ fontSize: 22, fontWeight: '900', color: '#FFFFFF', letterSpacing: -0.5 }}>
+              All Trainers
+            </Text>
+            <Text style={{ fontSize: 12, fontWeight: '500', color: '#94A3B8', marginTop: 4 }} numberOfLines={2}>
+              Manage coaching roster, specializations &amp; personal training assignments
+            </Text>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginTop: 14,
+                paddingTop: 12,
+                borderTopWidth: 1,
+                borderTopColor: 'rgba(255,255,255,0.10)',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <ShieldCheck size={14} color="#34D399" strokeWidth={2.2} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#E2E8F0' }}>
+                  {stats.total} Coaches · {stats.active} Active
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setCoachFormError(null);
+                  setMissingCoachErrors({});
+                  setIsAddModalOpen(true);
+                }}
+                delayPressIn={0}
+                activeOpacity={0.85}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  backgroundColor: '#FFFFFF',
+                  paddingHorizontal: 13,
+                  paddingVertical: 9,
+                  borderRadius: 11,
+                }}
+              >
+                <Plus size={14} color="#0F172A" strokeWidth={2.7} />
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                  Add Trainer
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </View>
 
-      {/* ── 3. Four Compact KPI Metric Tiles ── */}
-      <View style={styles.kpiGridRow}>
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ROSTER</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#DCFCE7' }]}>
-              <Users size={12} color="#059669" strokeWidth={2.4} />
+      {/* ── 2. 2x2 KPI Summary Grid (Desktop AllTrainers Parity) ── */}
+      <View style={{ paddingHorizontal: 16, gap: 10, marginBottom: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
+            <View style={styles.kpiTopRow}>
+              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>TOTAL TRAINERS</Text>
+              <Users size={14} color="#4F46E5" strokeWidth={2.2} />
             </View>
+            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.total}</Text>
           </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.total}</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>Total staff</Text>
+
+          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
+            <View style={styles.kpiTopRow}>
+              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ACTIVE ON DUTY</Text>
+              <CheckCircle2 size={14} color="#10B981" strokeWidth={2.2} />
+            </View>
+            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.active}</Text>
+          </View>
         </View>
 
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ACTIVE</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.15)' : '#D1FAE5' }]}>
-              <CheckCircle2 size={12} color="#10B981" strokeWidth={2.4} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
+            <View style={styles.kpiTopRow}>
+              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>PT CLIENTS</Text>
+              <Award size={14} color="#0284C7" strokeWidth={2.2} />
             </View>
+            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.totalClients}</Text>
           </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.active}</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>Floor ready</Text>
-        </View>
 
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>CLIENTS</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#DBEAFE' }]}>
-              <Award size={12} color="#2563EB" strokeWidth={2.4} />
+          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
+            <View style={styles.kpiTopRow}>
+              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>DISCIPLINES</Text>
+              <Dumbbell size={14} color="#D97706" strokeWidth={2.2} />
             </View>
+            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.specialtiesCount}</Text>
           </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.totalClients}</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>PT enrolled</Text>
-        </View>
-
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>STANDBY</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2' }]}>
-              <XCircle size={12} color="#DC2626" strokeWidth={2.4} />
-            </View>
-          </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.inactive}</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>Off schedule</Text>
         </View>
       </View>
 
-      {/* ── 4. Unified Compact Search & Dropdown Filter Row ── */}
+      {/* ── 3. Unified Search & Inline Filter Row ── */}
       <View style={styles.searchFilterRow}>
-        {/* Search Bar on the left */}
         <View
           style={[
             styles.searchBox,
             {
-              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-              borderColor: isDark ? '#334155' : '#E2E8F0',
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderColor: isDark ? '#1E293B' : '#E2E8F0',
             },
           ]}
         >
@@ -404,50 +469,106 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
           />
         </View>
 
-        {/* Dropdown Filter Button */}
         <TouchableOpacity
           style={[
             styles.filterDropdownTrigger,
             {
-              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-              borderColor: activeFilter !== 'ALL' || selectedSpecialty !== 'ALL' ? '#10B981' : isDark ? '#334155' : '#E2E8F0',
+              backgroundColor: isDark ? '#1E293B' : '#0F172A',
+              borderColor: isDark ? '#334155' : '#0F172A',
             },
           ]}
-          onPress={() => setIsFilterDropdownOpen(true)}
-          activeOpacity={0.75}
+          onPress={() => setIsFilterDropdownOpen((v) => !v)}
+          delayPressIn={0}
+          activeOpacity={0.82}
         >
           <View style={styles.filterTriggerInner}>
-            <Filter size={14} color={activeFilter !== 'ALL' || selectedSpecialty !== 'ALL' ? '#10B981' : isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.2} />
-            <Text
-              style={[
-                styles.filterDropdownLabel,
-                { color: activeFilter !== 'ALL' || selectedSpecialty !== 'ALL' ? '#10B981' : isDark ? '#CBD5E1' : '#334155' },
-              ]}
-              numberOfLines={1}
-            >
-              {activeFilterMeta.label}
+            <Filter size={13} color="#FFFFFF" strokeWidth={2.3} />
+            <Text style={[styles.filterDropdownLabel, { color: '#FFFFFF' }]} numberOfLines={1}>
+              {activeFilter === 'ALL' ? 'All' : activeFilter === 'ACTIVE' ? 'Active' : 'Inactive'}
             </Text>
-            <ChevronDown size={12} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.4} />
+            <ChevronDown size={13} color="rgba(255,255,255,0.8)" strokeWidth={2.3} />
           </View>
         </TouchableOpacity>
       </View>
 
-      {/* ── 5. Main Coaches Card Stream ── */}
+      {isFilterDropdownOpen && (
+        <View
+          style={{
+            marginHorizontal: 16,
+            marginBottom: 14,
+            borderRadius: 12,
+            borderWidth: 1,
+            overflow: 'hidden',
+            backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+            borderColor: isDark ? '#1E293B' : '#E2E8F0',
+          }}
+        >
+          {FILTER_DROPDOWN_OPTIONS.map((opt, idx, arr) => {
+            const selected = activeFilter === opt.id;
+            const count =
+              opt.id === 'ALL' ? stats.total : opt.id === 'ACTIVE' ? stats.active : stats.inactive;
+            return (
+              <TouchableOpacity
+                key={opt.id}
+                onPress={() => {
+                  setActiveFilter(opt.id);
+                  setIsFilterDropdownOpen(false);
+                }}
+                delayPressIn={0}
+                activeOpacity={0.78}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingHorizontal: 14,
+                  paddingVertical: 11,
+                  backgroundColor: selected
+                    ? isDark
+                      ? '#1E293B'
+                      : '#F8FAFC'
+                    : 'transparent',
+                  borderBottomWidth: idx < arr.length - 1 ? 1 : 0,
+                  borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: selected ? '800' : '600',
+                    color: isDark ? '#F8FAFC' : '#0F172A',
+                  }}
+                >
+                  {opt.label}
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#64748B' : '#94A3B8' }}>
+                    {count}
+                  </Text>
+                  {selected && <Check size={14} color={isDark ? '#818CF8' : '#0F172A'} strokeWidth={2.6} />}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
+
+      {/* ── 4. Main Coaches Card Stream ── */}
       <View style={styles.cardListContainer}>
         {showListWireframe ? (
           <DirectoryListWireframe isDark={isDark} variant="trainer" count={4} />
         ) : filteredTrainers.length === 0 ? (
           <View style={[styles.emptyBox, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <Dumbbell size={36} color={isDark ? '#334155' : '#CBD5E1'} strokeWidth={1.8} />
+            <Dumbbell size={32} color={isDark ? '#334155' : '#CBD5E1'} strokeWidth={1.8} />
             <Text style={[styles.emptyTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
               No Coaches Found
             </Text>
             <Text style={[styles.emptySub, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-              {searchQuery ? 'Try clearing your search query or reset filter options.' : 'Get started by adding your first personal trainer or group instructor.'}
+              {searchQuery ? 'Try clearing your search query or reset filter options.' : 'Add your first personal trainer or group instructor to get started.'}
             </Text>
             <TouchableOpacity
-              style={[styles.emptyCta, { backgroundColor: isDark ? '#10B981' : '#059669' }]}
+              style={[styles.emptyCta, { backgroundColor: isDark ? '#1E293B' : '#0F172A' }]}
               onPress={() => setIsAddModalOpen(true)}
+              delayPressIn={0}
             >
               <Plus size={13} color="#FFFFFF" strokeWidth={2.6} />
               <Text style={styles.emptyCtaText}>Add First Coach</Text>
@@ -465,8 +586,11 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
               : 'TR';
 
             return (
-              <View
+              <TouchableOpacity
                 key={coach.id}
+                onPress={() => setSelectedCoach(coach)}
+                delayPressIn={0}
+                activeOpacity={0.86}
                 style={[
                   styles.coachCard,
                   {
@@ -478,69 +602,101 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                 {/* Header Row */}
                 <View style={styles.coachCardHeader}>
                   <View style={styles.coachAvatarBlock}>
-                    <View style={[styles.coachAvatar, { backgroundColor: coach.isActive ? '#ECFDF5' : '#F1F5F9' }]}>
-                      <Text style={[styles.coachAvatarText, { color: coach.isActive ? '#059669' : '#64748B' }]}>
-                        {initials}
-                      </Text>
+                    <View style={{ position: 'relative' }}>
+                      <View
+                        style={[
+                          styles.coachAvatar,
+                          {
+                            backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                            borderWidth: 1,
+                            borderColor: isDark ? '#334155' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.coachAvatarText, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                          {initials}
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          position: 'absolute',
+                          bottom: -1,
+                          right: -1,
+                          width: 12,
+                          height: 12,
+                          borderRadius: 6,
+                          backgroundColor: coach.isActive ? '#10B981' : '#94A3B8',
+                          borderWidth: 2,
+                          borderColor: isDark ? '#0F172A' : '#FFFFFF',
+                        }}
+                      />
                     </View>
                     <View style={styles.coachIdentityText}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={[styles.coachName, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Text style={[styles.coachName, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
                           {coach.fullName}
                         </Text>
-                        <View
-                          style={[
-                            styles.statusDotTag,
-                            {
-                              backgroundColor: coach.isActive
-                                ? isDark ? 'rgba(16, 185, 129, 0.2)' : '#DCFCE7'
-                                : isDark ? 'rgba(239, 68, 68, 0.2)' : '#FEE2E2',
-                            },
-                          ]}
+                        <Text
+                          style={{
+                            fontSize: 11,
+                            fontWeight: '700',
+                            color: coach.isActive ? '#10B981' : '#94A3B8',
+                          }}
                         >
-                          <Text
-                            style={[
-                              styles.statusDotText,
-                              { color: coach.isActive ? '#059669' : '#DC2626' },
-                            ]}
-                          >
-                            {coach.isActive ? 'ACTIVE' : 'OFF DUTY'}
-                          </Text>
-                        </View>
+                          {coach.isActive ? 'Active' : 'Off Duty'}
+                        </Text>
                       </View>
-                      <Text style={[styles.coachSpecialty, { color: isDark ? '#34D399' : '#059669' }]}>
+                      <Text style={[styles.coachSpecialty, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
                         {coach.specialization || 'Personal Fitness Coach'}
                       </Text>
                     </View>
                   </View>
                 </View>
 
-                {/* Metrics & Experience Strip */}
-                <View style={[styles.coachDetailsRow, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC' }]}>
-                  <View style={styles.coachDetailItem}>
+                {/* 2x2 Metrics Grid (Desktop AllTrainers Parity) */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    marginTop: 12,
+                    padding: 10,
+                    borderRadius: 12,
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    borderWidth: 1,
+                    borderColor: isDark ? '#334155' : '#F1F5F9',
+                  }}
+                >
+                  <View style={{ width: '48%' }}>
                     <Text style={[styles.coachDetailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      EXPERIENCE
+                      PT CLIENTS
                     </Text>
-                    <Text style={[styles.coachDetailValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-                      {coach.experienceYears ? `${coach.experienceYears} Years` : 'Certified'}
-                    </Text>
-                  </View>
-                  <View style={styles.coachDetailDivider} />
-                  <View style={styles.coachDetailItem}>
-                    <Text style={[styles.coachDetailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      ACTIVE CLIENTS
-                    </Text>
-                    <Text style={[styles.coachDetailValue, { color: isDark ? '#34D399' : '#059669' }]}>
+                    <Text style={[styles.coachDetailValue, { color: isDark ? '#F8FAFC' : '#0F172A', marginTop: 2 }]}>
                       {coach.activeClientsCount || 0} Members
                     </Text>
                   </View>
-                  <View style={styles.coachDetailDivider} />
-                  <View style={styles.coachDetailItem}>
+                  <View style={{ width: '48%' }}>
                     <Text style={[styles.coachDetailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
                       PT PACKAGES
                     </Text>
-                    <Text style={[styles.coachDetailValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-                      {coach.activePackagesCount || 0}
+                    <Text style={[styles.coachDetailValue, { color: isDark ? '#F8FAFC' : '#0F172A', marginTop: 2 }]}>
+                      {coach.activePackagesCount || 0} Active
+                    </Text>
+                  </View>
+                  <View style={{ width: '48%', marginTop: 4 }}>
+                    <Text style={[styles.coachDetailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      EXPERIENCE
+                    </Text>
+                    <Text style={[styles.coachDetailValue, { color: isDark ? '#F8FAFC' : '#0F172A', marginTop: 2 }]}>
+                      {coach.experienceYears ? `${coach.experienceYears} Years` : 'Certified'}
+                    </Text>
+                  </View>
+                  <View style={{ width: '48%', marginTop: 4 }}>
+                    <Text style={[styles.coachDetailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      CONTACT
+                    </Text>
+                    <Text style={[styles.coachDetailValue, { color: isDark ? '#F8FAFC' : '#0F172A', marginTop: 2 }]} numberOfLines={1}>
+                      {coach.phone || 'Not listed'}
                     </Text>
                   </View>
                 </View>
@@ -548,36 +704,37 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                 {/* Quick Action Footer */}
                 <View style={styles.coachActionFooter}>
                   <TouchableOpacity
-                    style={[styles.phoneBtn, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9', borderColor: isDark ? '#334155' : '#E2E8F0' }]}
-                    onPress={() => handlePhoneCall(coach.phone)}
-                    activeOpacity={0.75}
+                    style={[styles.phoneBtn, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}
+                    onPress={() => setSelectedCoach(coach)}
+                    delayPressIn={0}
+                    activeOpacity={0.78}
                   >
-                    <Phone size={13} color={isDark ? '#34D399' : '#059669'} strokeWidth={2.4} />
+                    <User size={13} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.2} />
                     <Text style={[styles.phoneBtnText, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-                      {coach.phone || 'No Phone'}
+                      View Profile
                     </Text>
                   </TouchableOpacity>
 
-                  {coach.email && (
-                    <TouchableOpacity
-                      style={[styles.iconQuickBtn, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9', borderColor: isDark ? '#334155' : '#E2E8F0' }]}
-                      onPress={() => handleSendEmail(coach.email)}
-                      activeOpacity={0.75}
-                    >
-                      <Mail size={13} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.2} />
-                    </TouchableOpacity>
-                  )}
-
                   <TouchableOpacity
-                    style={[styles.ptAssignBtn, { backgroundColor: isDark ? '#064E3B' : '#ECFDF5', borderColor: isDark ? '#059669' : '#A7F3D0' }]}
-                    onPress={() => router.push('/pt' as any)}
+                    style={[styles.iconQuickBtn, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}
+                    onPress={() => handlePhoneCall(coach.phone)}
+                    delayPressIn={0}
                     activeOpacity={0.75}
                   >
-                    <Award size={12} color="#059669" strokeWidth={2.4} />
-                    <Text style={styles.ptAssignBtnText}>Assign PT</Text>
+                    <Phone size={13} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.2} />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.ptAssignBtn, { backgroundColor: isDark ? '#1E293B' : '#0F172A', borderColor: isDark ? '#334155' : '#0F172A' }]}
+                    onPress={() => router.push('/pt' as any)}
+                    delayPressIn={0}
+                    activeOpacity={0.82}
+                  >
+                    <Award size={12} color="#FFFFFF" strokeWidth={2.4} />
+                    <Text style={[styles.ptAssignBtnText, { color: '#FFFFFF' }]}>Assign PT</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
+              </TouchableOpacity>
             );
           })
         )}
@@ -587,66 +744,6 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
       <View style={{ marginTop: 28, marginBottom: 16 }}>
         <BrandSignatureFooter isDark={isDark} />
       </View>
-
-      {/* ── 6. BottomSheet Filter Modal ── */}
-      {isFilterDropdownOpen && (
-      <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={() => setIsFilterDropdownOpen(false)}>
-        <View style={styles.modalRoot} pointerEvents="box-none">
-          <Animated.View style={[StyleSheet.absoluteFill, { opacity: filterBackdropAnim, backgroundColor: 'rgba(0,0,0,0.5)' }]}>
-            <TouchableWithoutFeedback onPress={() => setIsFilterDropdownOpen(false)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-          </Animated.View>
-
-          <Animated.View
-            style={[
-              styles.sheetContainer,
-              {
-                transform: [{ translateY: filterSheetTranslateY }],
-                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                borderColor: isDark ? '#1E293B' : '#E2E8F0',
-              },
-            ]}
-          >
-            <View style={styles.sheetHandle} />
-            <Text style={[styles.sheetTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Filter Coaches</Text>
-            <Text style={[styles.sheetSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Select coaching duty status or specialty</Text>
-
-            <View style={{ marginTop: 14, gap: 8 }}>
-              {FILTER_DROPDOWN_OPTIONS.map((opt) => {
-                const isSelected = activeFilter === opt.id;
-                return (
-                  <TouchableOpacity
-                    key={opt.id}
-                    style={[
-                      styles.sheetOptionRow,
-                      {
-                        backgroundColor: isSelected
-                          ? isDark ? '#064E3B' : '#ECFDF5'
-                          : isDark ? '#1E293B' : '#F8FAFC',
-                        borderColor: isSelected ? '#10B981' : isDark ? '#334155' : '#E2E8F0',
-                      },
-                    ]}
-                    onPress={() => {
-                      setActiveFilter(opt.id);
-                      setIsFilterDropdownOpen(false);
-                    }}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.sheetOptLabel, { color: isSelected ? '#10B981' : isDark ? '#FFFFFF' : '#0F172A' }]}>
-                        {opt.label}
-                      </Text>
-                      <Text style={[styles.sheetOptSub, { color: isDark ? '#94A3B8' : '#64748B' }]}>{opt.sublabel}</Text>
-                    </View>
-                    {isSelected && <Check size={16} color="#10B981" strokeWidth={2.8} />}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </Animated.View>
-        </View>
-      </Modal>
-      )}
 
       {/* ── 7. Add Coach Modal ── */}
       {isAddModalOpen && (
@@ -662,7 +759,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
             style={[
               styles.sheetContainer,
               {
-                maxHeight: '85%',
+                maxHeight: '88%',
                 transform: [{ translateY: addModalTranslateY }],
                 backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
                 borderColor: isDark ? '#1E293B' : '#E2E8F0',
@@ -670,8 +767,67 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
             ]}
           >
             <View style={styles.sheetHandle} />
-            <Text style={[styles.sheetTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Onboard New Coach</Text>
-            <Text style={[styles.sheetSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Register instructor to training roster</Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                paddingBottom: 14,
+                borderBottomWidth: 1,
+                borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+              }}
+            >
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 1.0, color: '#EA580C', marginBottom: 3 }}>
+                  NEW COACH REGISTRATION
+                </Text>
+                <Text style={{ fontSize: 19, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', letterSpacing: -0.4 }}>
+                  Register New Coach
+                </Text>
+                <Text style={{ fontSize: 12, fontWeight: '500', color: isDark ? '#94A3B8' : '#64748B', marginTop: 2 }} numberOfLines={1}>
+                  Add trainer profile, discipline &amp; credentials in one focused flow.
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setIsAddModalOpen(false)}
+                delayPressIn={0}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                }}
+              >
+                <X size={16} color={isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.4} />
+              </TouchableOpacity>
+            </View>
+
+            {coachFormError && (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginTop: 12,
+                  paddingHorizontal: 12,
+                  paddingVertical: 9,
+                  borderRadius: 10,
+                  backgroundColor: isDark ? 'rgba(239,68,68,0.14)' : '#FEF2F2',
+                  borderWidth: 1,
+                  borderColor: isDark ? 'rgba(239,68,68,0.32)' : '#FECACA',
+                }}
+              >
+                <AlertCircle size={14} color="#EF4444" strokeWidth={2.2} />
+                <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: '#EF4444' }}>
+                  {coachFormError}
+                </Text>
+              </View>
+            )}
 
             <ScrollView
               showsVerticalScrollIndicator={false}
@@ -679,100 +835,301 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
               keyboardShouldPersistTaps="handled"
               style={{ marginTop: 14 }}
             >
-              <View style={{ gap: 12 }}>
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>FULL NAME *</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="e.g. Vikram Malhotra"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    value={formFullName}
-                    onChangeText={setFormFullName}
-                  />
+              <View style={{ gap: 16, paddingBottom: 14 }}>
+                {/* Section 1: Identity & Contact */}
+                <View style={{ gap: 12 }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, color: isDark ? '#64748B' : '#94A3B8' }}>
+                    1. IDENTITY &amp; CONTACT
+                  </Text>
+
+                  <Animated.View style={missingCoachErrors.fullName ? { transform: [{ translateX: coachShakeAnim }] } : undefined}>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155', marginBottom: 6 }]}>
+                      Full Name <Text style={{ color: '#EF4444' }}>*</Text>
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: missingCoachErrors.fullName ? '#EF4444' : isDark ? '#334155' : '#E2E8F0',
+                          borderWidth: missingCoachErrors.fullName ? 1.5 : 1,
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder="e.g. Vikram Malhotra"
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      value={formFullName}
+                      onChangeText={(t) => {
+                        setFormFullName(t);
+                        if (missingCoachErrors.fullName) setMissingCoachErrors((p) => ({ ...p, fullName: false }));
+                      }}
+                    />
+                  </Animated.View>
+
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <Animated.View style={[{ flex: 1.25 }, missingCoachErrors.phone ? { transform: [{ translateX: coachShakeAnim }] } : undefined]}>
+                      <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155', marginBottom: 6 }]}>
+                        Phone Number <Text style={{ color: '#EF4444' }}>*</Text>
+                      </Text>
+                      <TextInput
+                        style={[
+                          styles.textInput,
+                          {
+                            backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                            borderColor: missingCoachErrors.phone ? '#EF4444' : isDark ? '#334155' : '#E2E8F0',
+                            borderWidth: missingCoachErrors.phone ? 1.5 : 1,
+                            color: isDark ? '#FFFFFF' : '#0F172A',
+                          },
+                        ]}
+                        placeholder="+91 98765 43210"
+                        placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                        keyboardType="phone-pad"
+                        value={formPhone}
+                        onChangeText={(t) => {
+                          setFormPhone(t);
+                          if (missingCoachErrors.phone) setMissingCoachErrors((p) => ({ ...p, phone: false }));
+                        }}
+                      />
+                    </Animated.View>
+                    <View style={{ flex: 0.75 }}>
+                      <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155', marginBottom: 6 }]}>
+                        Experience (Yrs)
+                      </Text>
+                      <TextInput
+                        style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                        placeholder="3"
+                        placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                        keyboardType="numeric"
+                        value={formExperience}
+                        onChangeText={setFormExperience}
+                      />
+                    </View>
+                  </View>
+
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155', marginBottom: 6 }]}>
+                      Email Address
+                    </Text>
+                    <TextInput
+                      style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                      placeholder="coach@gymdeck.io"
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      value={formEmail}
+                      onChangeText={setFormEmail}
+                    />
+                  </View>
                 </View>
 
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>CONTACT PHONE *</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="+91 98765 43210"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    keyboardType="phone-pad"
-                    value={formPhone}
-                    onChangeText={setFormPhone}
-                  />
-                </View>
+                {/* Section 2: Discipline & Credentials */}
+                <View style={{ gap: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: isDark ? '#1E293B' : '#F1F5F9' }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, color: isDark ? '#64748B' : '#94A3B8' }}>
+                    2. DISCIPLINE &amp; CREDENTIALS
+                  </Text>
 
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>EMAIL ADDRESS</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="coach@gymdeck.io"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    value={formEmail}
-                    onChangeText={setFormEmail}
-                  />
-                </View>
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155', marginBottom: 6 }]}>
+                      Primary Specialization
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      {SPECIALIZATIONS_LIST.map((sp) => {
+                        const isSel = formSpecialization === sp;
+                        return (
+                          <TouchableOpacity
+                            key={sp}
+                            delayPressIn={0}
+                            style={[
+                              styles.specialtyChip,
+                              {
+                                marginRight: 0,
+                                backgroundColor: isSel ? '#0F172A' : isDark ? '#1E293B' : '#F8FAFC',
+                                borderColor: isSel ? '#0F172A' : isDark ? '#334155' : '#E2E8F0',
+                              },
+                            ]}
+                            onPress={() => setFormSpecialization(sp)}
+                          >
+                            <Text style={[styles.specialtyChipText, { color: isSel ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' }]}>
+                              {sp}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
 
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>CORE SPECIALIZATION</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: 'row', marginTop: 4 }}>
-                    {SPECIALIZATIONS_LIST.map((sp) => {
-                      const isSel = formSpecialization === sp;
-                      return (
-                        <TouchableOpacity
-                          key={sp}
-                          style={[
-                            styles.specialtyChip,
-                            {
-                              backgroundColor: isSel ? '#059669' : isDark ? '#1E293B' : '#F1F5F9',
-                              borderColor: isSel ? '#059669' : isDark ? '#334155' : '#E2E8F0',
-                            },
-                          ]}
-                          onPress={() => setFormSpecialization(sp)}
-                        >
-                          <Text style={[styles.specialtyChipText, { color: isSel ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' }]}>
-                            {sp}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155', marginBottom: 6 }]}>
+                      Bio / Certifications
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          height: 76,
+                          paddingTop: 10,
+                          textAlignVertical: 'top',
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      multiline
+                      placeholder="ACE / ISSA certified, strength & conditioning..."
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      value={formBio}
+                      onChangeText={setFormBio}
+                    />
+                  </View>
                 </View>
-
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>EXPERIENCE (YEARS)</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="3"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    keyboardType="numeric"
-                    value={formExperience}
-                    onChangeText={setFormExperience}
-                  />
-                </View>
-
-                <TouchableOpacity
-                  style={[styles.submitCoachBtn, { backgroundColor: isDark ? '#10B981' : '#059669' }]}
-                  onPress={handleCreateTrainer}
-                  disabled={isSubmitting}
-                >
-                  {isSubmitting ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <Plus size={15} color="#FFFFFF" strokeWidth={2.6} />
-                      <Text style={styles.submitCoachBtnText}>Save & Enroll Coach</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
               </View>
             </ScrollView>
+
+            {/* Fixed Footer Actions */}
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: 10,
+                paddingTop: 12,
+                borderTopWidth: 1,
+                borderTopColor: isDark ? '#1E293B' : '#F1F5F9',
+              }}
+            >
+              <TouchableOpacity
+                onPress={() => setIsAddModalOpen(false)}
+                delayPressIn={0}
+                style={{
+                  flex: 0.85,
+                  height: 48,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 13.5, fontWeight: '700', color: isDark ? '#CBD5E1' : '#475569' }}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.submitCoachBtn, { flex: 1.4, marginTop: 0, backgroundColor: isDark ? '#4F46E5' : '#0F172A' }]}
+                onPress={handleCreateTrainer}
+                delayPressIn={0}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Plus size={15} color="#FFFFFF" strokeWidth={2.6} />
+                    <Text style={styles.submitCoachBtnText}>Register Coach</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
           </Animated.View>
         </View>
       </Modal>
+      )}
+
+      {/* ── 8. Coach Profile Quick-View Modal (Desktop ProfileDrawer Parity) ── */}
+      {selectedCoach && (
+        <Modal visible={Boolean(selectedCoach)} transparent animationType="fade" onRequestClose={() => setSelectedCoach(null)}>
+          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
+            <TouchableWithoutFeedback onPress={() => setSelectedCoach(null)}>
+              <View style={StyleSheet.absoluteFill} />
+            </TouchableWithoutFeedback>
+            <View
+              style={{
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                borderTopWidth: 1,
+                paddingHorizontal: 20,
+                paddingTop: 12,
+                paddingBottom: 34,
+                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                borderColor: isDark ? '#1E293B' : '#E2E8F0',
+              }}
+            >
+              <View style={styles.sheetHandle} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 18, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A' }}>
+                    {selectedCoach.fullName}
+                  </Text>
+                  <Text style={{ fontSize: 12.5, fontWeight: '600', color: isDark ? '#94A3B8' : '#64748B', marginTop: 2 }}>
+                    {selectedCoach.specialization || 'Personal Fitness Coach'}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setSelectedCoach(null)}
+                  delayPressIn={0}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                  }}
+                >
+                  <X size={16} color={isDark ? '#CBD5E1' : '#0F172A'} strokeWidth={2.4} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+                <View style={{ flex: 1, padding: 12, borderRadius: 12, backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderWidth: 1, borderColor: isDark ? '#334155' : '#E2E8F0' }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#94A3B8' : '#64748B' }}>PT CLIENTS</Text>
+                  <Text style={{ fontSize: 16, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 4 }}>{selectedCoach.activeClientsCount || 0}</Text>
+                </View>
+                <View style={{ flex: 1, padding: 12, borderRadius: 12, backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderWidth: 1, borderColor: isDark ? '#334155' : '#E2E8F0' }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#94A3B8' : '#64748B' }}>EXPERIENCE</Text>
+                  <Text style={{ fontSize: 16, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 4 }}>{selectedCoach.experienceYears ? `${selectedCoach.experienceYears} Yrs` : 'Certified'}</Text>
+                </View>
+              </View>
+
+              {selectedCoach.bio ? (
+                <Text style={{ fontSize: 12.5, lineHeight: 18, color: isDark ? '#CBD5E1' : '#475569', marginBottom: 16 }}>
+                  {selectedCoach.bio}
+                </Text>
+              ) : null}
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity
+                  onPress={() => handlePhoneCall(selectedCoach.phone)}
+                  delayPressIn={0}
+                  style={{ flex: 1, height: 46, borderRadius: 12, borderWidth: 1, borderColor: isDark ? '#334155' : '#E2E8F0', backgroundColor: isDark ? '#1E293B' : '#F8FAFC', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                >
+                  <Phone size={14} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.2} />
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? '#F8FAFC' : '#0F172A' }}>Call</Text>
+                </TouchableOpacity>
+                {selectedCoach.email ? (
+                  <TouchableOpacity
+                    onPress={() => handleSendEmail(selectedCoach.email)}
+                    delayPressIn={0}
+                    style={{ flex: 1, height: 46, borderRadius: 12, borderWidth: 1, borderColor: isDark ? '#334155' : '#E2E8F0', backgroundColor: isDark ? '#1E293B' : '#F8FAFC', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                  >
+                    <Mail size={14} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.2} />
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? '#F8FAFC' : '#0F172A' }}>Email</Text>
+                  </TouchableOpacity>
+                ) : null}
+                <TouchableOpacity
+                  onPress={() => {
+                    setSelectedCoach(null);
+                    router.push('/pt' as any);
+                  }}
+                  delayPressIn={0}
+                  style={{ flex: 1.2, height: 46, borderRadius: 12, backgroundColor: '#0F172A', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                >
+                  <Award size={14} color="#FFFFFF" strokeWidth={2.3} />
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>Assign PT</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
       )}
     </View>
   );
