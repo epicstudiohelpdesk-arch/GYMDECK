@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -1200,12 +1200,57 @@ export default function OwnerHomeScreen() {
   );
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const mainScrollRef = useRef<any>(null);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const blurResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const resetScrollToTop = useCallback(() => {
+    scrollY.stopAnimation();
+    mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+    Animated.timing(scrollY, {
+      toValue: 0,
+      duration: 120,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [scrollY]);
+
+  const handleScroll = useMemo(
+    () =>
+      Animated.event(
+        [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+        { useNativeDriver: true }
+      ),
+    [scrollY]
+  );
 
   useFocusEffect(
     useCallback(() => {
-      mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
-    }, [])
+      if (blurResetTimerRef.current) {
+        clearTimeout(blurResetTimerRef.current);
+        blurResetTimerRef.current = null;
+      }
+      resetScrollToTop();
+      return () => {
+        if (blurResetTimerRef.current) {
+          clearTimeout(blurResetTimerRef.current);
+        }
+        blurResetTimerRef.current = setTimeout(() => {
+          blurResetTimerRef.current = null;
+          scrollY.stopAnimation();
+          mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+          Animated.timing(scrollY, {
+            toValue: 0,
+            duration: 16,
+            useNativeDriver: true,
+          }).start();
+        }, 260);
+      };
+    }, [resetScrollToTop, scrollY])
   );
+
+  useLayoutEffect(() => {
+    resetScrollToTop();
+  }, [activeCategory, resetScrollToTop]);
   const categoryRailRef = useRef<any>(null);
   const lastNavTimeRef = useRef(0);
 
@@ -1221,6 +1266,9 @@ export default function OwnerHomeScreen() {
     return () => {
       if (pendingCategoryRafRef.current !== null) {
         cancelAnimationFrame(pendingCategoryRafRef.current);
+      }
+      if (blurResetTimerRef.current) {
+        clearTimeout(blurResetTimerRef.current);
       }
     };
   }, []);
@@ -1242,13 +1290,13 @@ export default function OwnerHomeScreen() {
       setVisualCategory(null);
       setActiveCategory(null);
       setSearchQuery('');
-      mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+      resetScrollToTop();
       categoryRailRef.current?.scrollTo?.({ x: 0, animated: true });
     });
     return () => {
       sub.remove();
     };
-  }, [setActiveCategory]);
+  }, [setActiveCategory, resetScrollToTop]);
 
   const isAuthed = Boolean(user?.gymId);
 
@@ -1324,7 +1372,6 @@ export default function OwnerHomeScreen() {
   // Combined Pull-To-Refresh (non-blocking so the ScrollView springs back immediately on release)
   const [isRefreshing, setIsRefreshing] = useState(false);
   const isRefreshingRef = useRef(false);
-  const scrollY = useRef(new Animated.Value(0)).current;
 
   const handleRefresh = useCallback(() => {
     if (isRefreshingRef.current) return;
@@ -1368,9 +1415,13 @@ export default function OwnerHomeScreen() {
       pendingCategoryRafRef.current = null;
     }
 
-    // Flip horizontal rail active indicator & scroll immediately
+    // Reset scroll & collapsible header immediately so the destination page opens extended and aligned
+    resetScrollToTop();
     setVisualCategory(catId);
-    mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+    if (catId && catId !== 'cctv' && !visitedCategoriesRef.current.has(catId)) {
+      visitedCategoriesRef.current.add(catId);
+      setVisitedCategories((prev) => (prev.includes(catId) ? prev : [...prev, catId]));
+    }
     if (catId) {
       const idx = CATEGORY_ORDER.indexOf(catId);
       if (idx >= 0) {
@@ -1385,17 +1436,8 @@ export default function OwnerHomeScreen() {
       categoryRailRef.current?.scrollTo?.({ x: 0, animated: true });
     }
 
-    // Warm categories (already mounted) & For You switch synchronously in 1 frame;
-    // unvisited categories paint the active button on frame 1 and mount on the immediate next frame.
-    if (catId === null || visitedCategoriesRef.current.has(catId)) {
-      setActiveCategory(catId);
-    } else {
-      pendingCategoryRafRef.current = requestAnimationFrame(() => {
-        pendingCategoryRafRef.current = null;
-        setActiveCategory(catId);
-      });
-    }
-  }, [setActiveCategory, categoryTabWidth]);
+    setActiveCategory(catId);
+  }, [setActiveCategory, categoryTabWidth, resetScrollToTop]);
 
   const openMemberInDirectory = useCallback((member: GymMemberSummary) => {
     Keyboard.dismiss();
@@ -1534,7 +1576,7 @@ export default function OwnerHomeScreen() {
               right: 0,
               height: flutedSync.headerHeight + flutedSync.sectionHeight + 320,
               opacity: activeCategory === null ? 1 : 0,
-              transform: [{ translateY: backdropTranslateY }],
+              transform: [{ translateY: activeCategory === null ? backdropTranslateY : 0 }],
               zIndex: 0,
             }}
           >
@@ -1723,10 +1765,7 @@ export default function OwnerHomeScreen() {
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          onScroll={Animated.event(
-            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-            { useNativeDriver: true }
-          )}
+          onScroll={handleScroll}
           scrollEventThrottle={16}
           refreshControl={
             <RefreshControl

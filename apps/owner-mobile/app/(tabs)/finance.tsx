@@ -7,7 +7,7 @@
  * in the operations through recent admissions section.
  */
 
-import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import {
   View,
   Text,
@@ -292,12 +292,57 @@ export default function FinanceScreen() {
   );
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const mainScrollRef = useRef<any>(null);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const blurResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const resetScrollToTop = useCallback(() => {
+    scrollY.stopAnimation();
+    mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+    Animated.timing(scrollY, {
+      toValue: 0,
+      duration: 120,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [scrollY]);
+
+  const handleScroll = useMemo(
+    () =>
+      Animated.event(
+        [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+        { useNativeDriver: true }
+      ),
+    [scrollY]
+  );
 
   useFocusEffect(
     useCallback(() => {
-      mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
-    }, [])
+      if (blurResetTimerRef.current) {
+        clearTimeout(blurResetTimerRef.current);
+        blurResetTimerRef.current = null;
+      }
+      resetScrollToTop();
+      return () => {
+        if (blurResetTimerRef.current) {
+          clearTimeout(blurResetTimerRef.current);
+        }
+        blurResetTimerRef.current = setTimeout(() => {
+          blurResetTimerRef.current = null;
+          scrollY.stopAnimation();
+          mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+          Animated.timing(scrollY, {
+            toValue: 0,
+            duration: 16,
+            useNativeDriver: true,
+          }).start();
+        }, 260);
+      };
+    }, [resetScrollToTop, scrollY])
   );
+
+  useLayoutEffect(() => {
+    resetScrollToTop();
+  }, [activeCategory, resetScrollToTop]);
   const categoryRailRef = useRef<any>(null);
 
   // Period & Filter state
@@ -310,7 +355,6 @@ export default function FinanceScreen() {
   const [selectedBillingMember, setSelectedBillingMember] = useState<SelectedBillingMember | null>(null);
   const [billingStep, setBillingStep] = useState<0 | 1 | 2 | 3>(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const scrollY = useRef(new Animated.Value(0)).current;
 
   // Cycle period: today -> this_week -> this_month -> today
   const cyclePeriod = () => {
@@ -574,8 +618,12 @@ export default function FinanceScreen() {
     if (activeCategory === 'members') {
       DeviceEventEmitter.emit('OPEN_MEMBER_PROFILE_MODAL', member);
     } else {
+      resetScrollToTop();
+      if (!visitedCategoriesRef.current.has('members')) {
+        visitedCategoriesRef.current.add('members');
+        setVisitedCategories((prev) => (prev.includes('members') ? prev : [...prev, 'members']));
+      }
       setActiveCategory('members');
-      mainScrollRef.current?.scrollTo?.({ y: 0, animated: true });
       const idx = CATEGORY_ORDER.indexOf('members');
       if (idx >= 0) {
         const maxStartIdx = Math.max(0, CATEGORIES.length - 5);
@@ -586,7 +634,7 @@ export default function FinanceScreen() {
         });
       }
     }
-  }, [activeCategory, setActiveCategory, categoryTabWidth]);
+  }, [activeCategory, setActiveCategory, categoryTabWidth, resetScrollToTop]);
 
   useEffect(() => {
     setVisualCategory(activeCategory);
@@ -605,18 +653,21 @@ export default function FinanceScreen() {
       setVisualCategory(null);
       setActiveCategory(null);
       setSearchQuery('');
-      mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+      resetScrollToTop();
       categoryRailRef.current?.scrollTo?.({ x: 0, animated: true });
     });
     return () => {
       sub.remove();
     };
-  }, []);
+  }, [resetScrollToTop]);
 
   useEffect(() => {
     return () => {
       if (pendingCategoryRafRef.current !== null) {
         cancelAnimationFrame(pendingCategoryRafRef.current);
+      }
+      if (blurResetTimerRef.current) {
+        clearTimeout(blurResetTimerRef.current);
       }
     };
   }, []);
@@ -628,8 +679,12 @@ export default function FinanceScreen() {
     }
 
     const nextCat = visualCategory === catId ? null : catId;
+    resetScrollToTop();
     setVisualCategory(nextCat);
-    mainScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+    if (nextCat && nextCat !== 'cctv' && !visitedCategoriesRef.current.has(nextCat)) {
+      visitedCategoriesRef.current.add(nextCat);
+      setVisitedCategories((prev) => (prev.includes(nextCat) ? prev : [...prev, nextCat]));
+    }
     if (nextCat) {
       const idx = CATEGORY_ORDER.indexOf(nextCat);
       if (idx >= 0) {
@@ -642,15 +697,8 @@ export default function FinanceScreen() {
       }
     }
 
-    if (nextCat === null || visitedCategoriesRef.current.has(nextCat)) {
-      setActiveCategory(nextCat);
-    } else {
-      pendingCategoryRafRef.current = requestAnimationFrame(() => {
-        pendingCategoryRafRef.current = null;
-        setActiveCategory(nextCat);
-      });
-    }
-  }, [visualCategory, categoryTabWidth]);
+    setActiveCategory(nextCat);
+  }, [visualCategory, categoryTabWidth, resetScrollToTop]);
 
   const categoryTabStyle = useMemo(
     () => [styles.categoryTabItem, { width: categoryTabWidth }],
@@ -869,10 +917,7 @@ export default function FinanceScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
-          onScroll={Animated.event(
-            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-            { useNativeDriver: true }
-          )}
+          onScroll={handleScroll}
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
