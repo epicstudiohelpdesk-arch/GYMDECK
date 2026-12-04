@@ -281,62 +281,138 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
           CARD 1: SELECT A MEMBER TO BEGIN / SELECTED MEMBER
           ══════════════════════════════════════════════════════════ */}
       {(activeCard === undefined || activeCard === 'member') && (selectedMember ? (
-        <View style={[styles.studioCard, cardSurface]}>
+        <View style={[styles.studioCard, cardSurface, { padding: 16 }]}>
+          {/* Top Identity Row */}
           <View style={styles.selectedMemberTopRow}>
             <View style={styles.selectedMemberIdentity}>
               <Avatar
                 name={selectedMember.fullName}
                 photoUrl={selectedMember.profilePhotoUrl}
                 gender={selectedMember.gender}
-                size="md"
+                size="lg"
               />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={styles.selectedNameRow}>
-                  <Text
-                    style={[
-                      styles.selectedMemberName,
-                      { color: isDark ? '#F8FAFC' : '#0F172A' },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {selectedMember.fullName}
-                  </Text>
-                  {selectedMember.memberCode ? (
-                    <View style={[styles.monoChip, subtleSurface]}>
-                      <Text style={[styles.monoChipText, { color: isDark ? '#94A3B8' : '#475569' }]}>
-                        {selectedMember.memberCode}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-                <Text style={[styles.selectedMemberMeta, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                  {selectedMember.phone || 'No phone'} · {selectedMember.membershipStatus}
+                <Text
+                  style={[
+                    styles.selectedMemberName,
+                    { fontSize: 16, fontWeight: '900', color: isDark ? '#F8FAFC' : '#0F172A' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {selectedMember.fullName}
+                </Text>
+                <Text
+                  style={[
+                    styles.selectedMemberMeta,
+                    { marginTop: 3, color: isDark ? '#94A3B8' : '#64748B' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {selectedMember.memberCode || 'Member'}
                 </Text>
               </View>
             </View>
 
             <TouchableOpacity
               onPress={onClearMember}
-              style={[styles.clearMemberBtn, subtleSurface]}
-              activeOpacity={0.75}
+              delayPressIn={0}
+              style={[
+                styles.clearMemberBtn,
+                {
+                  backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                  borderColor: isDark ? '#334155' : '#0F172A',
+                },
+              ]}
+              activeOpacity={0.8}
             >
-              <X size={13} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.4} />
-              <Text style={[styles.clearMemberBtnText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
+              <X size={13} color="#FFFFFF" strokeWidth={2.7} />
+              <Text style={[styles.clearMemberBtnText, { color: '#FFFFFF', fontWeight: '800' }]}>
                 Clear
               </Text>
             </TouchableOpacity>
           </View>
 
+          {/* 2x2 Membership Details Grid */}
+          {(() => {
+            const daysAgo = selectedMember.daysExpiredAgo;
+            const expiryDate = daysAgo != null
+              ? new Date(Date.now() - daysAgo * 86400000)
+              : new Date();
+            const dayNum = expiryDate.getDate();
+            const suffix =
+              dayNum % 10 === 1 && dayNum !== 11
+                ? 'st'
+                : dayNum % 10 === 2 && dayNum !== 12
+                ? 'nd'
+                : dayNum % 10 === 3 && dayNum !== 13
+                ? 'rd'
+                : 'th';
+            const monthlyCycleText = `${dayNum}${suffix} of every month`;
+            const expiredAgoText =
+              daysAgo != null ? `${daysAgo} ${daysAgo === 1 ? 'day' : 'days'} ago` : 'Active';
+
+            const detailItems = [
+              { label: 'MONTHLY EXPIRY CYCLE', value: monthlyCycleText },
+              { label: 'MEMBERSHIP EXPIRED', value: expiredAgoText },
+              { label: 'ACCOUNT STATUS', value: selectedMember.membershipStatus || 'EXPIRED' },
+              { label: 'CONTACT NUMBER', value: selectedMember.phone || 'Not provided' },
+            ];
+
+            return (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
+                {detailItems.map((item) => (
+                  <View
+                    key={item.label}
+                    style={[
+                      {
+                        width: '48.2%',
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
+                        borderRadius: 12,
+                        borderWidth: 1,
+                      },
+                      subtleSurface,
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: '700',
+                        letterSpacing: 0.6,
+                        color: isDark ? '#64748B' : '#94A3B8',
+                      }}
+                      numberOfLines={1}
+                    >
+                      {item.label}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: '800',
+                        marginTop: 4,
+                        color: isDark ? '#F1F5F9' : '#0F172A',
+                      }}
+                      numberOfLines={1}
+                    >
+                      {item.value}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            );
+          })()}
+
           <View
             style={[
               styles.selectedStatusStrip,
               {
+                marginTop: 14,
                 backgroundColor: isDark ? 'rgba(225,29,72,0.12)' : '#FFF1F2',
                 borderColor: isDark ? 'rgba(225,29,72,0.28)' : '#FECDD3',
               },
             ]}
           >
-            <Calendar size={13} color={isDark ? '#FDA4AF' : '#BE123C'} strokeWidth={2.2} />
+            <Calendar size={14} color={isDark ? '#FDA4AF' : '#BE123C'} strokeWidth={2.2} />
             <Text style={[styles.selectedStatusText, { color: isDark ? '#FDA4AF' : '#BE123C' }]}>
               {selectedMember.daysExpiredAgo != null
                 ? `Expired ${selectedMember.daysExpiredAgo} days ago — ready for renewal & settlement`
@@ -448,24 +524,14 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
       <View style={[styles.studioCard, cardSurface]}>
         <View style={[styles.cardHeaderRow, { borderBottomColor: isDark ? '#334155' : '#F1F5F9' }]}>
           <View style={styles.cardHeaderLeft}>
-            <View
-              style={[
-                styles.stepNumberBadge,
-                { backgroundColor: isDark ? 'rgba(99,102,241,0.2)' : '#EEF2FF' },
-              ]}
-            >
-              <Text style={[styles.stepNumberText, { color: isDark ? '#818CF8' : '#4338CA' }]}>1</Text>
-            </View>
             <Text style={[styles.cardHeaderTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
               FEE ITEMIZATION &amp; INVOICE
             </Text>
           </View>
 
-          <View style={[styles.monoChip, subtleSurface]}>
-            <Text style={[styles.monoChipText, { color: isDark ? '#94A3B8' : '#475569' }]}>
-              {invoiceNumber}
-            </Text>
-          </View>
+          <Text style={[styles.monoChipText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+            {invoiceNumber}
+          </Text>
         </View>
 
         {/* Line Items */}
@@ -526,16 +592,17 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
                       onPress={() =>
                         setInvoiceItems((prev) => prev.filter((i) => i.id !== item.id))
                       }
+                      delayPressIn={0}
                       style={[
                         styles.lineDeleteBtn,
                         {
-                          backgroundColor: isDark ? 'rgba(225,29,72,0.12)' : '#FFF1F2',
-                          borderColor: isDark ? 'rgba(225,29,72,0.28)' : '#FECDD3',
+                          backgroundColor: '#DC2626',
+                          borderColor: '#DC2626',
                         },
                       ]}
-                      activeOpacity={0.75}
+                      activeOpacity={0.8}
                     >
-                      <Trash2 size={14} color={isDark ? '#FDA4AF' : '#E11D48'} strokeWidth={2.2} />
+                      <Trash2 size={14} color="#FFFFFF" strokeWidth={2.6} />
                     </TouchableOpacity>
                   </View>
 
@@ -569,7 +636,9 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
                         PRICE (₹)
                       </Text>
                       <TextInput
-                        value={String(item.price)}
+                        value={item.price > 0 ? String(item.price) : ''}
+                        placeholder="0"
+                        placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                         keyboardType="numeric"
                         onChangeText={(val) => {
                           const parsed = Math.max(0, Number(val.replace(/[^0-9.]/g, '')) || 0);
@@ -625,7 +694,7 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
             onPress={() =>
               setInvoiceItems((prev) => [
                 ...prev,
-                { id: Date.now(), name: 'Custom Gym Service / Add-on', qty: 1, price: 1000 },
+                { id: Date.now(), name: '', qty: 1, price: 0 },
               ])
             }
             activeOpacity={0.78}
@@ -644,56 +713,128 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => setIsPlanPickerOpen(true)}
-            activeOpacity={0.8}
+            onPress={() => setIsPlanPickerOpen((v) => !v)}
+            delayPressIn={0}
+            activeOpacity={0.82}
             style={[
               styles.addPlanBtn,
               {
-                backgroundColor: isDark ? 'rgba(99,102,241,0.18)' : '#EEF2FF',
-                borderColor: isDark ? 'rgba(99,102,241,0.35)' : '#C7D2FE',
+                backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                borderColor: isDark ? '#334155' : '#0F172A',
               },
             ]}
           >
-            <Layers size={13} color={isDark ? '#818CF8' : '#4F46E5'} strokeWidth={2.3} />
-            <Text style={[styles.addPlanBtnText, { color: isDark ? '#C7D2FE' : '#4338CA' }]}>
-              + Gym Plan
+            <Layers size={14} color="#FFFFFF" strokeWidth={2.2} />
+            <Text style={[styles.addPlanBtnText, { color: '#FFFFFF' }]}>
+              Gym Plan
             </Text>
-            <View
-              style={[
-                styles.planCountChip,
-                { backgroundColor: isDark ? '#1E293B' : '#FFFFFF' },
-              ]}
-            >
-              <Text style={[styles.planCountChipText, { color: isDark ? '#818CF8' : '#4338CA' }]}>
-                {plans.length}
-              </Text>
-            </View>
-            <ChevronDown size={13} color={isDark ? '#818CF8' : '#4F46E5'} strokeWidth={2.3} />
+            <ChevronDown size={14} color="rgba(255,255,255,0.8)" strokeWidth={2.3} />
           </TouchableOpacity>
         </View>
 
+        {isPlanPickerOpen && (
+          <View
+            style={[
+              {
+                marginTop: 10,
+                borderRadius: 12,
+                borderWidth: 1,
+                padding: 10,
+              },
+              subtleSurface,
+            ]}
+          >
+            <TextInput
+              value={planSearch}
+              onChangeText={setPlanSearch}
+              placeholder="Search plan by name or duration..."
+              placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+              style={[
+                styles.planSearchInput,
+                {
+                  marginBottom: 8,
+                  backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                  color: isDark ? '#F8FAFC' : '#0F172A',
+                },
+              ]}
+            />
+            {filteredPlans.length === 0 ? (
+              <Text style={[styles.planEmptyText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                No active gym plans found.
+              </Text>
+            ) : (
+              filteredPlans.map((p, idx) => (
+                <TouchableOpacity
+                  key={p.id}
+                  onPress={() => {
+                    setInvoiceItems((prev) => [
+                      ...prev,
+                      {
+                        id: Date.now() + Math.floor(Math.random() * 1000),
+                        name: `${p.planName} (${p.durationDays}d)`,
+                        qty: 1,
+                        price: Math.max(0, Number(p.price) || 0),
+                      },
+                    ]);
+                    setIsPlanPickerOpen(false);
+                    setPlanSearch('');
+                  }}
+                  delayPressIn={0}
+                  style={[
+                    styles.planOptionRow,
+                    idx === filteredPlans.length - 1 && { borderBottomWidth: 0 },
+                    { borderBottomColor: isDark ? '#334155' : '#E2E8F0' },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.planOptionName, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                      {p.planName}
+                    </Text>
+                    <Text style={[styles.planOptionMeta, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      {p.durationDays} Days Validity
+                    </Text>
+                  </View>
+                  <Text style={[styles.planOptionPrice, { color: isDark ? '#818CF8' : '#4F46E5' }]}>
+                    {formatCurrency(Number(p.price) || 0)}
+                  </Text>
+                </TouchableOpacity>
+              ))
+            )}
+          </View>
+        )}
+
         {/* Calculation Summary Strip */}
-        <View style={[styles.summaryStrip, subtleSurface]}>
+        <View
+          style={[
+            styles.summaryStrip,
+            {
+              backgroundColor: '#0B0F19',
+              borderColor: '#1E293B',
+            },
+          ]}
+        >
           <View style={styles.summaryRow}>
-            <Text style={[styles.summaryLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+            <Text style={[styles.summaryLabel, { color: '#94A3B8' }]}>
               Subtotal
             </Text>
-            <Text style={[styles.summaryValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+            <Text style={[styles.summaryValue, { color: '#FFFFFF' }]}>
               {formatCurrency(subtotal)}
             </Text>
           </View>
 
           <View style={styles.summaryRow}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={[styles.summaryLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+              <Text style={[styles.summaryLabel, { color: '#94A3B8' }]}>
                 Discount
               </Text>
               <TouchableOpacity
                 onPress={() => setIsDiscountOpen((v) => !v)}
+                delayPressIn={0}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
               >
-                <Pencil size={10} color={isDark ? '#818CF8' : '#4F46E5'} strokeWidth={2.4} />
-                <Text style={[styles.discountEditLink, { color: isDark ? '#818CF8' : '#4F46E5' }]}>
+                <Pencil size={10} color="#818CF8" strokeWidth={2.4} />
+                <Text style={[styles.discountEditLink, { color: '#818CF8' }]}>
                   {discountValue > 0 ? 'Edit' : 'Add discount'}
                 </Text>
               </TouchableOpacity>
@@ -701,7 +842,7 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
             <Text
               style={[
                 styles.summaryValue,
-                { color: discountValue > 0 ? '#10B981' : isDark ? '#64748B' : '#94A3B8' },
+                { color: discountValue > 0 ? '#34D399' : '#64748B' },
               ]}
             >
               -{formatCurrency(discountValue)}
@@ -713,8 +854,8 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
               style={[
                 styles.discountEditorBox,
                 {
-                  backgroundColor: isDark ? '#1E293B' : '#EEF2FF',
-                  borderColor: isDark ? '#334155' : '#C7D2FE',
+                  backgroundColor: '#1E293B',
+                  borderColor: '#334155',
                 },
               ]}
             >
@@ -726,14 +867,14 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
                     style={[
                       styles.discountModeBtn,
                       discountMode === m
-                        ? { backgroundColor: '#0F172A' }
-                        : { backgroundColor: isDark ? '#0F172A' : '#FFFFFF' },
+                        ? { backgroundColor: '#4F46E5' }
+                        : { backgroundColor: '#0F172A' },
                     ]}
                   >
                     <Text
                       style={[
                         styles.discountModeText,
-                        { color: discountMode === m ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569' },
+                        { color: discountMode === m ? '#FFFFFF' : '#94A3B8' },
                       ]}
                     >
                       {m === 'amount' ? '₹ Flat' : '% Percent'}
@@ -745,13 +886,13 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
                   onChangeText={setDiscountInput}
                   keyboardType="numeric"
                   placeholder={discountMode === 'percent' ? '10%' : '₹500'}
-                  placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                  placeholderTextColor="#64748B"
                   style={[
                     styles.discountInput,
                     {
-                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
-                      color: isDark ? '#F8FAFC' : '#0F172A',
+                      backgroundColor: '#0F172A',
+                      borderColor: '#334155',
+                      color: '#F8FAFC',
                     },
                   ]}
                 />
@@ -759,18 +900,18 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
             </View>
           )}
 
-          <View style={[styles.summaryDivider, { backgroundColor: isDark ? '#334155' : '#E2E8F0' }]} />
+          <View style={[styles.summaryDivider, { backgroundColor: 'rgba(255,255,255,0.12)' }]} />
 
           <View style={styles.netPayableRow}>
             <View>
-              <Text style={[styles.netPayableTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+              <Text style={[styles.netPayableTitle, { color: '#FFFFFF' }]}>
                 TOTAL NET PAYABLE
               </Text>
-              <Text style={[styles.netPayableSub, { color: isDark ? '#64748B' : '#94A3B8' }]}>
+              <Text style={[styles.netPayableSub, { color: '#94A3B8' }]}>
                 Direct merchant credit
               </Text>
             </View>
-            <Text style={[styles.netPayableAmount, { color: isDark ? '#818CF8' : '#4F46E5' }]}>
+            <Text style={[styles.netPayableAmount, { color: '#34D399' }]}>
               {formatCurrency(totalPayable)}
             </Text>
           </View>
@@ -785,14 +926,6 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
       <View style={[styles.studioCard, cardSurface, { position: 'relative', overflow: 'hidden' }]}>
         <View style={[styles.cardHeaderRow, { borderBottomColor: isDark ? '#334155' : '#F1F5F9' }]}>
           <View style={styles.cardHeaderLeft}>
-            <View
-              style={[
-                styles.stepNumberBadge,
-                { backgroundColor: isDark ? 'rgba(99,102,241,0.2)' : '#EEF2FF' },
-              ]}
-            >
-              <Text style={[styles.stepNumberText, { color: isDark ? '#818CF8' : '#4338CA' }]}>2</Text>
-            </View>
             <View>
               <Text style={[styles.cardHeaderTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
                 PAYMENT OPTIONS &amp; SETTLEMENT
@@ -1100,82 +1233,6 @@ export const FinanceBillingStudio: React.FC<FinanceBillingStudioProps> = ({
       </View>
       )}
 
-      {/* Gym Plans Picker Modal */}
-      {isPlanPickerOpen && (
-        <Modal
-          visible={isPlanPickerOpen}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setIsPlanPickerOpen(false)}
-        >
-          <View style={styles.planModalBackdrop}>
-            <TouchableWithoutFeedback onPress={() => setIsPlanPickerOpen(false)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-            <View style={[styles.planModalCard, cardSurface]}>
-              <View style={[styles.planModalHeader, { borderBottomColor: isDark ? '#334155' : '#F1F5F9' }]}>
-                <Text style={[styles.planModalTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-                  Select Gym Plan
-                </Text>
-                <TouchableOpacity onPress={() => setIsPlanPickerOpen(false)}>
-                  <X size={18} color={isDark ? '#94A3B8' : '#64748B'} />
-                </TouchableOpacity>
-              </View>
-
-              <TextInput
-                value={planSearch}
-                onChangeText={setPlanSearch}
-                placeholder="Search plan by name or duration..."
-                placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                style={[styles.planSearchInput, subtleSurface, { color: isDark ? '#F8FAFC' : '#0F172A' }]}
-              />
-
-              <ScrollView style={{ maxHeight: 280 }} showsVerticalScrollIndicator={false}>
-                {filteredPlans.length === 0 ? (
-                  <Text style={[styles.planEmptyText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                    No active gym plans found.
-                  </Text>
-                ) : (
-                  filteredPlans.map((p) => (
-                    <TouchableOpacity
-                      key={p.id}
-                      onPress={() => {
-                        setInvoiceItems((prev) => [
-                          ...prev,
-                          {
-                            id: Date.now() + Math.floor(Math.random() * 1000),
-                            name: `${p.planName} (${p.durationDays}d)`,
-                            qty: 1,
-                            price: Math.max(0, Number(p.price) || 0),
-                          },
-                        ]);
-                        setIsPlanPickerOpen(false);
-                        setPlanSearch('');
-                      }}
-                      style={[
-                        styles.planOptionRow,
-                        { borderBottomColor: isDark ? '#334155' : '#F1F5F9' },
-                      ]}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.planOptionName, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-                          {p.planName}
-                        </Text>
-                        <Text style={[styles.planOptionMeta, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                          {p.durationDays} Days Validity
-                        </Text>
-                      </View>
-                      <Text style={[styles.planOptionPrice, { color: isDark ? '#818CF8' : '#4F46E5' }]}>
-                        {formatCurrency(Number(p.price) || 0)}
-                      </Text>
-                    </TouchableOpacity>
-                  ))
-                )}
-              </ScrollView>
-            </View>
-          </View>
-        </Modal>
-      )}
     </View>
   );
 };

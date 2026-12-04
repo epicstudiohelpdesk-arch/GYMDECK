@@ -444,42 +444,6 @@ export default function MoreScreen() {
         {/* 3. GROUPED SECTIONS (Professional Clean Slate Aesthetics)    */}
         {/* ============================================================ */}
 
-        {/* SECTION A: OPERATIONS */}
-        <View style={styles.sectionHeaderWrap}>
-          <Text style={[styles.sectionHeading, { color: isDark ? '#94A3B8' : '#475569' }]}>
-            OPERATIONS
-          </Text>
-        </View>
-        <View
-          style={[
-            styles.groupedCard,
-            {
-              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-              borderColor: isDark ? '#1E293B' : '#E2E8F0',
-            },
-          ]}
-        >
-          <HubTileItem
-            icon={UserCog}
-            title="Trainers & Staff"
-            subtitle="Roster management, shift schedules & permissions"
-            onPress={() => router.push('/trainers' as any)}
-          />
-          <HubTileItem
-            icon={Dumbbell}
-            title="Personal Training"
-            subtitle="Trainer-client assignments, packages & sessions"
-            onPress={() => router.push('/pt' as any)}
-          />
-          <HubTileItem
-            icon={CreditCard}
-            title="Membership Plans"
-            subtitle="Tier configurations, pricing models & duration"
-            onPress={() => router.push('/plans' as any)}
-            isLast={true}
-          />
-        </View>
-
         {/* SECTION B: INTELLIGENCE & AUDITS */}
         <View style={styles.sectionHeaderWrap}>
           <Text style={[styles.sectionHeading, { color: isDark ? '#94A3B8' : '#475569' }]}>
