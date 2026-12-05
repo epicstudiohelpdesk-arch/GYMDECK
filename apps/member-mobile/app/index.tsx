@@ -17,7 +17,7 @@ export default function IndexScreen() {
     if (!isInitialized) return;
 
     if (!isAuthenticated) {
-      router.replace('/(auth)/login');
+      router.replace('/(auth)/welcome' as any);
     } else if (!isOnboarded) {
       router.replace('/(onboarding)/welcome');
     } else {

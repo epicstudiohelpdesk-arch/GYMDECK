@@ -1,5 +1,6 @@
 /**
  * GymDeck Member Mobile - Email OTP Verification Screen
+ * Matte Charcoal (#121315) + Volt-Lime (#D4F74E) athletic theme.
  */
 
 import React, { useState, useEffect } from 'react';
@@ -11,25 +12,24 @@ import {
   KeyboardAvoidingView,
   Platform,
   TouchableOpacity,
+  StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { MailCheck, RotateCcw } from 'lucide-react-native';
-import { useTheme } from '../../src/theme';
+import { MailCheck, RotateCcw, AlertCircle, CheckCircle2, Sparkles } from 'lucide-react-native';
 import { useAuthStore } from '../../src/store';
 import { authService } from '../../src/services/api';
-import { AuthHeader, OtpInputField, PrimaryButton, ErrorBanner } from '../../src/components';
+import { OtpInputField } from '../../src/components';
 import { AppError } from '../../src/errors';
 import { useNetworkStatus } from '../../src/hooks';
+import { CurvedAuthHeader, MemberPrimaryButton } from '../../src/components/auth';
 
 export default function VerifyEmailScreen() {
-  const { colors, spacing } = useTheme();
   const router = useRouter();
   const { setSession, pendingVerificationEmail } = useAuthStore();
   const { isConnected } = useNetworkStatus();
 
   const [otp, setOtp] = useState('');
-  const [generalError, setGeneralError] = useState<string | AppError | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -38,39 +38,34 @@ export default function VerifyEmailScreen() {
   const email = pendingVerificationEmail || 'your email address';
 
   useEffect(() => {
-    let timer: ReturnType<typeof setInterval>;
-    if (cooldown > 0) {
-      timer = setInterval(() => {
-        setCooldown((prev) => prev - 1);
-      }, 1000);
-    }
-    return () => {
-      if (timer) clearInterval(timer);
-    };
+    if (cooldown <= 0) return;
+    const timer = setInterval(() => {
+      setCooldown((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(timer);
   }, [cooldown]);
 
   const handleVerify = async () => {
-    setGeneralError(null);
+    if (loading) return;
+    setLocalError(null);
     setSuccessMessage(null);
 
     if (otp.length !== 6) {
-      setGeneralError('Please enter all 6 digits of the verification code.');
+      setLocalError('Please enter all 6 digits of the verification code.');
       return;
     }
 
     if (!isConnected) {
-      setGeneralError(AppError.network('Internet connection is required to verify your email.'));
+      setLocalError('Internet connection is required to verify your email.');
       return;
     }
 
     setLoading(true);
-
     try {
       const { user, tokens } = await authService.verifyEmail(
         pendingVerificationEmail || '',
         otp
       );
-
       await setSession(user, tokens);
       if (user.gymId) {
         router.replace('/');
@@ -78,237 +73,233 @@ export default function VerifyEmailScreen() {
         router.replace('/(onboarding)/welcome');
       }
     } catch (err) {
-      setGeneralError(AppError.fromUnknown(err));
+      const appErr = AppError.fromUnknown(err);
+      setLocalError(appErr.userMessage || 'Invalid or expired verification code.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDemoFillOtp = () => {
-    setOtp('123456');
-    setGeneralError(null);
-  };
-
   const handleResendOtp = async () => {
     if (cooldown > 0 || resending) return;
-
-    setGeneralError(null);
+    setLocalError(null);
     setSuccessMessage(null);
 
     if (!isConnected) {
-      setGeneralError(AppError.network('Internet connection is required to resend verification code.'));
+      setLocalError('Internet connection is required to resend verification code.');
       return;
     }
 
     setResending(true);
-
     try {
       await authService.resendOtp(pendingVerificationEmail || '');
-      setSuccessMessage('A new 6-digit verification code has been dispatched to your email.');
+      setSuccessMessage('A fresh 6-digit verification code has been sent.');
       setCooldown(60);
     } catch (err) {
-      setGeneralError(AppError.fromUnknown(err));
+      const appErr = AppError.fromUnknown(err);
+      setLocalError(appErr.userMessage || 'Could not resend verification code.');
     } finally {
       setResending(false);
     }
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" />
+
+      <CurvedAuthHeader
+        title="Verify Your Email"
+        subtitle="Enter the 6-digit confirmation code sent to your inbox"
+        showBack
+        onBack={() => router.back()}
+      />
+
       <KeyboardAvoidingView
-        style={styles.keyboardContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={[styles.scrollContent, { padding: spacing.xl }]}
+          contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <AuthHeader
-            title="Verify Email"
-            subtitle={`We sent a 6-digit verification code to:\n${email}`}
-            showBack={true}
-          />
-
-        <ErrorBanner error={generalError} onDismiss={() => setGeneralError(null)} />
-
-        {successMessage && (
-          <View
-            style={[
-              styles.successBanner,
-              {
-                backgroundColor: colors.status.successBg,
-                borderColor: colors.status.success,
-              },
-            ]}
-          >
-            <MailCheck size={18} color={colors.status.success} />
-            <Text style={[styles.successText, { color: '#D1FAE5' }]}>{successMessage}</Text>
+          <View style={styles.emailChip}>
+            <MailCheck size={16} color="#D4F74E" />
+            <Text style={styles.emailChipText} numberOfLines={1}>
+              {email}
+            </Text>
           </View>
-        )}
 
-        <View style={styles.formContainer}>
-          <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
-            Enter 6-Digit Code
-          </Text>
+          {localError && (
+            <View style={styles.errorBanner}>
+              <AlertCircle size={16} color="#F87171" style={{ marginRight: 8, marginTop: 1 }} />
+              <Text style={styles.errorBannerText}>{localError}</Text>
+            </View>
+          )}
 
-          <OtpInputField
-            value={otp}
-            onChange={(val) => {
-              setOtp(val);
-              if (generalError) setGeneralError(null);
-            }}
-            hasError={!!generalError}
-            disabled={loading}
-          />
+          {successMessage && (
+            <View style={styles.successBanner}>
+              <CheckCircle2 size={16} color="#D4F74E" style={{ marginRight: 8, marginTop: 1 }} />
+              <Text style={styles.successBannerText}>{successMessage}</Text>
+            </View>
+          )}
 
-          <PrimaryButton
-            title="Verify & Continue"
+          <View style={styles.otpContainer}>
+            <Text style={styles.otpLabel}>6-Digit Verification Code</Text>
+            <OtpInputField
+              value={otp}
+              onChange={(text: string) => {
+                setOtp(text);
+                if (localError) setLocalError(null);
+              }}
+            />
+          </View>
+
+          <MemberPrimaryButton
+            label="Verify Email"
             onPress={handleVerify}
-            loading={loading}
-            disabled={loading || otp.length < 6}
-            style={{ marginTop: 16 }}
+            isSubmitting={loading}
           />
+
+          <TouchableOpacity
+            style={styles.resendBtn}
+            onPress={handleResendOtp}
+            disabled={cooldown > 0 || resending}
+            activeOpacity={0.7}
+          >
+            <RotateCcw size={14} color={cooldown > 0 ? '#71717A' : '#D4F74E'} />
+            <Text style={[styles.resendText, cooldown > 0 && styles.resendTextDisabled]}>
+              {resending
+                ? 'Sending new code...'
+                : cooldown > 0
+                ? `Resend code in ${cooldown}s`
+                : 'Resend verification code'}
+            </Text>
+          </TouchableOpacity>
 
           {__DEV__ && (
             <TouchableOpacity
-              style={[
-                styles.demoButton,
-                { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
-              ]}
-              onPress={handleDemoFillOtp}
-              accessibilityRole="button"
-              accessibilityLabel="Fill demo OTP"
+              style={styles.demoBtn}
+              onPress={() => {
+                setOtp('123456');
+                setLocalError(null);
+              }}
+              activeOpacity={0.75}
             >
-              <Text style={[styles.demoButtonText, { color: colors.textSecondary }]}>
-                ⚡ Auto-fill Demo Code: 123456 (Dev)
-              </Text>
+              <Sparkles size={13} color="#D4F74E" />
+              <Text style={styles.demoBtnText}>Autofill Demo OTP (123456)</Text>
             </TouchableOpacity>
           )}
-
-          <View style={styles.resendContainer}>
-            {cooldown > 0 ? (
-              <Text style={[styles.cooldownText, { color: colors.textMuted }]}>
-                Resend code in <Text style={{ fontWeight: '700' }}>{cooldown}s</Text>
-              </Text>
-            ) : (
-              <TouchableOpacity
-                onPress={handleResendOtp}
-                style={styles.resendButton}
-                disabled={resending}
-                accessibilityRole="button"
-                accessibilityLabel="Resend verification code"
-              >
-                <RotateCcw size={16} color={colors.brand.primary} />
-                <Text style={[styles.resendText, { color: colors.brand.primary }]}>
-                  {resending ? 'Sending...' : 'Resend Code'}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-
-        <View style={[styles.footerRow, { marginTop: spacing.xxl }]}>
-          <TouchableOpacity
-            onPress={() => router.replace('/(auth)/login')}
-            accessibilityRole="button"
-            accessibilityLabel="Return to sign in"
-          >
-            <Text style={[styles.footerLink, { color: colors.textSecondary }]}>
-              Wrong email address? <Text style={{ color: colors.brand.primary, fontWeight: '700' }}>Sign in instead</Text>
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  </SafeAreaView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
+    backgroundColor: '#121315',
   },
-  keyboardContainer: {
+  flex: {
     flex: 1,
   },
   scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingBottom: 40,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 42,
   },
-  formContainer: {
-    width: '100%',
+  emailChip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    padding: 22,
+    alignSelf: 'center',
+    backgroundColor: 'rgba(212, 247, 78, 0.1)',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.05,
-    shadowRadius: 16,
-    elevation: 3,
+    borderColor: 'rgba(212, 247, 78, 0.28)',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    gap: 8,
+    marginBottom: 22,
+    maxWidth: '100%',
   },
-  inputLabel: {
+  emailChipText: {
     fontSize: 13,
-    fontWeight: '700',
-    alignSelf: 'flex-start',
-    marginBottom: 12,
+    fontWeight: '600',
+    color: '#D4F74E',
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 16,
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#FCA5A5',
+    fontWeight: '500',
+    lineHeight: 18,
   },
   successBanner: {
     flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
+    alignItems: 'flex-start',
+    backgroundColor: 'rgba(212, 247, 78, 0.1)',
     borderWidth: 1,
-    borderRadius: 20,
+    borderColor: 'rgba(212, 247, 78, 0.3)',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     marginBottom: 16,
-    gap: 10,
-    width: '100%',
   },
-  successText: {
-    fontSize: 13,
-    lineHeight: 18,
+  successBannerText: {
     flex: 1,
-    fontWeight: '600',
-  },
-  resendContainer: {
-    marginTop: 22,
-    alignItems: 'center',
-  },
-  cooldownText: {
     fontSize: 13,
+    color: '#D4F74E',
     fontWeight: '500',
+    lineHeight: 18,
   },
-  resendButton: {
+  otpContainer: {
+    marginBottom: 20,
+  },
+  otpLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#E4E4E7',
+    marginBottom: 8,
+  },
+  resendBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    padding: 8,
+    justifyContent: 'center',
+    marginTop: 20,
+    paddingVertical: 8,
+    gap: 7,
   },
   resendText: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#D4F74E',
   },
-  footerRow: {
-    alignItems: 'center',
+  resendTextDisabled: {
+    color: '#71717A',
   },
-  footerLink: {
-    fontSize: 14,
-  },
-  demoButton: {
-    marginTop: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 24,
-    borderWidth: 1,
+  demoBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    width: '100%',
+    marginTop: 10,
+    paddingVertical: 8,
+    gap: 6,
   },
-  demoButtonText: {
+  demoBtnText: {
     fontSize: 12,
-    fontWeight: '700',
+    color: '#D4F74E',
+    fontWeight: '600',
   },
 });

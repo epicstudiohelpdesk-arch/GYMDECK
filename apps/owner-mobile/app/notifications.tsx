@@ -1,16 +1,13 @@
 /**
- * GymDeck Owner Mobile - Notification Center Screen
+ * GymDeck Owner Mobile - System Notifications Screen
  *
- * Phase 11 — Reports & Analytics + Notifications Experience
- *
- * Features:
+ * Executive Notification Center:
  * - Real backend data via ownerNotificationService
- * - FilterPills: All vs Unread
- * - Compact high-density notification rows
- * - Category-aware iconography (Membership, Billing, Attendance, Training, Security, System)
- * - Single-item mark-as-read & Mark All Read
- * - EmptyState ("You're all caught up"), ErrorState, and Skeleton loading
- * - Honest inbox/status presentation (zero false delivery guarantees)
+ * - Sticky header with unread counter & Mark All Read action pill
+ * - Segmented FilterPills: All vs Unread
+ * - Elevated card-style notification rows with category icon enclosures,
+ *   category tags, unread indicator dot, and relative timestamps
+ * - Preserves EmptyState, ErrorState, and NotificationsPageWireframe skeleton
  */
 
 import React, { useState, useMemo, useCallback } from 'react';
@@ -49,12 +46,11 @@ type NotificationFilterType = 'ALL' | 'UNREAD';
 
 export default function OwnerNotificationsScreen() {
   const router = useRouter();
-  const { colors, typography, radii, shadows, isDark } = useTheme();
+  const { colors, typography, radii, shadows } = useTheme();
   const queryClient = useQueryClient();
 
   const [filterType, setFilterType] = useState<NotificationFilterType>('ALL');
 
-  // Query notifications list
   const {
     data: notificationPage,
     isLoading,
@@ -66,11 +62,7 @@ export default function OwnerNotificationsScreen() {
     queryFn: () => ownerNotificationService.getNotifications(50, 0, filterType === 'UNREAD'),
   });
 
-  // Query unread count for badge & filters
-  const {
-    data: unreadCount = 0,
-    refetch: refetchUnread,
-  } = useQuery({
+  const { data: unreadCount = 0, refetch: refetchUnread } = useQuery({
     queryKey: ['owner-unread-notifications'],
     queryFn: () => ownerNotificationService.getUnreadCount(),
     refetchInterval: 30000,
@@ -79,7 +71,6 @@ export default function OwnerNotificationsScreen() {
   const notifications = notificationPage?.items || [];
   const totalCount = notificationPage?.total ?? notifications.length;
 
-  // Mark single notification as read mutation
   const markReadMutation = useMutation({
     mutationFn: (id: string) => ownerNotificationService.markAsRead(id),
     onSuccess: () => {
@@ -88,7 +79,6 @@ export default function OwnerNotificationsScreen() {
     },
   });
 
-  // Mark all notifications as read mutation
   const markAllReadMutation = useMutation({
     mutationFn: () => ownerNotificationService.markAllAsRead(),
     onSuccess: () => {
@@ -119,39 +109,39 @@ export default function OwnerNotificationsScreen() {
     switch (category) {
       case 'MEMBERSHIP':
         return {
-          icon: <Calendar size={18} color={colors.primary} />,
+          label: 'Membership',
+          icon: <Calendar size={17} color={colors.primary} />,
           bg: colors.primarySoft,
-          border: colors.primaryBorder,
         };
       case 'BILLING':
         return {
-          icon: <CreditCard size={18} color={colors.success} />,
+          label: 'Billing',
+          icon: <CreditCard size={17} color={colors.success} />,
           bg: colors.successBg,
-          border: colors.successBorder,
         };
       case 'ATTENDANCE':
         return {
-          icon: <UserCheck size={18} color={colors.primary} />,
-          bg: colors.primarySoft,
-          border: colors.primaryBorder,
+          label: 'Attendance',
+          icon: <UserCheck size={17} color={colors.info} />,
+          bg: colors.infoBg,
         };
       case 'TRAINING':
         return {
-          icon: <Dumbbell size={18} color={colors.warning} />,
+          label: 'Training',
+          icon: <Dumbbell size={17} color={colors.warning} />,
           bg: colors.warningBg,
-          border: colors.warningBorder,
         };
       case 'SECURITY':
         return {
-          icon: <ShieldAlert size={18} color={colors.danger} />,
+          label: 'Security',
+          icon: <ShieldAlert size={17} color={colors.danger} />,
           bg: colors.dangerBg,
-          border: colors.dangerBorder,
         };
       default:
         return {
-          icon: <Info size={18} color={colors.textSecondary} />,
+          label: 'System',
+          icon: <Info size={17} color={colors.textSecondary} />,
           bg: colors.surfaceSubtle,
-          border: colors.borderSubtle,
         };
     }
   };
@@ -175,87 +165,79 @@ export default function OwnerNotificationsScreen() {
     }
   };
 
-  const renderNotificationRow = ({ item }: { item: NotificationItem }) => {
-    const categoryDetails = getCategoryDetails(item.category);
+  const renderNotificationCard = ({ item }: { item: NotificationItem }) => {
+    const category = getCategoryDetails(item.category);
+    const isUnread = !item.isRead;
 
     return (
       <TouchableOpacity
         style={[
-          styles.notificationRow,
+          styles.notificationCard,
           {
-            borderBottomColor: colors.borderSubtle,
+            backgroundColor: isUnread ? colors.surface : colors.surfaceSubtle,
+            borderColor: isUnread ? colors.primaryBorder : colors.borderSubtle,
+            borderRadius: radii.lg,
           },
+          isUnread ? shadows.low : undefined,
         ]}
         onPress={() => handleNotificationPress(item)}
-        activeOpacity={0.7}
+        activeOpacity={0.75}
         accessibilityRole="button"
         accessibilityLabel={`${item.title}, ${item.body}, ${item.isRead ? 'read' : 'unread'}`}
       >
-        <View style={styles.cardHeaderRow}>
-          <View
-            style={[
-              styles.categoryIconBox,
-              {
-                backgroundColor: categoryDetails.bg,
-                borderColor: categoryDetails.border,
-                borderRadius: radii.full,
-              },
-            ]}
-          >
-            {categoryDetails.icon}
-          </View>
+        <View style={[styles.categoryIconBox, { backgroundColor: category.bg }]}>
+          {category.icon}
+        </View>
 
-          <View style={styles.cardTextCol}>
-            <View style={styles.titleLine}>
-              <Text
-                style={[
-                  typography.cardTitle,
-                  {
-                    color: colors.textPrimary,
-                    fontWeight: item.isRead ? '600' : '700',
-                    flex: 1,
-                  },
-                ]}
-                numberOfLines={1}
-              >
-                {item.title}
-              </Text>
-
-              {!item.isRead && (
-                <View
-                  style={[
-                    styles.unreadDot,
-                    { backgroundColor: colors.primary, borderRadius: radii.full },
-                  ]}
-                />
-              )}
-            </View>
-
+        <View style={styles.cardBodyCol}>
+          <View style={styles.cardTitleRow}>
             <Text
               style={[
-                typography.bodySecondary,
+                typography.cardTitle,
                 {
-                  color: item.isRead ? colors.textSecondary : colors.textPrimary,
-                  marginTop: 2,
-                  lineHeight: 18,
+                  color: colors.textPrimary,
+                  fontWeight: isUnread ? '700' : '600',
+                  flex: 1,
                 },
               ]}
-              numberOfLines={2}
+              numberOfLines={1}
             >
-              {item.body}
+              {item.title}
             </Text>
+            {isUnread && <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} />}
+          </View>
 
-            <View style={styles.metaFooter}>
-              <Text style={[typography.caption, { color: colors.textMuted }]}>
-                {formatTimestamp(item.createdAt)}
+          <Text
+            style={[
+              typography.bodySecondary,
+              {
+                color: isUnread ? colors.textPrimary : colors.textSecondary,
+                marginTop: 4,
+                lineHeight: 19,
+              },
+            ]}
+            numberOfLines={2}
+          >
+            {item.body}
+          </Text>
+
+          <View style={styles.metaRow}>
+            <View
+              style={[
+                styles.categoryTag,
+                { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle },
+              ]}
+            >
+              <Text style={[typography.captionBold, { color: colors.textSecondary, fontSize: 10 }]}>
+                {category.label}
               </Text>
-
-              {item.isRead && item.readAt && (
-                <Text style={[typography.caption, { color: colors.textMuted, marginLeft: 8 }]}>
-                  • Read
-                </Text>
-              )}
             </View>
+            <Text style={[typography.caption, { color: colors.textMuted }]}>
+              {formatTimestamp(item.createdAt)}
+            </Text>
+            {item.isRead && item.readAt && (
+              <Text style={[typography.caption, { color: colors.textMuted }]}>· Read</Text>
+            )}
           </View>
         </View>
       </TouchableOpacity>
@@ -264,91 +246,81 @@ export default function OwnerNotificationsScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-      {/* Top Header */}
+      {/* Sticky Header */}
       <View style={[styles.header, { borderBottomColor: colors.borderSubtle }]}>
-        <View style={styles.headerLeftGroup}>
-          <TouchableOpacity
-            style={[
-              styles.backBtn,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle, borderRadius: radii.full },
-            ]}
-            onPress={() => router.back()}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Go back to More"
-          >
-            <ArrowLeft size={16} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <View style={{ marginLeft: 10, flex: 1 }}>
-            <View style={styles.titleRow}>
-              <Text style={[typography.screenTitle, { color: colors.textPrimary, letterSpacing: -0.5 }]}>
-                Notifications
-              </Text>
-              {unreadCount > 0 && (
-                <View
-                  style={[
-                    styles.unreadBadge,
-                    { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder, borderRadius: radii.full },
-                  ]}
-                >
-                  <Text style={[typography.captionBold, { color: colors.primary, fontSize: 10 }]}>
-                    {unreadCount} new
-                  </Text>
-                </View>
-              )}
-            </View>
-            <Text style={[typography.caption, { color: colors.textSecondary, marginTop: 1 }]}>
-              {unreadCount > 0 ? `${unreadCount} unread updates` : 'All caught up'}
-            </Text>
-          </View>
+        <TouchableOpacity
+          style={[
+            styles.backBtn,
+            { backgroundColor: colors.surface, borderColor: colors.borderSubtle, borderRadius: radii.full },
+          ]}
+          onPress={() => router.back()}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Go back to More"
+        >
+          <ArrowLeft size={18} color={colors.textPrimary} strokeWidth={2.2} />
+        </TouchableOpacity>
+
+        <View style={styles.headerTextCol}>
+          <Text style={[typography.screenTitle, { color: colors.textPrimary }]}>System Notifications</Text>
+          <Text style={[typography.caption, { color: colors.textSecondary }]}>
+            {unreadCount > 0 ? `${unreadCount} unread operational alerts` : 'All alerts reviewed'}
+          </Text>
         </View>
 
         {unreadCount > 0 && (
           <TouchableOpacity
             style={[
               styles.markAllBtn,
-              { backgroundColor: colors.surfaceSubtle, borderColor: colors.borderSubtle, borderRadius: radii.full },
+              {
+                backgroundColor: colors.primarySoft,
+                borderColor: colors.primaryBorder,
+                borderRadius: radii.full,
+              },
             ]}
             onPress={() => markAllReadMutation.mutate()}
             disabled={markAllReadMutation.isPending}
-            activeOpacity={0.7}
+            activeOpacity={0.75}
             accessibilityRole="button"
-            accessibilityLabel="Mark all as read"
+            accessibilityLabel="Mark all notifications as read"
           >
-            <CheckCheck size={14} color={colors.primary} style={{ marginRight: 4 }} />
-            <Text style={[typography.captionBold, { color: colors.primary }]}>Mark read</Text>
+            <CheckCheck size={14} color={colors.primary} />
+            <Text style={[typography.captionBold, { color: colors.primary, marginLeft: 4 }]}>
+              Read All
+            </Text>
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Filter Options */}
+      {/* Filter Pills */}
       <View style={styles.filterBar}>
         <FilterPills
           options={filterOptions}
           selectedStatus={filterType}
-          onSelect={(status) => setFilterType(status as NotificationFilterType)}
+          onSelect={(val) => setFilterType(val as NotificationFilterType)}
         />
       </View>
 
-      {/* Main Content Area */}
-      {isLoading ? (
-        <NotificationsPageWireframe isDark={isDark} count={5} />
-      ) : error ? (
-        <View style={styles.errorContainer}>
-          <ErrorState
-            title="Couldn't load notifications"
-            message="Check your connection and try again to view gym updates."
-            onRetry={handleRefresh}
-          />
+      {/* List Content */}
+      {isLoading && !notificationPage ? (
+        <View style={styles.skeletonWrap}>
+          <NotificationsPageWireframe />
         </View>
+      ) : error && !notificationPage ? (
+        <ErrorState
+          title="Could not load notifications"
+          message="There was a problem retrieving your notification inbox."
+          onRetry={refetch}
+        />
       ) : (
         <FlatList
           data={notifications}
           keyExtractor={(item) => item.id}
-          renderItem={renderNotificationRow}
-          contentContainerStyle={styles.listContent}
+          renderItem={renderNotificationCard}
+          contentContainerStyle={
+            notifications.length === 0 ? styles.emptyListContent : styles.listContent
+          }
           showsVerticalScrollIndicator={false}
-          showsHorizontalScrollIndicator={false}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
@@ -359,9 +331,13 @@ export default function OwnerNotificationsScreen() {
           }
           ListEmptyComponent={
             <EmptyState
-              icon={<Bell size={40} color={colors.textMuted} />}
+              icon={<Bell size={28} color={colors.textMuted} />}
               title="You're all caught up"
-              description="New gym notifications and system alerts will appear here."
+              description={
+                filterType === 'UNREAD'
+                  ? 'No unread notifications right now.'
+                  : 'System alerts, payment updates, and gym notices will appear here.'
+              }
             />
           }
         />
@@ -376,101 +352,87 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  headerLeftGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: 8,
-  },
   backBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  unreadBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 1.5,
-    borderWidth: 1,
+  headerTextCol: {
+    marginLeft: 12,
+    flex: 1,
   },
   markAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderWidth: 1,
+    marginLeft: 8,
   },
   filterBar: {
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  skeletonWrap: {
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingTop: 12,
   },
   listContent: {
     paddingHorizontal: 16,
-    paddingTop: 0,
+    paddingTop: 10,
     paddingBottom: 110,
+    gap: 10,
   },
-  notificationRow: {
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+  emptyListContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingBottom: 80,
   },
-  cardHeaderRow: {
+  notificationCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-  },
-  categoryIconBox: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardTextCol: {
-    flex: 1,
-    marginLeft: 10,
-  },
-  titleLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  unreadDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    marginLeft: 6,
-  },
-  metaFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 5,
-  },
-  loadingContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  skeletonCard: {
     padding: 14,
     borderWidth: 1,
-    marginBottom: 8,
   },
-  skeletonLine: {
-    marginBottom: 2,
-  },
-  errorContainer: {
-    flex: 1,
+  categoryIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 20,
+  },
+  cardBodyCol: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  cardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    gap: 8,
+  },
+  categoryTag: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
   },
 });

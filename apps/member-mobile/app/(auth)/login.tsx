@@ -1,71 +1,161 @@
 /**
- * GymDeck Member Mobile - Login Screen
+ * GymDeck Member Mobile - Unified Auth Screen (Log In & Sign Up)
+ *
+ * Matches the Owner Mobile curved vibrant header & pill slider aesthetic:
+ * - Single still screen: switching tabs replaces form contents in-place
+ * - Curved vibrant #EA4303 header with Member badge and abstract geometry
+ * - Capsule segmented switcher [ Log In | Sign Up ]
+ * - Clean rounded inputs with left icons, eye toggle, and subtle micro-shake
+ * - Signature "Swipe to Login" / "Swipe to Sign up" slider button
+ * - Preserves full member authService, validation, and onboarding routing
  */
 
-import React, { useState } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   View,
   Text,
+  TouchableOpacity,
   StyleSheet,
-  ScrollView,
   KeyboardAvoidingView,
   Platform,
-  TouchableOpacity,
+  ScrollView,
+  StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { Mail, Lock } from 'lucide-react-native';
-import { useTheme } from '../../src/theme';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import {
+  Mail,
+  Lock,
+  Check,
+  AlertCircle,
+  Building2,
+  User,
+  Phone,
+  CheckCircle2,
+  Sparkles,
+} from 'lucide-react-native';
 import { useAuthStore } from '../../src/store';
 import { authService } from '../../src/services/api';
-import { AuthHeader, TextInputField, PrimaryButton, ErrorBanner } from '../../src/components';
-import { LoginSchema } from '../../src/validation';
+import { LoginSchema, SignupSchema } from '../../src/validation';
 import { AppError } from '../../src/errors';
 import { useNetworkStatus } from '../../src/hooks';
+import {
+  CurvedAuthHeader,
+  AuthSegmentedTabs,
+  AuthField,
+  AuthFieldRef,
+  MemberPrimaryButton,
+  SocialAuthSection,
+  AuthTab,
+} from '../../src/components/auth';
 
-export default function LoginScreen() {
-  const { colors, spacing } = useTheme();
+interface MemberAuthScreenProps {
+  initialTab?: AuthTab;
+}
+
+export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) {
   const router = useRouter();
-  const setSession = useAuthStore((state) => state.setSession);
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const { setSession, setPendingVerificationEmail } = useAuthStore();
   const { isConnected } = useNetworkStatus();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [generalError, setGeneralError] = useState<string | AppError | null>(null);
-  const [loading, setLoading] = useState(false);
+  const startingTab: AuthTab =
+    initialTab || (params.tab === 'signup' ? 'signup' : 'login');
+  const [activeTab, setActiveTab] = useState<AuthTab>(startingTab);
+
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Login State
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+
+  // Signup State
+  const [fullName, setFullName] = useState('');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [gymCode, setGymCode] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+
+  // Field Refs for subtle micro-shake
+  const loginEmailRef = useRef<AuthFieldRef>(null);
+  const loginPasswordRef = useRef<AuthFieldRef>(null);
+
+  const fullNameRef = useRef<AuthFieldRef>(null);
+  const signupEmailRef = useRef<AuthFieldRef>(null);
+  const signupPasswordRef = useRef<AuthFieldRef>(null);
+  const confirmPasswordRef = useRef<AuthFieldRef>(null);
+
+  const passwordCriteria = useMemo(() => {
+    return {
+      hasLength: signupPassword.length >= 8,
+      hasUppercase: /[A-Z]/.test(signupPassword),
+      hasNumber: /[0-9]/.test(signupPassword),
+      hasSpecial: /[^A-Za-z0-9]/.test(signupPassword),
+      passwordsMatch: signupPassword.length > 0 && signupPassword === confirmPassword,
+    };
+  }, [signupPassword, confirmPassword]);
+
+  const handleTabChange = (tab: AuthTab) => {
+    if (tab === activeTab) return;
+    setActiveTab(tab);
+    setLocalError(null);
+    setFieldErrors({});
+  };
+
+  const handleDemoFill = () => {
+    setLoginEmail('alex.morgan@gymdeck.com');
+    setLoginPassword('GymDeck@2026');
+    setFieldErrors({});
+    setLocalError(null);
+  };
 
   const handleLogin = async () => {
-    setGeneralError(null);
-    setErrors({});
+    if (isSubmitting) return;
+    setLocalError(null);
+    setFieldErrors({});
+
+    const trimmedEmail = loginEmail.trim();
+    let hasMissing = false;
+    if (!trimmedEmail) {
+      loginEmailRef.current?.shake();
+      hasMissing = true;
+    }
+    if (!loginPassword) {
+      loginPasswordRef.current?.shake();
+      hasMissing = true;
+    }
+    if (hasMissing) {
+      setLocalError('Please enter your email and password.');
+      return;
+    }
 
     if (!isConnected) {
-      setGeneralError(AppError.network('Internet connection is required to sign in.'));
+      setLocalError('Internet connection is required to sign in.');
       return;
     }
 
-    const validationResult = LoginSchema.safeParse({ email, password });
-    if (!validationResult.success) {
-      const fieldErrors: Record<string, string> = {};
-      validationResult.error.errors.forEach((err) => {
-        if (err.path[0]) {
-          fieldErrors[err.path[0] as string] = err.message;
-        }
+    const validation = LoginSchema.safeParse({ email: trimmedEmail, password: loginPassword });
+    if (!validation.success) {
+      const nextErrors: Record<string, string> = {};
+      validation.error.errors.forEach((err) => {
+        if (err.path[0]) nextErrors[String(err.path[0])] = err.message;
       });
-      setErrors(fieldErrors);
+      setFieldErrors(nextErrors);
       return;
     }
 
-    setLoading(true);
-
+    setIsSubmitting(true);
     try {
       const { user, tokens } = await authService.login({
-        email: validationResult.data.email,
-        password: validationResult.data.password,
+        email: validation.data.email,
+        password: validation.data.password,
       });
-
       await setSession(user, tokens);
       if (!user.emailVerified) {
+        setPendingVerificationEmail(user.email);
         router.replace('/(auth)/verify-email');
       } else {
         router.replace('/');
@@ -73,182 +163,441 @@ export default function LoginScreen() {
     } catch (err) {
       const appErr = AppError.fromUnknown(err);
       if (appErr.validationErrors) {
-        const fieldErrors: Record<string, string> = {};
+        const nextErrors: Record<string, string> = {};
         Object.entries(appErr.validationErrors).forEach(([k, v]) => {
-          fieldErrors[k] = v[0];
+          nextErrors[k] = v[0];
         });
-        setErrors(fieldErrors);
+        setFieldErrors(nextErrors);
       }
-      setGeneralError(appErr);
+      setLocalError(appErr.userMessage || 'Unable to sign in. Please check your credentials.');
     } finally {
-      setLoading(false);
+      setIsSubmitting(false);
     }
   };
 
-  const handleDemoFill = () => {
-    setEmail('alex.morgan@gymdeck.com');
-    setPassword('GymDeck@2026');
-    setErrors({});
-    setGeneralError(null);
+  const handleSignup = async () => {
+    if (isSubmitting) return;
+    setLocalError(null);
+    setFieldErrors({});
+
+    const trimmedName = fullName.trim();
+    const trimmedEmail = signupEmail.trim();
+    let hasMissing = false;
+
+    if (!trimmedName) {
+      fullNameRef.current?.shake();
+      hasMissing = true;
+    }
+    if (!trimmedEmail) {
+      signupEmailRef.current?.shake();
+      hasMissing = true;
+    }
+    if (!signupPassword) {
+      signupPasswordRef.current?.shake();
+      hasMissing = true;
+    }
+    if (!confirmPassword) {
+      confirmPasswordRef.current?.shake();
+      hasMissing = true;
+    }
+
+    if (hasMissing) {
+      setLocalError('Please complete all required fields to create your account.');
+      return;
+    }
+
+    if (!isConnected) {
+      setLocalError('Internet connection is required to create an account.');
+      return;
+    }
+
+    const validation = SignupSchema.safeParse({
+      fullName: trimmedName,
+      email: trimmedEmail,
+      phone: phone.trim() || undefined,
+      gymCode: gymCode.trim() ? gymCode.trim().toUpperCase() : undefined,
+      password: signupPassword,
+      confirmPassword,
+      agreeToTerms: true,
+    });
+
+    if (!validation.success) {
+      const nextErrors: Record<string, string> = {};
+      validation.error.errors.forEach((err) => {
+        if (err.path[0]) nextErrors[String(err.path[0])] = err.message;
+      });
+      setFieldErrors(nextErrors);
+      if (nextErrors.password) signupPasswordRef.current?.shake();
+      if (nextErrors.confirmPassword) confirmPasswordRef.current?.shake();
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await authService.signup({
+        fullName: validation.data.fullName,
+        email: validation.data.email,
+        phone: validation.data.phone,
+        gymCode: validation.data.gymCode,
+        password: validation.data.password,
+        confirmPassword: validation.data.confirmPassword,
+        agreeToTerms: true,
+      });
+
+      setPendingVerificationEmail(validation.data.email);
+      router.replace('/(auth)/verify-email');
+    } catch (err) {
+      const appErr = AppError.fromUnknown(err);
+      if (appErr.validationErrors) {
+        const nextErrors: Record<string, string> = {};
+        Object.entries(appErr.validationErrors).forEach(([k, v]) => {
+          nextErrors[k] = v[0];
+        });
+        setFieldErrors(nextErrors);
+      }
+      setLocalError(appErr.userMessage || 'Unable to create your member account.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" />
+
+      <CurvedAuthHeader
+        title={activeTab === 'login' ? 'Welcome Back' : 'Join Your Gym'}
+        subtitle={
+          activeTab === 'login'
+            ? 'Sign in to access your digital pass, workouts & attendance'
+            : 'Create your member profile and link your gym code'
+        }
+        showBack
+        onBack={() => router.back()}
+      />
+
       <KeyboardAvoidingView
-        style={styles.keyboardContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerStyle={[styles.scrollContent, { padding: spacing.xl }]}
+          contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <AuthHeader
-            title="Welcome Back"
-            subtitle="Sign in to access your workout routines, membership pass, and check-in barcode."
-            showBack={false}
-          />
+          <AuthSegmentedTabs activeTab={activeTab} onTabChange={handleTabChange} />
 
-        <ErrorBanner error={generalError} onDismiss={() => setGeneralError(null)} />
-
-        <View style={styles.formContainer}>
-          <TextInputField
-            label="Email Address"
-            placeholder="member@gymdeck.com"
-            value={email}
-            onChangeText={(text) => {
-              setEmail(text);
-              if (errors.email) setErrors((prev) => ({ ...prev, email: '' }));
-            }}
-            keyboardType="email-address"
-            error={errors.email}
-            leftIcon={<Mail size={18} color={colors.textMuted} />}
-          />
-
-          <TextInputField
-            label="Password"
-            placeholder="••••••••"
-            value={password}
-            onChangeText={(text) => {
-              setPassword(text);
-              if (errors.password) setErrors((prev) => ({ ...prev, password: '' }));
-            }}
-            isPassword
-            error={errors.password}
-            leftIcon={<Lock size={18} color={colors.textMuted} />}
-          />
-
-          <View style={styles.forgotPasswordRow}>
-            <TouchableOpacity
-              onPress={() => router.push('/(auth)/forgot-password')}
-              accessibilityRole="button"
-              accessibilityLabel="Forgot password"
-            >
-              <Text style={[styles.forgotPasswordText, { color: colors.brand.primary }]}>
-                Forgot Password?
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <PrimaryButton
-            title="Sign In"
-            onPress={handleLogin}
-            loading={loading}
-            disabled={loading}
-          />
-
-          {__DEV__ && (
-            <TouchableOpacity
-              style={[
-                styles.demoButton,
-                { borderColor: colors.border, backgroundColor: colors.surfaceSubtle },
-              ]}
-              onPress={handleDemoFill}
-              accessibilityRole="button"
-              accessibilityLabel="Fill demo credentials"
-            >
-              <Text style={[styles.demoButtonText, { color: colors.textSecondary }]}>
-                ⚡ Fill Demo Credentials (Dev)
-              </Text>
-            </TouchableOpacity>
+          {localError && (
+            <View style={styles.errorBanner}>
+              <AlertCircle size={16} color="#F87171" style={{ marginRight: 8, marginTop: 1 }} />
+              <Text style={styles.errorBannerText}>{localError}</Text>
+            </View>
           )}
-        </View>
 
-        <View style={[styles.footerRow, { marginTop: spacing.xxl }]}>
-          <Text style={[styles.footerText, { color: colors.textSecondary }]}>
-            Don't have a member account?{' '}
-          </Text>
-          <TouchableOpacity
-            onPress={() => router.push('/(auth)/signup')}
-            accessibilityRole="button"
-            accessibilityLabel="Sign up for an account"
-          >
-            <Text style={[styles.footerLink, { color: colors.brand.primary }]}>Sign Up</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  </SafeAreaView>
+          {activeTab === 'login' ? (
+            <View>
+              <AuthField
+                ref={loginEmailRef}
+                label="Email Address"
+                placeholder="member@gymdeck.com"
+                value={loginEmail}
+                onChangeText={(text) => {
+                  setLoginEmail(text);
+                  if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: '' }));
+                  if (localError) setLocalError(null);
+                }}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                errorText={fieldErrors.email}
+                icon={<Mail size={18} color="#71717A" />}
+              />
+
+              <AuthField
+                ref={loginPasswordRef}
+                label="Password"
+                placeholder="••••••••"
+                value={loginPassword}
+                onChangeText={(text) => {
+                  setLoginPassword(text);
+                  if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: '' }));
+                  if (localError) setLocalError(null);
+                }}
+                isPassword
+                errorText={fieldErrors.password}
+                icon={<Lock size={18} color="#71717A" />}
+              />
+
+              <View style={styles.optionsRow}>
+                <TouchableOpacity
+                  style={styles.rememberRow}
+                  onPress={() => setRememberMe(!rememberMe)}
+                  activeOpacity={0.7}
+                >
+                  <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
+                    {rememberMe && <Check size={12} color="#111318" strokeWidth={3} />}
+                  </View>
+                  <Text style={styles.rememberText}>Remember me</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => router.push('/(auth)/forgot-password')}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.forgotLink}>Forgot Password?</Text>
+                </TouchableOpacity>
+              </View>
+
+              <MemberPrimaryButton
+                label="Sign In"
+                onPress={handleLogin}
+                isSubmitting={isSubmitting}
+              />
+
+              {__DEV__ && (
+                <TouchableOpacity
+                  style={styles.demoBtn}
+                  onPress={handleDemoFill}
+                  activeOpacity={0.75}
+                >
+                  <Sparkles size={13} color="#D4F74E" />
+                  <Text style={styles.demoBtnText}>Autofill Demo Member Credentials</Text>
+                </TouchableOpacity>
+              )}
+
+              <SocialAuthSection
+                onGooglePress={() =>
+                  setLocalError('Google sign-in for Member Mobile requires OAuth configuration.')
+                }
+                onApplePress={() =>
+                  setLocalError('Apple sign-in for Member Mobile requires Apple Capability setup.')
+                }
+              />
+            </View>
+          ) : (
+            <View>
+              <AuthField
+                ref={fullNameRef}
+                label="Full Name"
+                placeholder="Alex Morgan"
+                value={fullName}
+                onChangeText={(text) => {
+                  setFullName(text);
+                  if (fieldErrors.fullName) setFieldErrors((p) => ({ ...p, fullName: '' }));
+                }}
+                autoCapitalize="words"
+                errorText={fieldErrors.fullName}
+                icon={<User size={18} color="#71717A" />}
+              />
+
+              <AuthField
+                ref={signupEmailRef}
+                label="Email Address"
+                placeholder="member@gymdeck.com"
+                value={signupEmail}
+                onChangeText={(text) => {
+                  setSignupEmail(text);
+                  if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: '' }));
+                }}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                errorText={fieldErrors.email}
+                icon={<Mail size={18} color="#71717A" />}
+              />
+
+              <AuthField
+                label="Phone Number (Optional)"
+                placeholder="+91 98765 43210"
+                value={phone}
+                onChangeText={(text) => {
+                  setPhone(text);
+                  if (fieldErrors.phone) setFieldErrors((p) => ({ ...p, phone: '' }));
+                }}
+                keyboardType="phone-pad"
+                errorText={fieldErrors.phone}
+                icon={<Phone size={18} color="#71717A" />}
+              />
+
+              <AuthField
+                label="Gym Affiliation Code (Optional)"
+                placeholder="e.g. GD-8821"
+                value={gymCode}
+                onChangeText={(text) => setGymCode(text.toUpperCase())}
+                autoCapitalize="characters"
+                icon={<Building2 size={18} color="#71717A" />}
+              />
+
+              <AuthField
+                ref={signupPasswordRef}
+                label="Password"
+                placeholder="Create a strong password"
+                value={signupPassword}
+                onChangeText={(text) => {
+                  setSignupPassword(text);
+                  if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: '' }));
+                }}
+                isPassword
+                errorText={fieldErrors.password}
+                icon={<Lock size={18} color="#71717A" />}
+              />
+
+              <AuthField
+                ref={confirmPasswordRef}
+                label="Confirm Password"
+                placeholder="Re-enter password"
+                value={confirmPassword}
+                onChangeText={(text) => {
+                  setConfirmPassword(text);
+                  if (fieldErrors.confirmPassword)
+                    setFieldErrors((p) => ({ ...p, confirmPassword: '' }));
+                }}
+                isPassword
+                errorText={fieldErrors.confirmPassword}
+                icon={<Lock size={18} color="#71717A" />}
+              />
+
+              {signupPassword.length > 0 && (
+                <View style={styles.criteriaBox}>
+                  <CriteriaItem met={passwordCriteria.hasLength} text="At least 8 characters" />
+                  <CriteriaItem met={passwordCriteria.hasUppercase} text="One uppercase letter" />
+                  <CriteriaItem met={passwordCriteria.hasNumber} text="One number" />
+                  <CriteriaItem met={passwordCriteria.hasSpecial} text="One special character" />
+                  <CriteriaItem met={passwordCriteria.passwordsMatch} text="Passwords match" />
+                </View>
+              )}
+
+              <MemberPrimaryButton
+                label="Create Member Account"
+                onPress={handleSignup}
+                isSubmitting={isSubmitting}
+              />
+
+              <Text style={styles.termsText}>
+                By creating an account, you agree to GymDeck's Terms of Service & Privacy Policy.
+              </Text>
+            </View>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
+const CriteriaItem: React.FC<{ met: boolean; text: string }> = ({ met, text }) => (
+  <View style={styles.criteriaRow}>
+    <CheckCircle2 size={13} color={met ? '#D4F74E' : '#71717A'} />
+    <Text style={[styles.criteriaText, met && styles.criteriaTextMet]}>{text}</Text>
+  </View>
+);
+
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
+    backgroundColor: '#121315',
   },
-  keyboardContainer: {
+  flex: {
     flex: 1,
   },
   scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
+    paddingHorizontal: 22,
+    paddingTop: 8,
+    paddingBottom: 42,
   },
-  formContainer: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 28,
-    padding: 22,
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: 'rgba(239, 68, 68, 0.12)',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.05,
-    shadowRadius: 16,
-    elevation: 3,
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 16,
   },
-  forgotPasswordRow: {
-    alignItems: 'flex-end',
-    marginBottom: 18,
+  errorBannerText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#FCA5A5',
+    fontWeight: '500',
+    lineHeight: 18,
+  },
+  optionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 20,
     marginTop: 2,
   },
-  forgotPasswordText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  footerRow: {
+  rememberRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
   },
-  footerText: {
-    fontSize: 14,
+  checkbox: {
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: '#3F3F46',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  checkboxChecked: {
+    backgroundColor: '#D4F74E',
+    borderColor: '#D4F74E',
+  },
+  rememberText: {
+    fontSize: 13,
+    color: '#A1A1AA',
     fontWeight: '500',
   },
-  footerLink: {
-    fontSize: 14,
-    fontWeight: '800',
+  forgotLink: {
+    fontSize: 13,
+    color: '#D4F74E',
+    fontWeight: '600',
   },
-  demoButton: {
-    marginTop: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 24,
-    borderWidth: 1,
+  demoBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 14,
+    paddingVertical: 8,
+    gap: 6,
   },
-  demoButtonText: {
+  demoBtnText: {
     fontSize: 12,
-    fontWeight: '700',
+    color: '#D4F74E',
+    fontWeight: '600',
+  },
+  criteriaBox: {
+    backgroundColor: '#1A1C20',
+    borderWidth: 1,
+    borderColor: '#272A30',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+    gap: 6,
+  },
+  criteriaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  criteriaText: {
+    fontSize: 12,
+    color: '#71717A',
+    fontWeight: '500',
+  },
+  criteriaTextMet: {
+    color: '#D4F74E',
+    fontWeight: '600',
+  },
+  termsText: {
+    fontSize: 12,
+    color: '#71717A',
+    textAlign: 'center',
+    marginTop: 14,
+    lineHeight: 17,
   },
 });
