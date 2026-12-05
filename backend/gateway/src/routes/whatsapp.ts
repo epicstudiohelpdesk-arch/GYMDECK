@@ -163,6 +163,25 @@ const PairingCodeSchema = z
   .strict();
 
 router.post(
+  '/connection/check-number',
+  requirePermission('settings.write'),
+  connectLimiter,
+  validateBody(PairingCodeSchema),
+  async (req, res, next) => {
+    try {
+      const { gymId } = tenantContext(req);
+      const result = await whatsappAccountService.checkPhoneNumberAvailability(
+        gymId,
+        req.body.phoneNumber
+      );
+      res.json({ data: result });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
   '/connection/pairing-code',
   requirePermission('settings.write'),
   connectLimiter,

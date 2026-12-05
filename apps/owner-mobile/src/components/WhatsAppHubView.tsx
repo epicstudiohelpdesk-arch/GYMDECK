@@ -231,6 +231,8 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ isDark = false
   const [showQrModal, setShowQrModal] = useState(false);
 
   const [pairingPhone, setPairingPhone] = useState('');
+  const [phoneInUseWarning, setPhoneInUseWarning] = useState<string | null>(null);
+  const [isCheckingPhone, setIsCheckingPhone] = useState(false);
   const [isRequestingPairingCode, setIsRequestingPairingCode] = useState(false);
   const [pairingResult, setPairingResult] = useState<{
     pairingCode: string;
@@ -857,8 +859,64 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ isDark = false
     });
   }, []);
 
+  // Live check whether entered phone number is already connected to another gym account
+  useEffect(() => {
+    if (!showQrModal || isConnected) {
+      setPhoneInUseWarning(null);
+      setIsCheckingPhone(false);
+      return;
+    }
+
+    const cleanDigits = pairingPhone.replace(/\D/g, '');
+    if (cleanDigits.length < 10) {
+      setPhoneInUseWarning(null);
+      setIsCheckingPhone(false);
+      return;
+    }
+
+    const fullInternational =
+      cleanDigits.startsWith('91') && cleanDigits.length > 10
+        ? cleanDigits
+        : `91${cleanDigits}`;
+
+    let cancelled = false;
+    setIsCheckingPhone(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await ownerWhatsAppService.checkPhoneNumber(fullInternational);
+        if (!cancelled) {
+          if (res?.inUseByAnotherAccount) {
+            setPhoneInUseWarning(
+              res.message ||
+                'This phone number is already in use by another GymDeck account.',
+            );
+          } else {
+            setPhoneInUseWarning(null);
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setPhoneInUseWarning(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsCheckingPhone(false);
+        }
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [pairingPhone, showQrModal, isConnected]);
+
   const handleRequestPairingCode = async () => {
     Keyboard.dismiss();
+    if (phoneInUseWarning) {
+      setPairingError(phoneInUseWarning);
+      return;
+    }
     const cleanDigits = pairingPhone.replace(/\D/g, '');
     if (!cleanDigits) {
       setPairingError('Please enter your WhatsApp mobile number before requesting a pairing code.');
@@ -2946,12 +3004,44 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ isDark = false
                           />
                         </View>
 
-                        <View style={styles.infoNoticeRow}>
-                          <Info size={13} color="#0F172A" strokeWidth={2.2} style={{ marginTop: 1 }} />
-                          <Text style={styles.pairingInputHelper}>
-                            Enter your mobile phone number to generate an 8-character companion pairing code.
-                          </Text>
-                        </View>
+                        {phoneInUseWarning ? (
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'flex-start',
+                              gap: 8,
+                              marginTop: 8,
+                              paddingHorizontal: 11,
+                              paddingVertical: 9,
+                              borderRadius: 10,
+                              borderWidth: 1,
+                              backgroundColor: isDark ? 'rgba(220, 38, 38, 0.14)' : '#FEF2F2',
+                              borderColor: isDark ? 'rgba(248, 113, 113, 0.32)' : '#FECACA',
+                            }}
+                          >
+                            <AlertCircle size={14} color="#DC2626" strokeWidth={2.4} style={{ marginTop: 1 }} />
+                            <Text
+                              style={{
+                                flex: 1,
+                                fontSize: 11.5,
+                                fontWeight: '700',
+                                lineHeight: 16,
+                                color: isDark ? '#FCA5A5' : '#B91C1C',
+                              }}
+                            >
+                              {phoneInUseWarning}
+                            </Text>
+                          </View>
+                        ) : (
+                          <View style={styles.infoNoticeRow}>
+                            <Info size={13} color="#0F172A" strokeWidth={2.2} style={{ marginTop: 1 }} />
+                            <Text style={styles.pairingInputHelper}>
+                              {isCheckingPhone
+                                ? 'Checking number availability...'
+                                : 'Enter your mobile phone number to generate an 8-character companion pairing code.'}
+                            </Text>
+                          </View>
+                        )}
 
                         {isRequestingPairingCode && (
                           <View style={styles.pairingLoadingRow}>
@@ -3002,9 +3092,15 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ isDark = false
                       </TouchableOpacity>
                     ) : (
                       <TouchableOpacity
-                        style={[styles.actionBtn, { backgroundColor: '#000000' }]}
+                        style={[
+                          styles.actionBtn,
+                          {
+                            backgroundColor: '#000000',
+                            opacity: isRequestingPairingCode || Boolean(phoneInUseWarning) ? 0.45 : 1,
+                          },
+                        ]}
                         onPress={handleRequestPairingCode}
-                        disabled={isRequestingPairingCode}
+                        disabled={isRequestingPairingCode || Boolean(phoneInUseWarning)}
                         activeOpacity={0.85}
                       >
                         {isRequestingPairingCode ? (

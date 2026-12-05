@@ -148,6 +148,15 @@ export const ownerWhatsAppService = {
     return (res.data as any).data || (res.data as any);
   },
 
+  checkPhoneNumber: async (
+    phoneNumber: string,
+  ): Promise<{ available: boolean; inUseByAnotherAccount: boolean; message?: string }> => {
+    const res = await apiClient.post<
+      ApiResponse<{ available: boolean; inUseByAnotherAccount: boolean; message?: string }>
+    >('/owner/whatsapp/connection/check-number', { phoneNumber });
+    return (res.data as any).data || (res.data as any);
+  },
+
   verifyConnection: async (): Promise<any> => {
     const res = await apiClient.post<ApiResponse<any>>('/owner/whatsapp/connection/verify', {});
     return (res.data as any).data || (res.data as any);

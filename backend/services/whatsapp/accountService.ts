@@ -7,7 +7,7 @@
  * Gym Profile never implies a connection.
  */
 
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, ne } from 'drizzle-orm';
 import { db } from '../../shared/database';
 import { gymWhatsAppAccounts } from '../../shared/database/schema';
 import { config } from '../../shared/config';
@@ -212,10 +212,27 @@ export class WhatsAppAccountService {
             ? null
             : gatewayError;
       if (status === 'CONNECTED') {
-        patch.businessPhoneNumber = session.phone || account.businessPhoneNumber;
-        patch.displayName = session.pushName || account.displayName;
-        patch.connectedAt = account.connectedAt || now;
-        patch.disconnectedAt = null;
+        const resolvedPhone = session.phone || account.businessPhoneNumber;
+        if (resolvedPhone) {
+          const availability = await this.checkPhoneNumberAvailability(gymId, resolvedPhone);
+          if (!availability.available) {
+            await openwaClient.logoutSession(session.id).catch(() => {});
+            patch.connectionStatus = 'DISCONNECTED';
+            patch.businessPhoneNumber = null;
+            patch.statusReason =
+              availability.message || 'This phone number is already in use by another GymDeck account.';
+          } else {
+            patch.businessPhoneNumber = resolvedPhone;
+            patch.displayName = session.pushName || account.displayName;
+            patch.connectedAt = account.connectedAt || now;
+            patch.disconnectedAt = null;
+          }
+        } else {
+          patch.businessPhoneNumber = resolvedPhone;
+          patch.displayName = session.pushName || account.displayName;
+          patch.connectedAt = account.connectedAt || now;
+          patch.disconnectedAt = null;
+        }
       }
     } else {
       patch.statusReason = gatewayError;
@@ -466,6 +483,51 @@ export class WhatsAppAccountService {
   }
 
   /**
+   * Check whether a phone number is already actively connected on another gym account.
+   */
+  public async checkPhoneNumberAvailability(
+    gymId: string,
+    phoneNumber: string
+  ): Promise<{ available: boolean; inUseByAnotherAccount: boolean; message?: string }> {
+    const normalized = normalizeWhatsAppNumber(phoneNumber);
+    if (!normalized) {
+      return {
+        available: false,
+        inUseByAnotherAccount: false,
+        message: 'Invalid phone number. Please provide a valid number with country code.',
+      };
+    }
+
+    const otherConnected = await db
+      .select({
+        gymId: gymWhatsAppAccounts.gymId,
+        businessPhoneNumber: gymWhatsAppAccounts.businessPhoneNumber,
+      })
+      .from(gymWhatsAppAccounts)
+      .where(
+        and(
+          eq(gymWhatsAppAccounts.connectionStatus, 'CONNECTED'),
+          ne(gymWhatsAppAccounts.gymId, gymId)
+        )
+      );
+
+    const conflict = otherConnected.find(
+      (row) => normalizeWhatsAppNumber(row.businessPhoneNumber || '') === normalized
+    );
+
+    if (conflict) {
+      return {
+        available: false,
+        inUseByAnotherAccount: true,
+        message:
+          'This phone number is already in use by another GymDeck account. Unlink it from the other account first or enter a different number.',
+      };
+    }
+
+    return { available: true, inUseByAnotherAccount: false };
+  }
+
+  /**
    * Request an 8-character phone number pairing code from OpenWA.
    * Safe lifecycle:
    * 1. Validates and normalizes the target phone number.
@@ -489,6 +551,14 @@ export class WhatsAppAccountService {
     if (!normalized) {
       throw AppError.validation(
         'Invalid phone number. Please provide a valid number with country code.'
+      );
+    }
+
+    // Enforce one-number-per-account rule across all GymDeck accounts
+    const availability = await this.checkPhoneNumberAvailability(gymId, normalized);
+    if (!availability.available) {
+      throw AppError.conflict(
+        availability.message || 'This phone number is already in use by another GymDeck account.'
       );
     }
 
