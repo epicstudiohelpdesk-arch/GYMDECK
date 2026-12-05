@@ -1265,7 +1265,6 @@ const CATEGORIES = [
   { id: 'assign-trainer', label: 'PT Clients', renderIcon: renderPTClientsCategoryIcon },
   { id: 'pt-packages', label: 'PT Packages', renderIcon: renderPTPackagesCategoryIcon },
   { id: 'cctv', label: 'CCTV', renderIcon: renderCctvCategoryIcon },
-  { id: 'inventory', label: 'Inventory', renderIcon: renderInventoryCategoryIcon },
 ];
 
 const CATEGORY_ORDER = CATEGORIES.map((c) => c.id);
