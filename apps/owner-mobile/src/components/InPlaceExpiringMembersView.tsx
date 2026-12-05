@@ -394,76 +394,109 @@ export const InPlaceExpiringMembersView: React.FC<InPlaceExpiringMembersViewProp
       {/* 2. 4 STRATEGIC KPI CARDS                                     */}
       {/* 2x2 Grid with real metrics from SQLCipher                   */}
       {/* ============================================================ */}
-      <View style={styles.statsGrid}>
-        {/* Stat 1: Expiring Today */}
-        <View style={[styles.statTile, isDark && styles.statTileDark]}>
-          <View style={styles.statTileTop}>
-            <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>EXPIRING TODAY</Text>
-            <View
-              style={[
-                styles.statBadge,
-                stats.expiringTodayCount > 0
-                  ? { backgroundColor: '#FEE2E2', borderColor: '#FECACA' }
-                  : { backgroundColor: '#F1F5F9', borderColor: '#E2E8F0' },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.statBadgeText,
-                  { color: stats.expiringTodayCount > 0 ? '#B91C1C' : '#64748B' },
-                ]}
-              >
-                {stats.expiringTodayCount > 0 ? 'CRITICAL' : 'CLEAR'}
-              </Text>
-            </View>
-          </View>
-          <Text style={[styles.statValue, isDark && styles.statValueDark]}>
-            {stats.expiringTodayCount}
-          </Text>
-          <Text style={styles.statSubtext}>Immediate churn deadline</Text>
-        </View>
+      <View style={{ paddingHorizontal: 16, gap: 10, marginBottom: 14 }}>
+        {[
+          [
+            {
+              label: 'EXPIRING TODAY',
+              value: String(stats.expiringTodayCount),
+              sub: 'Immediate deadline',
+              Icon: AlertCircle,
+            },
+            {
+              label: '7-DAY WINDOW',
+              value: String(stats.upcomingWeekCount),
+              sub: 'Due in 7 days',
+              Icon: Calendar,
+            },
+          ],
+          [
+            {
+              label: 'REVENUE AT RISK',
+              value: formatCurrency(stats.revenueAtRisk),
+              sub: 'Expiring value',
+              Icon: DollarSign,
+            },
+            {
+              label: 'RENEWAL HEALTH',
+              value: `${stats.avgProbability}%`,
+              sub: 'Win-back score',
+              Icon: TrendingUp,
+            },
+          ],
+        ].map((row, rowIdx) => (
+          <View key={rowIdx} style={{ flexDirection: 'row', gap: 10 }}>
+            {row.map((item) => {
+              const IconComp = item.Icon;
+              return (
+                <View
+                  key={item.label}
+                  style={{
+                    flex: 1,
+                    borderRadius: 15,
+                    padding: 14,
+                    borderWidth: 1,
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 1.5 },
+                    shadowOpacity: 0.04,
+                    shadowRadius: 4,
+                    elevation: 1,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        letterSpacing: 0.7,
+                        color: isDark ? '#94A3B8' : '#64748B',
+                      }}
+                    >
+                      {item.label}
+                    </Text>
+                    <View
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: 9,
+                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <IconComp size={15} color={isDark ? '#F8FAFC' : '#000000'} strokeWidth={2.3} />
+                    </View>
+                  </View>
 
-        {/* Stat 2: 7-Day Window */}
-        <View style={[styles.statTile, isDark && styles.statTileDark]}>
-          <View style={styles.statTileTop}>
-            <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>7-DAY HORIZON</Text>
-            <View style={[styles.statBadge, { backgroundColor: '#E0F2FE', borderColor: '#BAE6FD' }]}>
-              <Text style={[styles.statBadgeText, { color: '#0369A1' }]}>WINDOW</Text>
-            </View>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 21,
+                      fontWeight: '900',
+                      letterSpacing: -0.5,
+                      color: isDark ? '#FFFFFF' : '#0F172A',
+                      marginTop: 6,
+                    }}
+                  >
+                    {item.value}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '600',
+                      color: isDark ? '#64748B' : '#94A3B8',
+                      marginTop: 2,
+                    }}
+                  >
+                    {item.sub}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
-          <Text style={[styles.statValue, isDark && styles.statValueDark]}>
-            {stats.upcomingWeekCount}
-          </Text>
-          <Text style={styles.statSubtext}>Due in next 7 calendar days</Text>
-        </View>
-
-        {/* Stat 3: Revenue At Risk */}
-        <View style={[styles.statTile, isDark && styles.statTileDark]}>
-          <View style={styles.statTileTop}>
-            <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>REVENUE AT RISK</Text>
-            <View style={[styles.statBadge, { backgroundColor: '#FEF3C7', borderColor: '#FDE68A' }]}>
-              <Text style={[styles.statBadgeText, { color: '#B45309' }]}>EXPOSURE</Text>
-            </View>
-          </View>
-          <Text style={[styles.statValue, isDark && styles.statValueDark]}>
-            {formatCurrency(stats.revenueAtRisk)}
-          </Text>
-          <Text style={styles.statSubtext}>Total expiring contract value</Text>
-        </View>
-
-        {/* Stat 4: Avg Renewal Probability */}
-        <View style={[styles.statTile, isDark && styles.statTileDark]}>
-          <View style={styles.statTileTop}>
-            <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>RENEWAL HEALTH</Text>
-            <View style={[styles.statBadge, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-              <Text style={[styles.statBadgeText, { color: '#047857' }]}>PROBABILITY</Text>
-            </View>
-          </View>
-          <Text style={[styles.statValue, isDark && styles.statValueDark]}>
-            {stats.avgProbability}%
-          </Text>
-          <Text style={styles.statSubtext}>Retention win-back score</Text>
-        </View>
+        ))}
       </View>
 
       {/* ============================================================ */}

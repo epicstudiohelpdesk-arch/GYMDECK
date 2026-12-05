@@ -25,7 +25,6 @@ import {
   Animated,
   Modal,
   TouchableWithoutFeedback,
-  Alert,
 } from 'react-native';
 import Svg, { Rect, Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import {
@@ -39,11 +38,20 @@ import {
   Clock,
   ShieldCheck,
   CheckCircle2,
-  Sparkles,
   Eye,
   X,
   Users,
   Trash2,
+  Award,
+  Calendar,
+  Flame,
+  Activity,
+  UserCheck,
+  Layers,
+  ChevronLeft,
+  ChevronRight,
+  IndianRupee,
+  TrendingUp,
 } from 'lucide-react-native';
 import { MMKV } from 'react-native-mmkv';
 import { useLocalTrainers } from '../hooks/useLocalTrainers';
@@ -79,6 +87,15 @@ const CATEGORY_FILTERS = [
   'Strength & Power',
 ];
 
+const getCategoryIcon = (category: string) => {
+  const lower = category.toLowerCase();
+  if (lower.includes('all')) return Layers;
+  if (lower.includes('hiit') || lower.includes('cardio')) return Flame;
+  if (lower.includes('mobility') || lower.includes('rehab')) return Activity;
+  if (lower.includes('transform')) return Award;
+  return Dumbbell;
+};
+
 export interface InPlacePTPackagesViewProps {
   isDark?: boolean;
   onClose?: () => void;
@@ -112,9 +129,10 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
     }
   }, [packages]);
 
-  // Filters
+  // Filters & Pagination
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
+  const [currentPage, setCurrentPage] = useState(1);
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<PTPackageItem | null>(null);
   const [createdPackage, setCreatedPackage] = useState<PTPackageItem | null>(null);
@@ -127,14 +145,16 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
   const [formCategory, setFormCategory] = useState('Transformation');
   const [customCategories, setCustomCategories] = useState<string[]>([]);
   const [isTrainerDropdownOpen, setIsTrainerDropdownOpen] = useState(false);
+  const [isTrainerMenuMounted, setIsTrainerMenuMounted] = useState(false);
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const [isCategoryMenuMounted, setIsCategoryMenuMounted] = useState(false);
   const [isAddingCustomCategory, setIsAddingCustomCategory] = useState(false);
   const [customCategoryInput, setCustomCategoryInput] = useState('');
-  const [formSessions, setFormSessions] = useState('3');
+  const [formSessions, setFormSessions] = useState('');
   const [formSessionPeriod, setFormSessionPeriod] = useState<'week' | 'month'>('week');
-  const [formValidity, setFormValidity] = useState('45');
+  const [formValidity, setFormValidity] = useState('');
   const [formValidityUnit, setFormValidityUnit] = useState<'days' | 'months'>('days');
-  const [formPrice, setFormPrice] = useState('10000');
+  const [formPrice, setFormPrice] = useState('');
   const [formDescription, setFormDescription] = useState('');
 
   // Animations
@@ -144,6 +164,45 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
   const addModalTranslateY = useRef(new Animated.Value(600)).current;
   const createdModalBackdropAnim = useRef(new Animated.Value(0)).current;
   const createdModalTranslateY = useRef(new Animated.Value(750)).current;
+  const viewModalBackdropAnim = useRef(new Animated.Value(0)).current;
+  const viewModalTranslateY = useRef(new Animated.Value(750)).current;
+  const trainerMenuAnim = useRef(new Animated.Value(0)).current;
+  const categoryMenuAnim = useRef(new Animated.Value(0)).current;
+
+  // Validation shake & red border feedback
+  const shakeAnim = useRef(new Animated.Value(0)).current;
+  const [missingFieldErrors, setMissingFieldErrors] = useState<{
+    title?: boolean;
+    sessions?: boolean;
+    validity?: boolean;
+    price?: boolean;
+  }>({});
+  const errorResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const triggerValidationShake = (fields: Array<'title' | 'sessions' | 'validity' | 'price'>) => {
+    const errMap: { title?: boolean; sessions?: boolean; validity?: boolean; price?: boolean } = {};
+    fields.forEach((k) => {
+      errMap[k] = true;
+    });
+    setMissingFieldErrors(errMap);
+
+    shakeAnim.setValue(0);
+    Animated.sequence([
+      Animated.timing(shakeAnim, { toValue: -3.5, duration: 45, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 3.5, duration: 45, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: -2.5, duration: 40, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 2.5, duration: 40, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: -1, duration: 35, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 0, duration: 35, useNativeDriver: true }),
+    ]).start();
+
+    if (errorResetTimeoutRef.current) {
+      clearTimeout(errorResetTimeoutRef.current);
+    }
+    errorResetTimeoutRef.current = setTimeout(() => {
+      setMissingFieldErrors({});
+    }, 900);
+  };
 
   // Filter Sheet Effect
   useEffect(() => {
@@ -217,6 +276,86 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
     });
   };
 
+  // Package Details Modal Effect (smooth bottom-to-top open)
+  useEffect(() => {
+    if (selectedPackage) {
+      viewModalBackdropAnim.setValue(0);
+      viewModalTranslateY.setValue(750);
+      Animated.parallel([
+        Animated.timing(viewModalBackdropAnim, {
+          toValue: 1,
+          duration: 260,
+          useNativeDriver: true,
+        }),
+        Animated.timing(viewModalTranslateY, {
+          toValue: 0,
+          duration: 320,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [selectedPackage]);
+
+  const closeDetailsModal = (onClosed?: () => void) => {
+    Animated.parallel([
+      Animated.timing(viewModalBackdropAnim, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(viewModalTranslateY, {
+        toValue: 750,
+        duration: 240,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setSelectedPackage(null);
+      if (onClosed) {
+        onClosed();
+      }
+    });
+  };
+
+  // Smoothly animate Assign Trainer dropdown open/close
+  useEffect(() => {
+    if (isTrainerDropdownOpen) {
+      setIsTrainerMenuMounted(true);
+      Animated.timing(trainerMenuAnim, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: false,
+      }).start();
+    } else {
+      Animated.timing(trainerMenuAnim, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: false,
+      }).start(({ finished }) => {
+        if (finished) setIsTrainerMenuMounted(false);
+      });
+    }
+  }, [isTrainerDropdownOpen]);
+
+  // Smoothly animate Category dropdown open/close
+  useEffect(() => {
+    if (isCategoryDropdownOpen) {
+      setIsCategoryMenuMounted(true);
+      Animated.timing(categoryMenuAnim, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: false,
+      }).start();
+    } else {
+      Animated.timing(categoryMenuAnim, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: false,
+      }).start(({ finished }) => {
+        if (finished) setIsCategoryMenuMounted(false);
+      });
+    }
+  }, [isCategoryDropdownOpen]);
+
   // Filtered packages
   const filteredPackages = useMemo(() => {
     return packages.filter((p) => {
@@ -230,6 +369,18 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
       return true;
     });
   }, [packages, selectedCategory, searchQuery]);
+
+  const ITEMS_PER_PAGE = 10;
+  const totalPages = Math.max(1, Math.ceil(filteredPackages.length / ITEMS_PER_PAGE));
+  const validCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedPackages = useMemo(() => {
+    const start = (validCurrentPage - 1) * ITEMS_PER_PAGE;
+    return filteredPackages.slice(start, start + ITEMS_PER_PAGE);
+  }, [filteredPackages, validCurrentPage]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedCategory]);
 
   // KPIs
   const stats = useMemo(() => {
@@ -276,8 +427,14 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
 
   // Create Package
   const handleCreatePackage = () => {
-    if (!formTitle.trim()) {
-      Alert.alert('Required', 'Please enter package title.');
+    const missing: Array<'title' | 'sessions' | 'validity' | 'price'> = [];
+    if (!formTitle.trim()) missing.push('title');
+    if (!formSessions.trim() || Number(formSessions) <= 0) missing.push('sessions');
+    if (!formValidity.trim() || Number(formValidity) <= 0) missing.push('validity');
+    if (!formPrice.trim() || Number(formPrice) <= 0) missing.push('price');
+
+    if (missing.length > 0) {
+      triggerValidationShake(missing);
       return;
     }
     const { validityDays, perPeriod, totalSessions } = computedSchedule;
@@ -308,6 +465,9 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
     setIsCategoryDropdownOpen(false);
     setIsAddingCustomCategory(false);
     setFormTitle('');
+    setFormSessions('');
+    setFormValidity('');
+    setFormPrice('');
     setFormDescription('');
     setCreatedPackage(newPkg);
   };
@@ -441,47 +601,110 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
         </View>
       </View>
 
-      {/* ── 2. 2x2 Clean KPI Summary Grid ── */}
+      {/* ── 2. 2x2 Executive KPI Summary Grid ── */}
       <View style={{ paddingHorizontal: 16, gap: 10, marginBottom: 14 }}>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <View style={styles.kpiTopRow}>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>TIERS PUBLISHED</Text>
-              <Dumbbell size={14} color="#9333EA" strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.total}</Text>
-          </View>
+        {[
+          [
+            {
+              label: 'TIERS PUBLISHED',
+              value: String(stats.total),
+              sub: 'Active PT plans',
+              Icon: Layers,
+            },
+            {
+              label: 'AVG TICKET',
+              value: `₹${stats.avgPrice.toLocaleString('en-IN')}`,
+              sub: 'Per package avg',
+              Icon: IndianRupee,
+            },
+          ],
+          [
+            {
+              label: 'ENROLLED',
+              value: String(stats.totalEnrolled),
+              sub: 'Active trainees',
+              Icon: Users,
+            },
+            {
+              label: 'ACTIVE VALUE',
+              value: `₹${stats.estRevenue.toLocaleString('en-IN')}`,
+              sub: 'Portfolio value',
+              Icon: TrendingUp,
+            },
+          ],
+        ].map((row, rowIdx) => (
+          <View key={rowIdx} style={{ flexDirection: 'row', gap: 10 }}>
+            {row.map((item) => {
+              const IconComp = item.Icon;
+              return (
+                <View
+                  key={item.label}
+                  style={{
+                    flex: 1,
+                    borderRadius: 15,
+                    padding: 14,
+                    borderWidth: 1,
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 1.5 },
+                    shadowOpacity: 0.04,
+                    shadowRadius: 4,
+                    elevation: 1,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        letterSpacing: 0.7,
+                        color: isDark ? '#94A3B8' : '#64748B',
+                      }}
+                    >
+                      {item.label}
+                    </Text>
+                    <View
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: 9,
+                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <IconComp size={15} color={isDark ? '#F8FAFC' : '#000000'} strokeWidth={2.3} />
+                    </View>
+                  </View>
 
-          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <View style={styles.kpiTopRow}>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>AVG TICKET</Text>
-              <Tag size={14} color="#10B981" strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-              ₹{stats.avgPrice.toLocaleString('en-IN')}
-            </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 21,
+                      fontWeight: '900',
+                      letterSpacing: -0.5,
+                      color: isDark ? '#FFFFFF' : '#0F172A',
+                      marginTop: 6,
+                    }}
+                  >
+                    {item.value}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '600',
+                      color: isDark ? '#64748B' : '#94A3B8',
+                      marginTop: 2,
+                    }}
+                  >
+                    {item.sub}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <View style={styles.kpiTopRow}>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ENROLLED</Text>
-              <CheckCircle2 size={14} color="#2563EB" strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.totalEnrolled}</Text>
-          </View>
-
-          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <View style={styles.kpiTopRow}>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ACTIVE VALUE</Text>
-              <Sparkles size={14} color="#D97706" strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-              ₹{stats.estRevenue.toLocaleString('en-IN')}
-            </Text>
-          </View>
-        </View>
+        ))}
       </View>
 
       {/* ── 3. Unified Search & Black Inline Filter Row ── */}
@@ -540,8 +763,9 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
             borderColor: isDark ? '#1E293B' : '#E2E8F0',
           }}
         >
-          {CATEGORY_FILTERS.map((cat, idx, arr) => {
+          {['All Categories', ...availableCategories].map((cat, idx, arr) => {
             const selected = selectedCategory === cat;
+            const CatIcon = getCategoryIcon(cat);
             return (
               <TouchableOpacity
                 key={cat}
@@ -566,15 +790,22 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                   borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
                 }}
               >
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: selected ? '800' : '600',
-                    color: isDark ? '#F8FAFC' : '#0F172A',
-                  }}
-                >
-                  {cat}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <CatIcon
+                    size={15}
+                    color={isDark ? '#CBD5E1' : '#0F172A'}
+                    strokeWidth={2.2}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: selected ? '800' : '600',
+                      color: isDark ? '#F8FAFC' : '#0F172A',
+                    }}
+                  >
+                    {cat}
+                  </Text>
+                </View>
                 {selected && <Check size={14} color={isDark ? '#C084FC' : '#0F172A'} strokeWidth={2.6} />}
               </TouchableOpacity>
             );
@@ -629,34 +860,38 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
             )}
           </View>
         ) : (
-          filteredPackages.map((pkg) => {
+          paginatedPackages.map((pkg) => {
+            const CategoryIcon = getCategoryIcon(pkg.category);
+
             return (
               <View
                 key={pkg.id}
                 style={[
                   styles.packageCard,
                   {
+                    position: 'relative',
                     backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
                     borderColor: isDark ? '#1E293B' : '#E2E8F0',
                     padding: 16,
+                    paddingBottom: 18,
                   },
                 ]}
               >
-                {/* Top Header: Icon Badge + Category + Title + Status */}
+                {/* Top Header: Professional Category Icon + Bold Title + Right Price Readout */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <View
                     style={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: 12,
-                      backgroundColor: isDark ? 'rgba(147,51,234,0.16)' : '#FAF5FF',
+                      width: 44,
+                      height: 44,
+                      borderRadius: 13,
+                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
                       borderWidth: 1,
-                      borderColor: isDark ? 'rgba(192,132,252,0.28)' : '#E9D5FF',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
-                    <Dumbbell size={19} color={isDark ? '#C084FC' : '#7C3AED'} strokeWidth={2.2} />
+                    <CategoryIcon size={20} color={isDark ? '#E2E8F0' : '#0F172A'} strokeWidth={2.2} />
                   </View>
 
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -664,47 +899,83 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                       style={{
                         fontSize: 10,
                         fontWeight: '800',
-                        letterSpacing: 0.7,
+                        letterSpacing: 0.9,
                         color: isDark ? '#C084FC' : '#7C3AED',
                       }}
                       numberOfLines={1}
                     >
                       {pkg.category.toUpperCase()}
-                      {pkg.trainerName ? ` · ${pkg.trainerName.toUpperCase()}` : ''}
                     </Text>
                     <Text
-                      style={[
-                        styles.pkgTitle,
-                        { color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 2 },
-                      ]}
+                      style={{
+                        fontSize: 16.5,
+                        fontWeight: '900',
+                        letterSpacing: -0.35,
+                        color: isDark ? '#FFFFFF' : '#0F172A',
+                        marginTop: 2,
+                      }}
                       numberOfLines={1}
                     >
                       {pkg.title}
                     </Text>
+                    {!!pkg.trainerName && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}>
+                        <UserCheck size={11} color={isDark ? '#94A3B8' : '#475569'} strokeWidth={2.2} />
+                        <Text
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: '600',
+                            color: isDark ? '#94A3B8' : '#475569',
+                          }}
+                          numberOfLines={1}
+                        >
+                          {pkg.trainerName}
+                        </Text>
+                      </View>
+                    )}
                   </View>
 
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    <View
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: 3,
-                        backgroundColor: pkg.isActive ? '#10B981' : '#94A3B8',
-                      }}
-                    />
+                  <View style={{ alignItems: 'flex-end' }}>
                     <Text
                       style={{
-                        fontSize: 11,
-                        fontWeight: '700',
-                        color: pkg.isActive ? '#10B981' : '#94A3B8',
+                        fontSize: 9.5,
+                        fontWeight: '800',
+                        letterSpacing: 0.6,
+                        color: isDark ? '#64748B' : '#94A3B8',
                       }}
                     >
-                      {pkg.isActive ? 'Active' : 'Paused'}
+                      PACKAGE FEE
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 17.5,
+                        fontWeight: '900',
+                        letterSpacing: -0.3,
+                        color: isDark ? '#FFFFFF' : '#0F172A',
+                        marginTop: 1,
+                      }}
+                    >
+                      ₹{pkg.price.toLocaleString('en-IN')}
                     </Text>
                   </View>
                 </View>
 
-                {/* Metrics Row (Plans Card Style) */}
+                {/* Description */}
+                {!!pkg.description && (
+                  <Text
+                    numberOfLines={2}
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 17,
+                      color: isDark ? '#94A3B8' : '#64748B',
+                      marginTop: 11,
+                    }}
+                  >
+                    {pkg.description}
+                  </Text>
+                )}
+
+                {/* Clean Borderless 3-Column Metrics Row */}
                 <View
                   style={{
                     flexDirection: 'row',
@@ -715,46 +986,81 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                     borderTopColor: isDark ? '#1E293B' : '#F1F5F9',
                   }}
                 >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      PRICE
-                    </Text>
-                    <Text style={{ fontSize: 15, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 3 }}>
-                      ₹{pkg.price.toLocaleString('en-IN')}
+                  <View style={{ flex: 1.15, paddingRight: 8 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Dumbbell size={11} color={isDark ? '#94A3B8' : '#334155'} strokeWidth={2.3} />
+                      <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                        SESSIONS
+                      </Text>
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 14,
+                        fontWeight: '800',
+                        color: isDark ? '#F8FAFC' : '#0F172A',
+                        marginTop: 3,
+                      }}
+                    >
+                      {pkg.sessionsPerPeriod && pkg.sessionPeriod
+                        ? `${pkg.sessionsPerPeriod}/${pkg.sessionPeriod === 'week' ? 'wk' : 'mo'} · ${pkg.totalSessions}`
+                        : `${pkg.totalSessions} Total`}
                     </Text>
                   </View>
 
-                  <View style={[styles.pkgMetricDivider, { backgroundColor: isDark ? '#1E293B' : '#E2E8F0' }]} />
+                  <View style={[styles.pkgMetricDivider, { height: 24, backgroundColor: isDark ? '#1E293B' : '#E2E8F0' }]} />
 
-                  <View style={{ flex: 1, paddingLeft: 12 }}>
-                    <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      SESSIONS
-                    </Text>
-                    <Text style={{ fontSize: 14, fontWeight: '800', color: isDark ? '#F8FAFC' : '#0F172A', marginTop: 3 }}>
-                      {pkg.totalSessions} ({pkg.validityDays}d)
+                  <View style={{ flex: 0.9, paddingLeft: 12, paddingRight: 8 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Calendar size={11} color={isDark ? '#94A3B8' : '#334155'} strokeWidth={2.3} />
+                      <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                        VALIDITY
+                      </Text>
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 14,
+                        fontWeight: '800',
+                        color: isDark ? '#F8FAFC' : '#0F172A',
+                        marginTop: 3,
+                      }}
+                    >
+                      {pkg.validityDays} Days
                     </Text>
                   </View>
 
-                  <View style={[styles.pkgMetricDivider, { backgroundColor: isDark ? '#1E293B' : '#E2E8F0' }]} />
+                  <View style={[styles.pkgMetricDivider, { height: 24, backgroundColor: isDark ? '#1E293B' : '#E2E8F0' }]} />
 
                   <View style={{ flex: 0.9, paddingLeft: 12 }}>
-                    <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      PER SESSION
-                    </Text>
-                    <Text style={{ fontSize: 14, fontWeight: '800', color: '#10B981', marginTop: 3 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                      <Tag size={11} color={isDark ? '#94A3B8' : '#334155'} strokeWidth={2.3} />
+                      <Text style={[styles.pkgMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                        PER SLOT
+                      </Text>
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 14,
+                        fontWeight: '800',
+                        color: '#10B981',
+                        marginTop: 3,
+                      }}
+                    >
                       ₹{pkg.perSessionPrice}
                     </Text>
                   </View>
                 </View>
 
-                {/* Footer Row: Active Enrolments + View Button */}
+                {/* Footer Row: Enrolled Members (left) */}
                 <View
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginTop: 12,
+                    marginTop: 14,
                     paddingTop: 12,
+                    paddingRight: 112,
                     borderTopWidth: 1,
                     borderTopColor: isDark ? '#1E293B' : '#F1F5F9',
                   }}
@@ -762,10 +1068,31 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Users size={13} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.2} />
                     <Text style={[styles.enrolledText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      {pkg.activeEnrolments} Active Members
+                      {pkg.activeEnrolments} Enrolled
                     </Text>
                   </View>
+                </View>
 
+                {/* Bottom-Right Cutout Notch (inset from extreme corner) with Centered View Button */}
+                <View
+                  style={{
+                    position: 'absolute',
+                    right: 22,
+                    bottom: -1,
+                    width: 98,
+                    height: 36,
+                    borderTopLeftRadius: 15,
+                    borderTopRightRadius: 15,
+                    borderTopWidth: 1,
+                    borderLeftWidth: 1,
+                    borderRightWidth: 1,
+                    backgroundColor: isDark ? '#0B0F19' : '#F8FAFC',
+                    borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingTop: 2,
+                  }}
+                >
                   <TouchableOpacity
                     onPress={() => setSelectedPackage(pkg)}
                     delayPressIn={0}
@@ -773,15 +1100,16 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
+                      justifyContent: 'center',
                       gap: 5,
                       backgroundColor: isDark ? '#1E293B' : '#0F172A',
-                      paddingHorizontal: 13,
-                      paddingVertical: 8,
-                      borderRadius: 10,
+                      width: 82,
+                      height: 27,
+                      borderRadius: 9,
                     }}
                   >
-                    <Eye size={13} color="#FFFFFF" strokeWidth={2.3} />
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>
+                    <Eye size={12.5} color="#FFFFFF" strokeWidth={2.3} />
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>
                       View
                     </Text>
                   </TouchableOpacity>
@@ -789,6 +1117,108 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
               </View>
             );
           })
+        )}
+
+        {/* Pagination Bar (10 packages per page) */}
+        {filteredPackages.length > 0 && totalPages > 1 && (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginTop: 6,
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              borderRadius: 14,
+              borderWidth: 1,
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+            }}
+          >
+            <Text style={{ fontSize: 11.5, fontWeight: '700', color: isDark ? '#94A3B8' : '#64748B' }}>
+              Page {validCurrentPage} of {totalPages} · {filteredPackages.length} total
+            </Text>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <TouchableOpacity
+                disabled={validCurrentPage <= 1}
+                onPress={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                delayPressIn={0}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 9,
+                  borderWidth: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: validCurrentPage <= 1 ? 0.4 : 1,
+                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                }}
+              >
+                <ChevronLeft size={15} color={isDark ? '#E2E8F0' : '#0F172A'} strokeWidth={2.3} />
+              </TouchableOpacity>
+
+              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => {
+                const isActivePage = pageNum === validCurrentPage;
+                return (
+                  <TouchableOpacity
+                    key={pageNum}
+                    onPress={() => setCurrentPage(pageNum)}
+                    delayPressIn={0}
+                    style={{
+                      minWidth: 32,
+                      height: 32,
+                      paddingHorizontal: 8,
+                      borderRadius: 9,
+                      borderWidth: 1,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: isActivePage
+                        ? '#9333EA'
+                        : isDark
+                          ? '#1E293B'
+                          : '#F8FAFC',
+                      borderColor: isActivePage
+                        ? '#9333EA'
+                        : isDark
+                          ? '#334155'
+                          : '#E2E8F0',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '800',
+                        color: isActivePage ? '#FFFFFF' : isDark ? '#CBD5E1' : '#0F172A',
+                      }}
+                    >
+                      {pageNum}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+
+              <TouchableOpacity
+                disabled={validCurrentPage >= totalPages}
+                onPress={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                delayPressIn={0}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 9,
+                  borderWidth: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: validCurrentPage >= totalPages ? 0.4 : 1,
+                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                }}
+              >
+                <ChevronRight size={15} color={isDark ? '#E2E8F0' : '#0F172A'} strokeWidth={2.3} />
+              </TouchableOpacity>
+            </View>
+          </View>
         )}
       </View>
 
@@ -811,7 +1241,9 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
             style={[
               styles.sheetContainer,
               {
-                maxHeight: '85%',
+                maxHeight: '90%',
+                padding: 20,
+                paddingBottom: 34,
                 transform: [{ translateY: addModalTranslateY }],
                 backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
                 borderColor: isDark ? '#1E293B' : '#E2E8F0',
@@ -819,25 +1251,41 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
             ]}
           >
             <View style={styles.sheetHandle} />
-            <Text style={[styles.sheetTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Create PT Package</Text>
-            <Text style={[styles.sheetSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Publish personal coaching offering</Text>
+            <Text style={[styles.sheetTitle, { fontSize: 19, color: isDark ? '#FFFFFF' : '#0F172A' }]}>Create PT Package</Text>
+            <Text style={[styles.sheetSubtitle, { fontSize: 12.5, color: isDark ? '#94A3B8' : '#64748B' }]}>Configure trainer assignment, schedule & pricing</Text>
 
             <ScrollView
               showsVerticalScrollIndicator={false}
               nestedScrollEnabled
               keyboardShouldPersistTaps="handled"
-              style={{ marginTop: 14 }}
+              contentContainerStyle={{ paddingHorizontal: 6, paddingBottom: 8 }}
+              style={{ marginTop: 16 }}
             >
-              <View style={{ gap: 12 }}>
+              <View style={{ gap: 14 }}>
                 <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>PACKAGE TITLE *</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="e.g. 16 Sessions Strength Kickstart"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    value={formTitle}
-                    onChangeText={setFormTitle}
-                  />
+                  <Text style={[styles.inputLabel, { color: missingFieldErrors.title ? '#EF4444' : isDark ? '#94A3B8' : '#475569' }]}>PACKAGE TITLE *</Text>
+                  <Animated.View style={{ transform: [{ translateX: missingFieldErrors.title ? shakeAnim : 0 }] }}>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          height: 46,
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: missingFieldErrors.title ? '#EF4444' : isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder="e.g. 16 Sessions Strength Kickstart"
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      value={formTitle}
+                      onChangeText={(val) => {
+                        setFormTitle(val);
+                        if (missingFieldErrors.title) {
+                          setMissingFieldErrors((prev) => ({ ...prev, title: false }));
+                        }
+                      }}
+                    />
+                  </Animated.View>
                 </View>
 
                 {/* Assign Trainer (Left) + Category (Right) Side-by-Side Dropdowns */}
@@ -883,11 +1331,23 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                       >
                         {formTrainerName || 'Select Trainer'}
                       </Text>
-                      <ChevronDown
-                        size={15}
-                        color={isTrainerDropdownOpen ? '#9333EA' : isDark ? '#94A3B8' : '#64748B'}
-                        style={{ transform: [{ rotate: isTrainerDropdownOpen ? '180deg' : '0deg' }] }}
-                      />
+                      <Animated.View
+                        style={{
+                          transform: [
+                            {
+                              rotate: trainerMenuAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: ['0deg', '180deg'],
+                              }),
+                            },
+                          ],
+                        }}
+                      >
+                        <ChevronDown
+                          size={15}
+                          color={isTrainerDropdownOpen ? '#9333EA' : isDark ? '#94A3B8' : '#64748B'}
+                        />
+                      </Animated.View>
                     </TouchableOpacity>
                   </View>
 
@@ -926,19 +1386,44 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                       >
                         {formCategory}
                       </Text>
-                      <ChevronDown
-                        size={15}
-                        color={isCategoryDropdownOpen ? '#9333EA' : isDark ? '#94A3B8' : '#64748B'}
-                        style={{ transform: [{ rotate: isCategoryDropdownOpen ? '180deg' : '0deg' }] }}
-                      />
+                      <Animated.View
+                        style={{
+                          transform: [
+                            {
+                              rotate: categoryMenuAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: ['0deg', '180deg'],
+                              }),
+                            },
+                          ],
+                        }}
+                      >
+                        <ChevronDown
+                          size={15}
+                          color={isCategoryDropdownOpen ? '#9333EA' : isDark ? '#94A3B8' : '#64748B'}
+                        />
+                      </Animated.View>
                     </TouchableOpacity>
                   </View>
                 </View>
 
-                {/* Assign Trainer Dropdown Menu */}
-                {isTrainerDropdownOpen && (
-                  <View
+                {/* Assign Trainer Dropdown Menu (Smoothly Animated) */}
+                {isTrainerMenuMounted && (
+                  <Animated.View
                     style={{
+                      opacity: trainerMenuAnim,
+                      maxHeight: trainerMenuAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, 230],
+                      }),
+                      transform: [
+                        {
+                          translateY: trainerMenuAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [-6, 0],
+                          }),
+                        },
+                      ],
                       borderRadius: 12,
                       borderWidth: 1,
                       backgroundColor: isDark ? '#111827' : '#FFFFFF',
@@ -1050,13 +1535,26 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                         })}
                       </ScrollView>
                     )}
-                  </View>
+                  </Animated.View>
                 )}
 
-                {/* Category Dropdown Menu + Custom Category */}
-                {isCategoryDropdownOpen && (
-                  <View
+                {/* Category Dropdown Menu + Custom Category (Smoothly Animated) */}
+                {isCategoryMenuMounted && (
+                  <Animated.View
                     style={{
+                      opacity: categoryMenuAnim,
+                      maxHeight: categoryMenuAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, 300],
+                      }),
+                      transform: [
+                        {
+                          translateY: categoryMenuAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [-6, 0],
+                          }),
+                        },
+                      ],
                       borderRadius: 12,
                       borderWidth: 1,
                       backgroundColor: isDark ? '#111827' : '#FFFFFF',
@@ -1066,6 +1564,7 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                   >
                     {availableCategories.map((c) => {
                       const isSel = formCategory === c;
+                      const CatIcon = getCategoryIcon(c);
                       return (
                         <TouchableOpacity
                           key={c}
@@ -1080,7 +1579,7 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                             alignItems: 'center',
                             justifyContent: 'space-between',
                             paddingHorizontal: 12,
-                            paddingVertical: 10,
+                            paddingVertical: 11,
                             borderBottomWidth: 1,
                             borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
                             backgroundColor: isSel
@@ -1090,15 +1589,22 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                               : 'transparent',
                           }}
                         >
-                          <Text
-                            style={{
-                              fontSize: 13,
-                              fontWeight: isSel ? '800' : '600',
-                              color: isSel ? '#9333EA' : isDark ? '#F8FAFC' : '#0F172A',
-                            }}
-                          >
-                            {c}
-                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                            <CatIcon
+                              size={15}
+                              color={isDark ? '#CBD5E1' : '#0F172A'}
+                              strokeWidth={2.2}
+                            />
+                            <Text
+                              style={{
+                                fontSize: 13,
+                                fontWeight: isSel ? '800' : '600',
+                                color: isSel ? '#9333EA' : isDark ? '#F8FAFC' : '#0F172A',
+                              }}
+                            >
+                              {c}
+                            </Text>
+                          </View>
                           {isSel && <Check size={14} color="#9333EA" strokeWidth={2.5} />}
                         </TouchableOpacity>
                       );
@@ -1166,139 +1672,133 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                         </TouchableOpacity>
                       </View>
                     )}
-                  </View>
+                  </Animated.View>
                 )}
 
-                {/* Sessions (Week/Month) + Validity (Days/Months) */}
+                {/* Sessions (inline WK/MO toggle) + Validity (inline DAYS/MO toggle) */}
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={{ flex: 1 }}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        marginBottom: 4,
-                      }}
-                    >
-                      <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569', marginBottom: 0 }]}>
-                        SESSIONS *
-                      </Text>
+                    <Text style={[styles.inputLabel, { color: missingFieldErrors.sessions ? '#EF4444' : isDark ? '#94A3B8' : '#475569' }]}>
+                      SESSIONS ({formSessionPeriod === 'week' ? 'PER WEEK' : 'PER MONTH'}) *
+                    </Text>
+                    <Animated.View style={{ transform: [{ translateX: missingFieldErrors.sessions ? shakeAnim : 0 }] }}>
                       <View
-                        style={{
-                          flexDirection: 'row',
-                          borderRadius: 7,
-                          padding: 2,
-                          backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
-                        }}
+                        style={[
+                          styles.textInput,
+                          {
+                            height: 46,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            paddingLeft: 12,
+                            paddingRight: 6,
+                            backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                            borderColor: missingFieldErrors.sessions ? '#EF4444' : isDark ? '#334155' : '#E2E8F0',
+                          },
+                        ]}
                       >
-                        {(['week', 'month'] as const).map((unit) => {
-                          const active = formSessionPeriod === unit;
-                          return (
-                            <TouchableOpacity
-                              key={unit}
-                              onPress={() => setFormSessionPeriod(unit)}
-                              delayPressIn={0}
-                              style={{
-                                paddingHorizontal: 7,
-                                paddingVertical: 2,
-                                borderRadius: 5,
-                                backgroundColor: active ? '#9333EA' : 'transparent',
-                              }}
-                            >
-                              <Text
-                                style={{
-                                  fontSize: 9.5,
-                                  fontWeight: '800',
-                                  color: active ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569',
-                                }}
-                              >
-                                {unit === 'week' ? 'WK' : 'MO'}
-                              </Text>
-                            </TouchableOpacity>
-                          );
-                        })}
+                        <TextInput
+                          style={{
+                            flex: 1,
+                            height: '100%',
+                            fontSize: 13,
+                            color: isDark ? '#FFFFFF' : '#0F172A',
+                          }}
+                          placeholder={formSessionPeriod === 'week' ? 'e.g. 3' : 'e.g. 12'}
+                          keyboardType="numeric"
+                          placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                          value={formSessions}
+                          onChangeText={(val) => {
+                            setFormSessions(val);
+                            if (missingFieldErrors.sessions) {
+                              setMissingFieldErrors((prev) => ({ ...prev, sessions: false }));
+                            }
+                          }}
+                        />
+                        <TouchableOpacity
+                          onPress={() => setFormSessionPeriod((prev) => (prev === 'week' ? 'month' : 'week'))}
+                          delayPressIn={0}
+                          activeOpacity={0.8}
+                          style={{
+                            paddingHorizontal: 9,
+                            paddingVertical: 6,
+                            borderRadius: 7,
+                            backgroundColor: isDark ? '#334155' : '#E2E8F0',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 10.5,
+                              fontWeight: '800',
+                              color: isDark ? '#F8FAFC' : '#0F172A',
+                            }}
+                          >
+                            {formSessionPeriod === 'week' ? 'WK' : 'MO'}
+                          </Text>
+                        </TouchableOpacity>
                       </View>
-                    </View>
-                    <TextInput
-                      style={[
-                        styles.textInput,
-                        {
-                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                          borderColor: isDark ? '#334155' : '#E2E8F0',
-                          color: isDark ? '#FFFFFF' : '#0F172A',
-                        },
-                      ]}
-                      placeholder={formSessionPeriod === 'week' ? '3 / week' : '12 / month'}
-                      keyboardType="numeric"
-                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                      value={formSessions}
-                      onChangeText={setFormSessions}
-                    />
+                    </Animated.View>
                   </View>
 
                   <View style={{ flex: 1 }}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        marginBottom: 4,
-                      }}
-                    >
-                      <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569', marginBottom: 0 }]}>
-                        VALIDITY *
-                      </Text>
+                    <Text style={[styles.inputLabel, { color: missingFieldErrors.validity ? '#EF4444' : isDark ? '#94A3B8' : '#475569' }]}>
+                      VALIDITY ({formValidityUnit === 'days' ? 'DAYS' : 'MONTHS'}) *
+                    </Text>
+                    <Animated.View style={{ transform: [{ translateX: missingFieldErrors.validity ? shakeAnim : 0 }] }}>
                       <View
-                        style={{
-                          flexDirection: 'row',
-                          borderRadius: 7,
-                          padding: 2,
-                          backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
-                        }}
+                        style={[
+                          styles.textInput,
+                          {
+                            height: 46,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            paddingLeft: 12,
+                            paddingRight: 6,
+                            backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                            borderColor: missingFieldErrors.validity ? '#EF4444' : isDark ? '#334155' : '#E2E8F0',
+                          },
+                        ]}
                       >
-                        {(['days', 'months'] as const).map((unit) => {
-                          const active = formValidityUnit === unit;
-                          return (
-                            <TouchableOpacity
-                              key={unit}
-                              onPress={() => setFormValidityUnit(unit)}
-                              delayPressIn={0}
-                              style={{
-                                paddingHorizontal: 7,
-                                paddingVertical: 2,
-                                borderRadius: 5,
-                                backgroundColor: active ? '#9333EA' : 'transparent',
-                              }}
-                            >
-                              <Text
-                                style={{
-                                  fontSize: 9.5,
-                                  fontWeight: '800',
-                                  color: active ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569',
-                                }}
-                              >
-                                {unit === 'days' ? 'DAYS' : 'MO'}
-                              </Text>
-                            </TouchableOpacity>
-                          );
-                        })}
+                        <TextInput
+                          style={{
+                            flex: 1,
+                            height: '100%',
+                            fontSize: 13,
+                            color: isDark ? '#FFFFFF' : '#0F172A',
+                          }}
+                          placeholder={formValidityUnit === 'days' ? 'e.g. 45' : 'e.g. 3'}
+                          keyboardType="numeric"
+                          placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                          value={formValidity}
+                          onChangeText={(val) => {
+                            setFormValidity(val);
+                            if (missingFieldErrors.validity) {
+                              setMissingFieldErrors((prev) => ({ ...prev, validity: false }));
+                            }
+                          }}
+                        />
+                        <TouchableOpacity
+                          onPress={() => setFormValidityUnit((prev) => (prev === 'days' ? 'months' : 'days'))}
+                          delayPressIn={0}
+                          activeOpacity={0.8}
+                          style={{
+                            paddingHorizontal: 9,
+                            paddingVertical: 6,
+                            borderRadius: 7,
+                            backgroundColor: isDark ? '#334155' : '#E2E8F0',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 10.5,
+                              fontWeight: '800',
+                              color: isDark ? '#F8FAFC' : '#0F172A',
+                            }}
+                          >
+                            {formValidityUnit === 'days' ? 'DAYS' : 'MO'}
+                          </Text>
+                        </TouchableOpacity>
                       </View>
-                    </View>
-                    <TextInput
-                      style={[
-                        styles.textInput,
-                        {
-                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                          borderColor: isDark ? '#334155' : '#E2E8F0',
-                          color: isDark ? '#FFFFFF' : '#0F172A',
-                        },
-                      ]}
-                      placeholder={formValidityUnit === 'days' ? '45' : '3'}
-                      keyboardType="numeric"
-                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                      value={formValidity}
-                      onChangeText={setFormValidity}
-                    />
+                    </Animated.View>
                   </View>
                 </View>
 
@@ -1314,22 +1814,37 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                 </Text>
 
                 <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>TOTAL PRICE (₹) *</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="10000"
-                    keyboardType="numeric"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    value={formPrice}
-                    onChangeText={setFormPrice}
-                  />
+                  <Text style={[styles.inputLabel, { color: missingFieldErrors.price ? '#EF4444' : isDark ? '#94A3B8' : '#475569' }]}>TOTAL PRICE (₹) *</Text>
+                  <Animated.View style={{ transform: [{ translateX: missingFieldErrors.price ? shakeAnim : 0 }] }}>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          height: 46,
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: missingFieldErrors.price ? '#EF4444' : isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder="e.g. 10000"
+                      keyboardType="numeric"
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      value={formPrice}
+                      onChangeText={(val) => {
+                        setFormPrice(val);
+                        if (missingFieldErrors.price) {
+                          setMissingFieldErrors((prev) => ({ ...prev, price: false }));
+                        }
+                      }}
+                    />
+                  </Animated.View>
                 </View>
 
                 <View>
                   <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>DESCRIPTION</Text>
                   <TextInput
-                    style={[styles.textInput, { height: 64, backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="Short description of what the trainee receives..."
+                    style={[styles.textInput, { height: 72, paddingTop: 10, backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                    placeholder="e.g. 3 coached sessions/wk, custom diet & check-ins..."
                     placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
                     multiline
                     value={formDescription}
@@ -1338,7 +1853,7 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                 </View>
 
                 <TouchableOpacity
-                  style={[styles.submitPkgBtn, { backgroundColor: isDark ? '#A855F7' : '#9333EA' }]}
+                  style={[styles.submitPkgBtn, { height: 48, backgroundColor: isDark ? '#A855F7' : '#9333EA' }]}
                   onPress={handleCreatePackage}
                 >
                   <Plus size={15} color="#FFFFFF" strokeWidth={2.6} />
@@ -1356,14 +1871,24 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
         <Modal
           visible={Boolean(selectedPackage)}
           transparent
-          animationType="fade"
-          onRequestClose={() => setSelectedPackage(null)}
+          animationType="none"
+          onRequestClose={() => closeDetailsModal()}
         >
-          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.52)' }}>
-            <TouchableWithoutFeedback onPress={() => setSelectedPackage(null)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-            <View
+          <View style={styles.modalRoot} pointerEvents="box-none">
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  opacity: viewModalBackdropAnim,
+                  backgroundColor: 'rgba(0,0,0,0.48)',
+                },
+              ]}
+            >
+              <TouchableWithoutFeedback onPress={() => closeDetailsModal()}>
+                <View style={StyleSheet.absoluteFill} />
+              </TouchableWithoutFeedback>
+            </Animated.View>
+            <Animated.View
               style={{
                 borderTopLeftRadius: 24,
                 borderTopRightRadius: 24,
@@ -1371,6 +1896,7 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                 paddingHorizontal: 20,
                 paddingTop: 12,
                 paddingBottom: 34,
+                transform: [{ translateY: viewModalTranslateY }],
                 backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
                 borderColor: isDark ? '#1E293B' : '#E2E8F0',
               }}
@@ -1389,13 +1915,14 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                 <View style={{ flex: 1, paddingRight: 10 }}>
                   <Text style={{ fontSize: 10.5, fontWeight: '800', letterSpacing: 0.9, color: isDark ? '#C084FC' : '#7C3AED' }}>
                     {selectedPackage.category.toUpperCase()}
+                    {selectedPackage.trainerName ? ` · ${selectedPackage.trainerName.toUpperCase()}` : ''}
                   </Text>
                   <Text style={{ fontSize: 18, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 3 }}>
                     {selectedPackage.title}
                   </Text>
                 </View>
                 <TouchableOpacity
-                  onPress={() => setSelectedPackage(null)}
+                  onPress={() => closeDetailsModal()}
                   delayPressIn={0}
                   style={{
                     width: 34,
@@ -1474,8 +2001,9 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                 <TouchableOpacity
                   onPress={() => {
                     const targetId = selectedPackage.id;
-                    setSelectedPackage(null);
-                    setPackages((prev) => prev.filter((p) => p.id !== targetId));
+                    closeDetailsModal(() => {
+                      setPackages((prev) => prev.filter((p) => p.id !== targetId));
+                    });
                   }}
                   delayPressIn={0}
                   style={{
@@ -1493,7 +2021,7 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                   <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>Delete</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  onPress={() => setSelectedPackage(null)}
+                  onPress={() => closeDetailsModal()}
                   delayPressIn={0}
                   style={{
                     flex: 1.35,
@@ -1507,7 +2035,7 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                   <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' }}>Close</Text>
                 </TouchableOpacity>
               </View>
-            </View>
+            </Animated.View>
           </View>
         </Modal>
       )}

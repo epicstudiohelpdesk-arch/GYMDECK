@@ -408,43 +408,110 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
         </View>
       </View>
 
-      {/* ── 2. 2x2 KPI Summary Grid (Desktop AllTrainers Parity) ── */}
+      {/* ── 2. 2x2 Executive KPI Summary Grid ── */}
       <View style={{ paddingHorizontal: 16, gap: 10, marginBottom: 14 }}>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <View style={styles.kpiTopRow}>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>TOTAL TRAINERS</Text>
-              <Users size={14} color="#4F46E5" strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.total}</Text>
-          </View>
+        {[
+          [
+            {
+              label: 'TOTAL TRAINERS',
+              value: String(stats.total),
+              sub: 'Registered staff',
+              Icon: Users,
+            },
+            {
+              label: 'ACTIVE ON DUTY',
+              value: String(stats.active),
+              sub: 'Currently active',
+              Icon: CheckCircle2,
+            },
+          ],
+          [
+            {
+              label: 'PT CLIENTS',
+              value: String(stats.totalClients),
+              sub: 'Assigned trainees',
+              Icon: Award,
+            },
+            {
+              label: 'DISCIPLINES',
+              value: String(stats.specialtiesCount),
+              sub: 'Specializations',
+              Icon: Dumbbell,
+            },
+          ],
+        ].map((row, rowIdx) => (
+          <View key={rowIdx} style={{ flexDirection: 'row', gap: 10 }}>
+            {row.map((item) => {
+              const IconComp = item.Icon;
+              return (
+                <View
+                  key={item.label}
+                  style={{
+                    flex: 1,
+                    borderRadius: 15,
+                    padding: 14,
+                    borderWidth: 1,
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 1.5 },
+                    shadowOpacity: 0.04,
+                    shadowRadius: 4,
+                    elevation: 1,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        letterSpacing: 0.7,
+                        color: isDark ? '#94A3B8' : '#64748B',
+                      }}
+                    >
+                      {item.label}
+                    </Text>
+                    <View
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: 9,
+                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <IconComp size={15} color={isDark ? '#F8FAFC' : '#000000'} strokeWidth={2.3} />
+                    </View>
+                  </View>
 
-          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <View style={styles.kpiTopRow}>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ACTIVE ON DUTY</Text>
-              <CheckCircle2 size={14} color="#10B981" strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.active}</Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 21,
+                      fontWeight: '900',
+                      letterSpacing: -0.5,
+                      color: isDark ? '#FFFFFF' : '#0F172A',
+                      marginTop: 6,
+                    }}
+                  >
+                    {item.value}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '600',
+                      color: isDark ? '#64748B' : '#94A3B8',
+                      marginTop: 2,
+                    }}
+                  >
+                    {item.sub}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <View style={styles.kpiTopRow}>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>PT CLIENTS</Text>
-              <Award size={14} color="#0284C7" strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.totalClients}</Text>
-          </View>
-
-          <View style={[styles.kpiTileCard, { flex: 1, backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <View style={styles.kpiTopRow}>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>DISCIPLINES</Text>
-              <Dumbbell size={14} color="#D97706" strokeWidth={2.2} />
-            </View>
-            <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.specialtiesCount}</Text>
-          </View>
-        </View>
+        ))}
       </View>
 
       {/* ── 3. Unified Search & Inline Filter Row ── */}

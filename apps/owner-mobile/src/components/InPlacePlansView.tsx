@@ -830,96 +830,112 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
       </View>
 
       {/* ───────────────────────────────────────────────────────────── */}
-      {/* 3. 4 PORTFOLIO KPI METRIC CARDS (Desktop Replica)             */}
+      {/* 3. 4 PORTFOLIO KPI METRIC CARDS (Executive Bold Grid)         */}
       {/* ───────────────────────────────────────────────────────────── */}
-      <View style={styles.kpiGrid}>
-        {/* Card 1: Active Plans */}
-        <View
-          style={[
-            styles.kpiCard,
-            { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
-          ]}
-        >
-          <View style={styles.kpiTopRow}>
-            <View style={[styles.kpiIconBadge, { backgroundColor: '#EEF2FF' }]}>
-              <Layers size={14} color="#4F46E5" strokeWidth={2.4} />
-            </View>
-            <Text style={[styles.kpiPillText, { color: '#4F46E5' }]}>ACTIVE</Text>
-          </View>
-          <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>PORTFOLIO TIERS</Text>
-          <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-            {portfolioStats.activePlans} <Text style={styles.kpiValueUnit}>Plans</Text>
-          </Text>
-          <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-            Across {enrichedPlans.length} total defined
-          </Text>
-        </View>
+      <View style={{ paddingHorizontal: 16, gap: 10, marginBottom: 14 }}>
+        {[
+          [
+            {
+              label: 'ACTIVE TIERS',
+              value: `${portfolioStats.activePlans}`,
+              sub: `${enrichedPlans.length} total defined`,
+              Icon: Layers,
+            },
+            {
+              label: 'MONTHLY MRR',
+              value: formatCurrency(portfolioStats.monthlyRevenue),
+              sub: 'Active membership yield',
+              Icon: DollarSign,
+            },
+          ],
+          [
+            {
+              label: 'RETENTION INDEX',
+              value: `${portfolioStats.avgRetention}%`,
+              sub: 'Weighted score',
+              Icon: TrendingUp,
+            },
+            {
+              label: '5D EXPIRING',
+              value: `${portfolioStats.expiringSoonCount}`,
+              sub: `${formatCurrency(portfolioStats.forecastedRenewal)} pipeline`,
+              Icon: Calendar,
+            },
+          ],
+        ].map((row, rowIdx) => (
+          <View key={rowIdx} style={{ flexDirection: 'row', gap: 10 }}>
+            {row.map((item) => {
+              const IconComp = item.Icon;
+              return (
+                <View
+                  key={item.label}
+                  style={{
+                    flex: 1,
+                    borderRadius: 15,
+                    padding: 14,
+                    borderWidth: 1,
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 1.5 },
+                    shadowOpacity: 0.04,
+                    shadowRadius: 4,
+                    elevation: 1,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        fontWeight: '800',
+                        letterSpacing: 0.7,
+                        color: isDark ? '#94A3B8' : '#64748B',
+                      }}
+                    >
+                      {item.label}
+                    </Text>
+                    <View
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: 9,
+                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <IconComp size={15} color={isDark ? '#F8FAFC' : '#000000'} strokeWidth={2.3} />
+                    </View>
+                  </View>
 
-        {/* Card 2: Monthly Revenue (MRR) */}
-        <View
-          style={[
-            styles.kpiCard,
-            { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
-          ]}
-        >
-          <View style={styles.kpiTopRow}>
-            <View style={[styles.kpiIconBadge, { backgroundColor: '#ECFDF5' }]}>
-              <DollarSign size={14} color="#059669" strokeWidth={2.4} />
-            </View>
-            <Text style={[styles.kpiPillText, { color: '#059669' }]}>MRR</Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 21,
+                      fontWeight: '900',
+                      letterSpacing: -0.5,
+                      color: isDark ? '#FFFFFF' : '#0F172A',
+                      marginTop: 6,
+                    }}
+                  >
+                    {item.value}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '600',
+                      color: isDark ? '#64748B' : '#94A3B8',
+                      marginTop: 2,
+                    }}
+                  >
+                    {item.sub}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
-          <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>EST. MONTHLY MRR</Text>
-          <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
-            {formatCurrency(portfolioStats.monthlyRevenue)}
-          </Text>
-          <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-            Active membership yield
-          </Text>
-        </View>
-
-        {/* Card 3: Average Retention */}
-        <View
-          style={[
-            styles.kpiCard,
-            { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
-          ]}
-        >
-          <View style={styles.kpiTopRow}>
-            <View style={[styles.kpiIconBadge, { backgroundColor: '#FFFBEB' }]}>
-              <TrendingUp size={14} color="#D97706" strokeWidth={2.4} />
-            </View>
-            <Text style={[styles.kpiPillText, { color: '#D97706' }]}>INDEX</Text>
-          </View>
-          <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>AVG RETENTION</Text>
-          <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-            {portfolioStats.avgRetention}%
-          </Text>
-          <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-            Weighted retention score
-          </Text>
-        </View>
-
-        {/* Card 4: 5D Expiring Renewals */}
-        <View
-          style={[
-            styles.kpiCard,
-            { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
-          ]}
-        >
-          <View style={styles.kpiTopRow}>
-            <View style={[styles.kpiIconBadge, { backgroundColor: '#F8FAFC' }]}>
-              <Calendar size={14} color="#475569" strokeWidth={2.4} />
-            </View>
-            <Text style={[styles.kpiPillText, { color: '#64748B' }]}>5D</Text>
-          </View>
-          <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>EXPIRING 5 DAYS</Text>
-          <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-            {portfolioStats.expiringSoonCount} <Text style={styles.kpiValueUnit}>Members</Text>
-          </Text>
-          <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
-            {formatCurrency(portfolioStats.forecastedRenewal)} renewal pipeline
-          </Text>
-        </View>
+        ))}
       </View>
 
       {/* ───────────────────────────────────────────────────────────── */}

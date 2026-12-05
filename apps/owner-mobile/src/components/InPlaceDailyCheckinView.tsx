@@ -547,69 +547,83 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
           </View>
 
           {/* 2. 3-TILE ATTENDANCE KPI ROW */}
-          <View style={styles.kpiRow3}>
-            <View
-              style={[
-                styles.kpiCard3,
-                { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
-              ]}
-            >
-              <View style={styles.kpiTopRow}>
-                <View style={[styles.kpiIconBadge, { backgroundColor: '#EEF2FF' }]}>
-                  <Users size={13} color="#4F46E5" strokeWidth={2.4} />
-                </View>
-                <Text style={[styles.kpiPillText, { color: '#4F46E5' }]}>VISITS</Text>
-              </View>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
-                TODAY&apos;S
-              </Text>
-              <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{kpis.totalVisits}</Text>
-              <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
-                Check-ins
-              </Text>
-            </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+            {[
+              { label: "TODAY'S", value: String(kpis.totalVisits), sub: 'Check-ins', Icon: Users },
+              { label: 'ON FLOOR', value: String(kpis.activeOnFloor), sub: 'Training now', Icon: Activity },
+              { label: 'COMPLETED', value: String(kpis.completedSessions), sub: 'Checked out', Icon: CheckCircle2 },
+            ].map((item) => {
+              const IconComp = item.Icon;
+              return (
+                <View
+                  key={item.label}
+                  style={{
+                    flex: 1,
+                    borderRadius: 15,
+                    padding: 12,
+                    borderWidth: 1,
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 1.5 },
+                    shadowOpacity: 0.04,
+                    shadowRadius: 4,
+                    elevation: 1,
+                  }}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: '800',
+                        letterSpacing: 0.5,
+                        color: isDark ? '#94A3B8' : '#64748B',
+                        flex: 1,
+                      }}
+                    >
+                      {item.label}
+                    </Text>
+                    <View
+                      style={{
+                        width: 26,
+                        height: 26,
+                        borderRadius: 8,
+                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <IconComp size={13.5} color={isDark ? '#F8FAFC' : '#000000'} strokeWidth={2.3} />
+                    </View>
+                  </View>
 
-            <View
-              style={[
-                styles.kpiCard3,
-                { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
-              ]}
-            >
-              <View style={styles.kpiTopRow}>
-                <View style={[styles.kpiIconBadge, { backgroundColor: '#ECFDF5' }]}>
-                  <Activity size={13} color="#059669" strokeWidth={2.4} />
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 20,
+                      fontWeight: '900',
+                      letterSpacing: -0.5,
+                      color: isDark ? '#FFFFFF' : '#0F172A',
+                      marginTop: 6,
+                    }}
+                  >
+                    {item.value}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: '600',
+                      color: isDark ? '#64748B' : '#94A3B8',
+                      marginTop: 2,
+                    }}
+                  >
+                    {item.sub}
+                  </Text>
                 </View>
-                <Text style={[styles.kpiPillText, { color: '#059669' }]}>LIVE</Text>
-              </View>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
-                ON FLOOR
-              </Text>
-              <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{kpis.activeOnFloor}</Text>
-              <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
-                Training now
-              </Text>
-            </View>
-
-            <View
-              style={[
-                styles.kpiCard3,
-                { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
-              ]}
-            >
-              <View style={styles.kpiTopRow}>
-                <View style={[styles.kpiIconBadge, { backgroundColor: '#EFF6FF' }]}>
-                  <CheckCircle2 size={13} color="#2563EB" strokeWidth={2.4} />
-                </View>
-                <Text style={[styles.kpiPillText, { color: '#2563EB' }]}>DONE</Text>
-              </View>
-              <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
-                COMPLETED
-              </Text>
-              <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{kpis.completedSessions}</Text>
-              <Text style={[styles.kpiSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
-                Checked out
-              </Text>
-            </View>
+              );
+            })}
           </View>
 
           {/* 3. TOUCHLESS QR GATEWAY CARD */}
