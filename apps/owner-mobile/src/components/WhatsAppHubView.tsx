@@ -425,10 +425,10 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ isDark = false
   const successTextOpacity = useRef(new Animated.Value(0)).current;
   const wasConnectedRef = useRef(false);
 
-  // Custom Disconnect Popup Modal State & Animations
+  // Custom Disconnect Bottom-Sheet Modal State & Animations
   const [showDisconnectModal, setShowDisconnectModal] = useState(false);
   const disconnectBackdropAnim = useRef(new Animated.Value(0)).current;
-  const disconnectScaleAnim = useRef(new Animated.Value(0.85)).current;
+  const disconnectSheetTranslateY = useRef(new Animated.Value(750)).current;
 
   // Custom Broadcast Sent Success Modal State & Animations
   const [showBroadcastSuccessModal, setShowBroadcastSuccessModal] = useState(false);
@@ -476,38 +476,37 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ isDark = false
   const openDisconnectModal = useCallback(() => {
     setShowDisconnectModal(true);
     disconnectBackdropAnim.setValue(0);
-    disconnectScaleAnim.setValue(0.85);
+    disconnectSheetTranslateY.setValue(750);
     Animated.parallel([
       Animated.timing(disconnectBackdropAnim, {
         toValue: 1,
-        duration: 200,
+        duration: 260,
         useNativeDriver: true,
       }),
-      Animated.spring(disconnectScaleAnim, {
-        toValue: 1,
-        friction: 7,
-        tension: 80,
+      Animated.timing(disconnectSheetTranslateY, {
+        toValue: 0,
+        duration: 320,
         useNativeDriver: true,
       }),
     ]).start();
-  }, [disconnectBackdropAnim, disconnectScaleAnim]);
+  }, [disconnectBackdropAnim, disconnectSheetTranslateY]);
 
   const closeDisconnectModal = useCallback(() => {
     Animated.parallel([
       Animated.timing(disconnectBackdropAnim, {
         toValue: 0,
-        duration: 180,
+        duration: 200,
         useNativeDriver: true,
       }),
-      Animated.timing(disconnectScaleAnim, {
-        toValue: 0.85,
-        duration: 180,
+      Animated.timing(disconnectSheetTranslateY, {
+        toValue: 750,
+        duration: 240,
         useNativeDriver: true,
       }),
     ]).start(() => {
       setShowDisconnectModal(false);
     });
-  }, [disconnectBackdropAnim, disconnectScaleAnim]);
+  }, [disconnectBackdropAnim, disconnectSheetTranslateY]);
 
   const triggerSuccessAnimation = useCallback(() => {
     successColorAnim.setValue(0);
@@ -936,29 +935,125 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ isDark = false
       {/* Clean, balanced visual hierarchy without squished clutter    */}
       {/* ============================================================ */}
       <View style={styles.heroSection}>
-        <View style={styles.emeraldHeroCard}>
-          {/* Background Ambient Depth */}
+        <View style={{ position: 'relative' }}>
+          {/* Top-Right Cutout Notch (above card border so zero upper line shows) */}
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 22,
+              width: 44,
+              height: 26,
+              borderBottomLeftRadius: 12,
+              borderBottomRightRadius: 12,
+              backgroundColor: isDark ? '#080E14' : '#F8FAFC',
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingBottom: 1,
+              zIndex: 10,
+              elevation: 10,
+            }}
+          >
+            {isConnected ? (
+              <Wifi size={15} color="#10B981" strokeWidth={2.5} />
+            ) : (
+              <WifiOff size={15} color="#EF4444" strokeWidth={2.3} />
+            )}
+          </View>
+
+          {/* Bottom-Left Cutout Notch with Link / Unlink Button */}
+          <View
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              left: 18,
+              height: 40,
+              paddingHorizontal: 7,
+              paddingTop: 6,
+              borderTopLeftRadius: 15,
+              borderTopRightRadius: 15,
+              backgroundColor: isDark ? '#080E14' : '#F8FAFC',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 10,
+              elevation: 10,
+            }}
+          >
+            {!isConnected ? (
+              <TouchableOpacity
+                style={[
+                  styles.heroPrimaryBtn,
+                  {
+                    backgroundColor: '#25D366',
+                    height: 30,
+                    paddingVertical: 0,
+                    paddingHorizontal: 14,
+                    borderRadius: 10,
+                  },
+                ]}
+                onPress={openModal}
+                activeOpacity={0.85}
+              >
+                <QrCode size={13.5} color="#052E16" strokeWidth={2.6} />
+                <Text style={[styles.heroPrimaryBtnText, { color: '#052E16' }]}>
+                  Link WhatsApp via Code
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  backgroundColor: '#DC2626',
+                  height: 30,
+                  paddingHorizontal: 16,
+                  borderRadius: 10,
+                }}
+                onPress={handleDisconnect}
+                activeOpacity={0.85}
+              >
+                <Unplug size={13} color="#FFFFFF" strokeWidth={2.4} />
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>Unlink</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <View
+            style={[
+              styles.emeraldHeroCard,
+              {
+                backgroundColor: '#0B141A',
+                borderWidth: 1,
+                borderColor: isDark ? '#1F2C34' : '#134E4A',
+                shadowColor: '#0B141A',
+                paddingBottom: 48,
+              },
+            ]}
+          >
+          {/* Background Ambient Depth: Midnight Obsidian + Emerald Glow */}
           <View style={styles.meshAura} pointerEvents="none">
             <Svg width="100%" height="100%" viewBox="0 0 360 160" fill="none">
               <Defs>
                 <LinearGradient id="heroGrad" x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0%" stopColor="#064E3B" />
-                  <Stop offset="55%" stopColor="#075E54" />
-                  <Stop offset="100%" stopColor="#0F766E" />
+                  <Stop offset="0%" stopColor="#0B141A" />
+                  <Stop offset="55%" stopColor="#111B21" />
+                  <Stop offset="100%" stopColor="#064E3B" />
                 </LinearGradient>
               </Defs>
               <Rect width="360" height="160" fill="url(#heroGrad)" rx="18" />
-              <Circle cx="340" cy="20" r="90" fill="#25D366" fillOpacity="0.08" />
-              <Circle cx="30" cy="140" r="70" fill="#FFFFFF" fillOpacity="0.03" />
+              <Circle cx="330" cy="24" r="95" fill="#25D366" fillOpacity="0.11" />
+              <Circle cx="30" cy="140" r="70" fill="#10B981" fillOpacity="0.06" />
             </Svg>
           </View>
 
           {/* Watermark WhatsApp Logo on Right */}
           <View style={styles.heroWatermark} pointerEvents="none">
-            <OfficialWhatsAppBrandIcon size={110} color="rgba(255, 255, 255, 0.07)" />
+            <OfficialWhatsAppBrandIcon size={110} color="rgba(37, 211, 102, 0.08)" />
           </View>
 
-          {/* Top Row: Brand & Live Status (Clean non-tabular design) */}
+          {/* Top Row: Brand Title */}
           <View style={styles.heroTopRow}>
             <View style={styles.brandTitleRow}>
               <Image
@@ -966,82 +1061,18 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ isDark = false
                 style={styles.officialBrandLogo}
                 resizeMode="contain"
               />
-              <Text style={styles.brandBadgeText}>WHATSAPP LINE</Text>
-            </View>
-
-            {/* Live Signal Indicator: Active online telemetry pill with glowing pulse dot */}
-            <View style={[styles.telemetryCapsule, isConnected && styles.telemetryCapsuleOnline]}>
-              {isConnected ? (
-                <View style={styles.telemetryInnerOnline}>
-                  <Animated.View
-                    style={[
-                      styles.telemetryPulseDot,
-                      {
-                        transform: [{ scale: pulseAnim }],
-                      },
-                    ]}
-                  />
-                  <Wifi size={16} color="#10B981" strokeWidth={2.8} />
-                </View>
-              ) : (
-                <WifiOff size={16} color="#F87171" strokeWidth={2.2} />
-              )}
+              <Text style={[styles.brandBadgeText, { color: '#34D399' }]}>WHATSAPP LINE</Text>
             </View>
           </View>
 
           {/* Hero Main Body: Title & Companion Subtext */}
           <View style={styles.heroContent}>
             <Text style={styles.heroMainTitle}>Companion Line</Text>
-            <Text style={styles.heroSubText}>
-              Automated receipts, check-in pings & instant broadcasts
+            <Text style={[styles.heroSubText, { color: '#94A3B8' }]}>
+              Automated receipts, check-in pings &amp; instant broadcasts
             </Text>
           </View>
-
-          {/* Hero Actions Row: Clean & Proportional Buttons */}
-          <View style={styles.heroActionsRow}>
-            {!isConnected ? (
-              <TouchableOpacity
-                style={styles.heroPrimaryBtn}
-                onPress={openModal}
-                activeOpacity={0.85}
-              >
-                <QrCode size={14} color="#064E3B" strokeWidth={2.6} />
-                <Text style={styles.heroPrimaryBtnText}>Link WhatsApp via Code</Text>
-              </TouchableOpacity>
-            ) : (
-              <TouchableOpacity
-                style={styles.heroSecondaryBtn}
-                onPress={handleDisconnect}
-                activeOpacity={0.85}
-              >
-                <Unplug size={13} color="#EF4444" strokeWidth={2.4} />
-                <Text style={styles.heroDangerBtnText}>Unlink</Text>
-              </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              style={styles.heroRefreshBtn}
-              onPress={loadData}
-              activeOpacity={0.7}
-              disabled={isRefreshingState}
-            >
-              <Animated.View
-                style={{
-                  transform: [
-                    {
-                      rotate: syncSpinAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: ['0deg', '360deg'],
-                      }),
-                    },
-                  ],
-                }}
-              >
-                <RefreshCw size={12} color="#E2E8F0" strokeWidth={2.2} />
-              </Animated.View>
-              <Text style={styles.heroRefreshText}>Sync</Text>
-            </TouchableOpacity>
-          </View>
+        </View>
         </View>
       </View>
 
@@ -2998,104 +3029,197 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ isDark = false
       {/* ───────────────────────────────────────────────────────────── */}
       {/* CUSTOM MODAL POPUP: DISCONNECT WHATSAPP LINE CONFIRMATION    */}
       {/* ───────────────────────────────────────────────────────────── */}
+      {/* CUSTOM BOTTOM SHEET: DISCONNECT WHATSAPP CONFIRMATION         */}
+      {/* ───────────────────────────────────────────────────────────── */}
       <Modal
         visible={showDisconnectModal}
         transparent
         animationType="none"
         onRequestClose={closeDisconnectModal}
       >
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            styles.disconnectModalBackdrop,
-            {
-              opacity: disconnectBackdropAnim,
-            },
-          ]}
-        >
-          <TouchableWithoutFeedback onPress={closeDisconnectModal}>
-            <View style={StyleSheet.absoluteFill} />
-          </TouchableWithoutFeedback>
-
+        <View style={{ flex: 1, justifyContent: 'flex-end' }} pointerEvents="box-none">
           <Animated.View
             style={[
-              styles.disconnectModalContainer,
+              StyleSheet.absoluteFill,
               {
-                transform: [{ scale: disconnectScaleAnim }],
+                opacity: disconnectBackdropAnim,
+                backgroundColor: 'rgba(0, 0, 0, 0.48)',
               },
             ]}
           >
-            <View
-              style={[
-                styles.disconnectCard,
-                isDark && styles.disconnectCardDark,
-              ]}
-            >
-              {/* Top-Right Square Close Button */}
-              <TouchableOpacity
-                onPress={closeDisconnectModal}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                style={[
-                  styles.disconnectCloseBtn,
-                  isDark && styles.disconnectCloseBtnDark,
-                ]}
-              >
-                <X size={15} color={isDark ? '#CBD5E1' : '#64748B'} strokeWidth={2.4} />
-              </TouchableOpacity>
+            <TouchableWithoutFeedback onPress={closeDisconnectModal}>
+              <View style={StyleSheet.absoluteFill} />
+            </TouchableWithoutFeedback>
+          </Animated.View>
 
-              {/* Warning Kicker Pill */}
-              <View style={styles.disconnectKickerRow}>
-                <View style={styles.disconnectKickerBadge}>
-                  <AlertTriangle size={12} color="#DC2626" strokeWidth={2.6} />
-                  <Text style={styles.disconnectKickerText}>UNLINK WHATSAPP</Text>
+          <Animated.View
+            style={{
+              transform: [{ translateY: disconnectSheetTranslateY }],
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              borderTopWidth: 1,
+              paddingHorizontal: 20,
+              paddingTop: 12,
+              paddingBottom: 34,
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+            }}
+          >
+            {/* Drag Handle */}
+            <View
+              style={{
+                width: 36,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: isDark ? '#334155' : '#CBD5E1',
+                alignSelf: 'center',
+                marginBottom: 14,
+              }}
+            />
+
+            {/* Header Row */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                paddingBottom: 14,
+                borderBottomWidth: 1,
+                borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, paddingRight: 10 }}>
+                <View
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: 13,
+                    backgroundColor: isDark ? 'rgba(220, 38, 38, 0.16)' : '#FEF2F2',
+                    borderWidth: 1,
+                    borderColor: isDark ? 'rgba(248, 113, 113, 0.3)' : '#FECACA',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Unplug size={19} color="#DC2626" strokeWidth={2.3} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 1, color: '#DC2626' }}>
+                    UNLINK DEVICE
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 18,
+                      fontWeight: '900',
+                      color: isDark ? '#FFFFFF' : '#0F172A',
+                      marginTop: 2,
+                    }}
+                  >
+                    Disconnect WhatsApp Line
+                  </Text>
                 </View>
               </View>
 
-              {/* Title & Subtitle */}
-              <Text style={[styles.disconnectTitle, isDark && styles.textWhite]}>
-                Disconnect WhatsApp Line
-              </Text>
-              <Text style={[styles.disconnectSubtitle, isDark && { color: '#94A3B8' }]}>
-                Are you sure you want to unlink the companion gym phone? Automatic fee receipts, invoice alerts, and automated member messages will be paused until re-linked.
-              </Text>
+              <TouchableOpacity
+                onPress={closeDisconnectModal}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                }}
+              >
+                <X size={16} color={isDark ? '#CBD5E1' : '#0F172A'} strokeWidth={2.4} />
+              </TouchableOpacity>
+            </View>
 
-              {/* Notice Strip */}
-              <View style={[styles.disconnectNoticeStrip, isDark && styles.disconnectNoticeStripDark]}>
-                <Info size={13} color="#DC2626" strokeWidth={2.2} />
-                <Text style={[styles.disconnectNoticeText, isDark && { color: '#FCA5A5' }]}>
-                  You can reconnect any time via 8-character pairing code.
+            {/* Body */}
+            <Text
+              style={{
+                fontSize: 13,
+                lineHeight: 19,
+                color: isDark ? '#94A3B8' : '#475569',
+                marginTop: 14,
+              }}
+            >
+              Unlinking your companion gym phone will pause automated fee receipts, invoice alerts, and member broadcasts until you pair again.
+            </Text>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                marginTop: 14,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 12,
+                borderWidth: 1,
+                backgroundColor: isDark ? '#111827' : '#F8FAFC',
+                borderColor: isDark ? '#1E293B' : '#E2E8F0',
+              }}
+            >
+              <Info size={15} color={isDark ? '#94A3B8' : '#475569'} strokeWidth={2.2} />
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: 12,
+                  fontWeight: '600',
+                  color: isDark ? '#CBD5E1' : '#334155',
+                }}
+              >
+                You can reconnect anytime using an 8-character pairing code.
+              </Text>
+            </View>
+
+            {/* Actions */}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
+              <TouchableOpacity
+                onPress={closeDisconnectModal}
+                activeOpacity={0.82}
+                style={{
+                  flex: 1,
+                  height: 46,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 13.5, fontWeight: '800', color: isDark ? '#E2E8F0' : '#0F172A' }}>
+                  Cancel
                 </Text>
-              </View>
+              </TouchableOpacity>
 
-              {/* Action Buttons */}
-              <View style={styles.disconnectActionsRow}>
-                <TouchableOpacity
-                  style={[
-                    styles.disconnectCancelBtn,
-                    isDark && styles.disconnectCancelBtnDark,
-                  ]}
-                  onPress={closeDisconnectModal}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.disconnectCancelBtnText, isDark && { color: '#CBD5E1' }]}>
-                    Cancel
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.disconnectConfirmBtn}
-                  onPress={handleConfirmDisconnect}
-                  activeOpacity={0.85}
-                >
-                  <Unplug size={14} color="#FFFFFF" strokeWidth={2.4} />
-                  <Text style={styles.disconnectConfirmBtnText}>
-                    Unlink Phone
-                  </Text>
-                </TouchableOpacity>
-              </View>
+              <TouchableOpacity
+                onPress={handleConfirmDisconnect}
+                activeOpacity={0.85}
+                style={{
+                  flex: 1.25,
+                  height: 46,
+                  borderRadius: 12,
+                  backgroundColor: '#DC2626',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <Unplug size={14.5} color="#FFFFFF" strokeWidth={2.4} />
+                <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' }}>
+                  Unlink Phone
+                </Text>
+              </TouchableOpacity>
             </View>
           </Animated.View>
-        </Animated.View>
+        </View>
       </Modal>
 
       {/* ───────────────────────────────────────────────────────────── */}
