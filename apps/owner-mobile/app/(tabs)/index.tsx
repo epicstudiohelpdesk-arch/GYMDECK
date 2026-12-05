@@ -44,6 +44,7 @@ import {
   Mail,
   Building,
   User as UserIcon,
+  ArrowUpRight,
 } from 'lucide-react-native';
 
 import { useTheme } from '../../src/theme';
@@ -71,6 +72,7 @@ import { InPlacePTPackagesView } from '../../src/components/InPlacePTPackagesVie
 import { InPlaceCCTVView } from '../../src/components/InPlaceCCTVView';
 import { InPlaceInventoryView } from '../../src/components/InPlaceInventoryView';
 import { InPlaceDailyCheckinView } from '../../src/components/InPlaceDailyCheckinView';
+import { MemberShopOrdersSection } from '../../src/components/MemberShopOrdersHub';
 import { QrScannerModal } from '../../src/components/QrScannerModal';
 import { useNavigationStateStore } from '../../src/store/navigationStateStore';
 import { useSearchModalDismiss } from '../../src/hooks/useSearchModalDismiss';
@@ -2528,6 +2530,10 @@ export default function OwnerHomeScreen() {
             </CommHubFramedContainer>
           </View>
 
+        {/* ============================================================ */}
+        {/* 5B. MEMBER SHOP ORDERS & PRO-SHOP SALES ANALYTICS            */}
+        {/* ============================================================ */}
+        <MemberShopOrdersSection isDark={isDark} />
 
         {/* ============================================================ */}
         {/* 6. RECENT ACTIVITY (Chronological Mobile Feed)               */}
@@ -2542,30 +2548,6 @@ export default function OwnerHomeScreen() {
             >
               Recent Admissions
             </Text>
-            <TouchableOpacity
-              style={[
-                styles.directoryActionBtn,
-                {
-                  backgroundColor: '#000000',
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.14)' : '#000000',
-                },
-              ]}
-              onPress={() => openInPlaceCategory('members')}
-              delayPressIn={0}
-              activeOpacity={0.8}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              accessibilityRole="button"
-              accessibilityLabel="Open Member Directory"
-            >
-              <Users
-                size={13}
-                color="#FFFFFF"
-                strokeWidth={2.2}
-              />
-              <Text style={styles.directoryActionText}>
-                Directory
-              </Text>
-            </TouchableOpacity>
           </View>
 
           {recentMembers.length > 0 ? (
@@ -2644,6 +2626,63 @@ export default function OwnerHomeScreen() {
               onAddMember={() => openInPlaceCategory('members')}
             />
           )}
+
+          {/* Bottom Orange Directory CTA Button with Wide Top-Center Notch */}
+          <View style={{ position: 'relative', marginTop: 12 }}>
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                alignItems: 'center',
+                zIndex: 10,
+                elevation: 10,
+              }}
+            >
+              <View
+                style={{
+                  width: 156,
+                  height: 8,
+                  borderBottomLeftRadius: 10,
+                  borderBottomRightRadius: 10,
+                  backgroundColor: isDark ? '#0B0F19' : '#F8FAFC',
+                }}
+              />
+            </View>
+
+            <TouchableOpacity
+              onPress={() => openInPlaceCategory('members')}
+              delayPressIn={0}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Open Member Directory"
+              style={{
+                height: 50,
+                paddingTop: 5,
+                borderRadius: 14,
+                backgroundColor: '#EA580C',
+                borderWidth: 1,
+                borderColor: '#C2410C',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                shadowColor: '#EA580C',
+                shadowOffset: { width: 0, height: 3 },
+                shadowOpacity: 0.22,
+                shadowRadius: 6,
+                elevation: 3,
+              }}
+            >
+              <Users size={16} color="#FFFFFF" strokeWidth={2.4} />
+              <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' }}>
+                Open Member Directory
+              </Text>
+              <ArrowUpRight size={15} color="#FFFFFF" strokeWidth={2.4} />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Elegant Brand Signature Footer (Matching Desktop App) */}

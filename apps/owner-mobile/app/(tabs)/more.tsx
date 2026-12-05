@@ -46,6 +46,7 @@ import {
   AlertTriangle,
   ShoppingBag,
   Package,
+  ClipboardList,
 } from 'lucide-react-native';
 import { useTheme } from '../../src/theme';
 import { useAuthStore } from '../../src/store/authStore';
@@ -371,19 +372,19 @@ export default function MoreScreen() {
         {/* ============================================================ */}
         {/* 2. ORDERS · INVENTORY ACTION CARDS                           */}
         {/* ============================================================ */}
-        <View style={styles.supplyStripRow}>
+        <View style={[styles.supplyStripRow, { marginBottom: 10 }]}>
           {[
             {
               key: 'orders',
               title: 'Orders',
-              subtitle: 'POs & Restock',
+              subtitle: 'From Members',
               icon: ShoppingBag,
               cardBg: '#EA580C',
               cardBorder: '#C2410C',
               iconColor: '#FFFFFF',
               titleColor: '#FFFFFF',
               subColor: 'rgba(255,255,255,0.84)',
-              route: '/inventory?tab=orders',
+              route: '/member-orders',
             },
             {
               key: 'inventory',
@@ -439,6 +440,54 @@ export default function MoreScreen() {
             );
           })}
         </View>
+
+        {/* My Orders Action Card (Owner Purchase Orders & Restock Ledger) */}
+        <TouchableOpacity
+          onPress={() => router.push('/inventory?tab=orders' as any)}
+          delayPressIn={0}
+          activeOpacity={0.82}
+          accessibilityRole="button"
+          accessibilityLabel="My Orders, Purchase orders & restock ledger"
+          style={[
+            styles.supplyActionCard,
+            {
+              marginBottom: 16,
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+            },
+          ]}
+        >
+          <ClipboardList
+            size={21}
+            color={isDark ? '#F8FAFC' : '#09090B'}
+            strokeWidth={2.4}
+          />
+          <View style={styles.supplyTextCol}>
+            <Text
+              style={[
+                styles.supplyCardTitle,
+                { color: isDark ? '#F8FAFC' : '#0F172A' },
+              ]}
+              numberOfLines={1}
+            >
+              My Orders
+            </Text>
+            <Text
+              style={[
+                styles.supplyCardSub,
+                { color: isDark ? '#94A3B8' : '#64748B' },
+              ]}
+              numberOfLines={1}
+            >
+              Stock ledger &amp; purchase orders
+            </Text>
+          </View>
+          <ChevronRight
+            size={18}
+            color={isDark ? '#64748B' : '#94A3B8'}
+            strokeWidth={2.2}
+          />
+        </TouchableOpacity>
 
         {/* ============================================================ */}
         {/* 3. GROUPED SECTIONS (Professional Clean Slate Aesthetics)    */}

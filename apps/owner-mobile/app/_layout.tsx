@@ -195,6 +195,7 @@ function RootNavigation() {
         <Stack.Screen name="pt" options={{ headerShown: false }} />
         <Stack.Screen name="cctv" options={{ headerShown: false }} />
         <Stack.Screen name="inventory" options={{ headerShown: false }} />
+        <Stack.Screen name="member-orders" options={{ headerShown: false }} />
         <Stack.Screen name="plans" options={{ headerShown: false }} />
         <Stack.Screen name="freeze" options={{ headerShown: false }} />
         <Stack.Screen name="reports" options={{ headerShown: false }} />
