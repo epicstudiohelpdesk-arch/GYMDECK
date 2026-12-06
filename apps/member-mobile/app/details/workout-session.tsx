@@ -27,6 +27,7 @@ import {
 import { useTheme } from '../../src/theme';
 import { useCompleteWorkoutSession } from '../../src/hooks';
 import { PrimaryButton } from '../../src/components';
+import { ExerciseTutorialPlayer } from '../../src/components/ai/ExerciseTutorialPlayer';
 import { WorkoutSession } from '../../src/types';
 
 // Active in-memory session template for live workout tracking
@@ -228,6 +229,14 @@ export default function WorkoutSessionScreen() {
                   {exercise.targetMuscle}
                 </Text>
               </View>
+            </View>
+
+            <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>
+              <ExerciseTutorialPlayer
+                itemId={exercise.exerciseName}
+                height={155}
+                label="Exercise Form Demo"
+              />
             </View>
 
             {/* Set Table Header */}

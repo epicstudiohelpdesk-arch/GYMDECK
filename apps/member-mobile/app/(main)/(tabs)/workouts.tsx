@@ -6,7 +6,7 @@
  * - Alternating White, Volt-Lime ("Happening Now"), and Dark Activity cards
  */
 
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -16,9 +16,10 @@ import {
   RefreshControl,
   StatusBar,
   useWindowDimensions,
+  Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import Svg, {
   Circle,
   Path,
@@ -35,8 +36,15 @@ import {
   Check,
   Clock,
   Dumbbell,
+  Activity,
+  Camera,
+  BookOpen,
+  Utensils,
 } from 'lucide-react-native';
 import { useWorkouts } from '../../../src/hooks';
+import { getTodayMealTotals } from '../../../src/services/offlineFoodAi';
+import { PoseCoachService } from '../../../src/services/ai/poseCoachService';
+import { getTutorialFrames } from '../../../src/services/ai/tutorialFrames';
 
 const DEFAULT_ACTIVITIES = [
   {
@@ -78,6 +86,15 @@ export default function WorkoutsReportScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { data: workouts, refetch, isRefetching } = useWorkouts();
+  const [mealCalories, setMealCalories] = useState(0);
+  const [burnedCalories, setBurnedCalories] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      setMealCalories(getTodayMealTotals().calories);
+      setBurnedCalories(PoseCoachService.getTodayBurnedCalories());
+    }, [])
+  );
 
   const topPad = Math.max(insets.top + 8, 20);
   const bottomPad = 24;
@@ -177,11 +194,13 @@ export default function WorkoutsReportScreen() {
             <View style={styles.intakeRow}>
               <View>
                 <Text style={styles.intakeLbl}>Intake</Text>
-                <Text style={styles.intakeVal}>1,890 kcals</Text>
+                <Text style={styles.intakeVal}>
+                  {(mealCalories > 0 ? mealCalories : 1890).toLocaleString()} kcals
+                </Text>
               </View>
               <View>
                 <Text style={styles.intakeLbl}>Burning</Text>
-                <Text style={styles.intakeVal}>200 kcals</Text>
+                <Text style={styles.intakeVal}>{200 + burnedCalories} kcals</Text>
               </View>
             </View>
 
@@ -288,13 +307,25 @@ export default function WorkoutsReportScreen() {
                       {
                         backgroundColor:
                           isWhite || isVolt ? 'rgba(17,19,24,0.08)' : '#272A30',
+                        overflow: 'hidden',
                       },
                     ]}
                   >
-                    <Dumbbell
-                      size={18}
-                      color={isWhite || isVolt ? '#111318' : '#D4F74E'}
-                    />
+                    {(() => {
+                      const thumb = getTutorialFrames(item.title)?.[0];
+                      return thumb ? (
+                        <Image
+                          source={thumb}
+                          style={{ width: '100%', height: '100%' }}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <Dumbbell
+                          size={18}
+                          color={isWhite || isVolt ? '#111318' : '#D4F74E'}
+                        />
+                      );
+                    })()}
                   </View>
 
                   <View style={styles.activityTextCol}>
@@ -323,6 +354,30 @@ export default function WorkoutsReportScreen() {
                   </View>
                 </View>
               </View>
+            );
+          })}
+        </View>
+
+        {/* AI Tools Launch Row inside Today's Report */}
+        <Text style={[styles.sectionTitle, { marginTop: 18 }]}>AI Workout Tools</Text>
+        <View style={styles.aiToolsRow}>
+          {[
+            { label: 'Pose & Reps', icon: Activity, route: '/details/ai-rep-counter' },
+            { label: 'Machine Scan', icon: Camera, route: '/details/ai-equipment' },
+            { label: 'ExerciseDB', icon: BookOpen, route: '/details/exercise-library' },
+            { label: 'Meal AI', icon: Utensils, route: '/details/meal-tracker' },
+          ].map((tool) => {
+            const Icon = tool.icon;
+            return (
+              <TouchableOpacity
+                key={tool.route}
+                style={styles.aiToolBtn}
+                onPress={() => router.push(tool.route as any)}
+                activeOpacity={0.82}
+              >
+                <Icon size={17} color="#D4F74E" />
+                <Text style={styles.aiToolLabel}>{tool.label}</Text>
+              </TouchableOpacity>
             );
           })}
         </View>
@@ -582,5 +637,23 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '500',
     marginTop: 1,
+  },
+  aiToolsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  aiToolBtn: {
+    flex: 1,
+    backgroundColor: '#1C1E22',
+    borderRadius: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
+    gap: 6,
+  },
+  aiToolLabel: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
   },
 });

@@ -4,7 +4,7 @@
  * bento-card layout with safe-area scaling across all device sizes.
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -18,7 +18,9 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { getTodayMealTotals } from '../../../src/services/offlineFoodAi';
+import { PoseCoachService } from '../../../src/services/ai/poseCoachService';
 import Svg, { Circle, Rect } from 'react-native-svg';
 import {
   Bell,
@@ -30,6 +32,10 @@ import {
   Watch,
   CalendarCheck,
   Utensils,
+  Sparkles,
+  Camera,
+  Activity,
+  BookOpen,
 } from 'lucide-react-native';
 import { useMemberDashboard, useNotifications } from '../../../src/hooks';
 import { useAuthStore } from '../../../src/store';
@@ -80,6 +86,15 @@ export default function MemberDashboardScreen() {
       };
     });
   }, []);
+
+  const [mealCalories, setMealCalories] = useState(0);
+  const [burnedCalories, setBurnedCalories] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      setMealCalories(getTodayMealTotals().calories);
+      setBurnedCalories(PoseCoachService.getTodayBurnedCalories());
+    }, []),
+  );
 
   const topPad = Math.max(insets.top + 8, 20);
   const bottomPad = 24;
@@ -327,9 +342,18 @@ export default function MemberDashboardScreen() {
             </View>
           </TouchableOpacity>
 
-          {/* Right: White Calorie Summary Card */}
-          <View style={[styles.summaryCard, { width: colWidth }]}>
-            <Text style={styles.summaryTitle}>Daily Balance</Text>
+          {/* Right: White Calorie Summary Card (Tap to open AI Meal Tracker) */}
+          <TouchableOpacity
+            style={[styles.summaryCard, { width: colWidth }]}
+            activeOpacity={0.85}
+            onPress={() => router.push('/details/meal-tracker' as any)}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={styles.summaryTitle}>Daily Balance</Text>
+              <View style={{ backgroundColor: '#D4F74E', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8 }}>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#121315' }}>AI MEAL +</Text>
+              </View>
+            </View>
             <View style={styles.summaryStats}>
               <View style={styles.summaryCol}>
                 <Text style={styles.summaryLbl}>Goal</Text>
@@ -337,11 +361,11 @@ export default function MemberDashboardScreen() {
               </View>
               <View style={styles.summaryCol}>
                 <Text style={styles.summaryLbl}>Food</Text>
-                <Text style={styles.summaryVal}>1890</Text>
+                <Text style={styles.summaryVal}>{mealCalories > 0 ? mealCalories : 1890}</Text>
               </View>
               <View style={styles.summaryCol}>
                 <Text style={styles.summaryLbl}>Exer</Text>
-                <Text style={styles.summaryVal}>200</Text>
+                <Text style={styles.summaryVal}>{200 + burnedCalories}</Text>
               </View>
             </View>
 
@@ -349,9 +373,50 @@ export default function MemberDashboardScreen() {
               <Utensils size={13} color="#111318" />
               <View style={{ marginLeft: 7, flex: 1 }}>
                 <Text style={styles.remainingLbl}>Remaining</Text>
-                <Text style={styles.remainingVal}>300 kcals</Text>
+                <Text style={styles.remainingVal}>
+                  {Math.max(0, 1990 + 200 + burnedCalories - (mealCalories > 0 ? mealCalories : 1890))} kcals
+                </Text>
               </View>
             </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Compact AI Fitness Suite Bento Strip */}
+        <View style={styles.aiStripCard}>
+          <View style={styles.aiStripHeader}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Sparkles size={14} color="#D4F74E" />
+              <Text style={styles.aiStripTitle}>GymDeck AI Suite</Text>
+            </View>
+            <TouchableOpacity onPress={() => router.push('/details/ai-hub' as any)}>
+              <Text style={styles.aiStripLink}>Open Studio →</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.aiQuickRow}>
+            {[
+              { label: 'Meal AI', icon: Utensils, route: '/details/meal-tracker' },
+              { label: 'Machine', icon: Camera, route: '/details/ai-equipment' },
+              { label: 'Pose Reps', icon: Activity, route: '/details/ai-rep-counter' },
+              { label: 'ExerciseDB', icon: BookOpen, route: '/details/exercise-library' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <TouchableOpacity
+                  key={item.route}
+                  style={styles.aiQuickBtn}
+                  activeOpacity={0.8}
+                  onPress={() => router.push(item.route as any)}
+                >
+                  <View style={styles.aiQuickIcon}>
+                    <Icon size={16} color="#121315" />
+                  </View>
+                  <Text style={styles.aiQuickLabel} numberOfLines={1}>
+                    {item.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
       </ScrollView>
@@ -741,5 +806,52 @@ const styles = StyleSheet.create({
     color: '#111318',
     fontSize: 12,
     fontWeight: '800',
+  },
+  aiStripCard: {
+    backgroundColor: '#1D1F22',
+    borderRadius: 24,
+    padding: 14,
+    marginTop: 12,
+    gap: 10,
+  },
+  aiStripHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  aiStripTitle: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  aiStripLink: {
+    color: '#D4F74E',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  aiQuickRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  aiQuickBtn: {
+    flex: 1,
+    backgroundColor: '#121315',
+    borderRadius: 16,
+    paddingVertical: 10,
+    alignItems: 'center',
+    gap: 5,
+  },
+  aiQuickIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: '#D4F74E',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiQuickLabel: {
+    color: '#E5E7EB',
+    fontSize: 11,
+    fontWeight: '700',
   },
 });

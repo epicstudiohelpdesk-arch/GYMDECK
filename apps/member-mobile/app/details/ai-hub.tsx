@@ -1,509 +1,402 @@
 /**
- * GymDeck Member Mobile - AI Fitness & Nutrition Hub Screen
- * Unified central command center integrating models from GYMDECK_AI_ML_MODEL:
- * - Computer Vision Calorie & Nutrition Scanner
- * - Gym Machine Classifier & Video Tutorials
- * - Real-Time AI Pose Form Coach & Repetition Counter
- * - ExerciseDB Encyclopedia & Movement Catalog
+ * GymDeck Member Mobile - AI Fitness & Nutrition Studio Hub
+ * Central offline Bento hub connecting all 5 GYMDECK_AI_ML_MODEL engines:
+ * 1. CalScanner + CalorieMate (/details/meal-tracker)
+ * 2. Gym Machine Classifier (/details/ai-equipment)
+ * 3. AI Pose & Rep Coach + Chatbot (/details/ai-rep-counter)
+ * 4. ExerciseDB Encyclopedia (/details/exercise-library)
  */
 
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TextInput,
   StatusBar,
+  useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useFocusEffect } from 'expo-router';
 import {
-  ArrowLeft,
+  ChevronLeft,
   Sparkles,
   Camera,
   Utensils,
-  Dumbbell,
-  PlayCircle,
   Activity,
-  Flame,
-  ChevronRight,
-  ShieldCheck,
   BookOpen,
-  Zap,
+  ChevronRight,
+  MessageSquare,
+  Send,
+  Flame,
 } from 'lucide-react-native';
-import { useTheme } from '../../src/theme';
-import { useNutritionStore } from '../../src/store/nutritionStore';
+import { getTodayMealTotals, DAILY_VALUES } from '../../src/services/offlineFoodAi';
+import { PoseCoachService } from '../../src/services/ai/poseCoachService';
+import { EXERCISE_DATABASE } from '../../src/services/ai/exerciseDbService';
+import { GYM_EQUIPMENT_CATALOG } from '../../src/services/ai/gymMachineService';
+
+const BG = '#121315';
+const CARD_DARK = '#1D1F22';
+const LIME = '#D4F74E';
+const WHITE = '#FFFFFF';
+const MUTED = '#8E929B';
 
 export default function AiHubScreen() {
-  const { colors, radii, spacing, mode } = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
-  const getDailySummary = useNutritionStore((s) => s.getDailySummary);
-  const summary = getDailySummary();
+  const { width } = useWindowDimensions();
 
-  const isDark = mode === 'dark';
+  const [mealTotals, setMealTotals] = useState(() => getTodayMealTotals());
+  const [burnedKcal, setBurnedKcal] = useState(() =>
+    PoseCoachService.getTodayBurnedCalories()
+  );
+  const [coachPrompt, setCoachPrompt] = useState('');
+  const [coachReply, setCoachReply] = useState(
+    'Ask me about squat depth, bicep curl form, protein targets, or any gym machine!'
+  );
 
-  const caloriePercent = Math.min(
-    Math.round((summary.consumedCalories / summary.targetCalories) * 100),
-    100
+  useFocusEffect(
+    useCallback(() => {
+      setMealTotals(getTodayMealTotals());
+      setBurnedKcal(PoseCoachService.getTodayBurnedCalories());
+    }, [])
   );
-  const proteinPercent = Math.min(
-    Math.round((summary.consumedProtein / summary.targetProtein) * 100),
-    100
-  );
+
+  const handleAskCoach = () => {
+    const q = coachPrompt.trim();
+    if (!q) return;
+    setCoachReply(PoseCoachService.askFitnessCoach(q));
+    setCoachPrompt('');
+  };
+
+  const colGap = 12;
+  const colWidth = (Math.min(width, 460) - 32 - colGap) / 2;
+
+  const modules = [
+    {
+      title: 'Meal & Nutrition AI',
+      subtitle: 'Camera, Gallery & Text Macros + Micros',
+      badge: 'CalScanner + Mate',
+      route: '/details/meal-tracker',
+      icon: Utensils,
+      variant: 'lime' as const,
+    },
+    {
+      title: 'Machine Classifier',
+      subtitle: `${GYM_EQUIPMENT_CATALOG.length} Equipment + Video`,
+      badge: 'EfficientNet-B0',
+      route: '/details/ai-equipment',
+      icon: Camera,
+      variant: 'white' as const,
+    },
+    {
+      title: 'Pose & Rep Coach',
+      subtitle: 'Auto-Recognize & Count Reps',
+      badge: 'BiLSTM + MediaPipe',
+      route: '/details/ai-rep-counter',
+      icon: Activity,
+      variant: 'dark' as const,
+    },
+    {
+      title: 'ExerciseDB Catalog',
+      subtitle: `${EXERCISE_DATABASE.length} Movements & Cues`,
+      badge: 'Offline DB',
+      route: '/details/exercise-library',
+      icon: BookOpen,
+      variant: 'dark' as const,
+    },
+  ];
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-      <StatusBar barStyle="dark-content" />
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <StatusBar barStyle="light-content" />
 
-      {/* Top Header */}
-      <View
-        style={[
-          styles.topBar,
-          {
-            backgroundColor: '#FFFFFF',
-            borderBottomColor: '#E5E7EB',
-            paddingHorizontal: spacing.lg,
-          },
-        ]}
-      >
+      {/* Fixed Header */}
+      <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.back()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
+          style={styles.iconBtn}
+          activeOpacity={0.75}
         >
-          <ArrowLeft size={18} color="#111827" />
+          <ChevronLeft size={22} color={WHITE} />
         </TouchableOpacity>
-
-        <View style={styles.headerTitleWrap}>
-          <Text style={[styles.headerTitle, { color: '#111827' }]}>
-            GymDeck AI Studio
-          </Text>
-          <View style={[styles.badgePill, { backgroundColor: '#E0E9FD' }]}>
-            <Sparkles size={11} color="#4F75E3" />
-            <Text style={[styles.badgeText, { color: '#4F75E3' }]}>ML v2.4 Active</Text>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>GymDeck AI Studio</Text>
+          <View style={styles.offlinePill}>
+            <Sparkles size={11} color={LIME} />
+            <Text style={styles.offlineText}>5 Offline ML Engines Ready</Text>
           </View>
         </View>
+        <View style={styles.iconBtnPlaceholder} />
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { padding: spacing.lg, paddingBottom: 60 }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + 32 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero Card */}
-        <View
-          style={[
-            styles.heroCard,
-            {
-              backgroundColor: '#9BB6F6',
-              borderColor: '#9BB6F6',
-              borderRadius: 28,
-              padding: spacing.xl,
-            },
-          ]}
-        >
-          <View style={styles.heroTopRow}>
-            <View style={[styles.heroIconBox, { backgroundColor: '#FFFFFF' }]}>
-              <Sparkles size={22} color="#4F75E3" />
+        {/* Daily AI Balance Banner */}
+        <View style={styles.heroCard}>
+          <View style={styles.heroTop}>
+            <View>
+              <Text style={styles.heroEyebrow}>TODAY'S AI TELEMETRY</Text>
+              <Text style={styles.heroTitle}>Smart Fitness & Fuel</Text>
             </View>
-            <View style={styles.heroTextCol}>
-              <Text style={[styles.heroHeading, { color: '#111318' }]}>
-                AI-Powered Gym Intelligence
-              </Text>
-              <Text style={[styles.heroSub, { color: 'rgba(17, 19, 24, 0.75)' }]}>
-                Real-time pose estimation, machine visual recognition, and smart calorie vision.
-              </Text>
+            <View style={styles.burnBadge}>
+              <Flame size={14} color={LIME} />
+              <Text style={styles.burnBadgeText}>+{burnedKcal} burn</Text>
             </View>
           </View>
 
-          {/* Quick Daily Stats Row */}
-          <View
-            style={[
-              styles.quickStatsRow,
-              {
-                backgroundColor: '#FFFFFF',
-                borderRadius: 20,
-                padding: spacing.md,
-                borderColor: 'rgba(255, 255, 255, 0.5)',
-              },
-            ]}
-          >
-            <View style={styles.statCol}>
-              <View style={styles.statLabelRow}>
-                <Flame size={14} color="#FF9966" />
-                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Calories</Text>
-              </View>
-              <Text style={[styles.statValue, { color: colors.textPrimary }]}>
-                {summary.consumedCalories}{' '}
-                <Text style={{ fontSize: 11, color: colors.textMuted }}>/ {summary.targetCalories} kcal</Text>
-              </Text>
-              <View style={[styles.statProgressTrack, { backgroundColor: colors.surfaceSubtle }]}>
-                <View
-                  style={[
-                    styles.statProgressBar,
-                    { width: `${caloriePercent}%`, backgroundColor: '#FF5E62' },
-                  ]}
-                />
-              </View>
+          <View style={styles.heroStats}>
+            <View style={styles.heroStatCol}>
+              <Text style={styles.heroStatVal}>{mealTotals.calories}</Text>
+              <Text style={styles.heroStatLbl}>Intake kcal</Text>
             </View>
-
-            <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
-
-            <View style={styles.statCol}>
-              <View style={styles.statLabelRow}>
-                <Activity size={14} color="#10B981" />
-                <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Protein</Text>
-              </View>
-              <Text style={[styles.statValue, { color: colors.textPrimary }]}>
-                {summary.consumedProtein}{' '}
-                <Text style={{ fontSize: 11, color: colors.textMuted }}>/ {summary.targetProtein} g</Text>
+            <View style={styles.heroStatCol}>
+              <Text style={styles.heroStatVal}>{mealTotals.proteinG}g</Text>
+              <Text style={styles.heroStatLbl}>
+                Protein / {DAILY_VALUES.proteinG}g
               </Text>
-              <View style={[styles.statProgressTrack, { backgroundColor: colors.surfaceSubtle }]}>
-                <View
-                  style={[
-                    styles.statProgressBar,
-                    { width: `${proteinPercent}%`, backgroundColor: '#10B981' },
-                  ]}
-                />
-              </View>
+            </View>
+            <View style={styles.heroStatCol}>
+              <Text style={styles.heroStatVal}>{mealTotals.count}</Text>
+              <Text style={styles.heroStatLbl}>Meals Logged</Text>
             </View>
           </View>
         </View>
 
-        {/* Feature Grid Header */}
-        <Text style={[styles.sectionTitle, { color: colors.textPrimary, marginTop: spacing.xl }]}>
-          AI Technologies & Models
-        </Text>
+        {/* 2x2 Bento Module Grid */}
+        <View style={[styles.bentoGrid, { gap: colGap }]}>
+          {modules.map((mod) => {
+            const Icon = mod.icon;
+            const isLime = mod.variant === 'lime';
+            const isWhite = mod.variant === 'white';
+            const isDark = mod.variant === 'dark';
+            return (
+              <TouchableOpacity
+                key={mod.route}
+                style={[
+                  styles.moduleCard,
+                  { width: colWidth },
+                  isLime && { backgroundColor: LIME },
+                  isWhite && { backgroundColor: WHITE },
+                  isDark && { backgroundColor: CARD_DARK },
+                ]}
+                onPress={() => router.push(mod.route as any)}
+                activeOpacity={0.85}
+              >
+                <View style={styles.moduleTop}>
+                  <View
+                    style={[
+                      styles.moduleIconWrap,
+                      {
+                        backgroundColor: isDark ? LIME : BG,
+                      },
+                    ]}
+                  >
+                    <Icon size={20} color={isDark ? BG : LIME} />
+                  </View>
+                  <ChevronRight
+                    size={18}
+                    color={isDark ? MUTED : '#3A3E45'}
+                  />
+                </View>
 
-        {/* Module 1: AI Nutrition & Calorie Scanner */}
-        <TouchableOpacity
-          style={[
-            styles.featureCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderRadius: radii.lg,
-              padding: spacing.lg,
-            },
-          ]}
-          onPress={() => router.push('/details/ai-nutrition' as any)}
-          activeOpacity={0.8}
-        >
-          <View style={[styles.featureIconWrap, { backgroundColor: '#FEF3C7' }]}>
-            <Utensils size={24} color="#D97706" />
-          </View>
-          <View style={styles.featureTextCol}>
-            <View style={styles.featureTitleRow}>
-              <Text style={[styles.featureTitle, { color: colors.textPrimary }]}>
-                AI Calorie & Meal Scanner
-              </Text>
-              <View style={[styles.statusPill, { backgroundColor: '#ECFDF5' }]}>
-                <Text style={[styles.statusPillText, { color: '#059669' }]}>Cal AI / Fud AI</Text>
-              </View>
-            </View>
-            <Text style={[styles.featureDesc, { color: colors.textSecondary }]}>
-              Snap a meal photo or type a dish to get automatic calorie, protein, carbs, and fat breakdowns.
-            </Text>
-            <View style={styles.featureActionRow}>
-              <Text style={[styles.featureActionText, { color: '#D97706' }]}>
-                Scan Meal ({summary.meals.length} logged today)
-              </Text>
-              <ChevronRight size={16} color="#D97706" />
-            </View>
-          </View>
-        </TouchableOpacity>
+                <View>
+                  <View
+                    style={[
+                      styles.modBadge,
+                      {
+                        backgroundColor: isDark
+                          ? 'rgba(212,247,78,0.14)'
+                          : 'rgba(18,19,21,0.1)',
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.modBadgeText,
+                        { color: isDark ? LIME : BG },
+                      ]}
+                    >
+                      {mod.badge}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.moduleTitle,
+                      { color: isDark ? WHITE : BG },
+                    ]}
+                  >
+                    {mod.title}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.moduleSub,
+                      { color: isDark ? MUTED : '#4B5563' },
+                    ]}
+                  >
+                    {mod.subtitle}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
-        {/* Module 2: Gym Machine Visual Classifier & Video Tutorials */}
-        <TouchableOpacity
-          style={[
-            styles.featureCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderRadius: radii.lg,
-              padding: spacing.lg,
-            },
-          ]}
-          onPress={() => router.push('/details/ai-equipment' as any)}
-          activeOpacity={0.8}
-        >
-          <View style={[styles.featureIconWrap, { backgroundColor: '#E0F2FE' }]}>
-            <Camera size={24} color="#0284C7" />
+        {/* Quick Offline AI Trainer Chat */}
+        <View style={styles.chatCard}>
+          <View style={styles.chatHeader}>
+            <MessageSquare size={16} color={LIME} />
+            <Text style={styles.chatTitle}>Ask AI Trainer (Offline)</Text>
           </View>
-          <View style={styles.featureTextCol}>
-            <View style={styles.featureTitleRow}>
-              <Text style={[styles.featureTitle, { color: colors.textPrimary }]}>
-                Gym Equipment Scanner
-              </Text>
-              <View style={[styles.statusPill, { backgroundColor: '#EFF6FF' }]}>
-                <Text style={[styles.statusPillText, { color: '#2563EB' }]}>EfficientNet-B0</Text>
-              </View>
-            </View>
-            <Text style={[styles.featureDesc, { color: colors.textSecondary }]}>
-              Point camera at any machine or weight to identify it, learn setup steps, and watch curated video tutorials.
-            </Text>
-            <View style={styles.featureActionRow}>
-              <Text style={[styles.featureActionText, { color: '#0284C7' }]}>
-                Identify Equipment (16 Machines)
-              </Text>
-              <ChevronRight size={16} color="#0284C7" />
-            </View>
+          <Text style={styles.chatBubble}>{coachReply}</Text>
+          <View style={styles.chatInputRow}>
+            <TextInput
+              style={styles.chatInput}
+              placeholder="Ask about form, squats, biceps, or protein..."
+              placeholderTextColor={MUTED}
+              value={coachPrompt}
+              onChangeText={setCoachPrompt}
+              onSubmitEditing={handleAskCoach}
+              returnKeyType="send"
+            />
+            <TouchableOpacity style={styles.sendBtn} onPress={handleAskCoach}>
+              <Send size={16} color={BG} />
+            </TouchableOpacity>
           </View>
-        </TouchableOpacity>
-
-        {/* Module 3: AI Real-Time Pose Coach & Rep Counter */}
-        <TouchableOpacity
-          style={[
-            styles.featureCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderRadius: radii.lg,
-              padding: spacing.lg,
-            },
-          ]}
-          onPress={() => router.push('/details/ai-rep-counter' as any)}
-          activeOpacity={0.8}
-        >
-          <View style={[styles.featureIconWrap, { backgroundColor: '#FEE2E2' }]}>
-            <Activity size={24} color="#DC2626" />
-          </View>
-          <View style={styles.featureTextCol}>
-            <View style={styles.featureTitleRow}>
-              <Text style={[styles.featureTitle, { color: colors.textPrimary }]}>
-                AI Pose Coach & Rep Counter
-              </Text>
-              <View style={[styles.statusPill, { backgroundColor: '#FEF2F2' }]}>
-                <Text style={[styles.statusPillText, { color: '#DC2626' }]}>MediaPipe Pose</Text>
-              </View>
-            </View>
-            <Text style={[styles.featureDesc, { color: colors.textSecondary }]}>
-              Automated kinematic rep counting with live joint angle HUD, tempo timing, and form cues.
-            </Text>
-            <View style={styles.featureActionRow}>
-              <Text style={[styles.featureActionText, { color: '#DC2626' }]}>
-                Launch Pose Coach (Squats, Push-ups, Curls)
-              </Text>
-              <ChevronRight size={16} color="#DC2626" />
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        {/* Module 4: ExerciseDB Movement Encyclopedia */}
-        <TouchableOpacity
-          style={[
-            styles.featureCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderRadius: radii.lg,
-              padding: spacing.lg,
-            },
-          ]}
-          onPress={() => router.push('/details/exercise-library' as any)}
-          activeOpacity={0.8}
-        >
-          <View style={[styles.featureIconWrap, { backgroundColor: '#F3E8FF' }]}>
-            <BookOpen size={24} color="#7C3AED" />
-          </View>
-          <View style={styles.featureTextCol}>
-            <View style={styles.featureTitleRow}>
-              <Text style={[styles.featureTitle, { color: colors.textPrimary }]}>
-                ExerciseDB Encyclopedia
-              </Text>
-              <View style={[styles.statusPill, { backgroundColor: '#FAF5FF' }]}>
-                <Text style={[styles.statusPillText, { color: '#7C3AED' }]}>ExerciseDB API</Text>
-              </View>
-            </View>
-            <Text style={[styles.featureDesc, { color: colors.textSecondary }]}>
-              Explore thousands of structured gym exercises categorized by muscle group, difficulty, and equipment.
-            </Text>
-            <View style={styles.featureActionRow}>
-              <Text style={[styles.featureActionText, { color: '#7C3AED' }]}>
-                Browse Movement Catalog
-              </Text>
-              <ChevronRight size={16} color="#7C3AED" />
-            </View>
-          </View>
-        </TouchableOpacity>
-
-        <View style={{ height: spacing.xxl }} />
+        </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-  },
-  backBtn: {
-    padding: 6,
-    marginRight: 10,
-  },
-  headerTitleWrap: {
-    flex: 1,
+  root: { flex: 1, backgroundColor: BG },
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1E2024',
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  badgePill: {
-    flexDirection: 'row',
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: CARD_DARK,
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
+    justifyContent: 'center',
   },
-  badgeText: {
+  iconBtnPlaceholder: { width: 40, height: 40 },
+  headerCenter: { alignItems: 'center' },
+  headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
+  offlinePill: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  offlineText: { color: LIME, fontSize: 11, fontWeight: '600' },
+  scrollContent: { padding: 16, gap: 14 },
+  heroCard: {
+    backgroundColor: LIME,
+    borderRadius: 24,
+    padding: 18,
+    gap: 14,
+  },
+  heroTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  heroEyebrow: {
+    color: '#343A26',
     fontSize: 10,
     fontWeight: '800',
-    color: '#FF5E62',
-    letterSpacing: 0.3,
+    letterSpacing: 0.7,
   },
-  scrollContent: {
-    flexGrow: 1,
-  },
-  heroCard: {
-    borderWidth: 1.5,
-    gap: 16,
-  },
-  heroTopRow: {
+  heroTitle: { color: BG, fontSize: 20, fontWeight: '800', marginTop: 2 },
+  burnBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 5,
+    backgroundColor: BG,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 14,
   },
-  heroIconBox: {
-    width: 48,
-    height: 48,
+  burnBadgeText: { color: WHITE, fontSize: 12, fontWeight: '700' },
+  heroStats: { flexDirection: 'row', justifyContent: 'space-between' },
+  heroStatCol: { flex: 1 },
+  heroStatVal: { color: BG, fontSize: 20, fontWeight: '800' },
+  heroStatLbl: { color: '#343A26', fontSize: 11, fontWeight: '700', marginTop: 2 },
+  bentoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  moduleCard: {
     borderRadius: 24,
-    backgroundColor: '#FFE5E6',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  heroTextCol: {
-    flex: 1,
-  },
-  heroHeading: {
-    fontSize: 16,
-    fontWeight: '800',
-    marginBottom: 4,
-  },
-  heroSub: {
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  quickStatsRow: {
-    flexDirection: 'row',
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  statCol: {
-    flex: 1,
-    gap: 4,
-  },
-  statLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  statLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  statValue: {
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  statProgressTrack: {
-    height: 5,
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginTop: 4,
-  },
-  statProgressBar: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  statDivider: {
-    width: 1,
-    height: 38,
-    marginHorizontal: 12,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    marginBottom: 12,
-    letterSpacing: 0.2,
-  },
-  featureCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 14,
-    borderWidth: 1,
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E5E7EB',
-    marginBottom: 14,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 14,
-    elevation: 3,
-  },
-  featureIconWrap: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  featureTextCol: {
-    flex: 1,
-  },
-  featureTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    padding: 16,
+    minHeight: 164,
     justifyContent: 'space-between',
-    marginBottom: 4,
   },
-  featureTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  statusPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  statusPillText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  featureDesc: {
-    fontSize: 12,
-    lineHeight: 17,
-    marginBottom: 10,
-  },
-  featureActionRow: {
+  moduleTop: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 4,
   },
-  featureActionText: {
-    fontSize: 12,
-    fontWeight: '700',
+  moduleIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    marginBottom: 6,
+  },
+  modBadgeText: { fontSize: 10, fontWeight: '800' },
+  moduleTitle: { fontSize: 15, fontWeight: '800' },
+  moduleSub: { fontSize: 11, fontWeight: '500', marginTop: 3 },
+  chatCard: {
+    backgroundColor: CARD_DARK,
+    borderRadius: 24,
+    padding: 16,
+    gap: 12,
+  },
+  chatHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  chatTitle: { color: WHITE, fontSize: 15, fontWeight: '700' },
+  chatBubble: {
+    color: '#D1D5DB',
+    fontSize: 13,
+    lineHeight: 19,
+    backgroundColor: BG,
+    padding: 12,
+    borderRadius: 14,
+  },
+  chatInputRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  chatInput: {
+    flex: 1,
+    backgroundColor: BG,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    color: WHITE,
+    fontSize: 13,
+  },
+  sendBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: LIME,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

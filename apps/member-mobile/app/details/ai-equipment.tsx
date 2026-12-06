@@ -1,7 +1,7 @@
 /**
  * GymDeck Member Mobile - Gym Machine Classifier & Video Tutorial Screen
  * Ported from GYMDECK_AI_ML_MODEL/Gym-Machines-Classifier-main
- * EfficientNet-B0 visual identification, 16-equipment catalog, and direct video tutorials
+ * Styled in Matte Charcoal (#121315) + Volt-Lime (#D4F74E) + White Bento UI
  */
 
 import React, { useState, useRef } from 'react';
@@ -16,79 +16,102 @@ import {
   Alert,
   Modal,
   Image,
+  StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import * as Linking from 'expo-linking';
 import * as ImagePicker from 'expo-image-picker';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import {
-  ArrowLeft,
+  ChevronLeft,
   Camera,
-  PlayCircle,
+  Image as ImageIcon,
   Search,
   Sparkles,
   ShieldAlert,
-  ChevronRight,
-  ExternalLink,
-  Dumbbell,
   CheckCircle2,
-  Filter,
   X,
-  Image as ImageIcon,
-  RotateCcw,
+  Dumbbell,
 } from 'lucide-react-native';
-import { useTheme } from '../../src/theme';
-import { GymMachineService, GYM_EQUIPMENT_CATALOG } from '../../src/services/ai/gymMachineService';
-import { GymMachineCategory, MachinePredictionResult } from '../../src/services/ai/types';
+import { ExerciseTutorialPlayer } from '../../src/components/ai/ExerciseTutorialPlayer';
+import { getTutorialFrames } from '../../src/services/ai/tutorialFrames';
+import {
+  GymMachineService,
+  GYM_EQUIPMENT_CATALOG,
+} from '../../src/services/ai/gymMachineService';
+import { ExerciseDbService } from '../../src/services/ai/exerciseDbService';
+import {
+  GymMachineCategory,
+  MachinePredictionResult,
+} from '../../src/services/ai/types';
+
+const BG = '#121315';
+const CARD_DARK = '#1D1F22';
+const LIME = '#D4F74E';
+const WHITE = '#FFFFFF';
+const MUTED = '#8E929B';
+
+const VISUAL_CUES = [
+  'Lat Pulldown',
+  'Cable Crossover',
+  'Leg Press',
+  'Pec Deck',
+  'Barbell',
+  'Dumbbell',
+  'Kettlebell',
+];
 
 export default function AiEquipmentScreen() {
-  const { colors, radii, spacing, mode } = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  const isDark = mode === 'dark';
-
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedFilter, setSelectedFilter] = useState<'All' | 'Machine' | 'Free Weight' | 'Cable'>('All');
+  const [selectedFilter, setSelectedFilter] = useState<
+    'All' | 'Machine' | 'Free Weight' | 'Cable'
+  >('All');
+  const [visualCue, setVisualCue] = useState('');
   const [isScanning, setIsScanning] = useState(false);
-  const [predictionResult, setPredictionResult] = useState<MachinePredictionResult | null>(null);
-  const [selectedMachine, setSelectedMachine] = useState<GymMachineCategory | null>(
-    GYM_EQUIPMENT_CATALOG[4] // Default to Lat Pulldown
+  const [predictionResult, setPredictionResult] =
+    useState<MachinePredictionResult | null>(null);
+  const [selectedMachine, setSelectedMachine] = useState<GymMachineCategory>(
+    GYM_EQUIPMENT_CATALOG[4]
   );
 
-  // Camera & Media States
   const [permission, requestPermission] = useCameraPermissions();
   const [isLiveCameraOpen, setIsLiveCameraOpen] = useState(false);
   const [capturedPhotoUri, setCapturedPhotoUri] = useState<string | null>(null);
   const cameraRef = useRef<CameraView>(null);
 
-  const filteredMachines = GymMachineService.searchMachines(searchQuery, selectedFilter);
+  const filteredMachines = GymMachineService.searchMachines(
+    searchQuery,
+    selectedFilter
+  );
 
-  const handleClassifyWithPhoto = async (photoUri?: string, machineHint?: string) => {
+  const handleClassify = async (photoUri?: string, cueOverride?: string) => {
     setIsScanning(true);
-    setPredictionResult(null);
-    if (photoUri) {
-      setCapturedPhotoUri(photoUri);
-    }
+    if (photoUri) setCapturedPhotoUri(photoUri);
 
     try {
-      const result = await GymMachineService.classifyMachineFromImage(photoUri || 'simulated_frame', machineHint);
+      const result = await GymMachineService.classifyMachineFromImage(
+        photoUri || capturedPhotoUri || 'simulated_frame',
+        cueOverride ?? visualCue
+      );
       setPredictionResult(result);
       setSelectedMachine(result.predictedMachine);
     } catch {
-      Alert.alert('Scan Failed', 'Could not classify equipment. Please try again.');
+      Alert.alert('Scan Failed', 'Could not classify equipment. Try again.');
     } finally {
       setIsScanning(false);
     }
   };
 
-  const handleOpenLiveARViewfinder = async () => {
+  const handleOpenCamera = async () => {
     if (!permission?.granted) {
       const res = await requestPermission();
       if (!res.granted) {
         Alert.alert(
-          'Camera Permission Required',
-          'GymDeck needs camera access to classify gym machines and show live setup instructions.'
+          'Camera Permission Needed',
+          'Enable camera access in Settings to scan gym machines.'
         );
         return;
       }
@@ -96,969 +119,600 @@ export default function AiEquipmentScreen() {
     setIsLiveCameraOpen(true);
   };
 
-  const handleCaptureFromLiveCamera = async () => {
+  const handleSnapLiveCamera = async () => {
     if (!cameraRef.current) return;
     try {
-      setIsScanning(true);
-      const photo = await cameraRef.current.takePictureAsync({ quality: 0.85 });
+      const photo = await cameraRef.current.takePictureAsync({ quality: 0.7 });
       setIsLiveCameraOpen(false);
       if (photo?.uri) {
-        await handleClassifyWithPhoto(photo.uri);
+        await handleClassify(photo.uri);
       }
     } catch {
       setIsLiveCameraOpen(false);
-      setIsScanning(false);
-      Alert.alert('Capture Failed', 'Could not capture frame from camera.');
+      await handleClassify();
     }
   };
 
-  const handleLaunchNativeCamera = async () => {
-    try {
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert(
-          'Camera Permission Required',
-          'Camera access is required to photograph gym machines for AI identification.'
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        quality: 0.85,
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        await handleClassifyWithPhoto(result.assets[0].uri);
-      }
-    } catch {
-      Alert.alert('Camera Error', 'Could not launch camera on this device.');
-    }
-  };
-
-  const handleLaunchGallery = async () => {
-    try {
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert(
-          'Photo Library Access Required',
-          'Photo library access is required to pick gym equipment photos.'
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        quality: 0.85,
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        await handleClassifyWithPhoto(result.assets[0].uri);
-      }
-    } catch {
-      Alert.alert('Gallery Error', 'Could not access photo library.');
-    }
-  };
-
-  const handleClearPhoto = () => {
-    setCapturedPhotoUri(null);
-    setPredictionResult(null);
-  };
-
-  const handleOpenTutorialVideo = (url: string) => {
-    Linking.openURL(url).catch(() => {
-      Alert.alert('Unable to Open Video', 'Please verify your internet connection or browser settings.');
+  const handleUploadGallery = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.7,
     });
+    if (!res.canceled && res.assets[0]?.uri) {
+      await handleClassify(res.assets[0].uri);
+    }
   };
 
-  const activeMachine = selectedMachine || (predictionResult?.predictedMachine ?? GYM_EQUIPMENT_CATALOG[0]);
+  const relatedExercises = (selectedMachine.relatedExerciseIds || [])
+    .map((id) => ExerciseDbService.getExerciseById(id))
+    .filter(Boolean);
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-      {/* Top Header */}
-      <View
-        style={[
-          styles.topBar,
-          {
-            backgroundColor: colors.surface,
-            borderBottomColor: colors.border,
-            paddingHorizontal: spacing.lg,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <ArrowLeft size={20} color={colors.textPrimary} />
-        </TouchableOpacity>
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <StatusBar barStyle="light-content" />
 
-        <View style={styles.headerTitleWrap}>
-          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
-            Gym Machine AI Scanner
-          </Text>
-          <View style={[styles.badge, { backgroundColor: '#E0F2FE' }]}>
-            <Sparkles size={11} color="#0284C7" />
-            <Text style={styles.badgeText}>EfficientNet-B0</Text>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+          <ChevronLeft size={22} color={WHITE} />
+        </TouchableOpacity>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>Machine Classifier AI</Text>
+          <View style={styles.offlinePill}>
+            <Sparkles size={11} color={LIME} />
+            <Text style={styles.offlineText}>16-Class Offline CNN</Text>
           </View>
         </View>
+        <View style={styles.iconBtnPlaceholder} />
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { padding: spacing.lg }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + 32 },
+        ]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        {/* Camera Vision Scanner Box & Live AR Viewfinder */}
-        {capturedPhotoUri ? (
-          <View
-            style={[
-              styles.capturedMachineContainer,
-              {
-                backgroundColor: colors.surface,
-                borderColor: '#38BDF8',
-                borderRadius: radii.xl,
-                padding: spacing.md,
-                marginBottom: 14,
-              },
-            ]}
+        {/* Camera + Gallery Action Cards */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={[styles.actionCard, { backgroundColor: LIME }]}
+            onPress={handleOpenCamera}
+            activeOpacity={0.82}
           >
-            <View style={styles.capturedMachineWrapper}>
-              <Image source={{ uri: capturedPhotoUri }} style={styles.capturedMachinePhoto} />
-              <View style={[styles.photoTagBadge, { backgroundColor: '#0284C7' }]}>
-                <Camera size={12} color="#FFFFFF" />
-                <Text style={styles.photoTagBadgeText}>Equipment Scanned via Camera</Text>
-              </View>
-              {isScanning && (
-                <View style={styles.scanningOverlay}>
-                  <ActivityIndicator size="large" color="#FFFFFF" />
-                  <Text style={styles.scanningOverlayText}>Classifying Equipment Geometry...</Text>
-                </View>
-              )}
+            <View style={[styles.actionIcon, { backgroundColor: BG }]}>
+              <Camera size={22} color={LIME} />
             </View>
+            <Text style={[styles.actionTitle, { color: BG }]}>Scan Camera</Text>
+            <Text style={[styles.actionSub, { color: '#343A26' }]}>
+              Live Viewfinder
+            </Text>
+          </TouchableOpacity>
 
-            <View style={styles.photoActionRow}>
-              <TouchableOpacity
-                style={[styles.photoActionBtn, { backgroundColor: colors.surfaceSubtle }]}
-                onPress={handleOpenLiveARViewfinder}
-                disabled={isScanning}
-              >
-                <RotateCcw size={14} color={colors.textPrimary} />
-                <Text style={[styles.photoActionBtnText, { color: colors.textPrimary }]}>Rescan Viewfinder</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.photoActionBtn, { backgroundColor: colors.surfaceSubtle }]}
-                onPress={handleClearPhoto}
-                disabled={isScanning}
-              >
-                <X size={14} color="#EF4444" />
-                <Text style={[styles.photoActionBtnText, { color: '#EF4444' }]}>Clear</Text>
-              </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionCard, { backgroundColor: WHITE }]}
+            onPress={handleUploadGallery}
+            activeOpacity={0.82}
+          >
+            <View style={[styles.actionIcon, { backgroundColor: LIME }]}>
+              <ImageIcon size={22} color={BG} />
             </View>
-          </View>
-        ) : (
-          <View style={styles.scannerHeroGroup}>
+            <Text style={[styles.actionTitle, { color: BG }]}>Upload Photo</Text>
+            <Text style={[styles.actionSub, { color: '#5A606B' }]}>
+              From Library
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Visual Cue / Machine Classifier Helper */}
+        <View style={styles.cueCard}>
+          <Text style={styles.cueTitle}>Visual Cue / Machine Type (Optional)</Text>
+          <View style={styles.cueRow}>
+            <TextInput
+              style={styles.cueInput}
+              placeholder="e.g. Overhead bar, Leg sled, Pec deck..."
+              placeholderTextColor={MUTED}
+              value={visualCue}
+              onChangeText={setVisualCue}
+              returnKeyType="search"
+              onSubmitEditing={() => handleClassify()}
+            />
             <TouchableOpacity
-              style={[
-                styles.scannerHero,
-                {
-                  backgroundColor: isDark ? '#141E2E' : '#EFF6FF',
-                  borderColor: '#38BDF8',
-                  borderRadius: radii.xl,
-                  padding: spacing.xl,
-                },
-              ]}
-              onPress={handleOpenLiveARViewfinder}
-              activeOpacity={0.8}
-              disabled={isScanning}
+              style={styles.classifyBtn}
+              onPress={() => handleClassify()}
             >
-              <View style={styles.scannerCircle}>
-                {isScanning ? (
-                  <ActivityIndicator size="small" color="#0284C7" />
-                ) : (
-                  <Camera size={28} color="#0284C7" />
-                )}
-              </View>
-              <Text style={[styles.scannerHeroTitle, { color: colors.textPrimary }]}>
-                {isScanning ? 'Analyzing Machine Geometry...' : 'Open Live AR Machine Scanner'}
-              </Text>
-              <Text style={[styles.scannerHeroSub, { color: colors.textSecondary }]}>
-                Point camera at any gym machine to identify target muscles and view video tutorial
-              </Text>
+              <Text style={styles.classifyBtnText}>Identify</Text>
             </TouchableOpacity>
-
-            {/* Quick Camera & Gallery Buttons */}
-            <View style={styles.secondaryScanRow}>
-              <TouchableOpacity
-                style={[styles.subScanBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                onPress={handleLaunchNativeCamera}
-                disabled={isScanning}
-              >
-                <Camera size={16} color="#0284C7" />
-                <Text style={[styles.subScanBtnText, { color: colors.textPrimary }]}>Snap Photo</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.subScanBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-                onPress={handleLaunchGallery}
-                disabled={isScanning}
-              >
-                <ImageIcon size={16} color="#0284C7" />
-                <Text style={[styles.subScanBtnText, { color: colors.textPrimary }]}>Choose Photo</Text>
-              </TouchableOpacity>
-            </View>
           </View>
-        )}
-
-        {/* Prediction Results Banner if scanned */}
-        {predictionResult && (
-          <View
-            style={[
-              styles.predictionBanner,
-              {
-                backgroundColor: isDark ? '#1C2738' : '#F0FDF4',
-                borderColor: '#10B981',
-                borderRadius: radii.lg,
-                padding: spacing.md,
-                marginTop: spacing.md,
-              },
-            ]}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8 }}
           >
-            <View style={styles.predictionRow}>
-              <CheckCircle2 size={18} color="#10B981" />
-              <Text style={[styles.predictionText, { color: colors.textPrimary }]}>
-                Match Found: <Text style={{ fontWeight: '800' }}>{predictionResult.predictedMachine.name}</Text>
-              </Text>
-              <View style={[styles.confidencePill, { backgroundColor: '#10B981' }]}>
-                <Text style={styles.confidencePillText}>{predictionResult.confidence}% Confidence</Text>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Active Machine Detail Showcase */}
-        {activeMachine && (
-          <View
-            style={[
-              styles.machineDetailCard,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderRadius: radii.xl,
-                padding: spacing.lg,
-                marginTop: spacing.lg,
-              },
-            ]}
-          >
-            {capturedPhotoUri && (
-              <View style={styles.machinePhotoRow}>
-                <Image source={{ uri: capturedPhotoUri }} style={styles.machinePhotoThumb} />
-                <View style={styles.machinePhotoMeta}>
-                  <Text style={[styles.machinePhotoLabel, { color: colors.textPrimary }]}>
-                    Captured Equipment Photograph
-                  </Text>
-                  <Text style={[styles.machinePhotoSub, { color: '#10B981' }]}>
-                    Classified: {predictionResult?.predictedMachine.name ?? activeMachine.name}
-                  </Text>
-                </View>
-              </View>
-            )}
-            <View style={styles.machineCardHeader}>
-              <View style={styles.machineTitleCol}>
-                <View style={[styles.categoryTag, { backgroundColor: colors.surfaceSubtle }]}>
-                  <Text style={[styles.categoryTagText, { color: colors.brand.primary }]}>
-                    {activeMachine.equipmentType.toUpperCase()}
-                  </Text>
-                </View>
-                <Text style={[styles.machineName, { color: colors.textPrimary }]}>
-                  {activeMachine.name}
-                </Text>
-                <Text style={[styles.targetMuscleText, { color: '#0284C7' }]}>
-                  Target: {activeMachine.targetMuscle}
-                </Text>
-              </View>
-
+            {VISUAL_CUES.map((cue) => (
               <TouchableOpacity
-                style={[styles.videoTutorialBtn, { backgroundColor: '#EF4444' }]}
-                onPress={() => handleOpenTutorialVideo(activeMachine.videoTutorialUrl)}
-                activeOpacity={0.8}
+                key={cue}
+                style={styles.cueChip}
+                onPress={() => {
+                  setVisualCue(cue);
+                  handleClassify(capturedPhotoUri || undefined, cue);
+                }}
               >
-                <PlayCircle size={18} color="#FFFFFF" />
-                <Text style={styles.videoTutorialBtnText}>Watch Tutorial</Text>
+                <Text style={styles.cueChipText}>{cue}</Text>
               </TouchableOpacity>
-            </View>
+            ))}
+          </ScrollView>
+        </View>
 
-            <Text style={[styles.machineDescription, { color: colors.textSecondary }]}>
-              {activeMachine.description}
-            </Text>
-
-            {/* Execution Instructions */}
-            <Text style={[styles.instructionsHeader, { color: colors.textPrimary }]}>
-              Proper Setup & Execution
-            </Text>
-            <View style={styles.instructionsList}>
-              {activeMachine.instructions.map((step, idx) => (
-                <View key={idx} style={styles.stepRow}>
-                  <View style={[styles.stepNumPill, { backgroundColor: colors.surfaceSubtle }]}>
-                    <Text style={[styles.stepNumText, { color: colors.brand.primary }]}>{idx + 1}</Text>
-                  </View>
-                  <Text style={[styles.stepText, { color: colors.textSecondary }]}>{step}</Text>
-                </View>
-              ))}
-            </View>
-
-            {/* Safety Tips */}
-            <View
-              style={[
-                styles.safetyBox,
-                {
-                  backgroundColor: isDark ? '#261C1C' : '#FEF2F2',
-                  borderColor: '#FECACA',
-                  borderRadius: radii.md,
-                },
-              ]}
+        {capturedPhotoUri && (
+          <View style={styles.previewWrap}>
+            <Image source={{ uri: capturedPhotoUri }} style={styles.previewImg} />
+            <TouchableOpacity
+              style={styles.clearBtn}
+              onPress={() => setCapturedPhotoUri(null)}
             >
-              <ShieldAlert size={16} color="#DC2626" />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.safetyTitle}>Safety Notice</Text>
-                <Text style={[styles.safetyText, { color: colors.textSecondary }]}>
-                  {activeMachine.safetyTips.join(' ')}
-                </Text>
-              </View>
-            </View>
+              <X size={15} color={WHITE} />
+            </TouchableOpacity>
           </View>
         )}
 
-        {/* Catalog Search & Browse */}
-        <Text style={[styles.sectionTitle, { color: colors.textPrimary, marginTop: spacing.xl }]}>
-          Browse All 16 Gym Machines ({filteredMachines.length})
-        </Text>
+        {isScanning && (
+          <View style={styles.loadingCard}>
+            <ActivityIndicator color={LIME} />
+            <Text style={styles.loadingText}>
+              Running EfficientNet-B0 class probabilities...
+            </Text>
+          </View>
+        )}
 
-        {/* Search Bar */}
-        <View
-          style={[
-            styles.searchBar,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderRadius: radii.md,
-            },
-          ]}
-        >
-          <Search size={18} color={colors.textMuted} />
-          <TextInput
-            style={[styles.searchInput, { color: colors.textPrimary }]}
-            placeholder="Search equipment or muscle (e.g. Chest, Lats)..."
-            placeholderTextColor={colors.textMuted}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-        </View>
-
-        {/* Filter Pills */}
-        <View style={styles.filterRow}>
-          {(['All', 'Machine', 'Free Weight', 'Cable'] as const).map((filter) => {
-            const isSelected = selectedFilter === filter;
-            return (
-              <TouchableOpacity
-                key={filter}
-                style={[
-                  styles.filterPill,
-                  {
-                    backgroundColor: isSelected ? '#0284C7' : colors.surface,
-                    borderColor: isSelected ? '#0284C7' : colors.border,
-                  },
-                ]}
-                onPress={() => setSelectedFilter(filter)}
-              >
-                <Text
-                  style={[
-                    styles.filterPillText,
-                    { color: isSelected ? '#FFFFFF' : colors.textSecondary },
-                  ]}
-                >
-                  {filter}
+        {/* Top-3 Prediction Banner */}
+        {predictionResult && !isScanning && (
+          <View style={styles.predCard}>
+            <View style={styles.predTop}>
+              <View style={styles.predBadge}>
+                <CheckCircle2 size={14} color={LIME} />
+                <Text style={styles.predBadgeText}>
+                  {predictionResult.confidence}% Match
                 </Text>
-              </TouchableOpacity>
-            );
-          })}
+              </View>
+              <Text style={styles.predCanon}>
+                {predictionResult.predictedMachine.canonicalKey}
+              </Text>
+            </View>
+            <Text style={styles.predName}>
+              {predictionResult.predictedMachine.name}
+            </Text>
+            {predictionResult.alternativeMatches &&
+              predictionResult.alternativeMatches.length > 0 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8, marginTop: 8 }}
+                >
+                  {predictionResult.alternativeMatches.map((alt) => (
+                    <TouchableOpacity
+                      key={alt.id}
+                      style={styles.altChip}
+                      onPress={() => {
+                        const found = GymMachineService.getMachineById(alt.id);
+                        if (found) setSelectedMachine(found);
+                      }}
+                    >
+                      <Text style={styles.altChipText}>
+                        {alt.name} ({alt.confidence}%)
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              )}
+          </View>
+        )}
+
+        {/* Selected Machine Detail Card */}
+        <View style={styles.detailCard}>
+          <View style={styles.detailTopRow}>
+            <View style={styles.typePill}>
+              <Text style={styles.typePillText}>
+                {selectedMachine.equipmentType}
+              </Text>
+            </View>
+            <Text style={styles.targetText}>
+              {selectedMachine.targetMuscle}
+            </Text>
+          </View>
+
+          <Text style={styles.machineTitle}>{selectedMachine.name}</Text>
+          <Text style={styles.machineDesc}>{selectedMachine.description}</Text>
+
+          <ExerciseTutorialPlayer
+            itemId={selectedMachine.id}
+            height={210}
+            label="Offline Machine Tutorial"
+          />
+
+          <Text style={styles.subHeading}>Setup & Form Steps</Text>
+          {selectedMachine.instructions.map((step, i) => (
+            <View key={i} style={styles.stepRow}>
+              <Text style={styles.stepNum}>{i + 1}.</Text>
+              <Text style={styles.stepText}>{step}</Text>
+            </View>
+          ))}
+
+          <View style={styles.safetyBox}>
+            <ShieldAlert size={16} color="#F59E0B" />
+            <Text style={styles.safetyText}>
+              {selectedMachine.safetyTips.join(' ')}
+            </Text>
+          </View>
+
+          {relatedExercises.length > 0 && (
+            <View style={{ gap: 8, marginTop: 4 }}>
+              <Text style={styles.subHeading}>Related ExerciseDB Lifts</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 8 }}
+              >
+                {relatedExercises.map((ex) => (
+                  <TouchableOpacity
+                    key={ex!.id}
+                    style={styles.exChip}
+                    onPress={() => router.push('/details/exercise-library' as any)}
+                  >
+                    <Dumbbell size={13} color={LIME} />
+                    <Text style={styles.exChipText}>{ex!.name}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          )}
         </View>
 
-        {/* Machine Cards List */}
-        <View style={styles.machineGrid}>
+        {/* All 16 Equipment Catalog */}
+        <View style={styles.catalogCard}>
+          <Text style={styles.detailTitle}>
+            16-Equipment Catalog ({filteredMachines.length})
+          </Text>
+          <View style={styles.searchBar}>
+            <Search size={16} color={MUTED} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search machine or muscle..."
+              placeholderTextColor={MUTED}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8 }}
+          >
+            {(['All', 'Machine', 'Cable', 'Free Weight'] as const).map((f) => {
+              const active = selectedFilter === f;
+              return (
+                <TouchableOpacity
+                  key={f}
+                  style={[styles.filterPill, active && styles.filterPillActive]}
+                  onPress={() => setSelectedFilter(f)}
+                >
+                  <Text
+                    style={[
+                      styles.filterText,
+                      active && styles.filterTextActive,
+                    ]}
+                  >
+                    {f}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
           {filteredMachines.map((m) => {
-            const isSelected = activeMachine?.id === m.id;
+            const active = selectedMachine.id === m.id;
+            const thumb = getTutorialFrames(m.id)?.[0];
             return (
               <TouchableOpacity
                 key={m.id}
-                style={[
-                  styles.equipmentThumbCard,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: isSelected ? '#0284C7' : colors.border,
-                    borderWidth: isSelected ? 2 : 1,
-                    borderRadius: radii.lg,
-                    padding: spacing.md,
-                  },
-                ]}
-                onPress={() => {
-                  setSelectedMachine(m);
-                  setPredictionResult(null);
-                }}
+                style={[styles.listRow, active && styles.listRowActive]}
+                onPress={() => setSelectedMachine(m)}
               >
-                <View style={styles.equipmentThumbTop}>
-                  <View style={[styles.typeIconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                    <Dumbbell size={18} color={isSelected ? '#0284C7' : colors.textPrimary} />
+                {thumb && (
+                  <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: '#F4F5F7', padding: 4, marginRight: 10, alignItems: 'center', justifyContent: 'center' }}>
+                    <Image
+                      source={thumb}
+                      style={{ width: '100%', height: '100%' }}
+                      resizeMode="contain"
+                    />
                   </View>
-                  <TouchableOpacity
-                    onPress={() => handleOpenTutorialVideo(m.videoTutorialUrl)}
-                    style={styles.playIconBtn}
-                  >
-                    <PlayCircle size={20} color="#EF4444" />
-                  </TouchableOpacity>
+                )}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.listName}>{m.name}</Text>
+                  <Text style={styles.listSub}>
+                    {m.equipmentType} • {m.targetMuscle}
+                  </Text>
                 </View>
-
-                <Text style={[styles.equipmentThumbName, { color: colors.textPrimary }]}>
-                  {m.name}
-                </Text>
-                <Text style={[styles.equipmentThumbMuscle, { color: colors.textMuted }]}>
-                  {m.targetMuscle}
-                </Text>
+                <View
+                  style={[
+                    styles.selectBadge,
+                    active && { backgroundColor: LIME },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.selectBadgeText,
+                      active && { color: BG },
+                    ]}
+                  >
+                    {active ? 'Viewing' : 'Inspect'}
+                  </Text>
+                </View>
               </TouchableOpacity>
             );
           })}
         </View>
-
-        <View style={{ height: spacing['3xl'] }} />
       </ScrollView>
 
-      {/* Live AR Camera Viewfinder Modal */}
+      {/* Live Camera Scanner Modal */}
       <Modal
         visible={isLiveCameraOpen}
         animationType="slide"
-        presentationStyle="fullScreen"
         onRequestClose={() => setIsLiveCameraOpen(false)}
       >
-        <SafeAreaView style={styles.liveCameraContainer}>
-          <CameraView
-            ref={cameraRef}
-            facing="back"
-            style={StyleSheet.absoluteFill}
-          >
-            {/* Viewfinder Header */}
-            <View style={styles.viewfinderHeader}>
+        <View style={[styles.camRoot, { paddingTop: insets.top }]}>
+          <CameraView ref={cameraRef} style={{ flex: 1 }} facing="back">
+            <View style={styles.camOverlay}>
               <TouchableOpacity
-                style={styles.viewfinderCloseBtn}
+                style={styles.camCloseBtn}
                 onPress={() => setIsLiveCameraOpen(false)}
               >
-                <X size={24} color="#FFFFFF" />
+                <X size={22} color={WHITE} />
               </TouchableOpacity>
-              <View style={styles.viewfinderTitleBadge}>
-                <Sparkles size={14} color="#38BDF8" />
-                <Text style={styles.viewfinderTitleText}>EfficientNet-B0 Machine AI</Text>
-              </View>
-            </View>
-
-            {/* Target Reticle in Center */}
-            <View style={styles.reticleContainer}>
-              <View style={styles.reticleBox}>
-                <View style={[styles.reticleCorner, styles.cornerTL]} />
-                <View style={[styles.reticleCorner, styles.cornerTR]} />
-                <View style={[styles.reticleCorner, styles.cornerBL]} />
-                <View style={[styles.reticleCorner, styles.cornerBR]} />
-                <Text style={styles.reticleInstruction}>
-                  Align gym machine within viewfinder
-                </Text>
-              </View>
-            </View>
-
-            {/* Bottom Shutter Controls */}
-            <View style={styles.viewfinderFooter}>
-              <Text style={styles.shutterHintText}>Tap button to capture and classify</Text>
+              <View style={styles.camFrame} />
               <TouchableOpacity
-                style={styles.shutterBtn}
-                onPress={handleCaptureFromLiveCamera}
-                activeOpacity={0.7}
+                style={styles.camShutter}
+                onPress={handleSnapLiveCamera}
               >
-                <View style={styles.shutterInnerCircle} />
+                <Camera size={26} color={BG} />
               </TouchableOpacity>
             </View>
           </CameraView>
-        </SafeAreaView>
+        </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  topBar: {
+  root: { flex: 1, backgroundColor: BG },
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
     borderBottomWidth: 1,
+    borderBottomColor: '#1E2024',
   },
-  backBtn: {
-    padding: 6,
-    marginRight: 10,
-  },
-  headerTitleWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#0284C7',
-  },
-  scrollContent: {
-    flexGrow: 1,
-  },
-  scannerHero: {
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scannerCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#E0F2FE',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  scannerHeroTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    marginBottom: 4,
-  },
-  scannerHeroSub: {
-    fontSize: 12,
-    textAlign: 'center',
-    lineHeight: 17,
-    maxWidth: 280,
-  },
-  predictionBanner: {
-    borderWidth: 1,
-  },
-  predictionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  predictionText: {
-    flex: 1,
-    fontSize: 13,
-  },
-  confidencePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  confidencePillText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  machineDetailCard: {
-    borderWidth: 1,
-    gap: 12,
-  },
-  machineCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  machineTitleCol: {
-    flex: 1,
-  },
-  categoryTag: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    marginBottom: 4,
-  },
-  categoryTagText: {
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  machineName: {
-    fontSize: 18,
-    fontWeight: '800',
-    marginBottom: 2,
-  },
-  targetMuscleText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  videoTutorialBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  videoTutorialBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  machineDescription: {
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  instructionsHeader: {
-    fontSize: 14,
-    fontWeight: '800',
-    marginTop: 4,
-  },
-  instructionsList: {
-    gap: 8,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  stepNumPill: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  stepNumText: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  stepText: {
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  safetyBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    padding: 10,
-    borderWidth: 1,
-    gap: 8,
-    marginTop: 4,
-  },
-  safetyTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#DC2626',
-    marginBottom: 2,
-  },
-  safetyText: {
-    fontSize: 11,
-    lineHeight: 15,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    marginBottom: 12,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 12,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 14,
-  },
-  filterPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  filterPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  machineGrid: {
-    gap: 10,
-  },
-  equipmentThumbCard: {
-    gap: 4,
-  },
-  equipmentThumbTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  typeIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  playIconBtn: {
-    padding: 4,
-  },
-  equipmentThumbName: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  equipmentThumbMuscle: {
-    fontSize: 12,
-  },
-  scannerHeroGroup: {
-    gap: 10,
-    marginBottom: 14,
-  },
-  secondaryScanRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  subScanBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    gap: 6,
-  },
-  subScanBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  capturedMachineContainer: {
-    borderWidth: 1,
-    gap: 10,
-  },
-  capturedMachineWrapper: {
-    position: 'relative',
-    height: 190,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  capturedMachinePhoto: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 12,
-  },
-  photoTagBadge: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    gap: 4,
-  },
-  photoTagBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  scanningOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-  },
-  scanningOverlayText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  photoActionRow: {
-    flexDirection: 'row',
-    gap: 8,
-    justifyContent: 'flex-end',
-  },
-  photoActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  photoActionBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  machinePhotoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingBottom: 12,
-    marginBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.06)',
-  },
-  machinePhotoThumb: {
-    width: 48,
-    height: 48,
-    borderRadius: 8,
-  },
-  machinePhotoMeta: {
-    flex: 1,
-  },
-  machinePhotoLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  machinePhotoSub: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  liveCameraContainer: {
-    flex: 1,
-    backgroundColor: '#000000',
-  },
-  viewfinderHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  viewfinderCloseBtn: {
+  iconBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
+    backgroundColor: CARD_DARK,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  viewfinderTitleBadge: {
+  iconBtnPlaceholder: { width: 40, height: 40 },
+  headerCenter: { alignItems: 'center' },
+  headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
+  offlinePill: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  offlineText: { color: LIME, fontSize: 11, fontWeight: '600' },
+  scrollContent: { padding: 16, gap: 14 },
+  actionRow: { flexDirection: 'row', gap: 12 },
+  actionCard: { flex: 1, borderRadius: 22, padding: 16, gap: 8 },
+  actionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionTitle: { fontSize: 15, fontWeight: '800' },
+  actionSub: { fontSize: 12, fontWeight: '600' },
+  cueCard: { backgroundColor: CARD_DARK, borderRadius: 22, padding: 16, gap: 10 },
+  cueTitle: { color: WHITE, fontSize: 13, fontWeight: '700' },
+  cueRow: { flexDirection: 'row', gap: 8 },
+  cueInput: {
+    flex: 1,
+    backgroundColor: BG,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: WHITE,
+    fontSize: 13,
+  },
+  classifyBtn: {
+    backgroundColor: LIME,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    justifyContent: 'center',
+  },
+  classifyBtnText: { color: BG, fontSize: 13, fontWeight: '800' },
+  cueChip: {
+    backgroundColor: '#282B30',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 11,
+  },
+  cueChipText: { color: '#D1D5DB', fontSize: 12, fontWeight: '600' },
+  previewWrap: {
+    borderRadius: 20,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  previewImg: { width: '100%', height: 170, resizeMode: 'cover' },
+  clearBtn: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingCard: {
+    backgroundColor: CARD_DARK,
+    borderRadius: 18,
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  loadingText: { color: WHITE, fontSize: 13, fontWeight: '600' },
+  predCard: {
+    backgroundColor: LIME,
+    borderRadius: 22,
+    padding: 16,
+    gap: 6,
+  },
+  predTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  predBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
+    backgroundColor: BG,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
   },
-  viewfinderTitleText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
+  predBadgeText: { color: LIME, fontSize: 12, fontWeight: '800' },
+  predCanon: { color: '#343A26', fontSize: 11, fontWeight: '700' },
+  predName: { color: BG, fontSize: 19, fontWeight: '800' },
+  altChip: {
+    backgroundColor: 'rgba(18,19,21,0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
   },
-  reticleContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  altChipText: { color: BG, fontSize: 11, fontWeight: '700' },
+  detailCard: { backgroundColor: CARD_DARK, borderRadius: 22, padding: 16, gap: 10 },
+  detailTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  typePill: {
+    backgroundColor: '#282B30',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 9,
+  },
+  typePillText: { color: LIME, fontSize: 11, fontWeight: '800' },
+  targetText: { color: MUTED, fontSize: 12, fontWeight: '600' },
+  machineTitle: { color: WHITE, fontSize: 18, fontWeight: '800' },
+  machineDesc: { color: '#D1D5DB', fontSize: 13, lineHeight: 19 },
+  videoBtn: {
+    backgroundColor: LIME,
+    borderRadius: 14,
+    paddingVertical: 12,
+    flexDirection: 'row',
     alignItems: 'center',
-  },
-  reticleBox: {
-    width: 280,
-    height: 280,
-    position: 'relative',
     justifyContent: 'center',
+    gap: 8,
+    marginVertical: 4,
+  },
+  videoBtnText: { color: BG, fontSize: 14, fontWeight: '800' },
+  subHeading: { color: WHITE, fontSize: 13, fontWeight: '700', marginTop: 4 },
+  stepRow: { flexDirection: 'row', gap: 8 },
+  stepNum: { color: LIME, fontSize: 13, fontWeight: '800' },
+  stepText: { flex: 1, color: '#D1D5DB', fontSize: 13, lineHeight: 18 },
+  safetyBox: {
+    flexDirection: 'row',
+    gap: 8,
+    backgroundColor: BG,
+    padding: 12,
+    borderRadius: 14,
+    alignItems: 'flex-start',
+  },
+  safetyText: { flex: 1, color: '#FBBF24', fontSize: 12, lineHeight: 17 },
+  exChip: {
+    flexDirection: 'row',
     alignItems: 'center',
-  },
-  reticleCorner: {
-    position: 'absolute',
-    width: 36,
-    height: 36,
-    borderColor: '#38BDF8',
-  },
-  cornerTL: {
-    top: 0,
-    left: 0,
-    borderTopWidth: 3,
-    borderLeftWidth: 3,
-  },
-  cornerTR: {
-    top: 0,
-    right: 0,
-    borderTopWidth: 3,
-    borderRightWidth: 3,
-  },
-  cornerBL: {
-    bottom: 0,
-    left: 0,
-    borderBottomWidth: 3,
-    borderLeftWidth: 3,
-  },
-  cornerBR: {
-    bottom: 0,
-    right: 0,
-    borderBottomWidth: 3,
-    borderRightWidth: 3,
-  },
-  reticleInstruction: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-    textAlign: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    gap: 6,
+    backgroundColor: BG,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
     borderRadius: 12,
   },
-  viewfinderFooter: {
-    paddingBottom: 40,
+  exChipText: { color: WHITE, fontSize: 12, fontWeight: '600' },
+  catalogCard: { backgroundColor: CARD_DARK, borderRadius: 22, padding: 16, gap: 12 },
+  detailTitle: { color: WHITE, fontSize: 15, fontWeight: '700' },
+  searchBar: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 8,
+    backgroundColor: BG,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
-  shutterHintText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '600',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
+  searchInput: { flex: 1, color: WHITE, fontSize: 13 },
+  filterPill: {
+    backgroundColor: BG,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 12,
   },
-  shutterBtn: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 4,
-    borderColor: '#FFFFFF',
+  filterPillActive: { backgroundColor: LIME },
+  filterText: { color: MUTED, fontSize: 12, fontWeight: '700' },
+  filterTextActive: { color: BG },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#26292E',
+  },
+  listRowActive: { backgroundColor: 'rgba(212,247,78,0.06)', borderRadius: 12, paddingHorizontal: 8 },
+  listName: { color: WHITE, fontSize: 14, fontWeight: '700' },
+  listSub: { color: MUTED, fontSize: 12, marginTop: 2 },
+  selectBadge: {
+    backgroundColor: '#282B30',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  selectBadgeText: { color: WHITE, fontSize: 11, fontWeight: '700' },
+  camRoot: { flex: 1, backgroundColor: '#000' },
+  camOverlay: {
+    flex: 1,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 24,
+  },
+  camCloseBtn: {
+    alignSelf: 'flex-end',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.2)',
   },
-  shutterInnerCircle: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: '#FFFFFF',
+  camFrame: {
+    width: '85%',
+    aspectRatio: 1,
+    borderWidth: 2,
+    borderColor: LIME,
+    borderRadius: 24,
+  },
+  camShutter: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: LIME,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -1,10 +1,10 @@
 /**
  * GymDeck Member Mobile - ExerciseDB Movement Encyclopedia Screen
  * Ported from GYMDECK_AI_ML_MODEL/exercisedb-api-main
- * Interactive library of exercises categorized by muscle group, equipment, and difficulty
+ * Styled in Matte Charcoal (#121315) + Volt-Lime (#D4F74E) + White Bento UI
  */
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,119 +12,124 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
+  StatusBar,
+  Image,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
-  ArrowLeft,
+  ChevronLeft,
   Search,
   BookOpen,
   Dumbbell,
-  Sparkles,
   ChevronDown,
   ChevronUp,
-  Award,
-  Layers,
+  Bookmark,
+  Activity,
 } from 'lucide-react-native';
-import { useTheme } from '../../src/theme';
-import { ExerciseDbService, EXERCISE_DATABASE } from '../../src/services/ai/exerciseDbService';
-import { ExerciseDbItem } from '../../src/services/ai/types';
+import {
+  ExerciseDbService,
+  EXERCISE_DATABASE,
+} from '../../src/services/ai/exerciseDbService';
+import { ExerciseTutorialPlayer } from '../../src/components/ai/ExerciseTutorialPlayer';
+import { getTutorialFrames } from '../../src/services/ai/tutorialFrames';
+
+const BG = '#121315';
+const CARD_DARK = '#1D1F22';
+const LIME = '#D4F74E';
+const WHITE = '#FFFFFF';
+const MUTED = '#8E929B';
 
 export default function ExerciseLibraryScreen() {
-  const { colors, radii, spacing, mode } = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
-
-  const isDark = mode === 'dark';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBodyPart, setSelectedBodyPart] = useState('All');
-  const [expandedId, setExpandedId] = useState<string | null>(EXERCISE_DATABASE[0].id);
+  const [selectedEquipment, setSelectedEquipment] = useState('All');
+  const [expandedId, setExpandedId] = useState<string | null>(
+    EXERCISE_DATABASE[0].id
+  );
+  const [savedIds, setSavedIds] = useState<string[]>(() =>
+    ExerciseDbService.getSavedIds()
+  );
 
   const bodyParts = ExerciseDbService.getBodyParts();
-  const exercises = ExerciseDbService.filterExercises(searchQuery, selectedBodyPart);
+  const equipmentFilters = ExerciseDbService.getEquipmentFilters();
 
-  const toggleExpand = (id: string) => {
-    setExpandedId((prev) => (prev === id ? null : id));
+  const exercises = useMemo(
+    () =>
+      ExerciseDbService.filterExercises(
+        searchQuery,
+        selectedBodyPart,
+        selectedEquipment
+      ),
+    [searchQuery, selectedBodyPart, selectedEquipment, savedIds]
+  );
+
+  const handleToggleSave = (id: string) => {
+    setSavedIds(ExerciseDbService.toggleSavedId(id));
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-      {/* Top Header */}
-      <View
-        style={[
-          styles.topBar,
-          {
-            backgroundColor: colors.surface,
-            borderBottomColor: colors.border,
-            paddingHorizontal: spacing.lg,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <ArrowLeft size={20} color={colors.textPrimary} />
-        </TouchableOpacity>
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <StatusBar barStyle="light-content" />
 
-        <View style={styles.headerTitleWrap}>
-          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
-            ExerciseDB Catalog
-          </Text>
-          <View style={[styles.badge, { backgroundColor: '#F3E8FF' }]}>
-            <BookOpen size={11} color="#7C3AED" />
-            <Text style={styles.badgeText}>11,000+ DB</Text>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+          <ChevronLeft size={22} color={WHITE} />
+        </TouchableOpacity>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>ExerciseDB Catalog</Text>
+          <View style={styles.offlinePill}>
+            <BookOpen size={11} color={LIME} />
+            <Text style={styles.offlineText}>
+              {EXERCISE_DATABASE.length} Structured Movements
+            </Text>
           </View>
         </View>
+        <View style={styles.iconBtnPlaceholder} />
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { padding: spacing.lg }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + 32 },
+        ]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         {/* Search Input */}
-        <View
-          style={[
-            styles.searchBar,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderRadius: radii.md,
-            },
-          ]}
-        >
-          <Search size={18} color={colors.textMuted} />
+        <View style={styles.searchBox}>
+          <Search size={17} color={MUTED} />
           <TextInput
-            style={[styles.searchInput, { color: colors.textPrimary }]}
-            placeholder="Search exercises by name, muscle, or equipment..."
-            placeholderTextColor={colors.textMuted}
+            style={styles.searchInput}
+            placeholder="Search exercise, target muscle, or equipment..."
+            placeholderTextColor={MUTED}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
         </View>
 
-        {/* Body Part Filter Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bodyPartScroll}>
+        {/* Body Part Chips */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8 }}
+        >
           {bodyParts.map((part) => {
-            const isSelected = selectedBodyPart === part;
+            const active = selectedBodyPart === part;
             return (
               <TouchableOpacity
                 key={part}
-                style={[
-                  styles.filterPill,
-                  {
-                    backgroundColor: isSelected ? '#7C3AED' : colors.surface,
-                    borderColor: isSelected ? '#7C3AED' : colors.border,
-                  },
-                ]}
+                style={[styles.filterPill, active && styles.filterPillActive]}
                 onPress={() => setSelectedBodyPart(part)}
               >
                 <Text
                   style={[
-                    styles.filterPillText,
-                    { color: isSelected ? '#FFFFFF' : colors.textSecondary },
+                    styles.filterText,
+                    active && styles.filterTextActive,
                   ]}
                 >
                   {part}
@@ -134,313 +139,265 @@ export default function ExerciseLibraryScreen() {
           })}
         </ScrollView>
 
-        {/* Exercises List */}
-        <Text style={[styles.countLabel, { color: colors.textMuted }]}>
-          Showing {exercises.length} Exercises
-        </Text>
-
-        <View style={styles.exercisesList}>
-          {exercises.map((ex) => {
-            const isExpanded = expandedId === ex.id;
+        {/* Equipment Filter Chips */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8 }}
+        >
+          {equipmentFilters.map((eq) => {
+            const active = selectedEquipment === eq;
             return (
-              <View
-                key={ex.id}
-                style={[
-                  styles.exerciseCard,
-                  {
-                    backgroundColor: colors.surface,
-                    borderColor: isExpanded ? '#7C3AED' : colors.border,
-                    borderWidth: isExpanded ? 1.5 : 1,
-                    borderRadius: radii.xl,
-                    padding: spacing.lg,
-                  },
-                ]}
+              <TouchableOpacity
+                key={eq}
+                style={[styles.eqPill, active && styles.eqPillActive]}
+                onPress={() => setSelectedEquipment(eq)}
               >
-                <TouchableOpacity
-                  onPress={() => toggleExpand(ex.id)}
-                  style={styles.cardHeaderRow}
-                  activeOpacity={0.7}
+                <Text
+                  style={[
+                    styles.eqText,
+                    active && styles.eqTextActive,
+                  ]}
                 >
-                  <View style={[styles.iconBox, { backgroundColor: colors.surfaceSubtle }]}>
-                    <Dumbbell size={20} color="#7C3AED" />
-                  </View>
+                  {eq}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
-                  <View style={styles.cardHeaderInfo}>
-                    <Text style={[styles.exerciseTitle, { color: colors.textPrimary }]}>
-                      {ex.name}
-                    </Text>
-                    <View style={styles.metaRow}>
-                      <View style={[styles.targetPill, { backgroundColor: '#F3E8FF' }]}>
-                        <Text style={styles.targetPillText}>{ex.targetMuscle}</Text>
-                      </View>
-                      <Text style={[styles.equipmentText, { color: colors.textMuted }]}>
-                        {ex.equipment}
-                      </Text>
-                    </View>
-                  </View>
+        {/* Exercise Cards */}
+        {exercises.map((ex) => {
+          const isOpen = expandedId === ex.id;
+          const isSaved = savedIds.includes(ex.id);
+          const thumb = getTutorialFrames(ex.id)?.[0];
 
-                  {isExpanded ? (
-                    <ChevronUp size={20} color={colors.textMuted} />
-                  ) : (
-                    <ChevronDown size={20} color={colors.textMuted} />
-                  )}
+          return (
+            <View key={ex.id} style={styles.card}>
+              <TouchableOpacity
+                style={styles.cardHeader}
+                onPress={() => setExpandedId(isOpen ? null : ex.id)}
+                activeOpacity={0.8}
+              >
+                {thumb ? (
+                  <View style={{ width: 52, height: 52, borderRadius: 14, backgroundColor: '#F4F5F7', padding: 4, alignItems: 'center', justifyContent: 'center' }}>
+                    <Image
+                      source={thumb}
+                      style={{ width: '100%', height: '100%' }}
+                      resizeMode="contain"
+                    />
+                  </View>
+                ) : (
+                  <View style={styles.iconCircle}>
+                    <Dumbbell size={18} color={BG} />
+                  </View>
+                )}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cardTitle}>{ex.name}</Text>
+                  <Text style={styles.cardSub}>
+                    {ex.bodyPart} • {ex.targetMuscle} • {ex.equipment}
+                  </Text>
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => handleToggleSave(ex.id)}
+                  style={styles.saveIconBtn}
+                >
+                  <Bookmark
+                    size={17}
+                    color={isSaved ? LIME : MUTED}
+                    fill={isSaved ? LIME : 'none'}
+                  />
                 </TouchableOpacity>
 
-                {isExpanded && (
-                  <View style={[styles.expandedContent, { borderTopColor: colors.borderSubtle }]}>
-                    {/* Secondary muscles & difficulty */}
-                    <View style={styles.detailsMetaGrid}>
-                      <View style={styles.detailItem}>
-                        <Text style={[styles.detailItemLabel, { color: colors.textMuted }]}>
-                          Body Region
-                        </Text>
-                        <Text style={[styles.detailItemVal, { color: colors.textPrimary }]}>
-                          {ex.bodyPart}
-                        </Text>
-                      </View>
+                {isOpen ? (
+                  <ChevronUp size={18} color={MUTED} />
+                ) : (
+                  <ChevronDown size={18} color={MUTED} />
+                )}
+              </TouchableOpacity>
 
-                      <View style={styles.detailItem}>
-                        <Text style={[styles.detailItemLabel, { color: colors.textMuted }]}>
-                          Difficulty
-                        </Text>
-                        <Text style={[styles.detailItemVal, { color: '#10B981' }]}>
-                          {ex.difficulty}
-                        </Text>
-                      </View>
+              {isOpen && (
+                <View style={styles.cardBody}>
+                  <ExerciseTutorialPlayer
+                    itemId={ex.id}
+                    height={210}
+                    label="Animated Form Guide"
+                  />
 
-                      <View style={styles.detailItem}>
-                        <Text style={[styles.detailItemLabel, { color: colors.textMuted }]}>
-                          Secondary
-                        </Text>
-                        <Text style={[styles.detailItemVal, { color: colors.textSecondary }]}>
-                          {ex.secondaryMuscles.join(', ')}
-                        </Text>
-                      </View>
+                  <View style={styles.metaRow}>
+                    <View style={styles.metaBadge}>
+                      <Text style={styles.metaText}>{ex.difficulty}</Text>
                     </View>
-
-                    {/* Step-by-Step Instructions */}
-                    <Text style={[styles.stepsHeading, { color: colors.textPrimary }]}>
-                      Movement Steps
-                    </Text>
-                    <View style={styles.stepsList}>
-                      {ex.instructions.map((step, idx) => (
-                        <View key={idx} style={styles.stepItemRow}>
-                          <View
-                            style={[
-                              styles.stepBadge,
-                              { backgroundColor: colors.surfaceSubtle },
-                            ]}
-                          >
-                            <Text style={styles.stepBadgeText}>{idx + 1}</Text>
-                          </View>
-                          <Text style={[styles.stepItemText, { color: colors.textSecondary }]}>
-                            {step}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-
-                    {/* Form Tips */}
-                    {ex.tips.length > 0 && (
-                      <View style={[styles.tipsBox, { backgroundColor: colors.surfaceSubtle, borderRadius: radii.md }]}>
-                        <Sparkles size={14} color="#7C3AED" />
-                        <Text style={[styles.tipsText, { color: colors.textSecondary }]}>
-                          <Text style={{ fontWeight: '700' }}>Form Tip: </Text>
-                          {ex.tips.join(' ')}
+                    {ex.defaultSetsReps && (
+                      <View style={styles.metaBadge}>
+                        <Text style={styles.metaText}>{ex.defaultSetsReps}</Text>
+                      </View>
+                    )}
+                    {ex.caloriesPerSet && (
+                      <View style={styles.metaBadge}>
+                        <Text style={styles.metaText}>
+                          ~{ex.caloriesPerSet} kcal/set
                         </Text>
                       </View>
                     )}
                   </View>
-                )}
-              </View>
-            );
-          })}
-        </View>
 
-        <View style={{ height: spacing['3xl'] }} />
+                  <Text style={styles.secLabel}>
+                    Secondary: {ex.secondaryMuscles.join(', ')}
+                  </Text>
+
+                  <Text style={styles.subHeading}>Execution Steps</Text>
+                  {ex.instructions.map((step, i) => (
+                    <View key={i} style={styles.stepRow}>
+                      <Text style={styles.stepNum}>{i + 1}.</Text>
+                      <Text style={styles.stepText}>{step}</Text>
+                    </View>
+                  ))}
+
+                  <View style={styles.tipsBox}>
+                    <Text style={styles.tipsText}>
+                      Pro Cues: {ex.tips.join(' ')}
+                    </Text>
+                  </View>
+
+                  {ex.poseCoachExercise && (
+                    <TouchableOpacity
+                      style={styles.launchPoseBtn}
+                      onPress={() =>
+                        router.push(
+                          `/details/ai-rep-counter?exercise=${ex.poseCoachExercise}` as any
+                        )
+                      }
+                    >
+                      <Activity size={16} color={BG} />
+                      <Text style={styles.launchPoseText}>
+                        Train with AI Rep Coach
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
+            </View>
+          );
+        })}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-  },
-  backBtn: {
-    padding: 6,
-    marginRight: 10,
-  },
-  headerTitleWrap: {
-    flex: 1,
+  root: { flex: 1, backgroundColor: BG },
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1E2024',
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#7C3AED',
-  },
-  scrollContent: {
-    flexGrow: 1,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 12,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13,
-  },
-  bodyPartScroll: {
-    marginBottom: 14,
-  },
-  filterPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginRight: 8,
-  },
-  filterPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  countLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 10,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  exercisesList: {
-    gap: 12,
-  },
-  exerciseCard: {
-    gap: 12,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  iconBox: {
+  iconBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    justifyContent: 'center',
+    backgroundColor: CARD_DARK,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  cardHeaderInfo: {
-    flex: 1,
-    gap: 4,
-  },
-  exerciseTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  metaRow: {
+  iconBtnPlaceholder: { width: 40, height: 40 },
+  headerCenter: { alignItems: 'center' },
+  headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
+  offlinePill: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  offlineText: { color: LIME, fontSize: 11, fontWeight: '600' },
+  scrollContent: { padding: 16, gap: 12 },
+  searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+    backgroundColor: CARD_DARK,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
   },
-  targetPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+  searchInput: { flex: 1, color: WHITE, fontSize: 14 },
+  filterPill: {
+    backgroundColor: CARD_DARK,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 14,
   },
-  targetPillText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#7C3AED',
+  filterPillActive: { backgroundColor: LIME },
+  filterText: { color: MUTED, fontSize: 12, fontWeight: '700' },
+  filterTextActive: { color: BG },
+  eqPill: {
+    backgroundColor: '#181A1D',
+    borderWidth: 1,
+    borderColor: '#2A2D34',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
   },
-  equipmentText: {
-    fontSize: 11,
-  },
-  expandedContent: {
-    borderTopWidth: 1,
-    paddingTop: 12,
+  eqPillActive: { backgroundColor: WHITE, borderColor: WHITE },
+  eqText: { color: MUTED, fontSize: 11, fontWeight: '700' },
+  eqTextActive: { color: BG },
+  card: {
+    backgroundColor: CARD_DARK,
+    borderRadius: 22,
+    padding: 14,
     gap: 12,
   },
-  detailsMetaGrid: {
+  cardHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  detailItem: {
-    flex: 1,
-    gap: 2,
-  },
-  detailItemLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  detailItemVal: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  stepsHeading: {
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  stepsList: {
-    gap: 8,
-  },
-  stepItemRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 10,
   },
-  stepBadge: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+  iconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 13,
+    backgroundColor: LIME,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
   },
-  stepBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#7C3AED',
-  },
-  stepItemText: {
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  tipsBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 10,
+  cardTitle: { color: WHITE, fontSize: 14, fontWeight: '800' },
+  cardSub: { color: MUTED, fontSize: 12, marginTop: 2 },
+  saveIconBtn: { padding: 4 },
+  cardBody: {
+    borderTopWidth: 1,
+    borderTopColor: '#26292E',
+    paddingTop: 12,
     gap: 8,
   },
-  tipsText: {
-    flex: 1,
-    fontSize: 11,
-    lineHeight: 16,
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  metaBadge: {
+    backgroundColor: BG,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 9,
   },
+  metaText: { color: LIME, fontSize: 11, fontWeight: '700' },
+  secLabel: { color: MUTED, fontSize: 12, fontWeight: '600' },
+  subHeading: { color: WHITE, fontSize: 13, fontWeight: '700', marginTop: 2 },
+  stepRow: { flexDirection: 'row', gap: 8 },
+  stepNum: { color: LIME, fontSize: 13, fontWeight: '800' },
+  stepText: { flex: 1, color: '#D1D5DB', fontSize: 13, lineHeight: 18 },
+  tipsBox: {
+    backgroundColor: BG,
+    padding: 11,
+    borderRadius: 12,
+    marginTop: 2,
+  },
+  tipsText: { color: '#D1D5DB', fontSize: 12, lineHeight: 17 },
+  launchPoseBtn: {
+    backgroundColor: LIME,
+    borderRadius: 14,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    marginTop: 4,
+  },
+  launchPoseText: { color: BG, fontSize: 13, fontWeight: '800' },
 });

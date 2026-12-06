@@ -1,7 +1,7 @@
 /**
- * GymDeck Member Mobile - Real-Time AI Pose Coach & Repetition Counter
+ * GymDeck Member Mobile - AI Pose Estimation, Auto-Recognition & Fitness Coach Chatbot
  * Ported from GYMDECK_AI_ML_MODEL/Fitness-AI-Trainer-With-Automatic-Exercise-Recognition-and-Counting-main
- * Live joint angle tracking, stage machine (UP/DOWN), cadence pacing, and posture feedback
+ * Styled in Matte Charcoal (#121315) + Volt-Lime (#D4F74E) + White Bento UI
  */
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -11,13 +11,16 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TextInput,
   Alert,
+  StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import Svg, { Circle, Path } from 'react-native-svg';
 import {
-  ArrowLeft,
+  ChevronLeft,
   Activity,
   Play,
   Pause,
@@ -25,69 +28,115 @@ import {
   CheckCircle2,
   Sparkles,
   Flame,
-  Award,
-  ChevronRight,
-  ShieldCheck,
   Camera,
   SwitchCamera,
+  Send,
+  MessageSquare,
 } from 'lucide-react-native';
-import { useTheme } from '../../src/theme';
 import {
   PoseCoachService,
   EXERCISE_CONFIGS,
+  ChatCoachMessage,
 } from '../../src/services/ai/poseCoachService';
-import { ExerciseType, RepStage, RepCounterFeedback } from '../../src/services/ai/types';
+import { ExerciseTutorialPlayer } from '../../src/components/ai/ExerciseTutorialPlayer';
+import {
+  ExerciseType,
+  RepStage,
+  RepCounterFeedback,
+  LoggedWorkoutSet,
+} from '../../src/services/ai/types';
+
+const BG = '#121315';
+const CARD_DARK = '#1D1F22';
+const LIME = '#D4F74E';
+const WHITE = '#FFFFFF';
+const MUTED = '#8E929B';
+
+const EXERCISES: ExerciseType[] = [
+  'SQUAT',
+  'PUSH_UP',
+  'BICEP_CURL',
+  'SHOULDER_PRESS',
+  'LATERAL_RAISE',
+];
 
 export default function AiRepCounterScreen() {
-  const { colors, radii, spacing, mode } = useTheme();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const params = useLocalSearchParams<{ exercise?: string }>();
 
-  const isDark = mode === 'dark';
+  const initialExercise: ExerciseType =
+    params.exercise && EXERCISES.includes(params.exercise as ExerciseType)
+      ? (params.exercise as ExerciseType)
+      : 'SQUAT';
 
-  const [selectedExercise, setSelectedExercise] = useState<ExerciseType>('SQUAT');
+  const [section, setSection] = useState<'coach' | 'chat'>('coach');
+  const [autoClassify, setAutoClassify] = useState(false);
+  const [selectedExercise, setSelectedExercise] =
+    useState<ExerciseType>(initialExercise);
   const [isActive, setIsActive] = useState(false);
   const [repCount, setRepCount] = useState(0);
   const [currentStage, setCurrentStage] = useState<RepStage>('START');
-  const [liveAngle, setLiveAngle] = useState(165);
+  const [liveAngle, setLiveAngle] = useState(
+    EXERCISE_CONFIGS[initialExercise].upThresholdDegrees
+  );
   const [trackingMode, setTrackingMode] = useState<'CAMERA' | 'SIMULATION'>('CAMERA');
   const [facing, setFacing] = useState<'front' | 'back'>('front');
   const [permission, requestPermission] = useCameraPermissions();
+  const [savedSets, setSavedSets] = useState<LoggedWorkoutSet[]>(() =>
+    PoseCoachService.getWorkoutSets()
+  );
 
   const [feedback, setFeedback] = useState<RepCounterFeedback>({
     currentStage: 'START',
     repetitionCount: 0,
     lastRepQuality: 'GOOD',
-    liveAngleDegrees: 165,
-    targetAngleDegrees: 85,
-    formInstruction: 'Stand upright with core braced to begin.',
+    liveAngleDegrees: EXERCISE_CONFIGS[initialExercise].upThresholdDegrees,
+    leftAngleDegrees: EXERCISE_CONFIGS[initialExercise].upThresholdDegrees,
+    rightAngleDegrees: EXERCISE_CONFIGS[initialExercise].upThresholdDegrees,
+    targetAngleDegrees: EXERCISE_CONFIGS[initialExercise].perfectRomDegrees,
+    formInstruction: EXERCISE_CONFIGS[initialExercise].cueDown,
     isGoodForm: true,
+    caloriesBurned: 0,
   });
+
+  // Chatbot state (from chatbot.py)
+  const [chatInput, setChatInput] = useState('');
+  const [chatHistory, setChatHistory] = useState<ChatCoachMessage[]>([
+    {
+      id: 'init_1',
+      sender: 'ai',
+      text: 'Hi! I am your offline GymDeck AI Trainer. Ask about squat depth, elbow path, rep tempo, or protein intake!',
+      timestamp: 'Now',
+    },
+  ]);
 
   const tickRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
   const activeConfig = EXERCISE_CONFIGS[selectedExercise];
 
-  const toggleCameraFacing = () => {
-    setFacing((current) => (current === 'front' ? 'back' : 'front'));
-  };
-
-  const handleRequestPermission = async () => {
-    const res = await requestPermission();
-    if (!res.granted) {
-      Alert.alert(
-        'Camera Permission Needed',
-        'GymDeck Pose Coach requires camera access to measure joint angles and count repetitions. You can enable it in Settings.'
-      );
-    }
-  };
-
-  // Live Kinematic Tick Loop
   useEffect(() => {
     if (isActive) {
       timerRef.current = setInterval(() => {
         tickRef.current += 1;
-        const simulated = PoseCoachService.getNextSimulatedAngle(selectedExercise, tickRef.current);
+
+        // If Auto-Classify mode is enabled, demonstrate periodic sequence recognition every 24 ticks
+        if (autoClassify && tickRef.current % 24 === 0) {
+          const detected = PoseCoachService.autoRecognizeExercise({
+            kneeRange: selectedExercise === 'SQUAT' ? 75 : 15,
+            elbowRange: selectedExercise === 'BICEP_CURL' ? 110 : 50,
+            shoulderAbductionMax: selectedExercise === 'LATERAL_RAISE' ? 88 : 30,
+            wristAboveShoulder: selectedExercise === 'SHOULDER_PRESS',
+          });
+          if (detected.exercise !== selectedExercise) {
+            setSelectedExercise(detected.exercise);
+          }
+        }
+
+        const simulated = PoseCoachService.getNextSimulatedAngle(
+          selectedExercise,
+          tickRef.current
+        );
         setLiveAngle(simulated.angle);
 
         setFeedback((prev) => {
@@ -104,754 +153,737 @@ export default function AiRepCounterScreen() {
           return res;
         });
       }, 150);
-    } else {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
+    } else if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
     }
 
     return () => {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-      }
+      if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [isActive, selectedExercise]);
-
-  const handleToggleActive = () => {
-    setIsActive((prev) => !prev);
-  };
+  }, [isActive, selectedExercise, autoClassify]);
 
   const handleReset = () => {
     setIsActive(false);
     tickRef.current = 0;
     setRepCount(0);
     setCurrentStage('START');
-    setLiveAngle(activeConfig.upThresholdDegrees);
+    const up = EXERCISE_CONFIGS[selectedExercise].upThresholdDegrees;
+    setLiveAngle(up);
     setFeedback({
       currentStage: 'START',
       repetitionCount: 0,
       lastRepQuality: 'GOOD',
-      liveAngleDegrees: activeConfig.upThresholdDegrees,
-      targetAngleDegrees: activeConfig.perfectRomDegrees,
-      formInstruction: activeConfig.cueDown,
+      liveAngleDegrees: up,
+      leftAngleDegrees: up,
+      rightAngleDegrees: up,
+      targetAngleDegrees: EXERCISE_CONFIGS[selectedExercise].perfectRomDegrees,
+      formInstruction: EXERCISE_CONFIGS[selectedExercise].cueDown,
       isGoodForm: true,
+      caloriesBurned: 0,
     });
   };
 
   const handleSaveSet = () => {
     if (repCount === 0) {
-      Alert.alert('No Reps Completed', 'Perform at least 1 repetition before logging set.');
+      Alert.alert(
+        'No Reps Completed',
+        'Start a set and complete at least 1 repetition before saving.'
+      );
       return;
     }
+    const updated = PoseCoachService.saveWorkoutSet(selectedExercise, repCount);
+    setSavedSets(updated);
     Alert.alert(
-      'Set Saved to Workout',
-      `Logged ${repCount} reps of ${activeConfig.name} into your active workout session.`,
-      [{ text: 'Awesome', onPress: handleReset }]
+      'Set Saved',
+      `Recorded ${repCount} reps (${Math.max(1, Math.round(repCount * activeConfig.caloriesPerRep))} kcal) to your workout report.`,
+      [{ text: 'Done', onPress: handleReset }]
     );
   };
 
-  // Color gradient calculation based on form depth
-  const isDepthReached =
-    selectedExercise === 'BICEP_CURL'
-      ? liveAngle <= activeConfig.downThresholdDegrees
-      : liveAngle <= activeConfig.downThresholdDegrees;
+  const handleSendChat = (override?: string) => {
+    const q = (override ?? chatInput).trim();
+    if (!q) return;
+    const reply = PoseCoachService.askFitnessCoach(q, selectedExercise);
+    setChatHistory((prev) => [
+      ...prev,
+      { id: `u_${Date.now()}`, sender: 'user', text: q, timestamp: 'Now' },
+      { id: `a_${Date.now() + 1}`, sender: 'ai', text: reply, timestamp: 'Now' },
+    ]);
+    setChatInput('');
+  };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-      {/* Top Header */}
-      <View
-        style={[
-          styles.topBar,
-          {
-            backgroundColor: colors.surface,
-            borderBottomColor: colors.border,
-            paddingHorizontal: spacing.lg,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <ArrowLeft size={20} color={colors.textPrimary} />
-        </TouchableOpacity>
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <StatusBar barStyle="light-content" />
 
-        <View style={styles.headerTitleWrap}>
-          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
-            AI Pose & Rep Coach
-          </Text>
-          <View style={[styles.badge, { backgroundColor: '#FEE2E2' }]}>
-            <Activity size={11} color="#DC2626" />
-            <Text style={styles.badgeText}>MediaPipe</Text>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+          <ChevronLeft size={22} color={WHITE} />
+        </TouchableOpacity>
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitle}>AI Pose & Rep Coach</Text>
+          <View style={styles.offlinePill}>
+            <Activity size={11} color={LIME} />
+            <Text style={styles.offlineText}>BiLSTM + MediaPipe Offline</Text>
           </View>
         </View>
+        <TouchableOpacity
+          style={[
+            styles.iconBtn,
+            section === 'chat' && { backgroundColor: LIME },
+          ]}
+          onPress={() => setSection((s) => (s === 'coach' ? 'chat' : 'coach'))}
+        >
+          <MessageSquare
+            size={18}
+            color={section === 'chat' ? BG : WHITE}
+          />
+        </TouchableOpacity>
       </View>
 
-      <ScrollView
-        contentContainerStyle={[styles.scrollContent, { padding: spacing.lg }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Exercise Selector Pills */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.selectorScroll}>
-          {(['SQUAT', 'PUSH_UP', 'BICEP_CURL', 'SHOULDER_PRESS', 'LATERAL_RAISE'] as ExerciseType[]).map(
-            (type) => {
-              const isSelected = selectedExercise === type;
-              const cfg = EXERCISE_CONFIGS[type];
+      {/* Mode Switch */}
+      <View style={styles.topTabs}>
+        <TouchableOpacity
+          style={[styles.topTab, section === 'coach' && styles.topTabActive]}
+          onPress={() => setSection('coach')}
+        >
+          <Text
+            style={[
+              styles.topTabText,
+              section === 'coach' && styles.topTabTextActive,
+            ]}
+          >
+            Rep Counter & Form
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.topTab, section === 'chat' && styles.topTabActive]}
+          onPress={() => setSection('chat')}
+        >
+          <Text
+            style={[
+              styles.topTabText,
+              section === 'chat' && styles.topTabTextActive,
+            ]}
+          >
+            AI Coach Chat
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {section === 'coach' ? (
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: insets.bottom + 32 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Auto-Classify & Exercise Pills */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8 }}
+          >
+            <TouchableOpacity
+              style={[styles.exPill, autoClassify && styles.exPillAuto]}
+              onPress={() => setAutoClassify((v) => !v)}
+            >
+              <Sparkles size={13} color={autoClassify ? BG : LIME} />
+              <Text
+                style={[
+                  styles.exPillText,
+                  autoClassify && { color: BG },
+                ]}
+              >
+                Auto-Classify {autoClassify ? 'ON' : 'OFF'}
+              </Text>
+            </TouchableOpacity>
+
+            {EXERCISES.map((ex) => {
+              const active = selectedExercise === ex;
               return (
                 <TouchableOpacity
-                  key={type}
-                  style={[
-                    styles.exercisePill,
-                    {
-                      backgroundColor: isSelected ? '#DC2626' : colors.surface,
-                      borderColor: isSelected ? '#DC2626' : colors.border,
-                    },
-                  ]}
+                  key={ex}
+                  style={[styles.exPill, active && styles.exPillActive]}
                   onPress={() => {
-                    handleReset();
-                    setSelectedExercise(type);
+                    setIsActive(false);
+                    tickRef.current = 0;
+                    setRepCount(0);
+                    setCurrentStage('START');
+                    setSelectedExercise(ex);
+                    setLiveAngle(EXERCISE_CONFIGS[ex].upThresholdDegrees);
                   }}
                 >
                   <Text
                     style={[
-                      styles.exercisePillText,
-                      { color: isSelected ? '#FFFFFF' : colors.textPrimary },
+                      styles.exPillText,
+                      active && styles.exPillTextActive,
                     ]}
                   >
-                    {cfg.name.split(' ')[0]}
+                    {ex.replace('_', ' ')}
                   </Text>
                 </TouchableOpacity>
               );
-            }
-          )}
-        </ScrollView>
+            })}
+          </ScrollView>
 
-        {/* Tracking Mode Switcher: AR Camera vs Kinematics Simulation */}
-        <View style={styles.modeSwitcherRow}>
-          <TouchableOpacity
-            style={[
-              styles.modeSwitcherBtn,
-              {
-                backgroundColor: trackingMode === 'CAMERA' ? '#DC2626' : colors.surface,
-                borderColor: trackingMode === 'CAMERA' ? '#DC2626' : colors.border,
-              },
-            ]}
-            onPress={() => setTrackingMode('CAMERA')}
-          >
-            <Camera size={14} color={trackingMode === 'CAMERA' ? '#FFFFFF' : colors.textSecondary} />
-            <Text
+          {/* Tracking Mode Row */}
+          <View style={styles.modeRow}>
+            <TouchableOpacity
               style={[
-                styles.modeSwitcherBtnText,
-                { color: trackingMode === 'CAMERA' ? '#FFFFFF' : colors.textSecondary },
+                styles.modeBtn,
+                trackingMode === 'CAMERA' && styles.modeBtnActive,
               ]}
+              onPress={() => setTrackingMode('CAMERA')}
             >
-              Live AR Camera
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.modeSwitcherBtn,
-              {
-                backgroundColor: trackingMode === 'SIMULATION' ? '#DC2626' : colors.surface,
-                borderColor: trackingMode === 'SIMULATION' ? '#DC2626' : colors.border,
-              },
-            ]}
-            onPress={() => setTrackingMode('SIMULATION')}
-          >
-            <Activity size={14} color={trackingMode === 'SIMULATION' ? '#FFFFFF' : colors.textSecondary} />
-            <Text
-              style={[
-                styles.modeSwitcherBtnText,
-                { color: trackingMode === 'SIMULATION' ? '#FFFFFF' : colors.textSecondary },
-              ]}
-            >
-              Simulation Mode
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Live Kinematic HUD Arena */}
-        <View
-          style={[
-            styles.hudArena,
-            {
-              backgroundColor: isDark ? '#141724' : '#0F172A',
-              borderColor: isDepthReached ? '#10B981' : '#334155',
-              borderRadius: radii.xxl,
-              padding: spacing.xl,
-            },
-          ]}
-        >
-          {trackingMode === 'CAMERA' && !permission?.granted ? (
-            <View style={styles.permissionPromptBox}>
-              <View style={styles.permissionIconCircle}>
-                <Camera size={32} color="#DC2626" />
-              </View>
-              <Text style={styles.permissionPromptTitle}>Camera Access Required</Text>
-              <Text style={styles.permissionPromptSub}>
-                GymDeck Pose Coach tracks your joint angles and counts exercise reps using your front camera in real time.
+              <Camera
+                size={14}
+                color={trackingMode === 'CAMERA' ? BG : MUTED}
+              />
+              <Text
+                style={[
+                  styles.modeBtnText,
+                  trackingMode === 'CAMERA' && { color: BG },
+                ]}
+              >
+                Camera HUD
               </Text>
-              <TouchableOpacity
-                style={styles.grantPermissionBtn}
-                onPress={handleRequestPermission}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.grantPermissionBtnText}>Grant Camera Access</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.switchModeSubBtn}
-                onPress={() => setTrackingMode('SIMULATION')}
-              >
-                <Text style={styles.switchModeSubBtnText}>Use Simulation Instead</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <>
-              {/* Real Camera Stream View */}
-              {trackingMode === 'CAMERA' && permission?.granted && (
-                <>
-                  <CameraView facing={facing} style={StyleSheet.absoluteFill} />
-                  <View style={styles.cameraVignetteOverlay} />
+            </TouchableOpacity>
 
-                  {/* AR Body Reticle & Guide Target */}
-                  <View style={styles.arBodyGuideOverlay} pointerEvents="none">
-                    <View style={styles.arHeadCircle} />
-                    <View style={styles.arTorsoBox}>
-                      <View style={[styles.arCorner, styles.arCornerTL]} />
-                      <View style={[styles.arCorner, styles.arCornerTR]} />
-                      <View style={[styles.arCorner, styles.arCornerBL]} />
-                      <View style={[styles.arCorner, styles.arCornerBR]} />
+            <TouchableOpacity
+              style={[
+                styles.modeBtn,
+                trackingMode === 'SIMULATION' && styles.modeBtnActive,
+              ]}
+              onPress={() => setTrackingMode('SIMULATION')}
+            >
+              <Activity
+                size={14}
+                color={trackingMode === 'SIMULATION' ? BG : MUTED}
+              />
+              <Text
+                style={[
+                  styles.modeBtnText,
+                  trackingMode === 'SIMULATION' && { color: BG },
+                ]}
+              >
+                Kinematic Pacer
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Live Camera or SVG Angle HUD */}
+          <View style={styles.hudContainer}>
+            {trackingMode === 'CAMERA' ? (
+              permission?.granted ? (
+                <CameraView style={styles.cameraView} facing={facing}>
+                  <View style={styles.cameraHudOverlay}>
+                    <View style={styles.camTopBar}>
+                      <View style={styles.liveTag}>
+                        <View style={styles.liveDot} />
+                        <Text style={styles.liveTagText}>
+                          {activeConfig.name}
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.flipBtn}
+                        onPress={() =>
+                          setFacing((f) => (f === 'front' ? 'back' : 'front'))
+                        }
+                      >
+                        <SwitchCamera size={18} color={WHITE} />
+                      </TouchableOpacity>
                     </View>
-                    <Text style={styles.arGuideHint}>Center Body in Frame</Text>
+
+                    {/* Biomechanical Skeleton Angle Guide */}
+                    <View style={styles.angleHudPill}>
+                      <Text style={styles.angleHudVal}>{liveAngle}°</Text>
+                      <Text style={styles.angleHudLbl}>
+                        L {feedback.leftAngleDegrees}° • R{' '}
+                        {feedback.rightAngleDegrees}°
+                      </Text>
+                    </View>
                   </View>
-                </>
-              )}
-
-              {/* Top Status Bar */}
-              <View style={styles.hudTopRow}>
-                <View style={styles.hudExerciseMeta}>
-                  <Text style={styles.hudExerciseTitle}>{activeConfig.name}</Text>
-                  <Text style={styles.hudJointLabel}>Joint: {activeConfig.targetJoint}</Text>
-                </View>
-
-                <View style={styles.hudTopActions}>
-                  {trackingMode === 'CAMERA' && permission?.granted && (
-                    <TouchableOpacity
-                      onPress={toggleCameraFacing}
-                      style={styles.flipCameraBtn}
-                      activeOpacity={0.7}
-                    >
-                      <SwitchCamera size={16} color="#FFFFFF" />
-                    </TouchableOpacity>
-                  )}
-
-                  <View
-                    style={[
-                      styles.stageBadge,
-                      {
-                        backgroundColor:
-                          currentStage === 'DOWN'
-                            ? '#DC2626'
-                            : currentStage === 'UP'
-                            ? '#10B981'
-                            : '#334155',
-                      },
-                    ]}
+                </CameraView>
+              ) : (
+                <View style={styles.permBox}>
+                  <Camera size={32} color={LIME} />
+                  <Text style={styles.permTitle}>Camera Access Required</Text>
+                  <Text style={styles.permSub}>
+                    Allow camera to overlay joint angles in real time.
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.permBtn}
+                    onPress={requestPermission}
                   >
-                    <Text style={styles.stageBadgeText}>STAGE: {currentStage}</Text>
-                  </View>
+                    <Text style={styles.permBtnText}>Enable Camera</Text>
+                  </TouchableOpacity>
+                </View>
+              )
+            ) : (
+              <View style={styles.pacerBox}>
+                <Svg width={150} height={150} viewBox="0 0 150 150">
+                  <Circle
+                    cx={75}
+                    cy={75}
+                    r={58}
+                    stroke="#282B30"
+                    strokeWidth={10}
+                    fill="none"
+                  />
+                  <Path
+                    d="M 28 110 A 58 58 0 1 1 122 110"
+                    stroke={LIME}
+                    strokeWidth={10}
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                </Svg>
+                <View style={styles.pacerCenter}>
+                  <Text style={styles.pacerAngle}>{liveAngle}°</Text>
+                  <Text style={styles.pacerStage}>{currentStage}</Text>
                 </View>
               </View>
+            )}
+          </View>
 
-              {/* Giant Digital Rep Counter */}
-              <View style={styles.counterCenter}>
-                <Text style={styles.repNumber}>{repCount}</Text>
-                <Text style={styles.repLabel}>REPETITIONS</Text>
+          {/* Volt-Lime Live Telemetry Bento Card */}
+          <View style={styles.telemetryCard}>
+            <View style={styles.teleTop}>
+              <View>
+                <Text style={styles.teleEyebrow}>LIVE REPETITIONS</Text>
+                <Text style={styles.teleCount}>{repCount}</Text>
               </View>
-
-              {/* Angle Dial & Depth Gauge */}
-              <View style={styles.gaugeContainer}>
-                <View style={styles.gaugeHeader}>
-                  <Text style={styles.gaugeTitle}>Current Joint Angle</Text>
-                  <Text style={[styles.gaugeValue, { color: isDepthReached ? '#10B981' : '#F59E0B' }]}>
-                    {liveAngle}° <Text style={styles.gaugeTarget}>/ Target {activeConfig.perfectRomDegrees}°</Text>
+              <View style={styles.teleRight}>
+                <View style={styles.telePill}>
+                  <Text style={styles.telePillText}>{currentStage}</Text>
+                </View>
+                <View style={styles.burnPill}>
+                  <Flame size={13} color={LIME} />
+                  <Text style={styles.burnText}>
+                    {feedback.caloriesBurned ?? 0} kcal
                   </Text>
                 </View>
-
-                {/* Visual Angle Progress Bar */}
-                <View style={styles.gaugeTrack}>
-                  <View
-                    style={[
-                      styles.gaugeFill,
-                      {
-                        width: `${Math.min(Math.max((liveAngle / 180) * 100, 5), 100)}%`,
-                        backgroundColor: isDepthReached ? '#10B981' : '#FF5E62',
-                      },
-                    ]}
-                  />
-                </View>
               </View>
+            </View>
 
-              {/* Live Form Coach Cue */}
-              <View style={styles.coachCueBox}>
-                <Sparkles size={16} color="#38BDF8" />
-                <Text style={styles.coachCueText}>{feedback.formInstruction}</Text>
-              </View>
-            </>
-          )}
-        </View>
+            <Text style={styles.cueBanner}>{feedback.formInstruction}</Text>
 
-        {/* Control Buttons */}
-        <View style={styles.controlsRow}>
-          <TouchableOpacity
-            style={[
-              styles.primaryControlBtn,
-              { backgroundColor: isActive ? '#EF4444' : '#10B981' },
-            ]}
-            onPress={handleToggleActive}
-            activeOpacity={0.8}
-          >
-            {isActive ? <Pause size={20} color="#FFFFFF" /> : <Play size={20} color="#FFFFFF" />}
-            <Text style={styles.primaryControlBtnText}>
-              {isActive ? 'Pause Tracking' : 'Start Pose Coach'}
+            <View style={styles.controlsRow}>
+              <TouchableOpacity
+                style={styles.playBtn}
+                onPress={() => setIsActive((v) => !v)}
+              >
+                {isActive ? (
+                  <Pause size={18} color={LIME} />
+                ) : (
+                  <Play size={18} color={LIME} />
+                )}
+                <Text style={styles.playBtnText}>
+                  {isActive ? 'Pause' : 'Start AI'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>
+                <RotateCcw size={18} color={BG} />
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.saveSetBtn} onPress={handleSaveSet}>
+                <CheckCircle2 size={18} color={BG} />
+                <Text style={styles.saveSetText}>Save Set</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Exercise Biomechanics Spec Card */}
+          <View style={styles.detailCard}>
+            <Text style={styles.detailTitle}>
+              {activeConfig.name} — Form Demo & Kinematics
             </Text>
-          </TouchableOpacity>
+            <ExerciseTutorialPlayer
+              itemId={selectedExercise}
+              height={175}
+              label="Target Form Reference"
+            />
+            <Text style={styles.detailSub}>
+              Target Joint: {activeConfig.targetJoint} • Optimal ROM:{' '}
+              {activeConfig.perfectRomDegrees}°
+            </Text>
+            <Text style={styles.detailSub}>
+              Avoid: {activeConfig.commonMistake}
+            </Text>
+          </View>
 
-          <TouchableOpacity
-            style={[styles.resetBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            onPress={handleReset}
-            accessibilityRole="button"
-            accessibilityLabel="Reset reps"
+          {/* Saved Sets History */}
+          {savedSets.length > 0 && (
+            <View style={styles.detailCard}>
+              <Text style={styles.detailTitle}>
+                Recorded AI Sets ({savedSets.length})
+              </Text>
+              {savedSets.slice(0, 6).map((s) => (
+                <View key={s.id} style={styles.setRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.setName}>{s.exerciseName}</Text>
+                    <Text style={styles.setSub}>
+                      {s.reps} reps • {s.dateKey}
+                    </Text>
+                  </View>
+                  <Text style={styles.setCal}>{s.caloriesBurned} kcal</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      ) : (
+        /* Offline AI Personal Trainer Chatbot (ported from chatbot.py) */
+        <View style={styles.chatContainer}>
+          <ScrollView
+            contentContainerStyle={styles.chatList}
+            showsVerticalScrollIndicator={false}
           >
-            <RotateCcw size={18} color={colors.textSecondary} />
-          </TouchableOpacity>
+            {chatHistory.map((msg) => (
+              <View
+                key={msg.id}
+                style={[
+                  styles.msgBubble,
+                  msg.sender === 'user' ? styles.msgUser : styles.msgAi,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.msgText,
+                    msg.sender === 'user' && { color: BG, fontWeight: '600' },
+                  ]}
+                >
+                  {msg.text}
+                </Text>
+              </View>
+            ))}
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8, paddingTop: 8 }}
+            >
+              {[
+                'How deep should I squat?',
+                'Fix push-up elbow flare',
+                'How much protein daily?',
+                'Tips for bicep curls',
+              ].map((q) => (
+                <TouchableOpacity
+                  key={q}
+                  style={styles.quickQ}
+                  onPress={() => handleSendChat(q)}
+                >
+                  <Text style={styles.quickQText}>{q}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </ScrollView>
+
+          <View
+            style={[
+              styles.chatBar,
+              { paddingBottom: Math.max(insets.bottom, 12) },
+            ]}
+          >
+            <TextInput
+              style={styles.chatInput}
+              placeholder="Ask AI Personal Trainer..."
+              placeholderTextColor={MUTED}
+              value={chatInput}
+              onChangeText={setChatInput}
+              onSubmitEditing={() => handleSendChat()}
+              returnKeyType="send"
+            />
+            <TouchableOpacity
+              style={styles.sendBtn}
+              onPress={() => handleSendChat()}
+            >
+              <Send size={18} color={BG} />
+            </TouchableOpacity>
+          </View>
         </View>
-
-        {/* Save Set Button */}
-        <TouchableOpacity
-          style={[
-            styles.saveSetBtn,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderRadius: radii.lg,
-              padding: spacing.md,
-            },
-          ]}
-          onPress={handleSaveSet}
-          activeOpacity={0.8}
-        >
-          <Award size={18} color={colors.brand.primary} />
-          <Text style={[styles.saveSetText, { color: colors.textPrimary }]}>
-            Save {repCount} Reps to Workout Log
-          </Text>
-          <ChevronRight size={18} color={colors.textMuted} />
-        </TouchableOpacity>
-
-        {/* Biomechanical Form Guidelines Card */}
-        <View
-          style={[
-            styles.guidelinesCard,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderRadius: radii.xl,
-              padding: spacing.lg,
-              marginTop: spacing.lg,
-            },
-          ]}
-        >
-          <Text style={[styles.guidelinesTitle, { color: colors.textPrimary }]}>
-            Kinematic Movement Guidelines
-          </Text>
-
-          <View style={styles.guidelineItem}>
-            <Text style={[styles.guidelineLabel, { color: colors.textMuted }]}>Primary Muscle Focus</Text>
-            <Text style={[styles.guidelineVal, { color: colors.textPrimary }]}>{activeConfig.primaryMuscles}</Text>
-          </View>
-
-          <View style={styles.guidelineItem}>
-            <Text style={[styles.guidelineLabel, { color: colors.textMuted }]}>Eccentric Cue (Descent)</Text>
-            <Text style={[styles.guidelineVal, { color: colors.textPrimary }]}>{activeConfig.cueDown}</Text>
-          </View>
-
-          <View style={styles.guidelineItem}>
-            <Text style={[styles.guidelineLabel, { color: colors.textMuted }]}>Concentric Cue (Ascent)</Text>
-            <Text style={[styles.guidelineVal, { color: colors.textPrimary }]}>{activeConfig.cueUp}</Text>
-          </View>
-
-          <View style={styles.guidelineItem}>
-            <Text style={[styles.guidelineLabel, { color: '#EF4444' }]}>Common Fault to Avoid</Text>
-            <Text style={[styles.guidelineVal, { color: colors.textSecondary }]}>{activeConfig.commonMistake}</Text>
-          </View>
-        </View>
-
-        <View style={{ height: spacing['3xl'] }} />
-      </ScrollView>
-    </SafeAreaView>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-  },
-  backBtn: {
-    padding: 6,
-    marginRight: 10,
-  },
-  headerTitleWrap: {
-    flex: 1,
+  root: { flex: 1, backgroundColor: BG },
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1E2024',
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: CARD_DARK,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  badge: {
+  headerCenter: { alignItems: 'center' },
+  headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
+  offlinePill: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  offlineText: { color: LIME, fontSize: 11, fontWeight: '600' },
+  topTabs: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  topTab: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 14,
+    backgroundColor: CARD_DARK,
+    alignItems: 'center',
+  },
+  topTabActive: { backgroundColor: LIME },
+  topTabText: { color: MUTED, fontSize: 12, fontWeight: '700' },
+  topTabTextActive: { color: BG },
+  scrollContent: { padding: 16, gap: 14 },
+  exPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    gap: 5,
+    backgroundColor: CARD_DARK,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 14,
+  },
+  exPillAuto: { backgroundColor: LIME },
+  exPillActive: { backgroundColor: WHITE },
+  exPillText: { color: WHITE, fontSize: 12, fontWeight: '700' },
+  exPillTextActive: { color: BG },
+  modeRow: { flexDirection: 'row', gap: 10 },
+  modeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: CARD_DARK,
+    paddingVertical: 10,
+    borderRadius: 14,
+  },
+  modeBtnActive: { backgroundColor: WHITE },
+  modeBtnText: { color: MUTED, fontSize: 12, fontWeight: '700' },
+  hudContainer: {
+    height: 240,
+    borderRadius: 24,
+    overflow: 'hidden',
+    backgroundColor: CARD_DARK,
+  },
+  cameraView: { flex: 1 },
+  cameraHudOverlay: {
+    flex: 1,
+    justifyContent: 'space-between',
+    padding: 14,
+    backgroundColor: 'rgba(0,0,0,0.18)',
+  },
+  camTopBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  liveTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(18,19,21,0.75)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 12,
   },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#DC2626',
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: LIME },
+  liveTagText: { color: WHITE, fontSize: 11, fontWeight: '700' },
+  flipBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(18,19,21,0.75)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  scrollContent: {
-    flexGrow: 1,
-  },
-  selectorScroll: {
-    marginBottom: 16,
-  },
-  exercisePill: {
+  angleHudPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(18,19,21,0.82)',
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginRight: 8,
+    borderRadius: 16,
   },
-  exercisePillText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  modeSwitcherRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 14,
-  },
-  modeSwitcherBtn: {
+  angleHudVal: { color: LIME, fontSize: 22, fontWeight: '800' },
+  angleHudLbl: { color: WHITE, fontSize: 11, fontWeight: '600' },
+  permBox: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 6,
-  },
-  modeSwitcherBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  hudArena: {
-    borderWidth: 2,
-    gap: 18,
-    position: 'relative',
-    overflow: 'hidden',
-    minHeight: 380,
-  },
-  permissionPromptBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-  permissionIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#FEE2E2',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  permissionPromptTitle: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  permissionPromptSub: {
-    color: '#94A3B8',
-    fontSize: 12,
-    textAlign: 'center',
-    lineHeight: 18,
-    maxWidth: 280,
-  },
-  grantPermissionBtn: {
-    backgroundColor: '#DC2626',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 12,
-    marginTop: 8,
-  },
-  grantPermissionBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  switchModeSubBtn: {
-    paddingVertical: 8,
-  },
-  switchModeSubBtnText: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '600',
-    textDecorationLine: 'underline',
-  },
-  cameraVignetteOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
-  },
-  arBodyGuideOverlay: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  arHeadCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 1.5,
-    borderColor: 'rgba(56, 189, 248, 0.45)',
-    borderStyle: 'dashed',
-    marginBottom: 14,
-  },
-  arTorsoBox: {
-    width: 140,
-    height: 150,
-    position: 'relative',
-  },
-  arCorner: {
-    position: 'absolute',
-    width: 18,
-    height: 18,
-    borderColor: 'rgba(16, 185, 129, 0.75)',
-  },
-  arCornerTL: {
-    top: 0,
-    left: 0,
-    borderTopWidth: 2,
-    borderLeftWidth: 2,
-  },
-  arCornerTR: {
-    top: 0,
-    right: 0,
-    borderTopWidth: 2,
-    borderRightWidth: 2,
-  },
-  arCornerBL: {
-    bottom: 0,
-    left: 0,
-    borderBottomWidth: 2,
-    borderLeftWidth: 2,
-  },
-  arCornerBR: {
-    bottom: 0,
-    right: 0,
-    borderBottomWidth: 2,
-    borderRightWidth: 2,
-  },
-  arGuideHint: {
-    color: 'rgba(255, 255, 255, 0.75)',
-    fontSize: 10,
-    fontWeight: '700',
-    marginTop: 10,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  hudTopActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    padding: 20,
     gap: 8,
   },
-  flipCameraBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  hudTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  hudExerciseMeta: {
-    flex: 1,
-  },
-  hudExerciseTitle: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  hudJointLabel: {
-    color: '#94A3B8',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  stageBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  stageBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  counterCenter: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  permTitle: { color: WHITE, fontSize: 16, fontWeight: '700' },
+  permSub: { color: MUTED, fontSize: 12, textAlign: 'center' },
+  permBtn: {
+    backgroundColor: LIME,
+    paddingHorizontal: 18,
     paddingVertical: 10,
-  },
-  repNumber: {
-    color: '#FFFFFF',
-    fontSize: 84,
-    fontWeight: '900',
-    letterSpacing: -2,
-    lineHeight: 88,
-  },
-  repLabel: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 2,
+    borderRadius: 14,
     marginTop: 4,
   },
-  gaugeContainer: {
-    gap: 6,
+  permBtnText: { color: BG, fontSize: 13, fontWeight: '800' },
+  pacerBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
   },
-  gaugeHeader: {
+  pacerCenter: { position: 'absolute', alignItems: 'center' },
+  pacerAngle: { color: WHITE, fontSize: 28, fontWeight: '800' },
+  pacerStage: { color: LIME, fontSize: 12, fontWeight: '800' },
+  telemetryCard: {
+    backgroundColor: LIME,
+    borderRadius: 24,
+    padding: 18,
+    gap: 12,
+  },
+  teleTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  gaugeTitle: {
-    color: '#94A3B8',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  gaugeValue: {
-    fontSize: 14,
+  teleEyebrow: {
+    color: '#343A26',
+    fontSize: 10,
     fontWeight: '800',
+    letterSpacing: 0.7,
   },
-  gaugeTarget: {
-    color: '#64748B',
-    fontSize: 11,
-    fontWeight: '500',
+  teleCount: { color: BG, fontSize: 42, fontWeight: '900', lineHeight: 46 },
+  teleRight: { alignItems: 'flex-end', gap: 6 },
+  telePill: {
+    backgroundColor: 'rgba(18,19,21,0.12)',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 12,
   },
-  gaugeTrack: {
-    height: 8,
-    backgroundColor: '#1E293B',
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  gaugeFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  coachCueBox: {
+  telePillText: { color: BG, fontSize: 12, fontWeight: '800' },
+  burnPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
-    padding: 12,
-    borderRadius: 10,
-    gap: 8,
+    gap: 5,
+    backgroundColor: BG,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
   },
-  coachCueText: {
-    color: '#F8FAFC',
-    fontSize: 12,
+  burnText: { color: WHITE, fontSize: 12, fontWeight: '700' },
+  cueBanner: {
+    backgroundColor: 'rgba(18,19,21,0.1)',
+    borderRadius: 12,
+    padding: 10,
+    color: BG,
+    fontSize: 13,
     fontWeight: '700',
-    flex: 1,
   },
-  controlsRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 16,
-  },
-  primaryControlBtn: {
-    flex: 1,
+  controlsRow: { flexDirection: 'row', gap: 8 },
+  playBtn: {
+    flex: 1.2,
+    backgroundColor: BG,
+    borderRadius: 14,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 14,
-    gap: 8,
+    gap: 6,
   },
-  primaryControlBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-  },
+  playBtnText: { color: WHITE, fontSize: 14, fontWeight: '800' },
   resetBtn: {
-    width: 52,
-    height: 52,
+    width: 48,
+    backgroundColor: 'rgba(18,19,21,0.14)',
     borderRadius: 14,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   saveSetBtn: {
+    flex: 1,
+    backgroundColor: WHITE,
+    borderRadius: 14,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    gap: 10,
-    marginTop: 12,
+    justifyContent: 'center',
+    gap: 6,
   },
-  saveSetText: {
+  saveSetText: { color: BG, fontSize: 14, fontWeight: '800' },
+  detailCard: {
+    backgroundColor: CARD_DARK,
+    borderRadius: 22,
+    padding: 16,
+    gap: 8,
+  },
+  detailTitle: { color: WHITE, fontSize: 15, fontWeight: '700' },
+  detailSub: { color: '#D1D5DB', fontSize: 13, lineHeight: 18 },
+  setRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#26292E',
+  },
+  setName: { color: WHITE, fontSize: 14, fontWeight: '600' },
+  setSub: { color: MUTED, fontSize: 12, marginTop: 2 },
+  setCal: { color: LIME, fontSize: 14, fontWeight: '800' },
+  chatContainer: { flex: 1 },
+  chatList: { padding: 16, gap: 10 },
+  msgBubble: {
+    padding: 13,
+    borderRadius: 18,
+    maxWidth: '85%',
+  },
+  msgAi: { backgroundColor: CARD_DARK, alignSelf: 'flex-start' },
+  msgUser: { backgroundColor: LIME, alignSelf: 'flex-end' },
+  msgText: { color: WHITE, fontSize: 13, lineHeight: 19 },
+  quickQ: {
+    backgroundColor: '#282B30',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+  },
+  quickQText: { color: '#E5E7EB', fontSize: 12, fontWeight: '600' },
+  chatBar: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#1E2024',
+    backgroundColor: BG,
+  },
+  chatInput: {
     flex: 1,
+    backgroundColor: CARD_DARK,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    color: WHITE,
     fontSize: 13,
-    fontWeight: '700',
   },
-  guidelinesCard: {
-    borderWidth: 1,
-    gap: 12,
-  },
-  guidelinesTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  guidelineItem: {
-    gap: 2,
-  },
-  guidelineLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  guidelineVal: {
-    fontSize: 13,
-    lineHeight: 18,
+  sendBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: LIME,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
