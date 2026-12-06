@@ -1,17 +1,13 @@
 /**
- * GymDeck Member Mobile - Authenticated Bottom Tabs Navigator
- * Custom-built Bottom Navigation Bar exactly replicating the reference design:
- * - Pure crisp white elevated dock with smooth rounded top corners (borderTopRadius: 28)
- * - Signature Periwinkle Blue active color (#4F75E3 / #3B82F6)
- * - Centered active micro-dot indicator directly below the active label (•)
- * - Adaptive safe-area scaling for iOS home indicator and Android navigation bars
+ * GymDeck Member Mobile - Docked White Bottom Navbar with Protruding Volt-Lime GO! Button
+ * Uses Expo Router 58's { state, descriptors, insets, navigateToTab, emitter } contract
+ * for instant, lag-free, crash-free tab switching.
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Tabs } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { House, Calendar, QrCode, MessageSquare, User } from 'lucide-react-native';
+import { House, BarChart2, CreditCard, User } from 'lucide-react-native';
 
 interface CustomBottomTabBarProps {
   state: {
@@ -31,229 +27,185 @@ interface CustomBottomTabBarProps {
   };
 }
 
-interface TabItemConfig {
-  label: string;
-  icon: (color: string, focused: boolean) => React.ReactNode;
-}
+function CustomTabBar({
+  state,
+  descriptors,
+  insets,
+  navigateToTab,
+  emitter,
+}: CustomBottomTabBarProps) {
+  const bottomPad = Math.max(insets?.bottom ?? 0, 12);
 
-const TAB_CONFIGS: Record<string, TabItemConfig> = {
-  index: {
-    label: 'Home',
-    icon: (color, focused) => (
-      <House
-        size={22}
-        color={color}
-        fill={focused ? color : 'none'}
-        strokeWidth={focused ? 1.5 : 1.9}
-      />
-    ),
-  },
-  workouts: {
-    label: 'Workouts',
-    icon: (color, focused) => (
-      <Calendar
-        size={22}
-        color={color}
-        fill={focused ? `${color}25` : 'none'}
-        strokeWidth={focused ? 2.2 : 1.9}
-      />
-    ),
-  },
-  'check-in': {
-    label: 'Pass',
-    icon: (color, focused) => (
-      <QrCode
-        size={22}
-        color={color}
-        strokeWidth={focused ? 2.3 : 1.9}
-      />
-    ),
-  },
-  membership: {
-    label: 'AI Coach',
-    icon: (color, focused) => (
-      <MessageSquare
-        size={22}
-        color={color}
-        fill={focused ? color : 'none'}
-        strokeWidth={focused ? 1.5 : 1.9}
-      />
-    ),
-  },
-  profile: {
-    label: 'Profile',
-    icon: (color, focused) => (
-      <User
-        size={22}
-        color={color}
-        fill={focused ? color : 'none'}
-        strokeWidth={focused ? 1.5 : 1.9}
-      />
-    ),
-  },
-};
+  const navItems = [
+    { name: 'index', label: 'Home', icon: House },
+    { name: 'workouts', label: 'Report', icon: BarChart2 },
+    { name: 'membership', label: 'Plans', icon: CreditCard },
+    { name: 'profile', label: 'Profile', icon: User },
+  ];
 
-function CustomBottomTabBar(props: CustomBottomTabBarProps) {
-  const { state, descriptors, insets, navigateToTab, emitter } = props;
-  const activeColor = '#4F75E3'; // Signature periwinkle blue from reference mockup
-  const inactiveColor = '#9CA3AF'; // Clean subtle grey
+  const activeRoute = state.routes[state.index];
+  const goRoute = state.routes.find((r) => r.name === 'check-in');
+  const isGoFocused = activeRoute?.name === 'check-in';
+
+  const handleTabPress = (routeName: string) => {
+    const targetRoute = state.routes.find((r) => r.name === routeName);
+    if (!targetRoute) return;
+
+    const isFocused = activeRoute?.key === targetRoute.key;
+    const event = emitter?.emit({
+      type: 'tabPress',
+      target: targetRoute.key,
+      canPreventDefault: true,
+    });
+
+    if (!isFocused && (!event || !event.defaultPrevented)) {
+      navigateToTab(targetRoute.key);
+    }
+  };
 
   return (
-    <View style={[styles.barContainer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-      {state.routes.map((route, index) => {
-        const isFocused = state.index === index;
-        const config = TAB_CONFIGS[route.name] || {
-          label: route.name,
-          icon: (c: string) => <House size={22} color={c} />,
-        };
+    <View style={styles.outerBackdrop}>
+      <View style={[styles.dockBar, { paddingBottom: bottomPad }]}>
+        <View style={styles.dockInner}>
+          {navItems.map((item) => {
+            const targetRoute = state.routes.find((r) => r.name === item.name);
+            const isFocused = activeRoute?.name === item.name;
+            const Icon = item.icon;
 
-        const onPress = () => {
-          const event = emitter?.emit({
-            type: 'tabPress',
-            target: route.key,
-            canPreventDefault: true,
-          });
+            return (
+              <TouchableOpacity
+                key={item.name}
+                style={styles.tabBtn}
+                onPress={() => handleTabPress(item.name)}
+                delayPressIn={0}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.label} tab`}
+                accessibilityState={isFocused ? { selected: true } : {}}
+                testID={
+                  targetRoute
+                    ? descriptors[targetRoute.key]?.options?.tabBarButtonTestID
+                    : undefined
+                }
+              >
+                <Icon
+                  size={23}
+                  color={isFocused ? '#111318' : '#71717A'}
+                  strokeWidth={isFocused ? 2.2 : 1.75}
+                  fill={isFocused && item.name === 'index' ? '#111318' : 'none'}
+                />
+              </TouchableOpacity>
+            );
+          })}
 
-          if (!isFocused && (!event || !event.defaultPrevented)) {
-            navigateToTab(route.key);
-          }
-        };
-
-        const onLongPress = () => {
-          emitter?.emit({
-            type: 'tabLongPress',
-            target: route.key,
-          });
-        };
-
-        const itemColor = isFocused ? activeColor : inactiveColor;
-
-        return (
+          {/* Protruding Volt-Lime GO! Check-In Button */}
           <TouchableOpacity
-            key={route.key}
+            style={[styles.goButton, isGoFocused && styles.goButtonActive]}
+            onPress={() => handleTabPress('check-in')}
+            delayPressIn={0}
+            activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityState={isFocused ? { selected: true } : {}}
-            accessibilityLabel={`${config.label} tab`}
-            testID={descriptors[route.key]?.options?.tabBarButtonTestID}
-            onPress={onPress}
-            onLongPress={onLongPress}
-            style={styles.tabItem}
-            activeOpacity={0.7}
+            accessibilityLabel="Check-in Pass GO"
+            accessibilityState={isGoFocused ? { selected: true } : {}}
+            testID={
+              goRoute
+                ? descriptors[goRoute.key]?.options?.tabBarButtonTestID
+                : undefined
+            }
           >
-            <View style={styles.iconWrap}>
-              {config.icon(itemColor, isFocused)}
-            </View>
-
-            <Text
-              style={[
-                styles.tabLabel,
-                {
-                  color: itemColor,
-                  fontWeight: isFocused ? '700' : '500',
-                },
-              ]}
-            >
-              {config.label}
-            </Text>
-
-            {/* Micro-dot indicator centered beneath active label */}
-            <View
-              style={[
-                styles.activeDot,
-                {
-                  backgroundColor: isFocused ? activeColor : 'transparent',
-                  opacity: isFocused ? 1 : 0,
-                },
-              ]}
-            />
+            <Text style={styles.goText}>GO!</Text>
           </TouchableOpacity>
-        );
-      })}
+        </View>
+      </View>
     </View>
   );
 }
 
-export default function TabsLayout() {
+export default function MainTabsLayout() {
   return (
     <Tabs
-      tabBar={(props) => <CustomBottomTabBar {...props} />}
+      tabBar={(props: any) => <CustomTabBar {...props} />}
       screenOptions={{
         headerShown: false,
+        lazy: false,
+        animation: 'none',
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-        }}
-      />
-      <Tabs.Screen
-        name="workouts"
-        options={{
-          title: 'Workouts',
-        }}
-      />
-      <Tabs.Screen
-        name="check-in"
-        options={{
-          title: 'Pass',
-        }}
-      />
-      <Tabs.Screen
-        name="membership"
-        options={{
-          title: 'AI Coach',
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="workouts" options={{ title: 'Report' }} />
+      <Tabs.Screen name="membership" options={{ title: 'Plans' }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+      <Tabs.Screen name="check-in" options={{ title: 'GO!' }} />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  barContainer: {
-    flexDirection: 'row',
+  outerBackdrop: {
+    backgroundColor: '#121315',
+  },
+  dockBar: {
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(0, 0, 0, 0.04)',
-    paddingTop: 12,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 18,
-    elevation: 10,
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    paddingTop: 10,
+    paddingHorizontal: 18,
+    overflow: 'visible',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -6 },
+        shadowOpacity: 0.18,
+        shadowRadius: 14,
+      },
+      android: {
+        elevation: 16,
+      },
+    }),
   },
-  tabItem: {
+  dockInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 50,
+    overflow: 'visible',
+  },
+  tabBtn: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 2,
-  },
-  iconWrap: {
-    height: 26,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabLabel: {
-    fontSize: 11,
-    marginTop: 3.5,
-    letterSpacing: 0.15,
+  goButton: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#D4F74E',
+    borderWidth: 3.5,
+    borderColor: '#111318',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -22,
+    marginLeft: 6,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.25,
+        shadowRadius: 10,
+      },
+      android: {
+        elevation: 8,
+      },
+    }),
   },
-  activeDot: {
-    width: 4.5,
-    height: 4.5,
-    borderRadius: 2.25,
-    marginTop: 3,
+  goButtonActive: {
+    transform: [{ scale: 1.04 }],
+  },
+  goText: {
+    color: '#111318',
+    fontSize: 16,
+    fontWeight: '900',
+    letterSpacing: -0.4,
   },
 });

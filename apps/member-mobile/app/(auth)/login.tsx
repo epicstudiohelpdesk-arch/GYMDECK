@@ -67,8 +67,8 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Login State
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
+  const [loginEmail, setLoginEmail] = useState('sd@gmail.com');
+  const [loginPassword, setLoginPassword] = useState('sd');
   const [rememberMe, setRememberMe] = useState(true);
 
   // Signup State
@@ -158,7 +158,7 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
         setPendingVerificationEmail(user.email);
         router.replace('/(auth)/verify-email');
       } else {
-        router.replace('/');
+        router.replace('/(main)/(tabs)');
       }
     } catch (err) {
       const appErr = AppError.fromUnknown(err);

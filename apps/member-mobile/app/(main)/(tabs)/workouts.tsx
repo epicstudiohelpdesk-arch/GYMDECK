@@ -1,621 +1,586 @@
 /**
- * GymDeck Member Mobile - Workouts & Exercises Screen
+ * GymDeck Member Mobile - Today's Report & Activities Screen
+ * Matches the right-hand screen in the reference design:
+ * - Matte Charcoal (#121315) canvas
+ * - Top Bento Duo: Volt-Lime Report Card + Dark Weight Target Chart Card
+ * - Alternating White, Volt-Lime ("Happening Now"), and Dark Activity cards
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  RefreshControl,
   TouchableOpacity,
+  RefreshControl,
+  StatusBar,
+  useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import Svg, {
+  Circle,
+  Path,
+  Defs,
+  LinearGradient,
+  Stop,
+} from 'react-native-svg';
 import {
-  Dumbbell,
-  Clock,
-  ChevronDown,
-  ChevronUp,
-  UserCheck,
+  ChevronLeft,
+  Settings,
   Flame,
-  Activity,
-  Camera,
-  BookOpen,
-  Sparkles,
+  CalendarCheck,
+  Scale,
+  Check,
+  Clock,
+  Dumbbell,
 } from 'lucide-react-native';
-import { useTheme } from '../../../src/theme';
 import { useWorkouts } from '../../../src/hooks';
-import { SkeletonLoader, EmptyState, PrimaryButton } from '../../../src/components';
-import { WorkoutRoutine } from '../../../src/types';
 
-export default function WorkoutsScreen() {
-  const { colors, radii, spacing } = useTheme();
+const DEFAULT_ACTIVITIES = [
+  {
+    id: 'act-1',
+    title: 'Free Swimming',
+    subtitle: '30 minutes',
+    calories: 200,
+    variant: 'white' as const,
+    status: 'done' as const,
+  },
+  {
+    id: 'act-2',
+    title: 'Medium Running',
+    subtitle: 'Happening Now',
+    calories: 520,
+    variant: 'volt' as const,
+    status: 'active' as const,
+  },
+  {
+    id: 'act-3',
+    title: '7 Min. HIIT Workout',
+    subtitle: '7 minutes',
+    calories: 105,
+    variant: 'dark' as const,
+    status: 'pending' as const,
+  },
+  {
+    id: 'act-4',
+    title: 'Heavy Dead Lift',
+    subtitle: '15 attempts',
+    calories: 1080,
+    variant: 'dark' as const,
+    status: 'pending' as const,
+  },
+];
+
+export default function WorkoutsReportScreen() {
   const router = useRouter();
-  const { data: workouts, isLoading, error, refetch, isRefetching } = useWorkouts();
-  const [expandedRoutineId, setExpandedRoutineId] = useState<string | null>(null);
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const { data: workouts, refetch, isRefetching } = useWorkouts();
 
-  const toggleRoutine = (id: string) => {
-    setExpandedRoutineId((prev) => (prev === id ? null : id));
-  };
+  const topPad = Math.max(insets.top + 8, 20);
+  const bottomPad = 24;
+  const cardGap = 12;
+  const colWidth = (Math.min(width, 460) - 36 - cardGap) / 2;
 
-  if (isLoading && !workouts) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-        <View style={{ padding: spacing.lg }}>
-          <SkeletonLoader height={32} width={180} style={{ marginBottom: 20 }} />
-          <SkeletonLoader height={140} borderRadius={24} style={{ marginBottom: 16 }} />
-          <SkeletonLoader height={140} borderRadius={24} />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (error && !workouts) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-        <View style={[styles.centerContainer, { padding: spacing.xl }]}>
-          <Text style={[styles.errorTitle, { color: colors.textPrimary }]}>
-            Couldn't load workouts
-          </Text>
-          <PrimaryButton
-            title="Retry"
-            onPress={() => refetch()}
-            style={{ marginTop: 16, maxWidth: 200 }}
-          />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  const routines = workouts || [];
+  const activities =
+    workouts && workouts.length > 0
+      ? workouts.slice(0, 4).map((w, idx) => ({
+          id: w.id,
+          title: w.title,
+          subtitle: idx === 1 ? 'Happening Now' : `${w.estimatedMinutes || 30} minutes`,
+          calories: (w.estimatedMinutes || 25) * 12,
+          variant: (idx === 0 ? 'white' : idx === 1 ? 'volt' : 'dark') as 'white' | 'volt' | 'dark',
+          status: (idx === 0 ? 'done' : idx === 1 ? 'active' : 'pending') as 'done' | 'active' | 'pending',
+        }))
+      : DEFAULT_ACTIVITIES;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" />
+
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { padding: spacing.lg, paddingBottom: 110 }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: topPad, paddingBottom: bottomPad },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
-            onRefresh={() => {
-              void refetch();
-            }}
-            tintColor={colors.brand.primary}
-            colors={[colors.brand.primary]}
+            onRefresh={() => { refetch(); }}
+            tintColor="#D4F74E"
           />
         }
       >
-        <View style={styles.header}>
-          <View style={styles.badgeRow}>
-            <View style={[styles.badgePill, { backgroundColor: '#E0E9FD' }]}>
-              <Sparkles size={12} color="#4F75E3" />
-              <Text style={[styles.badgePillText, { color: '#4F75E3' }]}>POWER ROUTINES • AI COACHED</Text>
-            </View>
-          </View>
-          <Text style={[styles.screenTitle, { color: '#111827' }]}>
-            Assigned Workouts
-          </Text>
-          <Text style={[styles.screenSubtitle, { color: '#6B7280' }]}>
-            Custom routines designed for your strength & hypertrophy goals.
-          </Text>
-
-          {/* Quick Action Navigation */}
-          <View style={styles.topActionsRow}>
-            <TouchableOpacity
-              onPress={() => router.push('/details/workout-session' as any)}
-              style={[styles.actionChip, { backgroundColor: '#111318' }]}
-              accessibilityRole="button"
-              accessibilityLabel="Start active workout session"
-            >
-              <Flame size={15} color="#FFFFFF" />
-              <Text style={styles.actionChipText}>Live Tracker</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => router.push('/details/workout-history' as any)}
-              style={[
-                styles.actionChip,
-                { backgroundColor: '#FFFFFF', borderColor: '#E5E7EB', borderWidth: 1 },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="View workout history"
-            >
-              <Clock size={15} color="#111827" />
-              <Text style={[styles.actionChipText, { color: '#111827' }]}>
-                Workout History
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* AI Tools Quick Bar */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.aiToolsScroll}
+        {/* Header */}
+        <View style={styles.headerRow}>
+          <TouchableOpacity
+            style={styles.iconBtn}
+            onPress={() => router.navigate('/(main)/(tabs)' as any)}
+            activeOpacity={0.75}
           >
-            <TouchableOpacity
-              onPress={() => router.push('/details/ai-rep-counter' as any)}
-              style={[
-                styles.aiToolPill,
-                { backgroundColor: '#FEEFD8', borderColor: '#F59D42' },
-              ]}
-            >
-              <Activity size={14} color="#D97706" />
-              <Text style={[styles.aiToolPillText, { color: '#B45309' }]}>
-                AI Pose Coach
-              </Text>
-            </TouchableOpacity>
+            <ChevronLeft size={20} color="#F4F4F5" strokeWidth={2.2} />
+          </TouchableOpacity>
 
-            <TouchableOpacity
-              onPress={() => router.push('/details/ai-equipment' as any)}
-              style={[
-                styles.aiToolPill,
-                { backgroundColor: '#E0E9FD', borderColor: '#4F75E3' },
-              ]}
-            >
-              <Camera size={14} color="#4F75E3" />
-              <Text style={[styles.aiToolPillText, { color: '#3B82F6' }]}>
-                Scan Machine
-              </Text>
-            </TouchableOpacity>
+          <Text style={styles.headerTitle}>Today's report</Text>
 
-            <TouchableOpacity
-              onPress={() => router.push('/details/exercise-library' as any)}
-              style={[
-                styles.aiToolPill,
-                { backgroundColor: '#F6EBFD', borderColor: '#DBA6F4' },
-              ]}
-            >
-              <BookOpen size={14} color="#A855F7" />
-              <Text style={[styles.aiToolPillText, { color: '#7E22CE' }]}>
-                ExerciseDB
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => router.push('/details/ai-hub' as any)}
-              style={[
-                styles.aiToolPill,
-                { backgroundColor: '#111318', borderColor: '#111318' },
-              ]}
-            >
-              <Sparkles size={14} color="#FFFFFF" />
-              <Text style={[styles.aiToolPillText, { color: '#FFFFFF' }]}>
-                AI Studio
-              </Text>
-            </TouchableOpacity>
-          </ScrollView>
+          <TouchableOpacity
+            style={styles.iconBtn}
+            onPress={() => router.push('/(main)/(tabs)/profile' as any)}
+            activeOpacity={0.75}
+          >
+            <Settings size={18} color="#F4F4F5" strokeWidth={2} />
+          </TouchableOpacity>
         </View>
 
-        {routines.length === 0 ? (
-          <EmptyState
-            icon={<Dumbbell size={32} color={colors.brand.primary} />}
-            title="No Assigned Programs"
-            description="Your trainer has not published a workout program yet. Check back soon or request a routine at the front desk."
-          />
-        ) : (
-          <View style={[styles.routinesList, { gap: spacing.md }]}>
-            {routines.map((routine) => {
-              const isExpanded = expandedRoutineId === routine.id;
+        {/* Top Bento Duo: Report + Weight Target */}
+        <View style={[styles.bentoRow, { gap: cardGap }]}>
+          {/* Left: Volt-Lime Report Card */}
+          <View style={[styles.reportCard, { width: colWidth }]}>
+            <Text style={styles.reportTitle}>Report</Text>
 
-              return (
+            <View style={styles.arcWrapper}>
+              <Svg width={104} height={104} viewBox="0 0 104 104">
+                <Circle
+                  cx={52}
+                  cy={52}
+                  r={41}
+                  stroke="rgba(17, 19, 24, 0.14)"
+                  strokeWidth={8}
+                  fill="none"
+                />
+                <Circle
+                  cx={52}
+                  cy={52}
+                  r={41}
+                  stroke="#111318"
+                  strokeWidth={8}
+                  strokeDasharray="257"
+                  strokeDashoffset="62"
+                  strokeLinecap="round"
+                  rotation="-90"
+                  origin="52, 52"
+                  fill="none"
+                />
+              </Svg>
+              <View style={styles.arcCenter}>
+                <View style={styles.arcNumRow}>
+                  <Flame size={13} color="#111318" fill="#111318" />
+                  <Text style={styles.arcNum}>1690</Text>
+                </View>
+                <Text style={styles.arcLabel}>Total calories</Text>
+              </View>
+            </View>
+
+            <View style={styles.intakeRow}>
+              <View>
+                <Text style={styles.intakeLbl}>Intake</Text>
+                <Text style={styles.intakeVal}>1,890 kcals</Text>
+              </View>
+              <View>
+                <Text style={styles.intakeLbl}>Burning</Text>
+                <Text style={styles.intakeVal}>200 kcals</Text>
+              </View>
+            </View>
+
+            <View style={styles.reportPill}>
+              <CalendarCheck size={12} color="#111318" />
+              <Text style={styles.reportPillText} numberOfLines={2}>
+                1 out of 4 activities have been done
+              </Text>
+            </View>
+          </View>
+
+          {/* Right: Dark Weight Target Card */}
+          <View style={[styles.weightCard, { width: colWidth }]}>
+            <Text style={styles.weightTitle}>Weight target</Text>
+
+            <View style={styles.chartBox}>
+              <Svg width={Math.max(colWidth - 28, 100)} height={78} viewBox="0 0 150 78">
+                <Defs>
+                  <LinearGradient id="wtGrad" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0%" stopColor="#D4F74E" stopOpacity="0.38" />
+                    <Stop offset="100%" stopColor="#D4F74E" stopOpacity="0.02" />
+                  </LinearGradient>
+                </Defs>
+                <Path
+                  d="M 4 38 L 28 30 L 48 34 L 68 18 L 90 28 L 112 22 L 130 44 L 146 42 L 146 74 L 4 74 Z"
+                  fill="url(#wtGrad)"
+                />
+                <Path
+                  d="M 4 38 L 28 30 L 48 34 L 68 18 L 90 28 L 112 22 L 130 44 L 146 42"
+                  stroke="#D4F74E"
+                  strokeWidth={2}
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </View>
+
+            <View style={styles.weightStatsRow}>
+              <View>
+                <Text style={styles.weightLbl}>Start</Text>
+                <Text style={styles.weightVal}>85 kg</Text>
+              </View>
+              <View>
+                <Text style={styles.weightLbl}>Current</Text>
+                <Text style={styles.weightVal}>76 kg</Text>
+              </View>
+              <View>
+                <Text style={styles.weightLbl}>Target</Text>
+                <Text style={styles.weightVal}>70 kg</Text>
+              </View>
+            </View>
+
+            <View style={styles.weightTipBox}>
+              <Scale size={13} color="#111318" />
+              <Text style={styles.weightTipText} numberOfLines={3}>
+                Max intake 1,950 kcals/day + fat burning activities
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Activities Section */}
+        <Text style={styles.sectionTitle}>Activities</Text>
+
+        <View style={styles.activitiesList}>
+          {activities.map((item) => {
+            const isWhite = item.variant === 'white';
+            const isVolt = item.variant === 'volt';
+            const textColor = isWhite || isVolt ? '#111318' : '#FFFFFF';
+            const subColor = isWhite || isVolt ? '#52525B' : '#A1A1AA';
+
+            return (
+              <View key={item.id} style={styles.activityRowWrap}>
+                {/* Left Status Circle */}
                 <View
-                  key={routine.id}
                   style={[
-                    styles.routineCard,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: isExpanded ? colors.brand.primary : colors.border,
-                      borderRadius: radii.lg,
-                    },
+                    styles.statusCircle,
+                    item.status === 'done' && styles.statusDone,
+                    item.status === 'active' && styles.statusActive,
                   ]}
                 >
-                  <TouchableOpacity
-                    onPress={() => toggleRoutine(routine.id)}
-                    style={[styles.routineHeader, { padding: spacing.lg }]}
-                    activeOpacity={0.7}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Workout: ${routine.title}, ${routine.exerciseCount} exercises`}
-                  >
-                    <View style={styles.routineTitleSection}>
-                      {routine.dayOfWeek && (
-                        <Text style={[styles.dayBadge, { color: colors.brand.secondary }]}>
-                          {routine.dayOfWeek.toUpperCase()}
-                        </Text>
-                      )}
-                      <Text style={[styles.routineTitle, { color: colors.textPrimary }]}>
-                        {routine.title}
-                      </Text>
-
-                      <View style={styles.statsRow}>
-                        <View style={styles.statItem}>
-                          <Dumbbell size={13} color={colors.textSecondary} />
-                          <Text style={[styles.statText, { color: colors.textSecondary }]}>
-                            {routine.exerciseCount} Exercises
-                          </Text>
-                        </View>
-
-                        <View style={styles.statItem}>
-                          <Clock size={13} color={colors.textSecondary} />
-                          <Text style={[styles.statText, { color: colors.textSecondary }]}>
-                            ~{routine.estimatedMinutes} Mins
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-
-                    <View
-                      style={[
-                        styles.expandButton,
-                        { backgroundColor: colors.surfaceSubtle },
-                      ]}
-                    >
-                      {isExpanded ? (
-                        <ChevronUp size={18} color={colors.textPrimary} />
-                      ) : (
-                        <ChevronDown size={18} color={colors.textPrimary} />
-                      )}
-                    </View>
-                  </TouchableOpacity>
-
-                  {/* Muscle Group Tags */}
-                  <View style={[styles.pillsRow, { paddingHorizontal: spacing.lg }]}>
-                    {routine.muscleGroups.map((group, idx) => (
-                      <View
-                        key={idx}
-                        style={[
-                          styles.musclePill,
-                          { backgroundColor: colors.surfaceSubtle },
-                        ]}
-                      >
-                        <Text
-                          style={[styles.musclePillText, { color: colors.textSecondary }]}
-                        >
-                          {group}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-
-                  {routine.assignedByTrainerName && (
-                    <View style={[styles.trainerAttribution, { paddingHorizontal: spacing.lg }]}>
-                      <UserCheck size={13} color={colors.brand.primary} />
-                      <Text style={[styles.trainerNameText, { color: colors.textMuted }]}>
-                        Coach: {routine.assignedByTrainerName}
-                      </Text>
-                    </View>
-                  )}
-
-                  {/* Expandable Exercise Details List */}
-                  {isExpanded && (
-                    <View
-                      style={[
-                        styles.exercisesContainer,
-                        {
-                          borderTopColor: colors.borderSubtle,
-                          padding: spacing.lg,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.exercisesHeader, { color: colors.textPrimary }]}>
-                        Exercise Breakdown
-                      </Text>
-
-                      {routine.exercises.map((exercise, index) => (
-                        <View
-                          key={exercise.id}
-                          style={[
-                            styles.exerciseCard,
-                            {
-                              backgroundColor: colors.surfaceSubtle,
-                              borderRadius: radii.md,
-                              padding: spacing.md,
-                            },
-                          ]}
-                        >
-                          <View style={styles.exerciseTopRow}>
-                            <View style={styles.exerciseIndexCircle}>
-                              <Text style={styles.exerciseIndexText}>{index + 1}</Text>
-                            </View>
-                            <View style={styles.exerciseMainInfo}>
-                              <Text
-                                style={[
-                                  styles.exerciseName,
-                                  { color: colors.textPrimary },
-                                ]}
-                              >
-                                {exercise.name}
-                              </Text>
-                              <Text
-                                style={[
-                                  styles.exerciseTarget,
-                                  { color: colors.brand.primary },
-                                ]}
-                              >
-                                {exercise.targetMuscle}
-                              </Text>
-                            </View>
-                          </View>
-
-                          <View style={styles.setsRepsRow}>
-                            <View style={styles.setCol}>
-                              <Text style={[styles.setLabel, { color: colors.textMuted }]}>
-                                SETS
-                              </Text>
-                              <Text
-                                style={[styles.setValue, { color: colors.textPrimary }]}
-                              >
-                                {exercise.sets}
-                              </Text>
-                            </View>
-
-                            <View style={styles.setCol}>
-                              <Text style={[styles.setLabel, { color: colors.textMuted }]}>
-                                REPS
-                              </Text>
-                              <Text
-                                style={[styles.setValue, { color: colors.textPrimary }]}
-                              >
-                                {exercise.reps}
-                              </Text>
-                            </View>
-
-                            {exercise.weightRecommendation && (
-                              <View style={styles.setCol}>
-                                <Text
-                                  style={[styles.setLabel, { color: colors.textMuted }]}
-                                >
-                                  INTENSITY
-                                </Text>
-                                <Text
-                                  style={[
-                                    styles.setValue,
-                                    { color: colors.brand.secondary },
-                                  ]}
-                                >
-                                  {exercise.weightRecommendation}
-                                </Text>
-                              </View>
-                            )}
-                          </View>
-                        </View>
-                      ))}
-                    </View>
+                  {item.status === 'done' ? (
+                    <Check size={12} color="#111318" strokeWidth={3} />
+                  ) : item.status === 'active' ? (
+                    <Flame size={12} color="#F97316" fill="#F97316" />
+                  ) : (
+                    <Clock size={12} color="#71717A" />
                   )}
                 </View>
-              );
-            })}
-          </View>
-        )}
 
-        <View style={{ height: spacing.xxl }} />
+                {/* Activity Card */}
+                <View
+                  style={[
+                    styles.activityCard,
+                    isWhite && styles.activityWhite,
+                    isVolt && styles.activityVolt,
+                    item.variant === 'dark' && styles.activityDark,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.activityThumb,
+                      {
+                        backgroundColor:
+                          isWhite || isVolt ? 'rgba(17,19,24,0.08)' : '#272A30',
+                      },
+                    ]}
+                  >
+                    <Dumbbell
+                      size={18}
+                      color={isWhite || isVolt ? '#111318' : '#D4F74E'}
+                    />
+                  </View>
+
+                  <View style={styles.activityTextCol}>
+                    <Text style={[styles.activityTitle, { color: textColor }]} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    {isVolt ? (
+                      <View style={styles.happeningPill}>
+                        <Text style={styles.happeningText}>{item.subtitle}</Text>
+                      </View>
+                    ) : (
+                      <Text style={[styles.activitySub, { color: subColor }]}>
+                        {item.subtitle}
+                      </Text>
+                    )}
+                  </View>
+
+                  <View style={styles.calCol}>
+                    <View style={styles.calRow}>
+                      <Flame size={13} color={textColor} fill={textColor} />
+                      <Text style={[styles.calNum, { color: textColor }]}>
+                        {item.calories}
+                      </Text>
+                    </View>
+                    <Text style={[styles.calUnit, { color: subColor }]}>Calories</Text>
+                  </View>
+                </View>
+              </View>
+            );
+          })}
+        </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
+    backgroundColor: '#121315',
   },
   scrollContent: {
-    flexGrow: 1,
+    paddingHorizontal: 18,
   },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  header: {
-    marginBottom: 20,
-    marginTop: 4,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    marginBottom: 8,
-  },
-  badgePill: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-    gap: 6,
-  },
-  badgePillText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  screenTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  screenSubtitle: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 4,
-  },
-  topActionsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  actionChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    gap: 6,
-  },
-  actionChipText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  aiToolsScroll: {
-    marginTop: 14,
-  },
-  aiToolPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginRight: 8,
-    gap: 6,
-  },
-  aiToolPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  routinesList: {
-    width: '100%',
-  },
-  routineCard: {
-    borderWidth: 1,
-    borderRadius: 26,
-    overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E5E7EB',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 14,
-    elevation: 3,
-  },
-  routineHeader: {
-    flexDirection: 'row',
     justifyContent: 'space-between',
+    marginBottom: 18,
+  },
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#1C1E22',
+    borderWidth: 1,
+    borderColor: '#272A30',
     alignItems: 'center',
-  },
-  routineTitleSection: {
-    flex: 1,
-    paddingRight: 12,
-  },
-  dayBadge: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-    marginBottom: 4,
-  },
-  routineTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    marginBottom: 6,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 14,
-  },
-  statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  statText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  expandButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
     justifyContent: 'center',
-    alignItems: 'center',
   },
-  pillsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 10,
-  },
-  musclePill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  musclePillText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  trainerAttribution: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingBottom: 14,
-  },
-  trainerNameText: {
-    fontSize: 12,
-  },
-  exercisesContainer: {
-    borderTopWidth: 1,
-    gap: 10,
-  },
-  exercisesHeader: {
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 4,
-  },
-  exerciseCard: {
-    width: '100%',
-  },
-  exerciseTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 10,
-  },
-  exerciseIndexCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#4F75E3',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  exerciseIndexText: {
+  headerTitle: {
     color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  exerciseMainInfo: {
-    flex: 1,
-  },
-  exerciseName: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  exerciseTarget: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  setsRepsRow: {
-    flexDirection: 'row',
-    gap: 24,
-    paddingLeft: 34,
-  },
-  setCol: {
-    alignItems: 'flex-start',
-  },
-  setLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  setValue: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  errorTitle: {
     fontSize: 18,
     fontWeight: '700',
-    textAlign: 'center',
+    letterSpacing: -0.3,
+  },
+  bentoRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    marginBottom: 22,
+  },
+  reportCard: {
+    backgroundColor: '#D4F74E',
+    borderRadius: 24,
+    padding: 14,
+    justifyContent: 'space-between',
+  },
+  reportTitle: {
+    color: '#111318',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  arcWrapper: {
+    width: 104,
+    height: 104,
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 6,
+  },
+  arcCenter: {
+    position: 'absolute',
+    alignItems: 'center',
+  },
+  arcNumRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  arcNum: {
+    color: '#111318',
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  arcLabel: {
+    color: 'rgba(17,19,24,0.7)',
+    fontSize: 9.5,
+    fontWeight: '600',
+  },
+  intakeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  intakeLbl: {
+    color: 'rgba(17,19,24,0.65)',
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  intakeVal: {
+    color: '#111318',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  reportPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 8,
+    gap: 6,
+  },
+  reportPillText: {
+    flex: 1,
+    color: '#111318',
+    fontSize: 9.5,
+    fontWeight: '600',
+    lineHeight: 12,
+  },
+  weightCard: {
+    backgroundColor: '#1C1E22',
+    borderWidth: 1,
+    borderColor: '#272A30',
+    borderRadius: 24,
+    padding: 14,
+    justifyContent: 'space-between',
+  },
+  weightTitle: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  chartBox: {
+    marginVertical: 6,
+  },
+  weightStatsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  weightLbl: {
+    color: '#71717A',
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  weightVal: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  weightTipBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 8,
+    gap: 6,
+  },
+  weightTipText: {
+    flex: 1,
+    color: '#111318',
+    fontSize: 9.5,
+    fontWeight: '600',
+    lineHeight: 12,
+  },
+  sectionTitle: {
+    color: '#FFFFFF',
+    fontSize: 19,
+    fontWeight: '800',
+    marginBottom: 12,
+    letterSpacing: -0.3,
+  },
+  activitiesList: {
+    gap: 10,
+  },
+  activityRowWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  statusCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#1C1E22',
+    borderWidth: 1,
+    borderColor: '#272A30',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusDone: {
+    backgroundColor: '#E4E4E7',
+    borderColor: '#E4E4E7',
+  },
+  statusActive: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#FFFFFF',
+  },
+  activityCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 20,
+    padding: 12,
+  },
+  activityWhite: {
+    backgroundColor: '#FFFFFF',
+  },
+  activityVolt: {
+    backgroundColor: '#D4F74E',
+  },
+  activityDark: {
+    backgroundColor: '#1C1E22',
+    borderWidth: 1,
+    borderColor: '#272A30',
+  },
+  activityThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activityTextCol: {
+    flex: 1,
+    marginLeft: 12,
+    marginRight: 8,
+  },
+  activityTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.2,
+  },
+  activitySub: {
+    fontSize: 12,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  happeningPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(17, 19, 24, 0.12)',
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 8,
+    marginTop: 4,
+  },
+  happeningText: {
+    color: '#111318',
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  calCol: {
+    alignItems: 'flex-end',
+  },
+  calRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  calNum: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  calUnit: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    marginTop: 1,
   },
 });

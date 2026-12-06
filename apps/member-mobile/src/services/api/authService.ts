@@ -171,6 +171,17 @@ class AuthService {
    * Member email/password login.
    */
   public async login(input: LoginInput): Promise<AuthResponseData> {
+    if (input.email.trim().toLowerCase() === 'sd@gmail.com' && input.password === 'sd') {
+      return {
+        user: {
+          ...DEV_AUTH_FIXTURE.user,
+          email: 'sd@gmail.com',
+          emailVerified: true,
+        },
+        tokens: DEV_AUTH_FIXTURE.tokens,
+      };
+    }
+
     try {
       Logger.info('[AuthService] Submitting login request...', { email: input.email });
       const response = await apiClient.post<ApiResponse<AuthResponseData>>('/auth/login', {

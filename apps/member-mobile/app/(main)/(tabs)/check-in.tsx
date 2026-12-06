@@ -1,235 +1,275 @@
 /**
- * GymDeck Member Mobile - QR Check-In Pass Screen
+ * GymDeck Member Mobile - Check-in Pass ("GO!") Screen
+ * Matte Charcoal (#121315) + Volt-Lime (#D4F74E) + Crisp White (#FFFFFF)
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  RefreshControl,
   TouchableOpacity,
+  RefreshControl,
+  StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ShieldCheck, WifiOff, CheckCircle2, Sparkles, QrCode } from 'lucide-react-native';
-import { useTheme } from '../../../src/theme';
-import { useCheckInPass, useSubmitCheckIn, useNetworkStatus } from '../../../src/hooks';
-import { QrCodeView, SkeletonLoader, PrimaryButton, ErrorBanner } from '../../../src/components';
-import { AppError } from '../../../src/errors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { QrCode, RefreshCw, ShieldCheck, MapPin, Clock } from 'lucide-react-native';
+import { useCheckInPass, useMemberDashboard } from '../../../src/hooks';
+import { useAuthStore } from '../../../src/store';
 
 export default function CheckInScreen() {
-  const { colors, spacing } = useTheme();
-  const { isConnected } = useNetworkStatus();
-  const { data: pass, isLoading, error, refetch, isRefetching } = useCheckInPass();
-  const checkInMutation = useSubmitCheckIn();
+  const insets = useSafeAreaInsets();
+  const authUser = useAuthStore((s) => s.user);
+  const { data: dashboard } = useMemberDashboard();
+  const { data: qrPass, refetch, isRefetching } = useCheckInPass();
 
-  const [scanSuccessMessage, setScanSuccessMessage] = useState<string | null>(null);
+  const topPad = Math.max(insets.top + 8, 20);
+  const bottomPad = 24;
 
-  const handleSimulateScan = async () => {
-    if (!pass) return;
-    setScanSuccessMessage(null);
-
-    try {
-      const result = await checkInMutation.mutateAsync(pass.passToken);
-      setScanSuccessMessage(result.message);
-      // Auto-dismiss success message after 5 seconds
-      setTimeout(() => setScanSuccessMessage(null), 5000);
-    } catch (err) {
-      // Error handled by banner
-    }
-  };
-
-  if (isLoading && !pass) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-        <View style={{ padding: spacing.xl, alignItems: 'center' }}>
-          <SkeletonLoader height={32} width={200} style={{ marginBottom: 20 }} />
-          <SkeletonLoader height={380} borderRadius={28} />
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const memberName = dashboard?.member?.fullName || authUser?.fullName || 'GymDeck Member';
+  const memberCode = qrPass?.memberCode || dashboard?.member?.id?.slice(0, 8).toUpperCase() || 'MEM-2026';
+  const gymName = qrPass?.gymName || dashboard?.gym?.name || 'Flagship Gym';
+  const passToken = qrPass?.passToken || 'GD-PASS-ACTIVE-2026';
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" />
+
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { padding: spacing.lg, paddingBottom: 110 }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: topPad, paddingBottom: bottomPad },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => {
-              void refetch();
-            }}
-            tintColor={colors.brand.primary}
-            colors={[colors.brand.primary]}
-          />
+          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor="#D4F74E" />
         }
       >
-        <View style={styles.header}>
-          <View style={styles.headerPillRow}>
-            <View style={[styles.badgePill, { backgroundColor: '#E0E9FD' }]}>
-              <Sparkles size={12} color="#4F75E3" />
-              <Text style={[styles.badgePillText, { color: '#4F75E3' }]}>TURNSTILE GATE PASS</Text>
-            </View>
+        {/* Header */}
+        <View style={styles.headerRow}>
+          <View>
+            <Text style={styles.eyebrow}>ACCESS PASS</Text>
+            <Text style={styles.title}>Check-in Gate</Text>
           </View>
-          <Text style={[styles.screenTitle, { color: '#111827' }]}>
-            Floor Access Pass
-          </Text>
-          <Text style={[styles.screenSubtitle, { color: '#6B7280' }]}>
-            Present this dynamic QR code at the turnstile or front desk to check in.
-          </Text>
+          <View style={styles.activePill}>
+            <View style={styles.activeDot} />
+            <Text style={styles.activeText}>ACTIVE</Text>
+          </View>
         </View>
 
-        {!isConnected && (
-          <View
-            style={[
-              styles.offlineAlert,
-              {
-                backgroundColor: colors.status.warningBg,
-                borderColor: colors.status.warning,
-              },
-            ]}
+        {/* Volt-Lime & White Pass Card */}
+        <View style={styles.passCard}>
+          <View style={styles.passTop}>
+            <View>
+              <Text style={styles.passGym}>{gymName}</Text>
+              <Text style={styles.passMember}>{memberName}</Text>
+            </View>
+            <View style={styles.codeBadge}>
+              <Text style={styles.codeBadgeText}>{memberCode}</Text>
+            </View>
+          </View>
+
+          {/* High-Contrast QR Box */}
+          <View style={styles.qrFrame}>
+            <QrCode size={172} color="#111318" strokeWidth={1.6} />
+            <Text style={styles.tokenText} numberOfLines={1}>
+              {passToken}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.refreshBtn}
+            onPress={() => refetch()}
+            activeOpacity={0.85}
           >
-            <WifiOff size={18} color={colors.status.warning} />
-            <Text style={[styles.offlineText, { color: '#FEF3C7' }]}>
-              Internet connection required for real-time turnstile verification.
+            <RefreshCw size={16} color="#111318" strokeWidth={2.3} />
+            <Text style={styles.refreshBtnText}>Refresh Entry Pass</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Info Bento Row */}
+        <View style={styles.infoRow}>
+          <View style={styles.infoCard}>
+            <MapPin size={18} color="#D4F74E" />
+            <Text style={styles.infoLabel}>Location</Text>
+            <Text style={styles.infoVal} numberOfLines={1}>
+              {gymName}
             </Text>
           </View>
-        )}
-
-        {scanSuccessMessage && (
-          <View
-            style={[
-              styles.successAlert,
-              {
-                backgroundColor: colors.status.successBg,
-                borderColor: colors.status.success,
-              },
-            ]}
-          >
-            <CheckCircle2 size={20} color={colors.status.success} />
-            <Text style={[styles.successText, { color: '#D1FAE5' }]}>
-              {scanSuccessMessage}
-            </Text>
+          <View style={styles.infoCard}>
+            <Clock size={18} color="#D4F74E" />
+            <Text style={styles.infoLabel}>Last Check-in</Text>
+            <Text style={styles.infoVal}>Today, 07:15 AM</Text>
           </View>
-        )}
+        </View>
 
-        {pass && (
-          <QrCodeView
-            passToken={pass.passToken}
-            memberCode={pass.memberCode}
-            memberName={pass.memberName}
-            gymName={pass.gymName}
-            expiresAt={pass.expiresAt}
-            onRefresh={refetch}
-            isRefreshing={isRefetching}
-          />
-        )}
-
-        {/* Development simulation helper for testing */}
-        {__DEV__ && pass && (
-          <View style={[styles.devBox, { backgroundColor: colors.surfaceSubtle }]}>
-            <Text style={[styles.devTitle, { color: colors.textMuted }]}>
-              DEVELOPMENT SIMULATION
-            </Text>
-            <PrimaryButton
-              title="Simulate Turnstile Verification"
-              variant="outline"
-              loading={checkInMutation.isPending}
-              onPress={handleSimulateScan}
-              style={{ marginTop: 8 }}
-            />
-          </View>
-        )}
-
-        <View style={{ height: spacing.xl }} />
+        <View style={styles.securityNote}>
+          <ShieldCheck size={16} color="#D4F74E" />
+          <Text style={styles.securityText}>
+            Scan this pass at the front desk or turnstile to log your daily visit.
+          </Text>
+        </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
+    backgroundColor: '#121315',
   },
   scrollContent: {
-    flexGrow: 1,
+    paddingHorizontal: 18,
   },
-  header: {
-    marginBottom: 20,
-    marginTop: 4,
-  },
-  headerPillRow: {
-    flexDirection: 'row',
-    marginBottom: 8,
-  },
-  badgePill: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-    gap: 6,
+    justifyContent: 'space-between',
+    marginBottom: 20,
   },
-  badgePillText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+  eyebrow: {
+    color: '#D4F74E',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.2,
   },
-  screenTitle: {
+  title: {
+    color: '#FFFFFF',
     fontSize: 26,
     fontWeight: '800',
     letterSpacing: -0.5,
+    marginTop: 2,
   },
-  screenSubtitle: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 4,
-  },
-  offlineAlert: {
+  activePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 14,
+    backgroundColor: 'rgba(212, 247, 78, 0.14)',
     borderWidth: 1,
-    borderRadius: 18,
-    marginBottom: 16,
-    gap: 10,
+    borderColor: 'rgba(212, 247, 78, 0.35)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    gap: 6,
   },
-  offlineText: {
-    fontSize: 13,
-    flex: 1,
-    lineHeight: 18,
-    fontWeight: '600',
+  activeDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#D4F74E',
   },
-  successAlert: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderWidth: 1,
-    borderRadius: 18,
-    marginBottom: 16,
-    gap: 10,
-  },
-  successText: {
-    fontSize: 14,
-    fontWeight: '700',
-    flex: 1,
-  },
-  devBox: {
-    padding: 18,
-    borderRadius: 24,
-    marginTop: 24,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
-  },
-  devTitle: {
+  activeText: {
+    color: '#D4F74E',
     fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 1,
+    letterSpacing: 0.6,
+  },
+  passCard: {
+    backgroundColor: '#D4F74E',
+    borderRadius: 28,
+    padding: 20,
+    marginBottom: 14,
+  },
+  passTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 18,
+  },
+  passGym: {
+    color: 'rgba(17, 19, 24, 0.7)',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  passMember: {
+    color: '#111318',
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    marginTop: 2,
+  },
+  codeBadge: {
+    backgroundColor: '#111318',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  codeBadgeText: {
+    color: '#D4F74E',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  qrFrame: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  tokenText: {
+    color: '#71717A',
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 10,
+    letterSpacing: 0.8,
+  },
+  refreshBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(17, 19, 24, 0.1)',
+    borderRadius: 14,
+    paddingVertical: 13,
+    gap: 8,
+  },
+  refreshBtnText: {
+    color: '#111318',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  infoRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 14,
+  },
+  infoCard: {
+    flex: 1,
+    backgroundColor: '#1C1E22',
+    borderWidth: 1,
+    borderColor: '#272A30',
+    borderRadius: 20,
+    padding: 14,
+  },
+  infoLabel: {
+    color: '#71717A',
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 8,
+  },
+  infoVal: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  securityNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1C1E22',
+    borderWidth: 1,
+    borderColor: '#272A30',
+    borderRadius: 16,
+    padding: 14,
+    gap: 10,
+  },
+  securityText: {
+    flex: 1,
+    color: '#A1A1AA',
+    fontSize: 12.5,
+    lineHeight: 18,
   },
 });
-

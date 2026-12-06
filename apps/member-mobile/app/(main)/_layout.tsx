@@ -17,8 +17,6 @@ export default function MainLayout() {
 
     if (!isAuthenticated) {
       router.replace('/(auth)/login');
-    } else if (!isOnboarded) {
-      router.replace('/(onboarding)/welcome');
     }
   }, [isAuthenticated, isInitialized, isOnboarded, router]);
 

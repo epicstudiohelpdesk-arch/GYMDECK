@@ -1,5 +1,6 @@
 /**
- * GymDeck Member Mobile - Membership Details Screen
+ * GymDeck Member Mobile - Membership & Plans Screen
+ * Matte Charcoal (#121315) + Volt-Lime (#D4F74E) + Crisp White (#FFFFFF)
  */
 
 import React from 'react';
@@ -9,425 +10,213 @@ import {
   StyleSheet,
   ScrollView,
   RefreshControl,
+  StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Award, CheckCircle, Calendar, ShieldCheck, Sparkles, Zap } from 'lucide-react-native';
-import { useTheme } from '../../../src/theme';
-import { useMembership } from '../../../src/hooks';
-import { SkeletonLoader, PrimaryButton, PaymentAttemptModal } from '../../../src/components';
-import { memberService } from '../../../src/services/api/memberService';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CreditCard, Calendar, CheckCircle2, Sparkles } from 'lucide-react-native';
+import { useMemberDashboard } from '../../../src/hooks';
 
 export default function MembershipScreen() {
-  const { colors, radii, spacing } = useTheme();
-  const { data: membership, isLoading, error, refetch, isRefetching } = useMembership();
-  const [payModalVisible, setPayModalVisible] = React.useState(false);
+  const insets = useSafeAreaInsets();
+  const { data: dashboard, refetch, isRefetching } = useMemberDashboard();
 
-  if (isLoading && !membership) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-        <View style={{ padding: spacing.lg }}>
-          <SkeletonLoader height={40} borderRadius={16} style={{ marginBottom: 16 }} />
-          <SkeletonLoader height={200} borderRadius={28} style={{ marginBottom: 16 }} />
-          <SkeletonLoader height={140} borderRadius={24} />
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const topPad = Math.max(insets.top + 8, 20);
+  const bottomPad = 24;
 
-  if (error && !membership) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
-        <View style={[styles.centerContainer, { padding: spacing.xl }]}>
-          <Text style={[styles.errorTitle, { color: colors.textPrimary }]}>
-            Couldn't load membership details
-          </Text>
-          <PrimaryButton
-            title="Retry"
-            onPress={() => refetch()}
-            style={{ marginTop: 16, maxWidth: 200 }}
-          />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  const { planName, status, startDate, expiresAt, daysRemaining, price, features } =
-    membership!;
-
-  const isExpired = status === 'EXPIRED';
-  const isFrozen = status === 'FROZEN';
-
-  const statusBg = isExpired
-    ? '#FEF2F2'
-    : isFrozen
-    ? '#FFFBEB'
-    : '#ECFDF5';
-
-  const statusColor = isExpired
-    ? '#EF4444'
-    : isFrozen
-    ? '#F59E0B'
-    : '#10B981';
+  const membership = dashboard?.membership;
+  const planName = membership?.planName || 'Pro Annual Access';
+  const status = membership?.status || 'ACTIVE';
+  const daysRemaining = membership?.daysRemaining ?? 180;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" />
+
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { padding: spacing.lg, paddingBottom: 110 }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: topPad, paddingBottom: bottomPad },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => {
-              void refetch();
-            }}
-            tintColor={colors.brand.primary}
-            colors={[colors.brand.primary]}
-          />
+          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor="#D4F74E" />
         }
       >
-        <View style={styles.header}>
-          <View style={styles.badgeRow}>
-            <View style={[styles.badgePill, { backgroundColor: '#E0E9FD' }]}>
-              <Sparkles size={12} color="#4F75E3" />
-              <Text style={[styles.badgePillText, { color: '#4F75E3' }]}>TIER PRIVILEGES • DUES CLEAR</Text>
-            </View>
-          </View>
-          <Text style={[styles.screenTitle, { color: '#111827' }]}>
-            My Membership Plan
-          </Text>
-          <Text style={[styles.screenSubtitle, { color: '#6B7280' }]}>
-            Active membership privileges, tenure, and club perks.
-          </Text>
-        </View>
+        <Text style={styles.eyebrow}>SUBSCRIPTION</Text>
+        <Text style={styles.title}>Your Membership</Text>
 
-        {/* Membership Hero Card */}
-        <View
-          style={[
-            styles.heroCard,
-            {
-              backgroundColor: '#FFFFFF',
-              borderColor: '#E5E7EB',
-              borderRadius: 28,
-              padding: spacing.xl,
-            },
-          ]}
-        >
-          <View style={styles.cardHeader}>
-            <View style={[styles.iconPill, { backgroundColor: '#E0E9FD' }]}>
-              <Award size={20} color="#4F75E3" />
+        {/* Volt-Lime Active Plan Card */}
+        <View style={styles.planCard}>
+          <View style={styles.planHeader}>
+            <View style={styles.planIconBox}>
+              <Sparkles size={18} color="#D4F74E" />
             </View>
-            <View style={[styles.statusBadge, { backgroundColor: statusBg }]}>
-              <Text style={[styles.statusText, { color: statusColor }]}>{status}</Text>
+            <View style={styles.statusPill}>
+              <Text style={styles.statusPillText}>{status}</Text>
             </View>
           </View>
 
-          <Text style={[styles.planTitle, { color: '#111827' }]}>{planName}</Text>
-          <Text style={[styles.planPrice, { color: '#F59D42' }]}>
-            ₹{price.toLocaleString('en-IN')}{' '}
-            <Text style={[styles.priceSub, { color: '#9CA3AF' }]}>/ billing cycle</Text>
+          <Text style={styles.planName}>{planName}</Text>
+          <Text style={styles.planSub}>
+            Full access to gym floor, group classes & digital check-in
           </Text>
 
-          <View style={[styles.divider, { backgroundColor: colors.borderSubtle }]} />
-
-          <View style={styles.datesGrid}>
-            <View style={styles.dateBlock}>
-              <View style={styles.dateLabelRow}>
-                <Calendar size={13} color={colors.textMuted} />
-                <Text style={[styles.dateLabel, { color: colors.textMuted }]}>START DATE</Text>
-              </View>
-              <Text style={[styles.dateValue, { color: colors.textPrimary }]}>
-                {new Date(startDate).toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}
-              </Text>
-            </View>
-
-            <View style={styles.dateBlock}>
-              <View style={styles.dateLabelRow}>
-                <Calendar size={13} color={colors.textMuted} />
-                <Text style={[styles.dateLabel, { color: colors.textMuted }]}>EXPIRY DATE</Text>
-              </View>
-              <Text style={[styles.dateValue, { color: colors.textPrimary }]}>
-                {new Date(expiresAt).toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}
-              </Text>
-            </View>
-          </View>
-
-          <View
-            style={[
-              styles.daysRemainingBox,
-              { backgroundColor: '#E0E9FD', borderRadius: 20 },
-            ]}
-          >
-            <ShieldCheck size={16} color="#4F75E3" />
-            <Text style={[styles.daysRemainingText, { color: '#111827' }]}>
-              <Text style={{ fontWeight: '800', color: '#4F75E3' }}>
-                {daysRemaining} days
-              </Text>{' '}
-              remaining on this pass
-            </Text>
+          <View style={styles.daysBox}>
+            <Text style={styles.daysNum}>{daysRemaining}</Text>
+            <Text style={styles.daysLabel}>days remaining in current cycle</Text>
           </View>
         </View>
 
-        {/* Plan Features & Perks */}
-        <View style={styles.sectionWrapper}>
-          <View style={styles.sectionHeader}>
-            <Sparkles size={16} color="#4F75E3" />
-            <Text style={[styles.sectionTitle, { color: '#111827' }]}>
-              Included Member Perks
-            </Text>
+        {/* Plan Details Bento */}
+        <View style={styles.detailsCard}>
+          <View style={styles.detailRow}>
+            <View style={styles.detailIcon}>
+              <Calendar size={16} color="#D4F74E" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.detailLbl}>Billing Cycle</Text>
+              <Text style={styles.detailVal}>Active Auto-Track</Text>
+            </View>
+            <CheckCircle2 size={17} color="#D4F74E" />
           </View>
 
-          <View
-            style={[
-              styles.featuresCard,
-              {
-                backgroundColor: '#FFFFFF',
-                borderColor: '#E5E7EB',
-                borderRadius: 24,
-                padding: spacing.lg,
-              },
-            ]}
-          >
-            {features.map((feature, idx) => (
-              <View key={idx} style={styles.featureItem}>
-                <CheckCircle size={18} color="#10B981" style={{ marginTop: 2 }} />
-                <Text style={[styles.featureText, { color: '#111827' }]}>
-                  {feature}
-                </Text>
-              </View>
-            ))}
+          <View style={styles.divider} />
+
+          <View style={styles.detailRow}>
+            <View style={styles.detailIcon}>
+              <CreditCard size={16} color="#D4F74E" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.detailLbl}>Pending Dues</Text>
+              <Text style={styles.detailVal}>₹0 (All Settled)</Text>
+            </View>
+            <CheckCircle2 size={17} color="#D4F74E" />
           </View>
         </View>
-
-        {/* Direct UPI Fee Payment Action Card (0% Fee, Direct to Gym Bank A/C) */}
-        <View
-          style={[
-            styles.paymentCard,
-            {
-              backgroundColor: '#FFFFFF',
-              borderColor: '#E5E7EB',
-              borderRadius: 24,
-              padding: spacing.lg,
-              marginTop: spacing.lg,
-            },
-          ]}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-            <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#ECFDF5', alignItems: 'center', justifyContent: 'center' }}>
-              <ShieldCheck size={20} color="#059669" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: '#111827' }}>
-                Direct UPI Instant Renewal
-              </Text>
-              <Text style={{ fontSize: 11, color: '#6B7280', marginTop: 1 }}>
-                0% gateway fee • Direct to gym's bank account
-              </Text>
-            </View>
-          </View>
-
-          <PrimaryButton
-            title={`Pay ₹${price.toFixed(0)} via UPI (GPay / PhonePe)`}
-            onPress={() => setPayModalVisible(true)}
-            style={{ width: '100%' }}
-          />
-        </View>
-
-        <PaymentAttemptModal
-          visible={payModalVisible}
-          onClose={() => setPayModalVisible(false)}
-          amount={price}
-          planName={`Renewal - ${planName}`}
-          onSuccess={() => refetch()}
-        />
-
-        <View style={{ height: spacing.xxl }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
+    backgroundColor: '#121315',
   },
   scrollContent: {
-    flexGrow: 1,
+    paddingHorizontal: 18,
   },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+  eyebrow: {
+    color: '#D4F74E',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.2,
   },
-  header: {
-    marginBottom: 20,
-    marginTop: 4,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    marginBottom: 8,
-  },
-  badgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
-    gap: 6,
-  },
-  badgePillText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  screenTitle: {
+  title: {
+    color: '#FFFFFF',
     fontSize: 26,
     fontWeight: '800',
     letterSpacing: -0.5,
-  },
-  screenSubtitle: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 4,
-  },
-  heroCard: {
-    width: '100%',
-    borderWidth: 1,
+    marginTop: 2,
     marginBottom: 20,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.05,
-    shadowRadius: 16,
-    elevation: 3,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  iconPill: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  statusBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
-  statusText: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  planTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    marginBottom: 4,
-  },
-  planPrice: {
-    fontSize: 22,
-    fontWeight: '800',
-  },
-  priceSub: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  divider: {
-    height: 1,
-    width: '100%',
-    marginVertical: 16,
-  },
-  datesGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  planCard: {
+    backgroundColor: '#D4F74E',
+    borderRadius: 28,
+    padding: 20,
     marginBottom: 16,
   },
-  dateBlock: {
-    flex: 1,
-  },
-  dateLabelRow: {
+  planHeader: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 4,
-    marginBottom: 4,
+    marginBottom: 16,
   },
-  dateLabel: {
-    fontSize: 10,
+  planIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#111318',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusPill: {
+    backgroundColor: '#111318',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  statusPillText: {
+    color: '#D4F74E',
+    fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.6,
   },
-  dateValue: {
-    fontSize: 14,
-    fontWeight: '700',
+  planName: {
+    color: '#111318',
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
-  daysRemainingBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  planSub: {
+    color: 'rgba(17, 19, 24, 0.72)',
+    fontSize: 13.5,
+    marginTop: 6,
+    lineHeight: 19,
+  },
+  daysBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
     padding: 14,
+    marginTop: 18,
+    flexDirection: 'row',
+    alignItems: 'baseline',
     gap: 8,
   },
-  daysRemainingText: {
-    fontSize: 13,
+  daysNum: {
+    color: '#111318',
+    fontSize: 26,
+    fontWeight: '900',
+  },
+  daysLabel: {
+    color: '#52525B',
+    fontSize: 12.5,
     fontWeight: '600',
   },
-  sectionWrapper: {
-    marginTop: 10,
+  detailsCard: {
+    backgroundColor: '#1C1E22',
+    borderWidth: 1,
+    borderColor: '#272A30',
+    borderRadius: 24,
+    overflow: 'hidden',
   },
-  sectionHeader: {
+  detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 12,
+    padding: 16,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+  detailIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: 'rgba(212, 247, 78, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  featuresCard: {
-    width: '100%',
-    borderWidth: 1,
-    gap: 14,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
-    elevation: 2,
+  detailLbl: {
+    color: '#71717A',
+    fontSize: 11,
+    fontWeight: '600',
   },
-  featureItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  featureText: {
-    fontSize: 14,
-    lineHeight: 20,
-    flex: 1,
-    fontWeight: '500',
-  },
-  errorTitle: {
-    fontSize: 18,
+  detailVal: {
+    color: '#FFFFFF',
+    fontSize: 14.5,
     fontWeight: '700',
-    textAlign: 'center',
+    marginTop: 2,
   },
-  paymentCard: {
-    width: '100%',
-    borderWidth: 1,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
-    elevation: 2,
+  divider: {
+    height: 1,
+    backgroundColor: '#272A30',
+    marginLeft: 64,
   },
 });
-
