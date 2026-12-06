@@ -15,8 +15,9 @@
 
 import React, { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
-import { Slot, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -27,6 +28,10 @@ import { Logger } from '../src/observability';
 const RootNavigator: React.FC = () => {
   const { mode } = useTheme();
   const initializeSession = useAuthStore((state) => state.initializeSession);
+
+  useFonts({
+    'Ethnocentric-Regular': require('../assets/fonts/Ethnocentric-Regular.otf'),
+  });
 
   useEffect(() => {
     Logger.info('[AppRoot] Initializing Member Mobile Application...');

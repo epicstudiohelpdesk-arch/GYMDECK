@@ -1,12 +1,14 @@
 /**
- * GymDeck Member Mobile - Matte Charcoal & Volt-Lime Auth Header
- * Seamlessly matches the Welcome screen's #121315 + #D4F74E athletic identity.
+ * GymDeck Member Mobile - Vibrant Volt-Lime Auth Header
+ * Mirrors the architectural contrast of Owner Mobile's colored curved header,
+ * tailored to Member Mobile's signature #D4F74E Volt-Lime & #111318 Charcoal palette.
  */
 
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowLeft, Dumbbell } from 'lucide-react-native';
+import Svg, { Defs, Pattern, Path, Rect, RadialGradient, Stop } from 'react-native-svg';
+import { ChevronLeft, Dumbbell } from 'lucide-react-native';
 
 interface CurvedAuthHeaderProps {
   title: string;
@@ -14,6 +16,8 @@ interface CurvedAuthHeaderProps {
   showBack?: boolean;
   onBack?: () => void;
 }
+
+const { width } = Dimensions.get('window');
 
 export const CurvedAuthHeader: React.FC<CurvedAuthHeaderProps> = ({
   title,
@@ -24,14 +28,35 @@ export const CurvedAuthHeader: React.FC<CurvedAuthHeaderProps> = ({
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top + 12, 26) }]}>
-      {/* Subtle Volt-Lime Ambient Glow */}
-      <View style={styles.decorWrapper} pointerEvents="none">
-        <View style={styles.voltOrbTopRight} />
-        <View style={styles.voltRingTopRight} />
+    <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top + 14, 32) }]}>
+      {/* Layered Geometric Cards + Subtle Grid + Highlight Glow */}
+      <View style={styles.bgDecorWrapper} pointerEvents="none">
+        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+          <Defs>
+            <Pattern id="voltGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+              <Path
+                d="M 28 0 L 0 0 0 28"
+                fill="none"
+                stroke="rgba(17, 19, 24, 0.065)"
+                strokeWidth="1"
+              />
+            </Pattern>
+            <RadialGradient id="voltHighlight" cx="50%" cy="25%" r="70%">
+              <Stop offset="0%" stopColor="#EEFFB0" stopOpacity="0.55" />
+              <Stop offset="100%" stopColor="#D4F74E" stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect x={0} y={0} width="100%" height="100%" fill="url(#voltGrid)" />
+          <Rect x={0} y={0} width="100%" height="100%" fill="url(#voltHighlight)" />
+        </Svg>
+
+        <View style={[styles.decorCard, styles.decorLeft]} />
+        <View style={[styles.decorCard, styles.decorCenter]} />
+        <View style={[styles.decorCard, styles.decorRight]} />
+        <View style={styles.decorGlow} />
       </View>
 
-      {/* Top Navigation / Brand Row */}
+      {/* Top Bar: Back Button + Optically Centered GYMDECK Brand */}
       <View style={styles.topRow}>
         {showBack ? (
           <TouchableOpacity
@@ -41,26 +66,27 @@ export const CurvedAuthHeader: React.FC<CurvedAuthHeaderProps> = ({
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
-            <ArrowLeft size={18} color="#F4F4F5" strokeWidth={2.2} />
+            <ChevronLeft size={20} color="#111318" strokeWidth={2.5} />
           </TouchableOpacity>
         ) : (
-          <View style={styles.brandRow}>
-            <View style={styles.brandIconBox}>
-              <Dumbbell size={16} color="#111318" strokeWidth={2.4} />
-            </View>
-            <Text style={styles.brandName}>GymDeck</Text>
-          </View>
+          <View style={styles.sideSpacer} />
         )}
 
-        <View style={styles.memberPill}>
-          <View style={styles.memberDot} />
-          <Text style={styles.memberPillText}>MEMBER</Text>
+        <View style={styles.brandRow}>
+          <View style={styles.brandIconBox}>
+            <Dumbbell size={16} color="#D4F74E" strokeWidth={2.4} />
+          </View>
+          <Text style={styles.brandName}>GYMDECK</Text>
         </View>
+
+        <View style={styles.sideSpacer} />
       </View>
 
-      {/* Bold Editorial Headline */}
+      {/* Centered Crisp Dark Editorial Title & Subtitle */}
       <View style={styles.headlineBlock}>
-        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
         <Text style={styles.subtitle}>{subtitle}</Text>
       </View>
     </View>
@@ -69,107 +95,111 @@ export const CurvedAuthHeader: React.FC<CurvedAuthHeaderProps> = ({
 
 const styles = StyleSheet.create({
   headerContainer: {
-    backgroundColor: '#121315',
+    backgroundColor: '#D4F74E',
     paddingHorizontal: 22,
-    paddingBottom: 18,
+    paddingBottom: 48,
     position: 'relative',
     overflow: 'hidden',
   },
-  decorWrapper: {
+  bgDecorWrapper: {
     ...StyleSheet.absoluteFill,
   },
-  voltOrbTopRight: {
+  decorCard: {
     position: 'absolute',
-    width: 210,
-    height: 210,
-    borderRadius: 105,
-    backgroundColor: '#D4F74E',
-    opacity: 0.08,
-    top: -95,
-    right: -65,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
   },
-  voltRingTopRight: {
+  decorLeft: {
+    width: 110,
+    height: 120,
+    top: -12,
+    left: -22,
+    opacity: 0.24,
+    transform: [{ rotate: '-14deg' }],
+  },
+  decorCenter: {
+    width: 140,
+    height: 130,
+    top: -26,
+    left: width * 0.35,
+    opacity: 0.2,
+    transform: [{ rotate: '8deg' }],
+  },
+  decorRight: {
+    width: 120,
+    height: 130,
+    top: -16,
+    right: -25,
+    opacity: 0.24,
+    transform: [{ rotate: '18deg' }],
+  },
+  decorGlow: {
     position: 'absolute',
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    borderWidth: 1,
-    borderColor: 'rgba(212, 247, 78, 0.14)',
-    top: -55,
-    right: -35,
+    width: width * 0.8,
+    height: 140,
+    bottom: -45,
+    left: width * 0.1,
+    backgroundColor: '#E9FF96',
+    borderRadius: 70,
+    opacity: 0.5,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: 16,
     zIndex: 2,
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: '#1A1C20',
-    borderWidth: 1,
-    borderColor: '#272A30',
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: 'rgba(17, 19, 24, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  sideSpacer: {
+    width: 38,
+    height: 38,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
   },
   brandIconBox: {
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: '#D4F74E',
+    backgroundColor: '#111318',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 9,
   },
   brandName: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.3,
-  },
-  memberPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(212, 247, 78, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(212, 247, 78, 0.28)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    gap: 6,
-  },
-  memberDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#D4F74E',
-  },
-  memberPillText: {
-    color: '#D4F74E',
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    fontFamily: 'Ethnocentric-Regular',
+    fontSize: 16,
+    color: '#111318',
+    letterSpacing: 1.5,
   },
   headlineBlock: {
+    alignItems: 'center',
     zIndex: 2,
   },
   title: {
-    fontSize: 30,
+    fontSize: 27,
     fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.8,
+    color: '#111318',
+    letterSpacing: -0.6,
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: 14,
-    color: '#A1A1AA',
-    marginTop: 6,
+    fontWeight: '500',
+    color: 'rgba(17, 19, 24, 0.76)',
+    marginTop: 5,
     lineHeight: 20,
+    textAlign: 'center',
+    paddingHorizontal: 10,
   },
 });

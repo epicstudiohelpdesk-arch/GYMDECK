@@ -80,7 +80,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <CurvedAuthHeader
         title="Reset Password"
@@ -89,15 +89,16 @@ export default function ForgotPasswordScreen() {
         onBack={() => router.back()}
       />
 
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+      <View style={styles.formSheet}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
           {localError && (
             <View style={styles.errorBanner}>
               <AlertCircle size={16} color="#F87171" style={{ marginRight: 8, marginTop: 1 }} />
@@ -168,20 +169,34 @@ export default function ForgotPasswordScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
+  </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#121315',
+    backgroundColor: '#D4F74E',
   },
   flex: {
     flex: 1,
   },
+  formSheet: {
+    flex: 1,
+    backgroundColor: '#121315',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    marginTop: -24,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    elevation: 10,
+  },
   scrollContent: {
     paddingHorizontal: 22,
-    paddingTop: 12,
+    paddingTop: 26,
     paddingBottom: 42,
   },
   errorBanner: {

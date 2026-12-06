@@ -263,7 +263,7 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <CurvedAuthHeader
         title={activeTab === 'login' ? 'Welcome Back' : 'Join Your Gym'}
@@ -272,19 +272,18 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
             ? 'Sign in to access your digital pass, workouts & attendance'
             : 'Create your member profile and link your gym code'
         }
-        showBack
-        onBack={() => router.back()}
       />
 
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+      <View style={styles.formSheet}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
           <AuthSegmentedTabs activeTab={activeTab} onTabChange={handleTabChange} />
 
           {localError && (
@@ -481,6 +480,7 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
+  </View>
   );
 }
 
@@ -494,14 +494,27 @@ const CriteriaItem: React.FC<{ met: boolean; text: string }> = ({ met, text }) =
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#121315',
+    backgroundColor: '#D4F74E',
   },
   flex: {
     flex: 1,
   },
+  formSheet: {
+    flex: 1,
+    backgroundColor: '#121315',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    marginTop: -24,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    elevation: 10,
+  },
   scrollContent: {
     paddingHorizontal: 22,
-    paddingTop: 8,
+    paddingTop: 24,
     paddingBottom: 42,
   },
   errorBanner: {
