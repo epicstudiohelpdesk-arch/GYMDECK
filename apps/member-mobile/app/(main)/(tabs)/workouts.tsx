@@ -369,6 +369,9 @@ export default function WorkoutsReportScreen() {
         <Text style={[styles.sectionTitle, { marginTop: 18 }]}>AI Workout Tools</Text>
         <View style={styles.aiToolsRow}>
           {[
+            { label: 'openGym', icon: Dumbbell, route: '/details/opengym-planner' },
+            { label: 'Body Map', icon: Activity, route: '/details/gymmane-bodymap' },
+            { label: 'GymMane', icon: Settings, route: '/details/gymmane-tools' },
             { label: 'Stepsy', icon: Footprints, route: '/details/steps-tracker' },
             { label: 'Run GPS', icon: Navigation, route: '/details/run-tracker' },
             { label: 'Pose Reps', icon: Activity, route: '/details/ai-rep-counter' },
