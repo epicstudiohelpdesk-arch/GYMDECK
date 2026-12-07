@@ -53,6 +53,8 @@
 	<string>GymDeck uses GPS location to track your running route, distance, pace, and elevation.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>GymDeck uses GPS location to track your running route, distance, pace, and elevation.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>GymDeck uses your local network to connect to the Metro development bundler when running in development mode.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>GymDeck uses microphone access for workout audio coaching.</string>
 	<key>NSMotionUsageDescription</key>

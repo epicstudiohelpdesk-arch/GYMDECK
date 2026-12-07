@@ -24,7 +24,8 @@
         "NSCameraUsageDescription": "GymDeck needs camera access to scan meals for calorie estimation, classify gym machines, and track posture during workouts.",
         "NSPhotoLibraryUsageDescription": "GymDeck needs photo library access to analyze meal pictures and equipment photos.",
         "NSMicrophoneUsageDescription": "GymDeck uses microphone access for workout audio coaching.",
-        "NSLocationWhenInUseUsageDescription": "GymDeck uses GPS location to track your running route, distance, pace, and elevation."
+        "NSLocationWhenInUseUsageDescription": "GymDeck uses GPS location to track your running route, distance, pace, and elevation.",
+        "NSLocalNetworkUsageDescription": "GymDeck uses your local network to connect to the Metro development bundler when running in development mode."
       },
       "appleTeamId": "MFZ35B6884"
     },
