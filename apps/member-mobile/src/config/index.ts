@@ -88,7 +88,7 @@ const envConfigs: Record<Environment, AppConfig> = {
   testing: {
     env: 'testing',
     api: {
-      baseUrl: 'https://staging-api.gymdeck.com',
+      baseUrl: process.env.EXPO_PUBLIC_API_URL || 'https://staging-api.gymdeck.com',
       version: 'v1',
       timeoutMs: 15000,
       retryLimit: 2,
@@ -115,7 +115,7 @@ const envConfigs: Record<Environment, AppConfig> = {
   production: {
     env: 'production',
     api: {
-      baseUrl: 'https://api.gymdeck.com',
+      baseUrl: process.env.EXPO_PUBLIC_API_URL || 'https://api.gymdeck.com',
       version: 'v1',
       timeoutMs: 20000,
       retryLimit: 3,

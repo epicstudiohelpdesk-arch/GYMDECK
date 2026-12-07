@@ -49,8 +49,14 @@
 	<string>GymDeck needs camera access to scan meals for calories, identify gym machines, and count exercise reps.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>GymDeck uses Face ID to securely authenticate your member account.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>GymDeck uses GPS location to track your running route, distance, pace, and elevation.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>GymDeck uses GPS location to track your running route, distance, pace, and elevation.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>GymDeck uses microphone access for workout audio coaching.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>GymDeck uses motion sensors to count your daily steps, distance, and walking streaks offline.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>GymDeck needs photo access to select meal and machine images.</string>
 	<key>NSUserActivityTypes</key>

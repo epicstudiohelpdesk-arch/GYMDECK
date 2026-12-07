@@ -32,6 +32,8 @@ export default function DetailsLayout() {
       <Stack.Screen name="ai-equipment" options={{ headerShown: false }} />
       <Stack.Screen name="ai-rep-counter" options={{ headerShown: false }} />
       <Stack.Screen name="exercise-library" options={{ headerShown: false }} />
+      <Stack.Screen name="steps-tracker" options={{ headerShown: false }} />
+      <Stack.Screen name="run-tracker" options={{ headerShown: false }} />
     </Stack>
   );
 }

@@ -23,7 +23,8 @@
         "NSFaceIDUsageDescription": "GymDeck uses Face ID to securely authenticate your member account.",
         "NSCameraUsageDescription": "GymDeck needs camera access to scan meals for calorie estimation, classify gym machines, and track posture during workouts.",
         "NSPhotoLibraryUsageDescription": "GymDeck needs photo library access to analyze meal pictures and equipment photos.",
-        "NSMicrophoneUsageDescription": "GymDeck uses microphone access for workout audio coaching."
+        "NSMicrophoneUsageDescription": "GymDeck uses microphone access for workout audio coaching.",
+        "NSLocationWhenInUseUsageDescription": "GymDeck uses GPS location to track your running route, distance, pace, and elevation."
       },
       "appleTeamId": "MFZ35B6884"
     },
@@ -38,8 +39,10 @@
         "android.permission.USE_FINGERPRINT",
         "android.permission.CAMERA",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
       ]
     },
     "plugins": [
@@ -62,14 +65,23 @@
         {
           "android": {
             "minSdkVersion": 24,
-            "targetSdkVersion": 34
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 35,
+            "buildToolsVersion": "36.0.0"
           },
           "ios": {
             "deploymentTarget": "16.4"
           }
         }
       ],
-      "expo-splash-screen"
+      "expo-splash-screen",
+      "expo-video",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "GymDeck uses your location to track running routes, pace, and splits."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

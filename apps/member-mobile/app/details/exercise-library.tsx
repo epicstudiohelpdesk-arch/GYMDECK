@@ -33,6 +33,11 @@ import {
 } from '../../src/services/ai/exerciseDbService';
 import { ExerciseTutorialPlayer } from '../../src/components/ai/ExerciseTutorialPlayer';
 import { getTutorialFrames } from '../../src/services/ai/tutorialFrames';
+import {
+  EXERCISE_TRANSLATIONS,
+  TutorialLanguage,
+} from '../../src/services/ai/exerciseTranslations';
+import { VoiceCoachService } from '../../src/services/ai/voiceCoachService';
 
 const BG = '#121315';
 const CARD_DARK = '#1D1F22';
@@ -53,6 +58,10 @@ export default function ExerciseLibraryScreen() {
   const [savedIds, setSavedIds] = useState<string[]>(() =>
     ExerciseDbService.getSavedIds()
   );
+  const [tutorialLang, setTutorialLang] = useState<TutorialLanguage>(() =>
+    VoiceCoachService.getPreferredLanguage()
+  );
+  const [activeSpokenStep, setActiveSpokenStep] = useState<number | null>(null);
 
   const bodyParts = ExerciseDbService.getBodyParts();
   const equipmentFilters = ExerciseDbService.getEquipmentFilters();
@@ -193,7 +202,11 @@ export default function ExerciseLibraryScreen() {
                   </View>
                 )}
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.cardTitle}>{ex.name}</Text>
+                  <Text style={styles.cardTitle}>
+                    {tutorialLang !== 'en' && EXERCISE_TRANSLATIONS[ex.id]?.[tutorialLang]
+                      ? EXERCISE_TRANSLATIONS[ex.id][tutorialLang].name
+                      : ex.name}
+                  </Text>
                   <Text style={styles.cardSub}>
                     {ex.bodyPart} • {ex.targetMuscle} • {ex.equipment}
                   </Text>
@@ -217,12 +230,25 @@ export default function ExerciseLibraryScreen() {
                 )}
               </TouchableOpacity>
 
-              {isOpen && (
+              {isOpen && (() => {
+                const localized =
+                  tutorialLang !== 'en'
+                    ? EXERCISE_TRANSLATIONS[ex.id]?.[tutorialLang]
+                    : undefined;
+                const displaySteps = localized?.instructions ?? ex.instructions;
+                const displayTips = localized?.tips ?? ex.tips;
+
+                return (
                 <View style={styles.cardBody}>
                   <ExerciseTutorialPlayer
                     itemId={ex.id}
-                    height={210}
+                    height={230}
                     label="Animated Form Guide"
+                    instructions={ex.instructions}
+                    tips={ex.tips}
+                    language={tutorialLang}
+                    onLanguageChange={setTutorialLang}
+                    onActiveStepChange={setActiveSpokenStep}
                   />
 
                   <View style={styles.metaRow}>
@@ -248,16 +274,32 @@ export default function ExerciseLibraryScreen() {
                   </Text>
 
                   <Text style={styles.subHeading}>Execution Steps</Text>
-                  {ex.instructions.map((step, i) => (
-                    <View key={i} style={styles.stepRow}>
-                      <Text style={styles.stepNum}>{i + 1}.</Text>
-                      <Text style={styles.stepText}>{step}</Text>
-                    </View>
-                  ))}
+                  {displaySteps.map((step, i) => {
+                    const isSpoken = activeSpokenStep === i;
+                    return (
+                      <View
+                        key={i}
+                        style={[
+                          styles.stepRow,
+                          isSpoken && styles.stepRowActive,
+                        ]}
+                      >
+                        <Text style={styles.stepNum}>{i + 1}.</Text>
+                        <Text
+                          style={[
+                            styles.stepText,
+                            isSpoken && styles.stepTextActive,
+                          ]}
+                        >
+                          {step}
+                        </Text>
+                      </View>
+                    );
+                  })}
 
                   <View style={styles.tipsBox}>
                     <Text style={styles.tipsText}>
-                      Pro Cues: {ex.tips.join(' ')}
+                      Pro Cues: {displayTips.join(' ')}
                     </Text>
                   </View>
 
@@ -277,7 +319,8 @@ export default function ExerciseLibraryScreen() {
                     </TouchableOpacity>
                   )}
                 </View>
-              )}
+                );
+              })()}
             </View>
           );
         })}
@@ -379,9 +422,11 @@ const styles = StyleSheet.create({
   metaText: { color: LIME, fontSize: 11, fontWeight: '700' },
   secLabel: { color: MUTED, fontSize: 12, fontWeight: '600' },
   subHeading: { color: WHITE, fontSize: 13, fontWeight: '700', marginTop: 2 },
-  stepRow: { flexDirection: 'row', gap: 8 },
+  stepRow: { flexDirection: 'row', gap: 8, paddingVertical: 3, paddingHorizontal: 6, borderRadius: 8 },
+  stepRowActive: { backgroundColor: 'rgba(212, 247, 78, 0.12)', borderLeftWidth: 2, borderLeftColor: LIME },
   stepNum: { color: LIME, fontSize: 13, fontWeight: '800' },
   stepText: { flex: 1, color: '#D1D5DB', fontSize: 13, lineHeight: 18 },
+  stepTextActive: { color: WHITE, fontWeight: '600' },
   tipsBox: {
     backgroundColor: BG,
     padding: 11,

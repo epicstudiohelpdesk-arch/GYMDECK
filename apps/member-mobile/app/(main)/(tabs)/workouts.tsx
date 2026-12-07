@@ -40,11 +40,14 @@ import {
   Camera,
   BookOpen,
   Utensils,
+  Footprints,
+  Navigation,
 } from 'lucide-react-native';
 import { useWorkouts } from '../../../src/hooks';
 import { getTodayMealTotals } from '../../../src/services/offlineFoodAi';
 import { PoseCoachService } from '../../../src/services/ai/poseCoachService';
 import { getTutorialFrames } from '../../../src/services/ai/tutorialFrames';
+import { StepsyService, stepsToCalories } from '../../../src/services/stepsyService';
 
 const DEFAULT_ACTIVITIES = [
   {
@@ -92,7 +95,11 @@ export default function WorkoutsReportScreen() {
   useFocusEffect(
     useCallback(() => {
       setMealCalories(getTodayMealTotals().calories);
-      setBurnedCalories(PoseCoachService.getTodayBurnedCalories());
+      const stepBurn = stepsToCalories(
+        StepsyService.getTodayEntry().steps,
+        StepsyService.getSettings().weightKg
+      );
+      setBurnedCalories(PoseCoachService.getTodayBurnedCalories() + stepBurn);
     }, [])
   );
 
@@ -362,8 +369,10 @@ export default function WorkoutsReportScreen() {
         <Text style={[styles.sectionTitle, { marginTop: 18 }]}>AI Workout Tools</Text>
         <View style={styles.aiToolsRow}>
           {[
-            { label: 'Pose & Reps', icon: Activity, route: '/details/ai-rep-counter' },
-            { label: 'Machine Scan', icon: Camera, route: '/details/ai-equipment' },
+            { label: 'Stepsy', icon: Footprints, route: '/details/steps-tracker' },
+            { label: 'Run GPS', icon: Navigation, route: '/details/run-tracker' },
+            { label: 'Pose Reps', icon: Activity, route: '/details/ai-rep-counter' },
+            { label: 'Machine', icon: Camera, route: '/details/ai-equipment' },
             { label: 'ExerciseDB', icon: BookOpen, route: '/details/exercise-library' },
             { label: 'Meal AI', icon: Utensils, route: '/details/meal-tracker' },
           ].map((tool) => {
@@ -376,7 +385,7 @@ export default function WorkoutsReportScreen() {
                 activeOpacity={0.82}
               >
                 <Icon size={17} color="#D4F74E" />
-                <Text style={styles.aiToolLabel}>{tool.label}</Text>
+                <Text style={styles.aiToolLabel} numberOfLines={1}>{tool.label}</Text>
               </TouchableOpacity>
             );
           })}
@@ -653,7 +662,7 @@ const styles = StyleSheet.create({
   },
   aiToolLabel: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
   },
 });

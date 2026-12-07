@@ -4,7 +4,7 @@
  * bento-card layout with safe-area scaling across all device sizes.
  */
 
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -21,6 +21,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { getTodayMealTotals } from '../../../src/services/offlineFoodAi';
 import { PoseCoachService } from '../../../src/services/ai/poseCoachService';
+import {
+  StepsyService,
+  stepsToDistance,
+  stepsToCalories,
+} from '../../../src/services/stepsyService';
 import Svg, { Circle, Rect } from 'react-native-svg';
 import {
   Bell,
@@ -89,12 +94,37 @@ export default function MemberDashboardScreen() {
 
   const [mealCalories, setMealCalories] = useState(0);
   const [burnedCalories, setBurnedCalories] = useState(0);
+  const [stepsCount, setStepsCount] = useState(() => StepsyService.getTodayEntry().steps);
+  const [stepsSettings, setStepsSettings] = useState(() => StepsyService.getSettings());
+
   useFocusEffect(
     useCallback(() => {
       setMealCalories(getTodayMealTotals().calories);
       setBurnedCalories(PoseCoachService.getTodayBurnedCalories());
+      setStepsSettings(StepsyService.getSettings());
+      setStepsCount(StepsyService.getTodayEntry().steps);
+      StepsyService.syncHardwarePedometer().then((res) => {
+        setStepsCount(res.today.steps);
+      });
     }, []),
   );
+
+  useEffect(() => {
+    return StepsyService.subscribeLiveUpdates((liveSteps) => {
+      setStepsCount(liveSteps);
+    });
+  }, []);
+
+  const stepDistance = stepsToDistance(
+    stepsCount,
+    stepsSettings.stepLengthCm,
+    stepsSettings.unitSystem,
+  );
+  const stepCalories = stepsToCalories(stepsCount, stepsSettings.weightKg);
+  const stepRingOffset =
+    stepsSettings.dailyGoal > 0
+      ? Math.round(144 * (1 - Math.min(1, stepsCount / stepsSettings.dailyGoal)))
+      : 0;
 
   const topPad = Math.max(insets.top + 8, 20);
   const bottomPad = 24;
@@ -258,8 +288,12 @@ export default function MemberDashboardScreen() {
 
           {/* Right: Stacked Steps + Connected Device */}
           <View style={[styles.rightStack, { width: colWidth, gap: cardGap }]}>
-            {/* Steps Card */}
-            <View style={styles.stepsCard}>
+            {/* Steps Card (Stepsy CoreMotion Pedometer) */}
+            <TouchableOpacity
+              style={styles.stepsCard}
+              onPress={() => router.push('/details/steps-tracker' as any)}
+              activeOpacity={0.85}
+            >
               <View style={styles.stepsRingWrap}>
                 <Svg width={56} height={56} viewBox="0 0 56 56">
                   <Circle
@@ -277,7 +311,7 @@ export default function MemberDashboardScreen() {
                     stroke="#D4F74E"
                     strokeWidth={5}
                     strokeDasharray="144"
-                    strokeDashoffset="38"
+                    strokeDashoffset={String(stepRingOffset)}
                     strokeLinecap="round"
                     rotation="-90"
                     origin="28, 28"
@@ -286,17 +320,19 @@ export default function MemberDashboardScreen() {
                 </Svg>
                 <View style={styles.stepsCenter}>
                   <Footprints size={11} color="#D4F74E" />
-                  <Text style={styles.stepsNum}>7,528</Text>
+                  <Text style={styles.stepsNum}>{stepsCount.toLocaleString()}</Text>
                 </View>
               </View>
 
               <View style={styles.stepsMeta}>
                 <Text style={styles.stepsMetaLabel}>Distance</Text>
-                <Text style={styles.stepsMetaVal}>4.06 km</Text>
+                <Text style={styles.stepsMetaVal}>
+                  {stepDistance.formatted} {stepDistance.unit}
+                </Text>
                 <Text style={[styles.stepsMetaLabel, { marginTop: 4 }]}>Calories</Text>
-                <Text style={styles.stepsMetaVal}>250 kcals</Text>
+                <Text style={styles.stepsMetaVal}>{stepCalories} kcals</Text>
               </View>
-            </View>
+            </TouchableOpacity>
 
             {/* Connected Device / Gym Pass Card */}
             <TouchableOpacity
@@ -322,7 +358,7 @@ export default function MemberDashboardScreen() {
           {/* Left: Stand & Move Equalizer Card */}
           <TouchableOpacity
             style={[styles.standCard, { width: colWidth }]}
-            onPress={() => router.push('/(main)/(tabs)/workouts' as any)}
+            onPress={() => router.push('/details/steps-tracker' as any)}
             activeOpacity={0.9}
           >
             <View style={styles.standHeader}>
