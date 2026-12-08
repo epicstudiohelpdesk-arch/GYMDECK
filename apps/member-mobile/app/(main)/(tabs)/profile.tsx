@@ -14,9 +14,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Mail, Building2, LogOut, Bell, ChevronRight } from 'lucide-react-native';
+import { Mail, Building2, LogOut, Bell, ChevronRight, Camera, Utensils, SlidersHorizontal, RefreshCw } from 'lucide-react-native';
 import { useAuthStore } from '../../../src/store';
 import { useMemberDashboard } from '../../../src/hooks';
+import { SyncOutbox } from '../../../src/services/storage/syncOutbox';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -98,6 +99,61 @@ export default function ProfileScreen() {
             </View>
             <ChevronRight size={18} color="#71717A" />
           </TouchableOpacity>
+          <View style={styles.divider} />
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push('/(onboarding)/setup' as any)}
+            activeOpacity={0.75}
+          >
+            <View style={styles.iconBox}>
+              <SlidersHorizontal size={16} color="#D4F74E" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.rowLbl}>Preferences</Text>
+              <Text style={styles.rowVal}>Edit Fitness & Nutrition Setup</Text>
+            </View>
+            <ChevronRight size={18} color="#71717A" />
+          </TouchableOpacity>
+          <View style={styles.divider} />
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push('/details/diet-planner' as any)}
+            activeOpacity={0.75}
+          >
+            <View style={styles.iconBox}>
+              <Utensils size={16} color="#D4F74E" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.rowLbl}>Nutrition</Text>
+              <Text style={styles.rowVal}>Diet Chart Planner</Text>
+            </View>
+            <ChevronRight size={18} color="#71717A" />
+          </TouchableOpacity>
+          <View style={styles.divider} />
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push('/details/transformation' as any)}
+            activeOpacity={0.75}
+          >
+            <View style={styles.iconBox}>
+              <Camera size={16} color="#D4F74E" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.rowLbl}>Privacy-First Progress</Text>
+              <Text style={styles.rowVal}>Transformation Photos</Text>
+            </View>
+            <ChevronRight size={18} color="#71717A" />
+          </TouchableOpacity>
+          <View style={styles.divider} />
+          <View style={styles.row}>
+            <View style={styles.iconBox}>
+              <RefreshCw size={16} color="#D4F74E" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.rowLbl}>Offline Sync Outbox</Text>
+              <Text style={styles.rowVal}>{SyncOutbox.getPendingCount()} items queued locally</Text>
+            </View>
+          </View>
         </View>
 
         {/* Sign Out */}

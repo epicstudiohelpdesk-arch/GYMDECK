@@ -1,0 +1,9 @@
+appId: com.gymdeck.member
+---
+- launchApp:
+    clearState: true
+- assertVisible: "GYMDECK"
+- extendedWaitUntil:
+    visible: "Get started"
+    timeout: 15000
+- tapOn: "Get started"

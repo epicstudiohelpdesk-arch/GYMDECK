@@ -44,6 +44,15 @@ import {
 } from 'lucide-react-native';
 import { useMemberDashboard, useNotifications } from '../../../src/hooks';
 import { useAuthStore } from '../../../src/store';
+import {
+  AnatomicalBodyMap,
+  type BodyPhysique,
+  type BodyViewMode,
+} from '../../../src/components/AnatomicalBodyMap';
+import {
+  type BodyMapMuscle,
+  getExercisesForMuscles,
+} from '../../../src/services/gymmane/gymManeEngine';
 
 const RUNNER_IMAGE = require('../../../assets/images/welcome-runner.png');
 
@@ -96,6 +105,13 @@ export default function MemberDashboardScreen() {
   const [burnedCalories, setBurnedCalories] = useState(0);
   const [stepsCount, setStepsCount] = useState(() => StepsyService.getTodayEntry().steps);
   const [stepsSettings, setStepsSettings] = useState(() => StepsyService.getSettings());
+  const [heroMuscle, setHeroMuscle] = useState<BodyMapMuscle>('Chest');
+  const [heroView, setHeroView] = useState<BodyViewMode>('dual');
+  const [heroPhysique, setHeroPhysique] = useState<BodyPhysique>('male');
+  const heroExerciseCount = useMemo(
+    () => getExercisesForMuscles([heroMuscle]).length,
+    [heroMuscle]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -161,7 +177,7 @@ export default function MemberDashboardScreen() {
 
           <TouchableOpacity
             style={styles.bellBtn}
-            onPress={() => router.push('/(main)/(tabs)/profile' as any)}
+            onPress={() => router.push('/details/notifications' as any)}
             activeOpacity={0.8}
             accessibilityRole="button"
             accessibilityLabel="Notifications"
@@ -207,6 +223,135 @@ export default function MemberDashboardScreen() {
           />
         }
       >
+
+        {/* Large Interactive Anatomical Hero */}
+        <View
+          style={{
+            backgroundColor: '#1D1F22',
+            borderRadius: 24,
+            padding: 16,
+            marginBottom: 14,
+            borderWidth: 1,
+            borderColor: '#26292E',
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 10,
+            }}
+          >
+            <View>
+              <Text style={{ color: '#D4F74E', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>
+                ANATOMY EXPLORER
+              </Text>
+              <Text style={{ color: '#FFFFFF', fontSize: 17, fontWeight: '800', marginTop: 1 }}>
+                Tap a Muscle to Train
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              {(['dual', 'front', 'back'] as const).map((v) => (
+                <TouchableOpacity
+                  key={v}
+                  onPress={() => setHeroView(v)}
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 5,
+                    borderRadius: 8,
+                    backgroundColor: heroView === v ? '#D4F74E' : '#121315',
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: heroView === v ? '#121315' : '#8E929B',
+                      fontSize: 11,
+                      fontWeight: '800',
+                    }}
+                  >
+                    {v === 'dual' ? 'Both' : v === 'front' ? 'Front' : 'Back'}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+              <TouchableOpacity
+                onPress={() =>
+                  setHeroPhysique((p) => (p === 'male' ? 'female' : 'male'))
+                }
+                style={{
+                  paddingHorizontal: 8,
+                  paddingVertical: 5,
+                  borderRadius: 8,
+                  backgroundColor: '#121315',
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                  {heroPhysique === 'male' ? '♂' : '♀'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <AnatomicalBodyMap
+            physique={heroPhysique}
+            viewMode={heroView}
+            selectedMuscles={[heroMuscle]}
+            onToggleMuscle={(m) => setHeroMuscle(m)}
+            maxWidth={Math.max(240, width - 64)}
+          />
+
+          <View
+            style={{
+              marginTop: 12,
+              backgroundColor: '#121315',
+              borderRadius: 14,
+              padding: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>
+                {heroMuscle}
+              </Text>
+              <Text style={{ color: '#8E929B', fontSize: 11.5, marginTop: 1 }}>
+                {heroExerciseCount} offline exercises ready
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() =>
+                router.push(
+                  `/details/exercise-library?muscle=${encodeURIComponent(heroMuscle)}` as any
+                )
+              }
+              style={{
+                backgroundColor: '#26292E',
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+                borderRadius: 10,
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '700' }}>
+                Explore
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => router.push('/details/gymmane-bodymap' as any)}
+              style={{
+                backgroundColor: '#D4F74E',
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 10,
+              }}
+            >
+              <Text style={{ color: '#121315', fontSize: 11.5, fontWeight: '800' }}>
+                Build Session
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
 
         {/* Today's Plan Hero Card (Crisp White) */}
         <TouchableOpacity

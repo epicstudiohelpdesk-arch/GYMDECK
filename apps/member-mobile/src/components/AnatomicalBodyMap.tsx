@@ -64,7 +64,7 @@ function resolveHeatColor(intensity: number): string {
 }
 
 /** Renders GymMane's layered anatomical muscular SVG (front, back, or dual side-by-side). */
-export function AnatomicalBodyMap({
+export const AnatomicalBodyMap = React.memo(function AnatomicalBodyMap({
   physique,
   viewMode,
   selectedMuscles,
@@ -196,7 +196,7 @@ export function AnatomicalBodyMap({
       </Svg>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

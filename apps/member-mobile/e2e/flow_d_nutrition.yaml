@@ -1,0 +1,11 @@
+appId: com.gymdeck.member
+---
+- launchApp
+- tapOn: "Home tab"
+- scrollUntilVisible:
+    element: "Daily Balance"
+    direction: DOWN
+- tapOn: "Daily Balance"
+- inputText: "2 eggs, 80g oats"
+- tapOn: "Analyze.*"
+- tapOn: "Save.*"

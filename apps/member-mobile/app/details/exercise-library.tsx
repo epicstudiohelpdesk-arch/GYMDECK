@@ -16,7 +16,7 @@ import {
   Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ChevronLeft,
   Search,
@@ -48,9 +48,22 @@ const MUTED = '#8E929B';
 export default function ExerciseLibraryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { muscle } = useLocalSearchParams<{ muscle?: string }>();
+
+  const initialBodyPart = (() => {
+    if (!muscle) return 'All';
+    const m = muscle.toLowerCase();
+    if (m.includes('chest')) return 'Chest';
+    if (m.includes('shoulder')) return 'Shoulders';
+    if (m.includes('bicep') || m.includes('tricep') || m.includes('forearm')) return 'Arms';
+    if (m.includes('abs') || m.includes('oblique') || m.includes('core')) return 'Core';
+    if (m.includes('quad') || m.includes('hamstring') || m.includes('calv') || m.includes('glute') || m.includes('leg')) return 'Legs';
+    if (m.includes('lat') || m.includes('back')) return 'Back';
+    return 'All';
+  })();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedBodyPart, setSelectedBodyPart] = useState('All');
+  const [selectedBodyPart, setSelectedBodyPart] = useState(initialBodyPart);
   const [selectedEquipment, setSelectedEquipment] = useState('All');
   const [expandedId, setExpandedId] = useState<string | null>(
     EXERCISE_DATABASE[0].id
@@ -302,6 +315,16 @@ export default function ExerciseLibraryScreen() {
                       Pro Cues: {displayTips.join(' ')}
                     </Text>
                   </View>
+
+                  <TouchableOpacity
+                    style={[styles.launchPoseBtn, { backgroundColor: '#26292E', marginBottom: 8 }]}
+                    onPress={() => router.push(`/details/exercise-detail?id=${ex.id}` as any)}
+                  >
+                    <BookOpen size={15} color={LIME} />
+                    <Text style={[styles.launchPoseText, { color: WHITE }]}>
+                      Open Full Exercise Guide & Start
+                    </Text>
+                  </TouchableOpacity>
 
                   {ex.poseCoachExercise && (
                     <TouchableOpacity

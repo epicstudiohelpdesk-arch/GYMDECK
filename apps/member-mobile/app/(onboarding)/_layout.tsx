@@ -20,6 +20,7 @@ export default function OnboardingLayout() {
       }}
     >
       <Stack.Screen name="welcome" options={{ headerShown: false }} />
+      <Stack.Screen name="setup" options={{ headerShown: false }} />
       <Stack.Screen name="gym-linking" options={{ headerShown: false }} />
     </Stack>
   );

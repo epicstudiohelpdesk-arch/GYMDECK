@@ -1,0 +1,9 @@
+appId: com.gymdeck.member
+---
+- launchApp
+- tapOn: "Build Session"
+- assertVisible: "Anatomical Body Map"
+- tapOn: "Continue.*"
+- assertVisible: "Customize Exercises"
+- tapOn: "Start Session.*"
+- assertVisible: "Finish"

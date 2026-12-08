@@ -2358,7 +2358,7 @@ DEPENDENCIES:
   - "ExpoModulesJSI (from `../../../node_modules/.pnpm/expo-modules-jsi@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@react-native-community_cf0fe9a4bc9b607ffeb4fe09d2fcc584/node_modules/expo-modules-jsi/apple`)"
   - "ExpoModulesWorklets (from `../../../node_modules/.pnpm/expo-modules-core@58.0.28_react-native-worklets@0.13.0_@babel+core@7.29.7_@react-native_bb78e795c7821739780411f0ef88dbe8/node_modules/expo-modules-core/ExpoModulesWorklets.podspec`)"
   - "ExpoModulesWorkletsAdapter (from `../../../node_modules/.pnpm/expo-modules-core@58.0.28_react-native-worklets@0.13.0_@babel+core@7.29.7_@react-native_bb78e795c7821739780411f0ef88dbe8/node_modules/expo-modules-core`)"
-  - "ExpoRouter (from `../../../node_modules/.pnpm/expo-router@58.0.28_0b39ad16e4090bbeef8c24d78c281c4f/node_modules/expo-router/ios`)"
+  - "ExpoRouter (from `../../../node_modules/.pnpm/expo-router@58.0.28_46393cfe5f18445a05d521db839059d4/node_modules/expo-router/ios`)"
   - "ExpoSpeechRecognition (from `../../../node_modules/.pnpm/expo-speech-recognition@58.0.2_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@rea_44681c99c152c5793ceb33c7bde7d62a/node_modules/expo-speech-recognition/ios`)"
   - "ExpoSplashScreen (from `../../../node_modules/.pnpm/expo-splash-screen@58.0.12_expo@58.0.21_typescript@6.0.3/node_modules/expo-splash-screen/ios`)"
   - "ExpoStatusBar (from `../../../node_modules/.pnpm/expo-status-bar@58.0.4_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@react-nativ_54201d8759da6342d5d9134c36aa3ec0/node_modules/expo-status-bar/ios`)"
@@ -2509,7 +2509,7 @@ EXTERNAL SOURCES:
   ExpoModulesWorkletsAdapter:
     :path: "../../../node_modules/.pnpm/expo-modules-core@58.0.28_react-native-worklets@0.13.0_@babel+core@7.29.7_@react-native_bb78e795c7821739780411f0ef88dbe8/node_modules/expo-modules-core"
   ExpoRouter:
-    :path: "../../../node_modules/.pnpm/expo-router@58.0.28_0b39ad16e4090bbeef8c24d78c281c4f/node_modules/expo-router/ios"
+    :path: "../../../node_modules/.pnpm/expo-router@58.0.28_46393cfe5f18445a05d521db839059d4/node_modules/expo-router/ios"
   ExpoSpeechRecognition:
     :path: "../../../node_modules/.pnpm/expo-speech-recognition@58.0.2_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@rea_44681c99c152c5793ceb33c7bde7d62a/node_modules/expo-speech-recognition/ios"
   ExpoSplashScreen:

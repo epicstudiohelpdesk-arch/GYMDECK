@@ -38,6 +38,8 @@ import {
 } from '../../src/services/opengym/openGymEngine';
 import { EXERCISE_DATABASE } from '../../src/services/ai/exerciseDbService';
 import { ExerciseTutorialPlayer } from '../../src/components/ai/ExerciseTutorialPlayer';
+import { FastAppStorage } from '../../src/services/storage';
+import { SyncOutbox } from '../../src/services/storage/syncOutbox';
 
 const BG = '#121315';
 const CARD_DARK = '#1D1F22';
@@ -74,6 +76,17 @@ export default function OpenGymSessionScreen() {
   }, [state, routineId]);
 
   const [exercises, setExercises] = useState<SessionExercise[]>(() => {
+    const draftRaw = FastAppStorage.getString('opengym_active_draft_v1');
+    if (draftRaw && routine) {
+      try {
+        const draft = JSON.parse(draftRaw);
+        if (draft?.routineId === routine.id && Array.isArray(draft.exercises)) {
+          return draft.exercises;
+        }
+      } catch {
+        // Fall through to fresh session init
+      }
+    }
     if (!routine) return [];
     return routine.exercises.map((slot) => {
       const ex = EXERCISE_DATABASE.find((e) => e.id === slot.exerciseId);
@@ -131,20 +144,30 @@ export default function OpenGymSessionScreen() {
     [exercises]
   );
 
+  const persistDraft = (nextExercises: SessionExercise[]) => {
+    if (!routine) return;
+    FastAppStorage.setString(
+      'opengym_active_draft_v1',
+      JSON.stringify({ routineId: routine.id, exercises: nextExercises })
+    );
+  };
+
   const updateSet = (
     exIdx: number,
     setIdx: number,
     patch: Partial<LoggedSetEntry>
   ) => {
-    setExercises((prev) =>
-      prev.map((ex, i) => {
+    setExercises((prev) => {
+      const next = prev.map((ex, i) => {
         if (i !== exIdx) return ex;
         return {
           ...ex,
           sets: ex.sets.map((s, j) => (j === setIdx ? { ...s, ...patch } : s)),
         };
-      })
-    );
+      });
+      persistDraft(next);
+      return next;
+    });
   };
 
   const toggleCompleteSet = (exIdx: number, setIdx: number) => {
@@ -211,8 +234,9 @@ export default function OpenGymSessionScreen() {
 
   const handleFinishSession = () => {
     const nowIso = new Date().toISOString();
-    OpenGymEngine.recordWorkout({
-      id: `og_w_${Date.now()}`,
+    const sessionId = `og_w_${Date.now()}`;
+    const record = {
+      id: sessionId,
       routineId: routine?.id,
       routineName: routine?.name ?? 'Freestyle Session',
       startedAt: new Date(Date.now() - elapsedSec * 1000).toISOString(),
@@ -227,7 +251,10 @@ export default function OpenGymSessionScreen() {
         bodyPart: ex.bodyPart,
         sets: ex.sets,
       })),
-    });
+    };
+    OpenGymEngine.recordWorkout(record);
+    FastAppStorage.removeItem('opengym_active_draft_v1');
+    SyncOutbox.enqueue('workout', record, sessionId);
 
     Alert.alert(
       'Workout Saved!',

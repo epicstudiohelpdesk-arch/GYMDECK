@@ -18,6 +18,8 @@ export default function IndexScreen() {
 
     if (!isAuthenticated) {
       router.replace('/(auth)/welcome' as any);
+    } else if (!isOnboarded) {
+      router.replace('/(onboarding)/setup' as any);
     } else {
       router.replace('/(main)/(tabs)');
     }

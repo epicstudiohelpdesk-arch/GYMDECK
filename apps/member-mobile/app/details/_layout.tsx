@@ -39,6 +39,11 @@ export default function DetailsLayout() {
       <Stack.Screen name="opengym-analytics" options={{ headerShown: false }} />
       <Stack.Screen name="gymmane-bodymap" options={{ headerShown: false }} />
       <Stack.Screen name="gymmane-tools" options={{ headerShown: false }} />
+      <Stack.Screen name="exercise-detail" options={{ headerShown: false }} />
+      <Stack.Screen name="diet-planner" options={{ headerShown: false }} />
+      <Stack.Screen name="transformation" options={{ headerShown: false }} />
+      <Stack.Screen name="gym-payments" options={{ headerShown: false }} />
+      <Stack.Screen name="gym-store" options={{ headerShown: false }} />
     </Stack>
   );
 }

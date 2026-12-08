@@ -24,6 +24,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient, useAuthStore } from '../src/store';
 import { ThemeProvider, useTheme } from '../src/theme';
 import { Logger } from '../src/observability';
+import { SyncCoordinator } from '../src/services/sync/SyncCoordinator';
 
 const RootNavigator: React.FC = () => {
   const { mode } = useTheme();
@@ -35,9 +36,13 @@ const RootNavigator: React.FC = () => {
 
   useEffect(() => {
     Logger.info('[AppRoot] Initializing Member Mobile Application...');
+    SyncCoordinator.start();
     initializeSession().catch((err) => {
       Logger.error('[AppRoot] Error during session initialization', err);
     });
+    return () => {
+      SyncCoordinator.stop();
+    };
   }, [initializeSession]);
 
   return (

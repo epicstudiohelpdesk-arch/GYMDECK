@@ -1,0 +1,17 @@
+appId: com.gymdeck.member
+---
+- launchApp
+- tapOn: "Home tab"
+- tapOn: "Report tab"
+- tapOn: "Plans tab"
+- assertVisible: "Your Membership"
+- tapOn: "Profile tab"
+- assertVisible: "Member Profile"
+- tapOn: "Diet Chart Planner"
+- assertVisible: "Diet Chart Planner"
+- back
+- tapOn: "Transformation Photos"
+- assertVisible: "Transformation Timeline"
+- back
+- tapOn: "Home tab"
+- assertVisible: "Tap a Muscle to Train"

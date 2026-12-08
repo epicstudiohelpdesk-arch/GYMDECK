@@ -5,18 +5,29 @@
 
 import React from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
   ScrollView,
   RefreshControl,
   StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CreditCard, Calendar, CheckCircle2, Sparkles } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import {
+  CreditCard,
+  Calendar,
+  CheckCircle2,
+  ChevronRight,
+  QrCode,
+  ShoppingBag,
+  Sparkles,
+} from 'lucide-react-native';
 import { useMemberDashboard } from '../../../src/hooks';
 
 export default function MembershipScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { data: dashboard, refetch, isRefetching } = useMemberDashboard();
 
@@ -24,9 +35,10 @@ export default function MembershipScreen() {
   const bottomPad = 24;
 
   const membership = dashboard?.membership;
-  const planName = membership?.planName || 'Pro Annual Access';
-  const status = membership?.status || 'ACTIVE';
-  const daysRemaining = membership?.daysRemaining ?? 180;
+  const isLinked = Boolean(dashboard?.gym?.name);
+  const planName = membership?.planName || (isLinked ? 'Connected Membership' : 'No Active Gym Plan');
+  const status = membership?.status || (isLinked ? 'ACTIVE' : 'UNLINKED');
+  const daysRemaining = membership?.daysRemaining ?? 0;
 
   return (
     <View style={styles.root}>
@@ -87,11 +99,58 @@ export default function MembershipScreen() {
               <CreditCard size={16} color="#D4F74E" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.detailLbl}>Pending Dues</Text>
-              <Text style={styles.detailVal}>₹0 (All Settled)</Text>
+              <Text style={styles.detailLbl}>Billing & Dues</Text>
+              <Text style={styles.detailVal}>
+                {isLinked ? 'Managed via Connected Gym' : 'Standalone Mode · No Gym Linked'}
+              </Text>
             </View>
             <CheckCircle2 size={17} color="#D4F74E" />
           </View>
+        </View>
+
+        {/* Gym Actions */}
+        <View style={styles.detailsCard}>
+          <TouchableOpacity
+            style={styles.detailRow}
+            onPress={() => router.push('/details/gym-payments' as any)}
+          >
+            <View style={styles.detailIcon}>
+              <CreditCard size={16} color="#D4F74E" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.detailLbl}>Fee Payment</Text>
+              <Text style={styles.detailVal}>Submit Payment Proof</Text>
+            </View>
+            <ChevronRight size={17} color="#71717A" />
+          </TouchableOpacity>
+          <View style={styles.divider} />
+          <TouchableOpacity
+            style={styles.detailRow}
+            onPress={() => router.push('/details/gym-store' as any)}
+          >
+            <View style={styles.detailIcon}>
+              <ShoppingBag size={16} color="#D4F74E" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.detailLbl}>Store</Text>
+              <Text style={styles.detailVal}>Gym Supplement Store</Text>
+            </View>
+            <ChevronRight size={17} color="#71717A" />
+          </TouchableOpacity>
+          <View style={styles.divider} />
+          <TouchableOpacity
+            style={styles.detailRow}
+            onPress={() => router.push('/(onboarding)/gym-linking' as any)}
+          >
+            <View style={styles.detailIcon}>
+              <QrCode size={16} color="#D4F74E" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.detailLbl}>Connectivity</Text>
+              <Text style={styles.detailVal}>Connect or Switch Gym</Text>
+            </View>
+            <ChevronRight size={17} color="#71717A" />
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </View>

@@ -86,8 +86,8 @@ export default function WelcomeScreen() {
 
         <View style={styles.buttonContainer}>
           <PrimaryButton
-            title="Link My Home Gym"
-            onPress={() => router.push('/(onboarding)/gym-linking')}
+            title="Start Personalization"
+            onPress={() => router.push('/(onboarding)/setup' as any)}
           />
         </View>
       </ScrollView>

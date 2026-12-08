@@ -1,0 +1,11 @@
+appId: com.gymdeck.member
+---
+- launchApp
+- assertVisible: "Tap a Muscle to Train"
+- tapOn: "Back"
+- tapOn: "Front"
+- tapOn: "Both"
+- tapOn: "Explore"
+- assertVisible: "Execution Steps"
+- tapOn: "Open Full Exercise Guide & Start"
+- assertVisible: "Start Exercise"

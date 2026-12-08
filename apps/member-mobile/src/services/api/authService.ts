@@ -171,7 +171,7 @@ class AuthService {
    * Member email/password login.
    */
   public async login(input: LoginInput): Promise<AuthResponseData> {
-    if (input.email.trim().toLowerCase() === 'sd@gmail.com' && input.password === 'sd') {
+    if (__DEV__ && input.email.trim().toLowerCase() === 'sd@gmail.com' && input.password === 'sd') {
       return {
         user: {
           ...DEV_AUTH_FIXTURE.user,
