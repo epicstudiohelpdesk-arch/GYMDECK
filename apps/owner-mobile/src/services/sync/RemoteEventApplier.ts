@@ -119,6 +119,8 @@ export class RemoteEventApplier {
       const gender = payload.gender || null;
       const dob = payload.dob || null;
       const address = payload.address || null;
+      const profilePhotoUrl =
+        payload.profilePhotoUrl || payload.profile_photo_url || payload.photoUrl || null;
       const status = payload.membershipStatus || payload.membership_status || 'ACTIVE';
       const joinedAt = payload.joinedAt || payload.joined_at || now;
       const expiresAt = payload.expiresAt || payload.expires_at || null;
@@ -128,13 +130,13 @@ export class RemoteEventApplier {
         await tx.execute(
           `UPDATE gym_members SET
             member_code = ?, full_name = ?, phone = ?, alternate_phone = ?,
-            email = ?, gender = ?, dob = ?, address = ?, membership_status = ?,
-            joined_at = ?, expires_at = ?, notes = ?, updated_at = ?,
+            email = ?, gender = ?, dob = ?, address = ?, profile_photo_url = COALESCE(?, profile_photo_url),
+            membership_status = ?, joined_at = ?, expires_at = ?, notes = ?, updated_at = ?,
             server_version = ?, sync_status = 'SYNCED'
            WHERE id = ? AND gym_id = ?;`,
           [
             memberCode, fullName, phone, altPhone,
-            email, gender, dob, address, status,
+            email, gender, dob, address, profilePhotoUrl, status,
             joinedAt, expiresAt, notes, now,
             serverSequence, entityId, gymId,
           ]
@@ -143,12 +145,12 @@ export class RemoteEventApplier {
         await tx.execute(
           `INSERT INTO gym_members (
             id, gym_id, member_code, full_name, phone, alternate_phone,
-            email, gender, dob, address, membership_status, joined_at,
+            email, gender, dob, address, profile_photo_url, membership_status, joined_at,
             expires_at, notes, created_at, updated_at, server_version, sync_status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SYNCED');`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SYNCED');`,
           [
             entityId, gymId, memberCode, fullName, phone, altPhone,
-            email, gender, dob, address, status, joinedAt,
+            email, gender, dob, address, profilePhotoUrl, status, joinedAt,
             expiresAt, notes, now, now, serverSequence,
           ]
         );

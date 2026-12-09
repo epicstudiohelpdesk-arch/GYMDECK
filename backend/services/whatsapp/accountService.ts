@@ -7,7 +7,7 @@
  * Gym Profile never implies a connection.
  */
 
-import { eq, and, desc, ne } from 'drizzle-orm';
+import { eq, and, desc, ne, isNotNull, isNull } from 'drizzle-orm';
 import { db } from '../../shared/database';
 import { gymWhatsAppAccounts } from '../../shared/database/schema';
 import { config } from '../../shared/config';
@@ -164,16 +164,51 @@ export class WhatsAppAccountService {
     let session: OpenWASession | null = null;
     let gatewayReachable: boolean | null = null;
     let gatewayError: string | null = null;
+    let sessionMissing = false;
 
     try {
       session = await openwaClient.getSession(account.openwaSessionId);
       gatewayReachable = true;
+
+      // Auto-reconnect if the gym previously established this WhatsApp line
+      // (disconnectedAt is null and connectionStatus was CONNECTED) and OpenWA
+      // reports the session as stopped/disconnected (e.g. after a restart).
+      const rawSessionStatus = String(session?.status || '').toLowerCase();
+      if (
+        session &&
+        (rawSessionStatus === 'disconnected' || rawSessionStatus === 'stopped') &&
+        !account.disconnectedAt &&
+        account.connectionStatus === 'CONNECTED'
+      ) {
+        try {
+          await openwaClient.startSession(account.openwaSessionId);
+          if (config.OPENWA_WEBHOOK_URL && config.OPENWA_WEBHOOK_SECRET) {
+            await openwaClient
+              .ensureWebhook(
+                account.openwaSessionId,
+                config.OPENWA_WEBHOOK_URL,
+                config.OPENWA_WEBHOOK_SECRET,
+                WEBHOOK_EVENTS
+              )
+              .catch(() => {});
+          }
+          const refreshed = await openwaClient.getSession(account.openwaSessionId);
+          if (refreshed) session = refreshed;
+        } catch (reconnectErr) {
+          logger.warn('[whatsapp] auto-reconnect attempt failed', {
+            gymId,
+            sessionId: account.openwaSessionId,
+            message: reconnectErr instanceof Error ? reconnectErr.message : 'unknown',
+          });
+        }
+      }
     } catch (err: any) {
-      gatewayReachable = false;
-      gatewayError =
-        err instanceof OpenWARequestError && err.status === 404
-          ? 'The OpenWA session no longer exists. Reconnect WhatsApp.'
-          : 'The OpenWA gateway is unreachable. Check that the bundled service is running.';
+      const is404 = err instanceof OpenWARequestError && err.status === 404;
+      gatewayReachable = is404 ? true : false;
+      sessionMissing = is404;
+      gatewayError = is404
+        ? 'The OpenWA session no longer exists. Reconnect WhatsApp.'
+        : 'The OpenWA gateway is unreachable. Check that the bundled service is running.';
       logger.warn('[whatsapp] could not read OpenWA session', {
         gymId,
         message: err instanceof Error ? err.message : 'unknown',
@@ -189,7 +224,22 @@ export class WhatsAppAccountService {
       }
     }
 
-    let status = (session ? mapSessionStatus(session) : account.connectionStatus) as ConnectionStatus;
+    let status = (
+      session
+        ? mapSessionStatus(session)
+        : sessionMissing
+          ? 'DISCONNECTED'
+          : account.connectionStatus
+    ) as ConnectionStatus;
+    if (
+      session &&
+      status === 'DISCONNECTED' &&
+      !account.disconnectedAt &&
+      account.connectionStatus === 'CONNECTED'
+    ) {
+      // Session is waking up after auto-reconnect; avoid marking it DISCONNECTED prematurely.
+      status = 'CONNECTING';
+    }
     if (session && status === 'CONNECTED' && !session.phone) {
       // OpenWA only reports READY once authenticated; a missing phone is still a
       // transient state while the gateway finishes writing the session.
@@ -235,6 +285,9 @@ export class WhatsAppAccountService {
         }
       }
     } else {
+      if (sessionMissing) {
+        patch.connectionStatus = 'DISCONNECTED';
+      }
       patch.statusReason = gatewayError;
     }
 
@@ -768,6 +821,53 @@ export class WhatsAppAccountService {
       }
       throw AppError.conflict('Could not generate pairing code from WhatsApp. Please try again.');
     }
+  }
+
+  /**
+   * Ensure all previously-connected WhatsApp sessions (where the owner did not
+   * explicitly disconnect) are started and have their webhook registered.
+   */
+  public async restoreConnectedSessions(): Promise<number> {
+    const accounts = await db
+      .select()
+      .from(gymWhatsAppAccounts)
+      .where(
+        and(
+          isNotNull(gymWhatsAppAccounts.openwaSessionId),
+          isNull(gymWhatsAppAccounts.disconnectedAt),
+          eq(gymWhatsAppAccounts.connectionStatus, 'CONNECTED')
+        )
+      );
+
+    let restored = 0;
+    for (const account of accounts) {
+      if (!account.openwaSessionId) continue;
+      try {
+        const session = await openwaClient.getSession(account.openwaSessionId);
+        const rawStatus = String(session?.status || '').toLowerCase();
+        if (rawStatus === 'disconnected' || rawStatus === 'stopped') {
+          await openwaClient.startSession(account.openwaSessionId);
+          restored += 1;
+        }
+        if (config.OPENWA_WEBHOOK_URL && config.OPENWA_WEBHOOK_SECRET) {
+          await openwaClient
+            .ensureWebhook(
+              account.openwaSessionId,
+              config.OPENWA_WEBHOOK_URL,
+              config.OPENWA_WEBHOOK_SECRET,
+              WEBHOOK_EVENTS
+            )
+            .catch(() => {});
+        }
+      } catch (err) {
+        logger.warn('[whatsapp] failed to restore connected session', {
+          gymId: account.gymId,
+          sessionId: account.openwaSessionId,
+          message: err instanceof Error ? err.message : 'unknown',
+        });
+      }
+    }
+    return restored;
   }
 
   /** Resolve tenant ownership from the OpenWA webhook session id, never from the request body gym. */

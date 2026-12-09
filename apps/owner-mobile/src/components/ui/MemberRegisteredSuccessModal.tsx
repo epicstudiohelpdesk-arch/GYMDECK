@@ -21,7 +21,7 @@ import {
   Easing,
   Image,
 } from 'react-native';
-import { Check, X, User, Phone, ShieldCheck } from 'lucide-react-native';
+import { Check, X, User, Phone } from 'lucide-react-native';
 
 export interface MemberSuccessData {
   memberId?: string;
@@ -118,7 +118,6 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
   const isEdit = activeData?.isEdit ?? false;
   const memberName = activeData?.fullName?.trim() || 'Member';
   const phone = activeData?.phone?.trim();
-  const plan = activeData?.planName?.trim();
   const profilePhotoUrl = activeData?.profilePhotoUrl?.trim() || null;
 
   const content = (
@@ -297,29 +296,6 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
               </View>
             </View>
 
-            {plan ? (
-              <View
-                style={[
-                  styles.summaryPlanRow,
-                  { borderTopColor: isDark ? '#334155' : '#E2E8F0' },
-                ]}
-              >
-                <ShieldCheck
-                  size={14}
-                  color={isDark ? '#34D399' : '#059669'}
-                  strokeWidth={2.3}
-                />
-                <Text
-                  style={[
-                    styles.summaryPlanText,
-                    { color: isDark ? '#CBD5E1' : '#334155' },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {plan}
-                </Text>
-              </View>
-            ) : null}
           </View>
 
           {/* Action Row */}
@@ -529,19 +505,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.1,
-  },
-  summaryPlanRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  summaryPlanText: {
-    fontSize: 13,
-    fontWeight: '700',
-    flex: 1,
   },
   actionRow: {
     flexDirection: 'row',

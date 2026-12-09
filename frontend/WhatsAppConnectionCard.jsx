@@ -71,8 +71,8 @@ const TONE_CLASSES = {
 };
 
 export default function WhatsAppConnectionCard({ compact = false, onStatusChange }) {
-  const [connection, setConnection] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [connection, setConnection] = useState(() => whatsappApi.getCachedConnection?.() ?? null);
+  const [loading, setLoading] = useState(() => !whatsappApi.getCachedConnection?.());
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');

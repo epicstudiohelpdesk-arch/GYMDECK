@@ -242,8 +242,10 @@ export const WhatsAppHubView: React.FC<WhatsAppHubViewProps> = ({ isDark = false
   const [pairingError, setPairingError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
-  // Connection State
-  const [connection, setConnection] = useState<WhatsAppConnectionState | null>(null);
+  // Connection State (initialized from warm cache so reopening/relogin shows active state instantly)
+  const [connection, setConnection] = useState<WhatsAppConnectionState | null>(() =>
+    ownerWhatsAppService.getCachedConnection()
+  );
   const [overview, setOverview] = useState<WhatsAppOverview | null>(null);
   const [templates, setTemplates] = useState<WhatsAppTemplate[]>([]);
   const [isRefreshingState, setIsRefreshingState] = useState(false);

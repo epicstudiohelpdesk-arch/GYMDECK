@@ -9,6 +9,7 @@ import { config } from '../../shared/config';
 import { logger } from '../../shared/logging';
 import { whatsappQueueProcessor } from './queueProcessor';
 import { whatsappAutomationService } from './automationService';
+import { whatsappAccountService } from './accountService';
 
 class WhatsAppWorker {
   private timer: NodeJS.Timeout | null = null;
@@ -27,6 +28,25 @@ class WhatsAppWorker {
           message: err instanceof Error ? err.message : 'unknown',
         })
       );
+
+    // Restore any previously connected OpenWA sessions on startup (and retry once
+    // after 5s in case the OpenWA sidecar is still booting).
+    const restore = () =>
+      whatsappAccountService
+        .restoreConnectedSessions()
+        .then((count) => {
+          if (count > 0) {
+            logger.info('[whatsapp-worker] restored OpenWA sessions', { count });
+          }
+        })
+        .catch((err) =>
+          logger.warn('[whatsapp-worker] session restore failed', {
+            message: err instanceof Error ? err.message : 'unknown',
+          })
+        );
+    void restore();
+    const retryTimer = setTimeout(() => void restore(), 5000);
+    if (typeof retryTimer.unref === 'function') retryTimer.unref();
 
     this.timer = setInterval(() => {
       void this.runTick();

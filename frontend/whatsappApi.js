@@ -86,10 +86,17 @@ function queryString(params = {}) {
   return text ? `?${text}` : '';
 }
 
+let cachedConnection = null;
+
 export const whatsappApi = {
   isTauri,
+  getCachedConnection: () => cachedConnection,
 
-  getConnection: () => data('GET', '/v1/owner/whatsapp/connection'),
+  getConnection: async () => {
+    const res = await data('GET', '/v1/owner/whatsapp/connection');
+    cachedConnection = res;
+    return res;
+  },
   getPrerequisites: () => data('GET', '/v1/owner/whatsapp/prerequisites'),
   connect: () => data('POST', '/v1/owner/whatsapp/connection/connect', {}),
   verifyConnection: () => data('POST', '/v1/owner/whatsapp/connection/verify', {}),

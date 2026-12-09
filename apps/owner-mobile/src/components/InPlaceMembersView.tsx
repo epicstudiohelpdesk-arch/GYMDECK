@@ -2226,11 +2226,13 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
         }
 
         const [waConnRes, emailOvRes] = await Promise.allSettled([
-          withTimeout(ownerWhatsAppService.getConnection(), 3000),
-          withTimeout(ownerEmailService.getOverview(), 3000),
+          withTimeout(ownerWhatsAppService.getConnection(), 8000),
+          withTimeout(ownerEmailService.getOverview(), 8000),
         ]);
 
-        const waConn = waConnRes.status === 'fulfilled' ? waConnRes.value : null;
+        const waConn =
+          (waConnRes.status === 'fulfilled' ? waConnRes.value : null) ||
+          ownerWhatsAppService.getCachedConnection();
         const isWaLineActive = Boolean(
           waConn?.status === 'CONNECTED' ||
           waConn?.connectionStatus === 'CONNECTED' ||
@@ -2245,14 +2247,17 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
           (emailOv?.quota?.remainingQuota ?? 1) > 0
         );
 
+        const targetWaPhone =
+          formWhatsAppNumber.replace(/[^0-9+]/g, '').trim() || cleanPhone;
+
         let waSent = false;
         let emailSent = false;
 
-        if (isWaLineActive && cleanPhone) {
+        if (isWaLineActive && targetWaPhone) {
           try {
             if (generatedPdfBase64 && generatedPdfFileName) {
               await ownerWhatsAppService.sendReceiptPdf({
-                phone: cleanPhone,
+                phone: targetWaPhone,
                 memberName: registeredName,
                 caption: billText,
                 pdfBase64: generatedPdfBase64,
@@ -2269,7 +2274,8 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
               });
               waSent = true;
             }
-          } catch {
+          } catch (waErr) {
+            console.warn('WhatsApp receipt dispatch note:', waErr);
             waSent = false;
           }
         }
@@ -2299,17 +2305,21 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
                 : {}),
             });
             emailSent = true;
-          } catch {
+          } catch (emailErr) {
+            console.warn('Email receipt dispatch note:', emailErr);
             emailSent = false;
           }
         }
 
-        const needsManualWa = Boolean(registeredPhone && !waSent);
-        const needsManualEmail = Boolean(registeredEmail && !emailSent);
+        // Only show the manual bill dispatch modal when the corresponding backend
+        // line is NOT active. When both WhatsApp and Email lines are active in the
+        // backend, never show the manual bill modal.
+        const needsManualWa = Boolean(targetWaPhone && !isWaLineActive);
+        const needsManualEmail = Boolean(registeredEmail && !isEmailLineActive);
         if (needsManualWa || needsManualEmail) {
           manualFallback = {
             memberName: registeredName,
-            phone: registeredPhone || undefined,
+            phone: formWhatsAppNumber.trim() || registeredPhone || undefined,
             email: registeredEmail || undefined,
             planName: planName || 'Standard Membership',
             totalAmount: totalPayable,
@@ -2319,8 +2329,8 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
             emailSubject,
             pdfUri: generatedPdfUri,
             pdfFileName: generatedPdfFileName,
-            waLineActive: waSent,
-            emailLineActive: emailSent,
+            waLineActive: waSent || isWaLineActive,
+            emailLineActive: emailSent || isEmailLineActive,
           };
         }
       }
@@ -3723,9 +3733,12 @@ const renderRegistrationFormSheet = () => (
                                   try {
                                     if (liveCameraRef.current) {
                                       const photo = await liveCameraRef.current.takePictureAsync({
-                                        quality: 0.85,
+                                        quality: 0.65,
+                                        base64: true,
                                       });
-                                      if (photo?.uri) {
+                                      if (photo?.base64) {
+                                        setFormProfilePhoto(`data:image/jpeg;base64,${photo.base64}`);
+                                      } else if (photo?.uri) {
                                         setFormProfilePhoto(photo.uri);
                                       }
                                     }
@@ -3868,10 +3881,16 @@ const renderRegistrationFormSheet = () => (
                                           mediaTypes: ['images'],
                                           allowsEditing: true,
                                           aspect: [1, 1],
-                                          quality: 0.85,
+                                          quality: 0.65,
+                                          base64: true,
                                         });
-                                        if (!res.canceled && res.assets?.[0]?.uri) {
-                                          setFormProfilePhoto(res.assets[0].uri);
+                                        if (!res.canceled && res.assets?.[0]) {
+                                          const asset = res.assets[0];
+                                          if (asset.base64) {
+                                            setFormProfilePhoto(`data:image/jpeg;base64,${asset.base64}`);
+                                          } else if (asset.uri) {
+                                            setFormProfilePhoto(asset.uri);
+                                          }
                                         }
                                       } catch (e: any) {
                                         Alert.alert(

@@ -49,7 +49,16 @@ export const Avatar: React.FC<AvatarProps> = ({
   };
 
   const dim = getDimensions();
-  const hasValidPhoto = Boolean(photoUrl && photoUrl.trim().length > 0 && !imgError);
+  const rawPhoto = photoUrl?.trim() || '';
+  const resolvedPhotoUri =
+    rawPhoto.length === 0
+      ? ''
+      : /^(https?:|data:|file:|content:|asset:)/i.test(rawPhoto)
+        ? rawPhoto
+        : rawPhoto.startsWith('iVBOR')
+          ? `data:image/png;base64,${rawPhoto}`
+          : `data:image/jpeg;base64,${rawPhoto}`;
+  const hasValidPhoto = Boolean(resolvedPhotoUri && !imgError);
 
   // Generate deterministic premium SVG vector avatar matching desktop
   const defaultSvg = getDefaultAvatarXml(gender, name);
@@ -58,7 +67,7 @@ export const Avatar: React.FC<AvatarProps> = ({
     <View style={[styles.wrapper, { width: dim.boxSize, height: dim.boxSize }, style]}>
       {hasValidPhoto ? (
         <Image
-          source={{ uri: photoUrl! }}
+          source={{ uri: resolvedPhotoUri }}
           style={[
             styles.image,
             {

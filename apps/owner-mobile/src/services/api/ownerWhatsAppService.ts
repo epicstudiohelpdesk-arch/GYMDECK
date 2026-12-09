@@ -107,20 +107,34 @@ export interface WhatsAppAutomationRule {
   delayMinutes?: number;
 }
 
+let cachedWhatsAppConnection: WhatsAppConnectionState | null = null;
+
 export const ownerWhatsAppService = {
+  getCachedConnection: (): WhatsAppConnectionState | null => cachedWhatsAppConnection,
+
+  clearCachedConnection: (): void => {
+    cachedWhatsAppConnection = null;
+  },
+
   getConnection: async (): Promise<WhatsAppConnectionState> => {
     const res = await apiClient.get<ApiResponse<WhatsAppConnectionState>>('/owner/whatsapp/connection');
     const raw = (res.data as any).data || (res.data as any);
-    if (!raw) return { status: 'DISCONNECTED', connectionStatus: 'DISCONNECTED' };
+    if (!raw) {
+      const fallback: WhatsAppConnectionState = { status: 'DISCONNECTED', connectionStatus: 'DISCONNECTED' };
+      cachedWhatsAppConnection = fallback;
+      return fallback;
+    }
     const status = raw.connectionStatus || raw.status || (raw.isLive ? 'CONNECTED' : 'DISCONNECTED');
     const phoneNumber = raw.businessPhoneNumber || raw.phoneNumber || null;
-    return {
+    const normalized: WhatsAppConnectionState = {
       ...raw,
       status,
       connectionStatus: status,
       phoneNumber,
       businessPhoneNumber: phoneNumber,
     };
+    cachedWhatsAppConnection = normalized;
+    return normalized;
   },
 
   getPrerequisites: async (): Promise<any> => {

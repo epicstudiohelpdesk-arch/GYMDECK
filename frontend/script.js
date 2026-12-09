@@ -113,6 +113,12 @@ const unmountInactiveStages = (currentStage) => {
 
 // Pre-load all stage chunks during idle time for 0ms cold starts
 const preloadAllStages = () => {
+  // Warm WhatsApp connection immediately on app open / relogin so the line
+  // reconnects automatically without requiring the user to open WhatsApp Hub.
+  import("./whatsappApi.js")
+    .then(({ whatsappApi }) => whatsappApi.getConnection())
+    .catch(() => {});
+
   const scheduleIdle = window.requestIdleCallback || ((cb) => setTimeout(cb, 800));
   scheduleIdle(() => {
     stageRegistry.forEach((entry) => {

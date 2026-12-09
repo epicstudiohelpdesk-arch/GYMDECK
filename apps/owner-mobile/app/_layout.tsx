@@ -20,6 +20,7 @@ import { isDevVerificationExplicit } from '../src/utils/nativeRuntimeDiagnostic'
 import { runMobileConvergenceAudit } from '../src/utils/auditConvergence';
 import { SyncManager } from '../src/services/sync';
 import { CoreBootstrapCoordinator } from '../src/database/bootstrap/CoreBootstrapCoordinator';
+import { ownerWhatsAppService } from '../src/services/api/ownerWhatsAppService';
 import { Logger } from '../src/observability';
 
 // Suppress runtime LogBox warning toasts and banners in the app UI permanently
@@ -131,6 +132,10 @@ function RootNavigation() {
       const sync = SyncManager.getInstance();
       sync.start();
 
+      // Warm and auto-verify WhatsApp line immediately on app open / relogin
+      // so the session stays connected without visiting the WhatsApp Line screen.
+      ownerWhatsAppService.getConnection().catch(() => null);
+
       // Run multi-domain bootstrap followed by catch-up sync
       CoreBootstrapCoordinator.getInstance()
         .bootstrapAll()
@@ -144,6 +149,7 @@ function RootNavigation() {
         .catch(() => {});
     } else if (status === 'UNAUTHENTICATED' || status === 'AUTH_EXPIRED' || status === 'AUTH_ERROR') {
       SyncManager.getInstance().stop();
+      ownerWhatsAppService.clearCachedConnection();
     }
   }, [status]);
 
