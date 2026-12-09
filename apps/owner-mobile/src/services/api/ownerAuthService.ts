@@ -47,4 +47,12 @@ export class OwnerAuthApiService {
     const response = await apiClient.get<ApiResponse<OwnerUser>>('/auth/owner/me');
     return response.data.data;
   }
+
+  public static async deleteAccount(confirmEmail: string): Promise<{ success: boolean; message: string }> {
+    const response = await apiClient.delete<ApiResponse<{ success: boolean; message: string }>>(
+      '/auth/owner/account',
+      { data: { confirmEmail } }
+    );
+    return response.data.data;
+  }
 }

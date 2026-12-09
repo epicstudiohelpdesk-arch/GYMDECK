@@ -65,6 +65,10 @@ const OwnerResetPasswordSchema = z.object({
     .regex(/[0-9]/, 'Password must contain at least one number'),
 });
 
+const OwnerDeleteAccountSchema = z.object({
+  confirmEmail: z.string().email('Valid account email is required'),
+});
+
 // ==============================================================================
 // Route Endpoints
 // ==============================================================================
@@ -230,6 +234,32 @@ router.get(
       const userId = req.user!.userId || req.user!.sub;
       const gymId = req.user!.gymId;
       const result = await ownerAuthService.getMe(userId, gymId);
+
+      res.status(200).json({
+        success: true,
+        data: result,
+        meta: { requestId: req.id, timestamp: new Date().toISOString() },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * DELETE /v1/auth/owner/account
+ * Permanently deletes the owner account and the entire gym tenant data from the database.
+ */
+router.delete(
+  '/account',
+  requireAuth,
+  requireRole(['OWNER']),
+  validateBody(OwnerDeleteAccountSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user!.userId || req.user!.sub;
+      const gymId = req.user!.gymId;
+      const result = await ownerAuthService.deleteAccount(userId, gymId, req.body.confirmEmail);
 
       res.status(200).json({
         success: true,

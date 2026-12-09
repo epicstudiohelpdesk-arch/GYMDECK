@@ -113,9 +113,9 @@ export class LocalMutationService {
       const now = new Date();
       const nowIso = now.toISOString();
 
-      // Generate a member code for offline display
+      // Generate a standard member code matching backend format (GD-XXXX)
       const randomCode = Math.floor(1000 + Math.random() * 9000);
-      const memberCode = `GD-OFF-${randomCode}`;
+      const memberCode = `GD-${randomCode}`;
       const memberId = generateUUID();
 
       // 1. Create Member
@@ -171,7 +171,7 @@ export class LocalMutationService {
         if (input.initialPaymentAmount && input.initialPaymentAmount > 0) {
           const amountMinorUnits = Math.round(input.initialPaymentAmount * 100);
           const paymentId = generateUUID();
-          const receiptNumber = `RCP-OFF-${Date.now().toString().slice(-6)}`;
+          const receiptNumber = `RCP-${Date.now().toString().slice(-6)}`;
 
           payment = await this.paymentRepo.recordPayment(
             {
@@ -385,7 +385,7 @@ export class LocalMutationService {
       if (input.paymentAmount && input.paymentAmount > 0) {
         const amountMinorUnits = Math.round(input.paymentAmount * 100);
         const paymentId = generateUUID();
-        const receiptNumber = `RCP-OFF-${Date.now().toString().slice(-6)}`;
+        const receiptNumber = `RCP-${Date.now().toString().slice(-6)}`;
 
         payment = await this.paymentRepo.recordPayment(
           {
@@ -489,7 +489,7 @@ export class LocalMutationService {
       amountMinorUnits: params.amountMinorUnits,
       paymentMethod: params.paymentMethod,
       transactionReference: params.transactionReference ?? null,
-      receiptNumber: params.receiptNumber ?? `RCP-OFF-${Date.now().toString().slice(-6)}`,
+      receiptNumber: params.receiptNumber ?? `RCP-${Date.now().toString().slice(-6)}`,
       status: 'COMPLETED',
       notes: params.notes ?? null,
     });
@@ -684,7 +684,7 @@ export class LocalMutationService {
       let payment: PaymentRecord | undefined;
       if (input.paymentMethod && priceMinorUnits > 0) {
         const paymentId = generateUUID();
-        const receiptNumber = `RCP-OFF-${Date.now().toString().slice(-6)}`;
+        const receiptNumber = `RCP-${Date.now().toString().slice(-6)}`;
 
         payment = await this.paymentRepo.recordPayment(
           {

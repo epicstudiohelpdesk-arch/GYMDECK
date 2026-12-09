@@ -8,7 +8,7 @@
  * - Confirmation-gated Sign Out action preserving authStore.logout()
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -19,13 +19,19 @@ import {
   Share,
   Modal,
   TouchableWithoutFeedback,
+  TextInput,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Animated,
+  Easing,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Svg, { Rect } from 'react-native-svg';
 import { useTheme } from '../src/theme';
 import { useAuthStore } from '../src/store/authStore';
-import { ConfirmationDialog } from '../src/components/ui/ConfirmationDialog';
+import { OwnerAuthApiService } from '../src/services/api/ownerAuthService';
 import { usePullToRefresh } from '../src/hooks/usePullToRefresh';
 import { getQRMatrix, isFinderModule, QR_QUIET_ZONE } from '../src/utils/qrMatrix';
 import {
@@ -33,7 +39,9 @@ import {
   User,
   Mail,
   Building2,
-  LogOut,
+  Trash2,
+  AlertTriangle,
+  AlertCircle,
   CheckCircle2,
   Phone,
   ShieldCheck,
@@ -49,8 +57,56 @@ export default function AccountScreen() {
   const router = useRouter();
   const { colors, typography, radii, shadows, isDark } = useTheme();
   const { user, logout } = useAuthStore();
-  const [logoutDialogVisible, setLogoutDialogVisible] = useState(false);
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [isDeleteRendered, setIsDeleteRendered] = useState(false);
+  const deleteBackdropAnim = useRef(new Animated.Value(0)).current;
+  const deleteSheetTranslateY = useRef(new Animated.Value(480)).current;
+  const [confirmEmailInput, setConfirmEmailInput] = useState('');
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [qrModalVisible, setQrModalVisible] = useState(false);
+
+  useEffect(() => {
+    if (deleteModalVisible) {
+      setIsDeleteRendered(true);
+      deleteBackdropAnim.setValue(0);
+      deleteSheetTranslateY.setValue(480);
+      Animated.parallel([
+        Animated.timing(deleteBackdropAnim, {
+          toValue: 1,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.spring(deleteSheetTranslateY, {
+          toValue: 0,
+          damping: 22,
+          stiffness: 220,
+          mass: 0.9,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else if (isDeleteRendered) {
+      Animated.parallel([
+        Animated.timing(deleteBackdropAnim, {
+          toValue: 0,
+          duration: 210,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(deleteSheetTranslateY, {
+          toValue: 480,
+          duration: 240,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start(({ finished }) => {
+        if (finished) {
+          setIsDeleteRendered(false);
+        }
+      });
+    }
+  }, [deleteModalVisible]);
   const { refreshing, onRefresh } = usePullToRefresh();
 
   const fullName = user?.fullName || 'Gym Owner';
@@ -85,9 +141,40 @@ export default function AccountScreen() {
     }
   };
 
-  const handleLogout = async () => {
-    setLogoutDialogVisible(false);
-    await logout();
+  const isDeleteEmailMatched =
+    confirmEmailInput.trim().toLowerCase() === email.trim().toLowerCase() &&
+    email.trim().length > 0;
+
+  const openDeleteModal = () => {
+    setConfirmEmailInput('');
+    setDeleteError(null);
+    setDeleteModalVisible(true);
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeletingAccount) return;
+    setDeleteModalVisible(false);
+    setConfirmEmailInput('');
+    setDeleteError(null);
+  };
+
+  const handleConfirmDeleteAccount = async () => {
+    if (!isDeleteEmailMatched || isDeletingAccount) return;
+    setIsDeletingAccount(true);
+    setDeleteError(null);
+    try {
+      await OwnerAuthApiService.deleteAccount(confirmEmailInput.trim());
+      setDeleteModalVisible(false);
+      await logout();
+    } catch (err: any) {
+      setDeleteError(
+        err?.response?.data?.error?.message ||
+          err?.message ||
+          'Failed to delete account. Please try again.'
+      );
+    } finally {
+      setIsDeletingAccount(false);
+    }
   };
 
   return (
@@ -322,42 +409,207 @@ export default function AccountScreen() {
           <ChevronRight size={18} color={colors.textMuted} />
         </TouchableOpacity>
 
-        {/* Section: Session Management */}
-        <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>SESSION</Text>
+        {/* Section: Danger Zone — Permanent Account Deletion */}
+        <Text style={[styles.sectionLabel, { color: '#DC2626' }]}>DANGER ZONE</Text>
         <TouchableOpacity
           style={[
-            styles.logoutBtn,
+            styles.deleteAccountBtn,
             {
-              backgroundColor: colors.dangerBg,
-              borderColor: colors.dangerBorder,
+              backgroundColor: '#DC2626',
+              borderColor: '#DC2626',
               borderRadius: radii.lg,
             },
           ]}
-          onPress={() => setLogoutDialogVisible(true)}
-          activeOpacity={0.75}
+          onPress={openDeleteModal}
+          activeOpacity={0.82}
           accessibilityRole="button"
-          accessibilityLabel="Sign out of GymDeck"
+          accessibilityLabel="Delete Gym Account Permanently"
         >
-          <LogOut size={17} color={colors.danger} />
-          <Text style={[typography.bodyBold, { color: colors.dangerText, marginLeft: 8 }]}>
-            Sign out of GymDeck
+          <Trash2 size={17} color="#FFFFFF" strokeWidth={2.3} />
+          <Text style={[typography.bodyBold, { color: '#FFFFFF', marginLeft: 8 }]}>
+            Delete Account
           </Text>
         </TouchableOpacity>
-        <Text style={[typography.caption, { color: colors.textMuted, textAlign: 'center', marginTop: 10 }]}>
-          Signing out clears local session tokens from this device.
+        <Text style={[typography.caption, { color: colors.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 17 }]}>
+          Permanently erases your owner account, gym tenant, members, plans, payments, and all records from the database.
         </Text>
       </ScrollView>
 
-      <ConfirmationDialog
-        visible={logoutDialogVisible}
-        onClose={() => setLogoutDialogVisible(false)}
-        onConfirm={handleLogout}
-        title="Sign out?"
-        message="You'll need to sign in again to access this gym."
-        confirmLabel="Sign Out"
-        cancelLabel="Cancel"
-        isDestructive={true}
-      />
+      {/* Permanent Delete Account Confirmation Bottom-Sheet Modal */}
+      <Modal
+        visible={isDeleteRendered}
+        transparent
+        animationType="none"
+        onRequestClose={closeDeleteModal}
+        statusBarTranslucent
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1 }}
+        >
+          <View style={styles.deleteBackdrop}>
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  backgroundColor: 'rgba(15, 23, 42, 0.58)',
+                  opacity: deleteBackdropAnim,
+                },
+              ]}
+            >
+              <TouchableWithoutFeedback onPress={closeDeleteModal}>
+                <View style={StyleSheet.absoluteFill} />
+              </TouchableWithoutFeedback>
+            </Animated.View>
+
+            <Animated.View
+              style={[
+                styles.deleteDialogCard,
+                {
+                  backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                  transform: [{ translateY: deleteSheetTranslateY }],
+                },
+                shadows.medium,
+              ]}
+            >
+              <View style={styles.deletePullWrap}>
+                <View
+                  style={[
+                    styles.deletePullBar,
+                    { backgroundColor: isDark ? '#334155' : '#CBD5E1' },
+                  ]}
+                />
+              </View>
+
+              <TouchableOpacity
+                onPress={closeDeleteModal}
+                disabled={isDeletingAccount}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={[
+                  styles.deleteSquareCloseBtn,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  },
+                ]}
+              >
+                <X size={15} color={isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.4} />
+              </TouchableOpacity>
+
+              <View style={styles.deleteKickerBadge}>
+                <AlertTriangle size={12} color="#DC2626" strokeWidth={2.6} />
+                <Text style={styles.deleteKickerText}>PERMANENT DELETION</Text>
+              </View>
+
+              <Text style={[styles.deleteTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                Delete Gym Account
+              </Text>
+              <Text style={[styles.deleteSubtitle, { color: isDark ? '#94A3B8' : '#475569' }]}>
+                This action cannot be undone. All data for{' '}
+                <Text style={{ fontWeight: '800', color: isDark ? '#FFFFFF' : '#0F172A' }}>
+                  {gymName}
+                </Text>{' '}
+                will be permanently deleted from the database.
+              </Text>
+
+              <View
+                style={[
+                  styles.deleteEmailDisplayBox,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  },
+                ]}
+              >
+                <Text style={[styles.deleteEmailDisplayLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                  ACCOUNT EMAIL TO CONFIRM
+                </Text>
+                <Text
+                  style={[styles.deleteEmailDisplayValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                  selectable
+                >
+                  {email}
+                </Text>
+              </View>
+
+              <Text style={[styles.deleteInputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                Enter the account email above to confirm
+              </Text>
+              <TextInput
+                style={[
+                  styles.deleteEmailInput,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    borderColor: isDeleteEmailMatched
+                      ? '#DC2626'
+                      : isDark ? '#334155' : '#CBD5E1',
+                    color: isDark ? '#FFFFFF' : '#0F172A',
+                  },
+                ]}
+                placeholder={email}
+                placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                value={confirmEmailInput}
+                onChangeText={(txt) => {
+                  setConfirmEmailInput(txt);
+                  if (deleteError) setDeleteError(null);
+                }}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                editable={!isDeletingAccount}
+              />
+
+              {deleteError ? (
+                <View style={styles.deleteErrorBanner}>
+                  <AlertCircle size={14} color="#DC2626" strokeWidth={2.2} />
+                  <Text style={styles.deleteErrorText}>{deleteError}</Text>
+                </View>
+              ) : null}
+
+              <View style={styles.deleteActionsRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.deleteCancelBtn,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                  onPress={closeDeleteModal}
+                  disabled={isDeletingAccount}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.deleteCancelBtnText, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                    Cancel
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.deleteConfirmBtn,
+                    {
+                      backgroundColor: isDeleteEmailMatched ? '#DC2626' : isDark ? '#334155' : '#CBD5E1',
+                    },
+                  ]}
+                  onPress={handleConfirmDeleteAccount}
+                  disabled={!isDeleteEmailMatched || isDeletingAccount}
+                  activeOpacity={0.85}
+                >
+                  {isDeletingAccount ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Trash2 size={14} color="#FFFFFF" strokeWidth={2.4} />
+                      <Text style={styles.deleteConfirmBtnText}>Confirm Delete</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </Animated.View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       {/* Full-Screen Scannable QR Preview Modal */}
       <Modal
@@ -631,12 +883,158 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     marginRight: 8,
   },
-  logoutBtn: {
+  deleteAccountBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
+    paddingVertical: 15,
     borderWidth: 1,
+  },
+  deleteBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  deleteDialogCard: {
+    width: '100%',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 34,
+    position: 'relative',
+  },
+  deletePullWrap: {
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  deletePullBar: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+  },
+  deleteSquareCloseBtn: {
+    position: 'absolute',
+    top: 22,
+    right: 20,
+    width: 30,
+    height: 30,
+    borderRadius: 5,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  deleteKickerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginBottom: 10,
+  },
+  deleteKickerText: {
+    color: '#DC2626',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  deleteTitle: {
+    fontSize: 19,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+  },
+  deleteSubtitle: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    lineHeight: 18,
+    marginTop: 6,
+  },
+  deleteEmailDisplayBox: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 14,
+  },
+  deleteEmailDisplayLabel: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+  },
+  deleteEmailDisplayValue: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    marginTop: 3,
+  },
+  deleteInputLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 14,
+    marginBottom: 6,
+  },
+  deleteEmailInput: {
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    paddingHorizontal: 12,
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  deleteErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 8,
+    padding: 8,
+    marginTop: 10,
+  },
+  deleteErrorText: {
+    color: '#DC2626',
+    fontSize: 11.5,
+    fontWeight: '700',
+    flex: 1,
+  },
+  deleteActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 18,
+  },
+  deleteCancelBtn: {
+    flex: 0.8,
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteCancelBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  deleteConfirmBtn: {
+    flex: 1.2,
+    height: 44,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  deleteConfirmBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '800',
   },
   tenantQrSection: {
     flexDirection: 'row',

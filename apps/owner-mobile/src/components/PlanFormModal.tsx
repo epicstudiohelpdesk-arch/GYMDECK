@@ -19,9 +19,6 @@ import {
   TouchableWithoutFeedback,
   Animated,
   ScrollView,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
   Easing,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,11 +32,25 @@ import {
   Shield,
   ChevronDown,
   AlertCircle,
+  Tag,
+  Target,
+  FileText,
+  Calendar,
+  IndianRupee,
+  Layers,
+  Sparkles,
+  Dumbbell,
+  HeartPulse,
+  Flame,
+  Users,
+  UserCheck,
+  Lock,
 } from 'lucide-react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { localMutationService } from '../services/LocalMutationService';
 import { isDatabaseOpen } from '../database/LocalDatabaseManager';
 import { formatCurrency } from '../utils/currency';
+import { PlanCreatedSuccessModal, type PlanSuccessData } from './ui/PlanCreatedSuccessModal';
 
 export interface PlanFormSavedResult {
   id: string;
@@ -93,7 +104,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
   const [formGoal, setFormGoal] = useState('Revenue Generation');
   const [formDescription, setFormDescription] = useState('');
   const [formAreas, setFormAreas] = useState<string[]>(['Gym Floor', 'Cardio Zone']);
-  const [formAccess, setFormAccess] = useState<string[]>(['Freeze Support']);
+  const [formAccess, setFormAccess] = useState<string[]>([]);
   const [customCategoryInput, setCustomCategoryInput] = useState('');
   const [customAudienceInput, setCustomAudienceInput] = useState('');
   const [customGoalInput, setCustomGoalInput] = useState('');
@@ -102,6 +113,8 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
   const [customAccessInput, setCustomAccessInput] = useState('');
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [successModalVisible, setSuccessModalVisible] = useState(false);
+  const [successModalData, setSuccessModalData] = useState<PlanSuccessData | null>(null);
   const formShakeAnim = useRef(new Animated.Value(0)).current;
   const [missingFieldErrors, setMissingFieldErrors] = useState<{ [key: string]: boolean }>({});
   const errorResetTimeoutRef = useRef<any>(null);
@@ -155,7 +168,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
         setFormGoal(initialPlan.goal || 'Revenue Generation');
         setFormDescription(initialPlan.description || '');
         setFormAreas(initialPlan.areas || ['Gym Floor', 'Cardio Zone']);
-        setFormAccess(initialPlan.access || ['Freeze Support']);
+        setFormAccess(initialPlan.access || []);
       } else {
         const initialDays = presetDuration || 30;
         setFormName(presetName || '');
@@ -178,7 +191,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
         setFormGoal('Revenue Generation');
         setFormDescription('');
         setFormAreas(['Gym Floor', 'Cardio Zone']);
-        setFormAccess(['Freeze Support']);
+        setFormAccess([]);
       }
 
       setIsRendered(true);
@@ -303,9 +316,6 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
             isActive: initialPlan.isActive !== undefined ? Boolean(initialPlan.isActive) : true,
           });
         }
-        if (showAlertOnSave) {
-          Alert.alert('Plan Updated', `"${trimmedName}" membership plan changes saved.`);
-        }
       } else {
         if (isDatabaseOpen()) {
           const created = await localMutationService.createPlan({
@@ -320,26 +330,42 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
             savedId = String(created.id);
           }
         }
-        if (showAlertOnSave) {
-          Alert.alert('Plan Created', `"${trimmedName}" has been added to your catalog.`);
-        }
       }
 
-      await queryClient.invalidateQueries({ queryKey: ['local-plans'] });
-      await queryClient.invalidateQueries({ queryKey: ['owner-plans'] });
-
-      if (onSaved) {
-        await onSaved(
-          {
-            id: savedId,
-            planName: trimmedName,
-            durationDays: days,
-            priceMinorUnits,
-          },
-          mode
-        );
-      }
+      // Close the edit/create modal and present the custom success modal immediately,
+      // while refreshing local & cloud queries in parallel so the page updates instantly.
       onClose();
+      if (showAlertOnSave) {
+        setSuccessModalData({
+          planName: trimmedName,
+          category: formCategory,
+          durationLabel: resolvedDurationLabel,
+          durationDays: days,
+          price: priceNum,
+          isEdit: mode === 'edit',
+        });
+        setTimeout(() => {
+          setSuccessModalVisible(true);
+        }, 40);
+      }
+
+      void Promise.allSettled([
+        queryClient.invalidateQueries({ queryKey: ['local-plans'] }),
+        queryClient.invalidateQueries({ queryKey: ['owner-plans'] }),
+        onSaved
+          ? Promise.resolve(
+              onSaved(
+                {
+                  id: savedId,
+                  planName: trimmedName,
+                  durationDays: days,
+                  priceMinorUnits,
+                },
+                mode
+              )
+            )
+          : Promise.resolve(),
+      ]);
     } catch (err: any) {
       setFormError(err?.message || 'Failed to save plan. Please verify inputs.');
     } finally {
@@ -347,7 +373,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
     }
   };
 
-  if (!isRendered) return null;
+  if (!isRendered && !successModalVisible) return null;
 
   const sheetContent = (
     <View
@@ -374,10 +400,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
         ]}
         pointerEvents="box-none"
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={{ flex: 1 }}
-        >
+        <View style={{ flex: 1 }}>
           <View
             style={[
               styles.formSheet,
@@ -394,7 +417,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
 
             {/* Form Header with 5px curved square close button (4-Step Executive Wizard) */}
             <View style={[styles.formHeaderRow, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
-              <View style={{ flex: 1, paddingRight: 10 }}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
                 <Text style={styles.formKicker}>
                   {formStep === 1
                     ? 'PLAN CONFIGURATION'
@@ -426,6 +449,23 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                     ? 'Configure facility access rules and included gym zones.'
                     : 'Review portfolio details and publish live to your catalog.'}
                 </Text>
+                {/* 4-Step Progress Bar */}
+                <View style={styles.stepProgressRow}>
+                  {[1, 2, 3, 4].map((step) => (
+                    <View
+                      key={step}
+                      style={[
+                        styles.stepProgressSegment,
+                        {
+                          backgroundColor:
+                            step <= formStep
+                              ? '#EA580C'
+                              : isDark ? '#1E293B' : '#E2E8F0',
+                        },
+                      ]}
+                    />
+                  ))}
+                </View>
               </View>
 
               <TouchableOpacity
@@ -439,7 +479,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                 ]}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <X size={15} color={isDark ? '#CBD5E1' : '#64748B'} strokeWidth={2.4} />
+                <X size={16} color={isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.4} />
               </TouchableOpacity>
             </View>
 
@@ -453,7 +493,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
             <ScrollView
               ref={formScrollRef}
               style={{ flex: 1 }}
-              contentContainerStyle={{ paddingBottom: 32, paddingTop: 14, gap: 14 }}
+              contentContainerStyle={{ paddingBottom: 36, paddingTop: 16, gap: 16 }}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
             >
@@ -463,15 +503,15 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                   <View
                     style={[
                       styles.formSectionBox,
-                      {
-                        backgroundColor: isDark ? '#111827' : '#F8FAFC',
-                        borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                      },
+                      { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' },
                     ]}
                   >
-                    <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      PRIMARY IDENTITY
-                    </Text>
+                    <View style={styles.sectionTitleBar}>
+                      <Tag size={15} color="#EA580C" strokeWidth={2.4} />
+                      <Text style={[styles.sectionKicker, { color: isDark ? '#F1F5F9' : '#0F172A', marginBottom: 0 }]}>
+                        Primary Identity
+                      </Text>
+                    </View>
 
                     {/* Plan Name */}
                     <View style={styles.inputGroup}>
@@ -648,15 +688,15 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                   <View
                     style={[
                       styles.formSectionBox,
-                      {
-                        backgroundColor: isDark ? '#111827' : '#F8FAFC',
-                        borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                      },
+                      { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' },
                     ]}
                   >
-                    <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      TARGETING & STRATEGY
-                    </Text>
+                    <View style={styles.sectionTitleBar}>
+                      <Target size={15} color="#EA580C" strokeWidth={2.4} />
+                      <Text style={[styles.sectionKicker, { color: isDark ? '#F1F5F9' : '#0F172A', marginBottom: 0 }]}>
+                        Targeting & Strategy
+                      </Text>
+                    </View>
 
                     {(
                       [
@@ -802,18 +842,13 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                   </View>
 
                   {/* Section 3: Tier Overview */}
-                  <View
-                    style={[
-                      styles.formSectionBox,
-                      {
-                        backgroundColor: isDark ? '#111827' : '#F8FAFC',
-                        borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      TIER OVERVIEW
-                    </Text>
+                  <View style={[styles.formSectionBox, { borderBottomWidth: 0, paddingBottom: 4 }]}>
+                    <View style={styles.sectionTitleBar}>
+                      <FileText size={15} color="#EA580C" strokeWidth={2.4} />
+                      <Text style={[styles.sectionKicker, { color: isDark ? '#F1F5F9' : '#0F172A', marginBottom: 0 }]}>
+                        Tier Overview
+                      </Text>
+                    </View>
                     <View style={[styles.inputGroup, { marginBottom: 0 }]}>
                       <Text style={[styles.inputLabel, { color: isDark ? '#E2E8F0' : '#334155' }]}>
                         DESCRIPTION
@@ -847,15 +882,15 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                   <View
                     style={[
                       styles.formSectionBox,
-                      {
-                        backgroundColor: isDark ? '#111827' : '#F8FAFC',
-                        borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                      },
+                      { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' },
                     ]}
                   >
-                    <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      BILLING INTERVAL
-                    </Text>
+                    <View style={styles.sectionTitleBar}>
+                      <Calendar size={15} color="#EA580C" strokeWidth={2.4} />
+                      <Text style={[styles.sectionKicker, { color: isDark ? '#F1F5F9' : '#0F172A', marginBottom: 0 }]}>
+                        Billing Interval
+                      </Text>
+                    </View>
 
                     <View style={styles.durationGrid}>
                       {[
@@ -978,18 +1013,13 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                   </View>
 
                   {/* Section 2: Fee Structure & Yield */}
-                  <View
-                    style={[
-                      styles.formSectionBox,
-                      {
-                        backgroundColor: isDark ? '#111827' : '#F8FAFC',
-                        borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      FEE STRUCTURE & YIELD
-                    </Text>
+                  <View style={[styles.formSectionBox, { borderBottomWidth: 0, paddingBottom: 4 }]}>
+                    <View style={styles.sectionTitleBar}>
+                      <IndianRupee size={15} color="#EA580C" strokeWidth={2.4} />
+                      <Text style={[styles.sectionKicker, { color: isDark ? '#F1F5F9' : '#0F172A', marginBottom: 0 }]}>
+                        Fee Structure & Yield
+                      </Text>
+                    </View>
 
                     <View style={styles.twoColRow}>
                       <View style={[styles.inputGroup, { flex: 1 }]}>
@@ -1094,16 +1124,16 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                   <View
                     style={[
                       styles.formSectionBox,
-                      {
-                        backgroundColor: isDark ? '#111827' : '#F8FAFC',
-                        borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                      },
+                      { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' },
                     ]}
                   >
                     <View style={styles.sectionHeaderRow}>
-                      <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B', marginBottom: 0 }]}>
-                        FACILITY ACCESS RULES
-                      </Text>
+                      <View style={[styles.sectionTitleBar, { marginBottom: 0 }]}>
+                        <Shield size={15} color="#4F46E5" strokeWidth={2.4} />
+                        <Text style={[styles.sectionKicker, { color: isDark ? '#F1F5F9' : '#0F172A', marginBottom: 0 }]}>
+                          Facility Access Rules
+                        </Text>
+                      </View>
                       <Text style={styles.sectionCountBadge}>{formAccess.length} Active</Text>
                     </View>
 
@@ -1194,25 +1224,20 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                   </View>
 
                   {/* Section 2: Included Facility Zones */}
-                  <View
-                    style={[
-                      styles.formSectionBox,
-                      {
-                        backgroundColor: isDark ? '#111827' : '#F8FAFC',
-                        borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                      },
-                    ]}
-                  >
+                  <View style={[styles.formSectionBox, { borderBottomWidth: 0, paddingBottom: 4 }]}>
                     <View style={styles.sectionHeaderRow}>
-                      <Text style={[styles.sectionKicker, { color: isDark ? '#94A3B8' : '#64748B', marginBottom: 0 }]}>
-                        INCLUDED FACILITY ZONES
-                      </Text>
+                      <View style={[styles.sectionTitleBar, { marginBottom: 0 }]}>
+                        <Layers size={15} color="#059669" strokeWidth={2.4} />
+                        <Text style={[styles.sectionKicker, { color: isDark ? '#F1F5F9' : '#0F172A', marginBottom: 0 }]}>
+                          Included Facility Zones
+                        </Text>
+                      </View>
                       <Text style={[styles.sectionCountBadge, { color: '#059669' }]}>
                         {formAreas.length} Selected
                       </Text>
                     </View>
 
-                    <View style={[styles.chipsRow, { marginTop: 10 }]}>
+                    <View style={styles.zoneGrid}>
                       {Array.from(
                         new Set([
                           'Gym Floor',
@@ -1225,6 +1250,21 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                         ])
                       ).map((priv) => {
                         const isSelected = formAreas.includes(priv);
+                        const iconColor = isSelected ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569';
+                        const ZoneIcon =
+                          priv === 'Gym Floor'
+                            ? Dumbbell
+                            : priv === 'Cardio Zone'
+                            ? HeartPulse
+                            : priv === 'Steam/Sauna'
+                            ? Flame
+                            : priv === 'Group Classes'
+                            ? Users
+                            : priv === 'Personal Training'
+                            ? UserCheck
+                            : priv === 'Locker Premium'
+                            ? Lock
+                            : CheckCircle2;
                         return (
                           <TouchableOpacity
                             key={priv}
@@ -1236,23 +1276,27 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                               }
                             }}
                             style={[
-                              styles.chipBtn,
+                              styles.zoneTileBtn,
                               {
                                 backgroundColor: isSelected
-                                  ? isDark ? '#1E293B' : '#ECFDF5'
-                                  : isDark ? '#0F172A' : '#FFFFFF',
-                                borderColor: isSelected ? '#10B981' : isDark ? '#334155' : '#E2E8F0',
+                                  ? '#059669'
+                                  : isDark ? '#1E293B' : '#F8FAFC',
+                                borderColor: isSelected
+                                  ? '#059669'
+                                  : isDark ? '#334155' : '#E2E8F0',
                               },
                             ]}
                             activeOpacity={0.8}
                           >
+                            <ZoneIcon size={15} color={iconColor} strokeWidth={2.3} />
                             <Text
                               style={[
-                                styles.chipBtnText,
-                                { color: isSelected ? '#059669' : isDark ? '#94A3B8' : '#475569' },
+                                styles.zoneTileText,
+                                { color: isSelected ? '#FFFFFF' : isDark ? '#E2E8F0' : '#334155' },
                               ]}
+                              numberOfLines={1}
                             >
-                              {isSelected ? '✓ ' : ''}{priv}
+                              {priv}
                             </Text>
                           </TouchableOpacity>
                         );
@@ -1370,19 +1414,14 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
                     </View>
                   </View>
 
-                  {/* Detailed Portfolio Specification Card */}
-                  <View
-                    style={[
-                      styles.formSectionBox,
-                      {
-                        backgroundColor: isDark ? '#111827' : '#F8FAFC',
-                        borderColor: isDark ? '#1E293B' : '#E2E8F0',
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.sectionKicker, { color: '#EA580C' }]}>
-                      PORTFOLIO SPECIFICATION
-                    </Text>
+                  {/* Detailed Portfolio Specification */}
+                  <View style={[styles.formSectionBox, { borderBottomWidth: 0, paddingBottom: 4 }]}>
+                    <View style={styles.sectionTitleBar}>
+                      <Sparkles size={15} color="#EA580C" strokeWidth={2.4} />
+                      <Text style={[styles.sectionKicker, { color: isDark ? '#F1F5F9' : '#0F172A', marginBottom: 0 }]}>
+                        Portfolio Specification
+                      </Text>
+                    </View>
 
                     <View style={styles.reviewRow}>
                       <Text style={[styles.reviewLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>Target Audience</Text>
@@ -1470,19 +1509,42 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
               </TouchableOpacity>
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Animated.View>
     </View>
   );
 
+  const successModalEl = (
+    <PlanCreatedSuccessModal
+      visible={successModalVisible}
+      data={successModalData}
+      isDark={isDark}
+      inline={inline}
+      onClose={() => {
+        setSuccessModalVisible(false);
+        setSuccessModalData(null);
+      }}
+    />
+  );
+
   if (inline) {
-    return sheetContent;
+    return (
+      <>
+        {isRendered ? sheetContent : null}
+        {successModalEl}
+      </>
+    );
   }
 
   return (
-    <Modal visible={isRendered} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      {sheetContent}
-    </Modal>
+    <>
+      {isRendered ? (
+        <Modal visible={isRendered} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+          {sheetContent}
+        </Modal>
+      ) : null}
+      {successModalEl}
+    </>
   );
 };
 
@@ -1526,25 +1588,52 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    paddingBottom: 10,
+    paddingBottom: 14,
     borderBottomWidth: 1,
   },
+  headerKickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   formKicker: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '900',
     color: '#EA580C',
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
+  },
+  stepPillBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  stepPillText: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: '#EA580C',
+    letterSpacing: 0.6,
   },
   formTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '900',
-    letterSpacing: -0.3,
-    marginTop: 2,
+    letterSpacing: -0.35,
+    marginTop: 4,
   },
   formSubtitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     marginTop: 2,
+  },
+  stepProgressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+  },
+  stepProgressSegment: {
+    flex: 1,
+    height: 3.5,
+    borderRadius: 2,
   },
   formErrorBox: {
     flexDirection: 'row',
@@ -1564,20 +1653,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   inputGroup: {
-    marginBottom: 12,
+    marginBottom: 14,
   },
   inputLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    fontSize: 11.5,
+    fontWeight: '700',
+    letterSpacing: 0.2,
     marginBottom: 6,
   },
   inputField: {
-    height: 42,
+    height: 44,
     borderRadius: 10,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    fontSize: 13,
+    paddingHorizontal: 13,
+    fontSize: 13.5,
     fontWeight: '600',
   },
   twoColRow: {
@@ -1588,6 +1677,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
+  },
+  zoneGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 9,
+    marginTop: 10,
+  },
+  zoneTileBtn: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 10,
+    borderWidth: 1.5,
+  },
+  zoneTileText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    flex: 1,
   },
   chipBtn: {
     paddingHorizontal: 10,
@@ -1730,20 +1841,26 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   formSectionBox: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+  },
+  sectionTitleBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
   },
   sectionKicker: {
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1.1,
+    fontSize: 13.5,
+    fontWeight: '800',
+    letterSpacing: -0.15,
     marginBottom: 12,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 4,
   },
   sectionCountBadge: {
     fontSize: 11,
@@ -1753,21 +1870,23 @@ const styles = StyleSheet.create({
   durationGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 10,
   },
   durationTile: {
-    width: '48.5%',
-    paddingVertical: 11,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 11,
+    borderWidth: 1.5,
   },
   durationTileTitle: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '800',
+    letterSpacing: -0.1,
   },
   durationTileSub: {
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '600',
     marginTop: 2,
   },

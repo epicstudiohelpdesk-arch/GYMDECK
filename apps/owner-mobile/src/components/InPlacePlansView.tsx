@@ -77,7 +77,7 @@ import {
   Shield,
   HelpCircle,
 } from 'lucide-react-native';
-import Svg, { Path, Circle, Rect } from 'react-native-svg';
+import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalPlans } from '../hooks/useLocalPlans';
 import { useLocalMembers } from '../hooks/useLocalMembers';
@@ -362,7 +362,7 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
         accent: '#4F46E5',
         gradientStart: '#6366F1',
         gradientEnd: '#4338CA',
-        Icon: Sparkles,
+        Icon: Zap,
         badgeText: 'ELITE TRANSFORMATION',
       };
     }
@@ -830,22 +830,35 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                 <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
               </View>
 
-              <View style={styles.dropdownHeaderRow}>
+              <View style={[styles.dropdownHeaderRow, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
                 <View>
-                  <Text style={styles.dropdownKicker}>CATALOG SORT & FILTERS</Text>
-                  <Text style={[styles.dropdownTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                  <Text style={[styles.dropdownKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                    CATALOG SORT & FILTERS
+                  </Text>
+                  <Text style={[styles.dropdownTitle, { color: isDark ? '#FFFFFF' : '#000000' }]}>
                     Filter Membership Plans
                   </Text>
                 </View>
-                <TouchableOpacity onPress={closeFilterModal} style={styles.dropdownCloseBtn}>
-                  <X size={16} color={isDark ? '#CBD5E1' : '#64748B'} strokeWidth={2.4} />
+                <TouchableOpacity
+                  onPress={closeFilterModal}
+                  style={[
+                    styles.squareCloseBtn,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <X size={15} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
                 </TouchableOpacity>
               </View>
 
               <View style={styles.filterOptionsList}>
-                {FILTER_OPTIONS.map((opt) => {
+                {FILTER_OPTIONS.map((opt, idx) => {
                   const isSelected = selectedFilter === opt.id;
                   const IconComp = opt.icon;
+                  const isLast = idx === FILTER_OPTIONS.length - 1;
                   return (
                     <TouchableOpacity
                       key={opt.id}
@@ -855,32 +868,48 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                       }}
                       style={[
                         styles.filterOptionItem,
-                        {
-                          backgroundColor: isSelected
-                            ? isDark ? '#1E293B' : '#FFF7ED'
-                            : 'transparent',
-                          borderColor: isSelected ? '#F97316' : isDark ? '#1E293B' : '#F1F5F9',
-                        },
+                        isSelected
+                          ? {
+                              backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                              borderColor: isDark ? '#334155' : '#0F172A',
+                              borderRadius: 12,
+                            }
+                          : {
+                              backgroundColor: 'transparent',
+                              borderColor: 'transparent',
+                              borderBottomWidth: isLast ? 0 : 1,
+                              borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                              borderRadius: 0,
+                            },
                       ]}
                       activeOpacity={0.75}
                     >
-                      <View style={[styles.filterOptionIconWrap, { backgroundColor: `${opt.color}18` }]}>
-                        <IconComp size={16} color={opt.color} strokeWidth={2.4} />
+                      <View style={styles.filterOptionIconWrap}>
+                        <IconComp
+                          size={17}
+                          color={isSelected ? '#FFFFFF' : isDark ? '#CBD5E1' : '#0F172A'}
+                          strokeWidth={2.2}
+                        />
                       </View>
                       <View style={{ flex: 1, marginLeft: 10 }}>
                         <Text
                           style={[
                             styles.filterOptionLabel,
-                            { color: isSelected ? '#EA580C' : isDark ? '#FFFFFF' : '#0F172A' },
+                            { color: isSelected ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A' },
                           ]}
                         >
                           {opt.label}
                         </Text>
-                        <Text style={[styles.filterOptionDesc, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                        <Text
+                          style={[
+                            styles.filterOptionDesc,
+                            { color: isSelected ? '#CBD5E1' : isDark ? '#94A3B8' : '#64748B' },
+                          ]}
+                        >
                           {opt.desc}
                         </Text>
                       </View>
-                      {isSelected && <Check size={16} color="#EA580C" strokeWidth={2.6} />}
+                      {isSelected && <Check size={16} color="#FFFFFF" strokeWidth={2.8} />}
                     </TouchableOpacity>
                   );
                 })}
@@ -933,58 +962,36 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                   },
                 ]}
               >
-                {/* Top Row: Category Icon + Plan Name + Status Pill */}
+                {/* Top Row: Solid Dark Icon (No Square Box) + Plan Name + Duration Pill */}
                 <View style={styles.planCardTopRow}>
-                  <View style={[styles.planIconBox, { backgroundColor: visual.bg, borderColor: visual.border }]}>
-                    <VisualIcon size={20} color={visual.accent} strokeWidth={2.4} />
+                  <View style={styles.planIconWrap}>
+                    <VisualIcon
+                      size={22}
+                      color={isDark ? '#F8FAFC' : '#0F172A'}
+                      fill={isDark ? '#F8FAFC' : '#0F172A'}
+                      strokeWidth={1.8}
+                    />
                   </View>
 
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <View style={styles.categoryBadgeRow}>
-                      <Text style={[styles.categoryBadgeText, { color: visual.accent }]}>
-                        {visual.badgeText}
-                      </Text>
-                      <View style={styles.durationPill}>
-                        <Clock size={10} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2} />
-                        <Text style={[styles.durationPillText, { color: isDark ? '#E2E8F0' : '#475569' }]}>
-                          {plan.durationDays} Days
-                        </Text>
-                      </View>
-                    </View>
-
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={[styles.categoryBadgeText, { color: visual.accent }]}>
+                      {visual.badgeText}
+                    </Text>
                     <Text style={[styles.planCardTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
                       {plan.name}
                     </Text>
                   </View>
 
-                  {/* Status Badge */}
+                  {/* Clean Duration Pill */}
                   <View
                     style={[
-                      styles.planStatusPill,
-                      {
-                        backgroundColor:
-                          plan.status === 'Healthy'
-                            ? '#DCFCE7'
-                            : plan.status === 'Growing'
-                            ? '#EEF2FF'
-                            : '#FEE2E2',
-                      },
+                      styles.durationPill,
+                      { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.planStatusPillText,
-                        {
-                          color:
-                            plan.status === 'Healthy'
-                              ? '#15803D'
-                              : plan.status === 'Growing'
-                              ? '#4F46E5'
-                              : '#DC2626',
-                        },
-                      ]}
-                    >
-                      {plan.status}
+                    <Clock size={11} color={isDark ? '#94A3B8' : '#475569'} strokeWidth={2.2} />
+                    <Text style={[styles.durationPillText, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                      {plan.durationDays} Days
                     </Text>
                   </View>
                 </View>
@@ -1023,50 +1030,22 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                   </View>
                 </View>
 
-                {/* Privileges Inclusions */}
-                {plan.areas && plan.areas.length > 0 && (
-                  <View style={styles.privilegesChipsRow}>
-                    {plan.areas.slice(0, 3).map((area: string, idx: number) => (
-                      <View
-                        key={idx}
-                        style={[
-                          styles.privilegeMiniChip,
-                          {
-                            backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                            borderColor: isDark ? '#334155' : '#E2E8F0',
-                          },
-                        ]}
-                      >
-                        <Check size={10} color="#10B981" strokeWidth={2.8} />
-                        <Text style={[styles.privilegeMiniText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
-                          {area}
-                        </Text>
-                      </View>
-                    ))}
-                    {plan.areas.length > 3 && (
-                      <Text style={[styles.morePrivilegesText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                        +{plan.areas.length - 3} more
-                      </Text>
-                    )}
-                  </View>
-                )}
-
-                {/* Bottom Actions Row: View Details, Edit Plan, Delete Plan */}
+                {/* Bottom Actions Row: Details (Solid Black), Edit, Delete (Solid Red) */}
                 <View style={[styles.planActionsRow, { borderTopColor: isDark ? '#334155' : '#F1F5F9' }]}>
-                  {/* View Details Button */}
+                  {/* View Details Button (Solid Black) */}
                   <TouchableOpacity
                     style={[
                       styles.planActionBtn,
                       {
-                        backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                        borderColor: isDark ? '#334155' : '#E2E8F0',
+                        backgroundColor: '#0F172A',
+                        borderColor: isDark ? '#334155' : '#0F172A',
                       },
                     ]}
                     onPress={() => openDetailsModal(plan)}
                     activeOpacity={0.8}
                   >
-                    <Eye size={13} color={isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.2} />
-                    <Text style={[styles.planActionBtnText, { color: isDark ? '#E2E8F0' : '#334155' }]}>
+                    <Eye size={13} color="#FFFFFF" strokeWidth={2.3} />
+                    <Text style={[styles.planActionBtnText, { color: '#FFFFFF' }]}>
                       Details
                     </Text>
                   </TouchableOpacity>
@@ -1089,19 +1068,19 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                     </Text>
                   </TouchableOpacity>
 
-                  {/* Delete Button */}
+                  {/* Delete Button (Solid Red) */}
                   <TouchableOpacity
                     style={[
                       styles.planDeleteBtn,
                       {
-                        backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2',
-                        borderColor: isDark ? 'rgba(239, 68, 68, 0.35)' : '#FECACA',
+                        backgroundColor: '#DC2626',
+                        borderColor: '#DC2626',
                       },
                     ]}
                     onPress={() => openDeleteModal(plan)}
                     activeOpacity={0.8}
                   >
-                    <Trash2 size={13} color="#EF4444" strokeWidth={2.2} />
+                    <Trash2 size={13} color="#FFFFFF" strokeWidth={2.3} />
                     <Text style={styles.planDeleteBtnText}>Delete</Text>
                   </TouchableOpacity>
                 </View>
@@ -1149,14 +1128,16 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                 <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
               </View>
 
-              {/* Details Header with Square Close Button (5px curved corners) */}
+              {/* Details Header with Bold Authoritative Black Typography */}
               <View style={[styles.detailsHeaderRow, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
                 <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={styles.detailsKicker}>PLAN INTELLIGENCE</Text>
-                  <Text style={[styles.detailsTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
+                  <Text style={[styles.detailsKicker, { color: isDark ? '#E2E8F0' : '#000000' }]}>
+                    PLAN INTELLIGENCE
+                  </Text>
+                  <Text style={[styles.detailsTitle, { color: isDark ? '#FFFFFF' : '#000000' }]} numberOfLines={1}>
                     {selectedPlanForDetails?.name || 'Membership Tier'}
                   </Text>
-                  <Text style={[styles.detailsSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                  <Text style={[styles.detailsSubtitle, { color: isDark ? '#94A3B8' : '#475569' }]}>
                     {selectedPlanForDetails?.category} · {selectedPlanForDetails?.durationDays} Days Contract
                   </Text>
                 </View>
@@ -1179,125 +1160,88 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
               <ScrollView
                 ref={detailsScrollRef}
                 style={{ flex: 1 }}
-                contentContainerStyle={{ paddingBottom: 30, paddingTop: 14 }}
+                contentContainerStyle={{ paddingBottom: 32, paddingTop: 16 }}
                 showsVerticalScrollIndicator={false}
               >
-                {/* 4 Financial Grid Cards */}
-                <View style={styles.detailsMetricsGrid}>
-                  <View
-                    style={[
-                      styles.detailsMetricCard,
-                      { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
-                    ]}
-                  >
-                    <Text style={[styles.detailsMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>BASE PRICING</Text>
-                    <Text style={[styles.detailsMetricValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                      {formatCurrency(selectedPlanForDetails?.price || 0)}
-                    </Text>
-                    <Text style={[styles.detailsMetricFoot, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      +{formatCurrency(selectedPlanForDetails?.joiningFee || 0)} join fee
+                {/* Section 1: Financial Overview (Flat 2x2 Strip) */}
+                <View style={[styles.detailsSectionFlat, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
+                  <View style={styles.detailsSectionTitleRow}>
+                    <BarChart3 size={15} color="#EA580C" strokeWidth={2.4} />
+                    <Text style={[styles.detailsSectionHeading, { color: isDark ? '#FFFFFF' : '#0F172A', marginBottom: 0 }]}>
+                      Financial & Subscriber Overview
                     </Text>
                   </View>
-
-                  <View
-                    style={[
-                      styles.detailsMetricCard,
-                      { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
-                    ]}
-                  >
-                    <Text style={[styles.detailsMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>SUBSCRIBERS</Text>
-                    <Text style={[styles.detailsMetricValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                      {selectedPlanForDetails?.activeMembers || 0}
-                    </Text>
-                    <Text style={[styles.detailsMetricFoot, { color: selectedPlanForDetails?.trendUp ? '#10B981' : '#EF4444' }]}>
-                      {selectedPlanForDetails?.trend} velocity
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.detailsMetricCard,
-                      { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
-                    ]}
-                  >
-                    <Text style={[styles.detailsMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>MONTHLY MRR</Text>
-                    <Text style={[styles.detailsMetricValue, { color: '#0284C7' }]}>
-                      {formatCurrency(selectedPlanForDetails?.monthlyContribution || 0)}
-                    </Text>
-                    <Text style={[styles.detailsMetricFoot, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      Recurring estimate
-                    </Text>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.detailsMetricCard,
-                      { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
-                    ]}
-                  >
-                    <Text style={[styles.detailsMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>LTD REVENUE</Text>
-                    <Text style={[styles.detailsMetricValue, { color: '#10B981' }]}>
-                      {formatCurrency(selectedPlanForDetails?.revenue || 0)}
-                    </Text>
-                    <Text style={[styles.detailsMetricFoot, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      All-time yield
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Health & Performance Rates */}
-                <View
-                  style={[
-                    styles.detailsHealthBox,
-                    { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
-                  ]}
-                >
-                  <Text style={[styles.detailsSectionHeading, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                    Retention & Renewal Health
-                  </Text>
-                  <View style={styles.ratesRow}>
-                    <View style={styles.rateItem}>
-                      <Text style={[styles.rateLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>RETENTION RATE</Text>
-                      <Text style={[styles.rateValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                        {selectedPlanForDetails?.retention || 100}%
+                  <View style={styles.detailsMetricsGrid}>
+                    <View
+                      style={[
+                        styles.detailsMetricCard,
+                        { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
+                      ]}
+                    >
+                      <Text style={[styles.detailsMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>BASE PRICING</Text>
+                      <Text style={[styles.detailsMetricValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                        {formatCurrency(selectedPlanForDetails?.price || 0)}
                       </Text>
-                      <View style={styles.progressBarTrack}>
-                        <View
-                          style={[
-                            styles.progressBarFill,
-                            { width: `${selectedPlanForDetails?.retention || 100}%`, backgroundColor: '#10B981' },
-                          ]}
-                        />
-                      </View>
+                      <Text style={[styles.detailsMetricFoot, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                        +{formatCurrency(selectedPlanForDetails?.joiningFee || 0)} join fee
+                      </Text>
                     </View>
 
-                    <View style={styles.rateItem}>
-                      <Text style={[styles.rateLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>RENEWAL VELOCITY</Text>
-                      <Text style={[styles.rateValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                        {selectedPlanForDetails?.renewalRate || 100}%
+                    <View
+                      style={[
+                        styles.detailsMetricCard,
+                        { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
+                      ]}
+                    >
+                      <Text style={[styles.detailsMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>SUBSCRIBERS</Text>
+                      <Text style={[styles.detailsMetricValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                        {selectedPlanForDetails?.activeMembers || 0}
                       </Text>
-                      <View style={styles.progressBarTrack}>
-                        <View
-                          style={[
-                            styles.progressBarFill,
-                            { width: `${selectedPlanForDetails?.renewalRate || 100}%`, backgroundColor: '#38BDF8' },
-                          ]}
-                        />
-                      </View>
+                      <Text style={[styles.detailsMetricFoot, { color: selectedPlanForDetails?.trendUp ? '#059669' : '#EF4444' }]}>
+                        {selectedPlanForDetails?.trend} velocity
+                      </Text>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.detailsMetricCard,
+                        { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
+                      ]}
+                    >
+                      <Text style={[styles.detailsMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>MONTHLY MRR</Text>
+                      <Text style={[styles.detailsMetricValue, { color: '#0284C7' }]}>
+                        {formatCurrency(selectedPlanForDetails?.monthlyContribution || 0)}
+                      </Text>
+                      <Text style={[styles.detailsMetricFoot, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                        Recurring estimate
+                      </Text>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.detailsMetricCard,
+                        { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
+                      ]}
+                    >
+                      <Text style={[styles.detailsMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>LTD REVENUE</Text>
+                      <Text style={[styles.detailsMetricValue, { color: '#059669' }]}>
+                        {formatCurrency(selectedPlanForDetails?.revenue || 0)}
+                      </Text>
+                      <Text style={[styles.detailsMetricFoot, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                        All-time yield
+                      </Text>
                     </View>
                   </View>
                 </View>
 
-                {/* Privileges Inclusions */}
-                <View
-                  style={[
-                    styles.detailsPrivilegesBox,
-                    { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
-                  ]}
-                >
-                  <Text style={[styles.detailsSectionHeading, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                    Included Privileges & Facility Access
-                  </Text>
+                {/* Section 2: Included Privileges & Facility Access */}
+                <View style={[styles.detailsSectionFlat, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
+                  <View style={styles.detailsSectionTitleRow}>
+                    <Layers size={15} color="#059669" strokeWidth={2.4} />
+                    <Text style={[styles.detailsSectionHeading, { color: isDark ? '#FFFFFF' : '#0F172A', marginBottom: 0 }]}>
+                      Included Privileges & Facility Access
+                    </Text>
+                  </View>
                   <View style={styles.detailsPrivilegesGrid}>
                     {[
                       { label: 'Gym Floor', enabled: selectedPlanForDetails?.areas?.includes('Gym Floor') ?? true },
@@ -1305,7 +1249,7 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                       { label: 'Steam & Sauna', enabled: selectedPlanForDetails?.areas?.includes('Steam/Sauna') ?? true },
                       { label: 'Group Classes', enabled: selectedPlanForDetails?.areas?.includes('Group Classes') ?? false },
                       { label: 'Personal Training', enabled: selectedPlanForDetails?.areas?.includes('Personal Training') ?? false },
-                      { label: 'Freeze Support', enabled: selectedPlanForDetails?.access?.includes('Freeze Support') ?? true },
+                      { label: 'Freeze Support', enabled: selectedPlanForDetails?.access?.includes('Freeze Support') ?? false },
                     ].map((priv, idx) => (
                       <View
                         key={idx}
@@ -1313,11 +1257,11 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                           styles.privilegeItemCard,
                           {
                             backgroundColor: priv.enabled
-                              ? isDark ? '#0F172A' : '#FFFFFF'
-                              : isDark ? '#1E293B40' : '#F1F5F9',
+                              ? '#059669'
+                              : isDark ? '#1E293B' : '#F8FAFC',
                             borderColor: priv.enabled
-                              ? isDark ? '#334155' : '#E2E8F0'
-                              : 'transparent',
+                              ? '#059669'
+                              : isDark ? '#334155' : '#E2E8F0',
                           },
                         ]}
                       >
@@ -1326,22 +1270,128 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                             styles.privilegeItemText,
                             {
                               color: priv.enabled
-                                ? isDark ? '#FFFFFF' : '#0F172A'
+                                ? '#FFFFFF'
                                 : isDark ? '#64748B' : '#94A3B8',
-                              textDecorationLine: priv.enabled ? 'none' : 'line-through',
                             },
                           ]}
+                          numberOfLines={1}
                         >
                           {priv.label}
                         </Text>
-                        <View
-                          style={[
-                            styles.privilegeDot,
-                            { backgroundColor: priv.enabled ? '#10B981' : isDark ? '#475569' : '#CBD5E1' },
-                          ]}
-                        />
+                        {priv.enabled ? (
+                          <Check size={13} color="#FFFFFF" strokeWidth={2.8} />
+                        ) : (
+                          <X size={12} color={isDark ? '#475569' : '#CBD5E1'} strokeWidth={2.4} />
+                        )}
                       </View>
                     ))}
+                  </View>
+                </View>
+
+                {/* Section 3 (Bottom): Retention & Renewal Health (Floor Analytics Bar Graph Style) */}
+                <View style={[styles.detailsSectionFlat, { borderBottomWidth: 0, paddingBottom: 4, marginBottom: 0 }]}>
+                  <View style={styles.insightsHeaderWrap}>
+                    <Text style={styles.insightsKicker}>TIER ANALYTICS</Text>
+                    <Text style={[styles.insightsTitle, { color: isDark ? '#FFFFFF' : '#000000' }]}>
+                      Retention & Renewal Health
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.graphCard,
+                      {
+                        backgroundColor: 'transparent',
+                        borderColor: isDark ? '#334155' : '#E2E8F0',
+                        borderBottomWidth: 0,
+                      },
+                    ]}
+                  >
+                    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+                      <Svg width="100%" height="100%">
+                        <Defs>
+                          <LinearGradient id="planHealthGraphFade" x1="0" y1="0" x2="0" y2="1">
+                            <Stop offset="0" stopColor={isDark ? '#1E293B' : '#FFFFFF'} stopOpacity="1" />
+                            <Stop offset="0.52" stopColor={isDark ? '#1E293B' : '#FFFFFF'} stopOpacity="0.96" />
+                            <Stop offset="0.82" stopColor={isDark ? '#0F172A' : '#F1F5F9'} stopOpacity={isDark ? '0.48' : '0.45'} />
+                            <Stop offset="1" stopColor={isDark ? '#0F172A' : '#F8FAFC'} stopOpacity="0.06" />
+                          </LinearGradient>
+                        </Defs>
+                        <Rect x="0" y="0" width="100%" height="100%" fill="url(#planHealthGraphFade)" />
+                      </Svg>
+                    </View>
+
+                    <View style={{ zIndex: 1 }}>
+                      <View style={styles.graphCardHeader}>
+                        <View>
+                          <Text style={[styles.graphMetricLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                            OVERALL RETENTION SCORE
+                          </Text>
+                          <Text style={[styles.graphMetricValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                            {selectedPlanForDetails?.retention ?? 100}%
+                          </Text>
+                        </View>
+                        <View style={[styles.graphBadge, { backgroundColor: '#ECFDF5' }]}>
+                          <Text style={[styles.graphBadgeText, { color: '#059669' }]}>
+                            {selectedPlanForDetails?.activeMembers || 0} ACTIVE
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.barChartArea}>
+                        {(() => {
+                          const retentionPct = Math.max(0, Math.min(100, selectedPlanForDetails?.retention ?? 100));
+                          const renewalPct = Math.max(0, Math.min(100, selectedPlanForDetails?.renewalRate ?? 100));
+                          const activeCount = selectedPlanForDetails?.activeMembers || 0;
+                          const activePct = activeCount > 0 ? Math.min(100, Math.max(18, activeCount * 15)) : 8;
+                          const yieldPct = Math.round((retentionPct + renewalPct) / 2);
+
+                          const bars = [
+                            { label: 'Retention', display: `${retentionPct}%`, pct: retentionPct, color: '#059669', highlight: true },
+                            { label: 'Renewal', display: `${renewalPct}%`, pct: renewalPct, color: '#0284C7', highlight: false },
+                            { label: 'Roster', display: `${activeCount}`, pct: activePct, color: '#EA580C', highlight: false },
+                            { label: 'Stability', display: `${yieldPct}%`, pct: yieldPct, color: '#4F46E5', highlight: false },
+                          ];
+
+                          return bars.map((b) => {
+                            const barHeight = b.pct > 0 ? Math.max(10, Math.round((b.pct / 100) * 92)) : 0;
+                            return (
+                              <View key={b.label} style={styles.barCol}>
+                                <Text
+                                  style={[
+                                    styles.barValueLabel,
+                                    { color: b.highlight ? '#059669' : isDark ? '#CBD5E1' : '#334155' },
+                                  ]}
+                                >
+                                  {b.display}
+                                </Text>
+                                <View
+                                  style={[
+                                    styles.barTrack,
+                                    { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' },
+                                  ]}
+                                >
+                                  {barHeight > 0 ? (
+                                    <View
+                                      style={[
+                                        styles.barFill,
+                                        {
+                                          height: barHeight,
+                                          backgroundColor: b.color,
+                                        },
+                                      ]}
+                                    />
+                                  ) : null}
+                                </View>
+                                <Text style={[styles.barAxisLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                                  {b.label}
+                                </Text>
+                              </View>
+                            );
+                          });
+                        })()}
+                      </View>
+                    </View>
                   </View>
                 </View>
               </ScrollView>
@@ -1361,8 +1411,8 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                   style={[
                     styles.detailsDeleteBtn,
                     {
-                      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2',
-                      borderColor: isDark ? 'rgba(239, 68, 68, 0.35)' : '#FECACA',
+                      backgroundColor: '#DC2626',
+                      borderColor: '#DC2626',
                     },
                   ]}
                   onPress={() => {
@@ -1372,7 +1422,7 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
                   }}
                   activeOpacity={0.8}
                 >
-                  <Trash2 size={14} color="#EF4444" strokeWidth={2.2} />
+                  <Trash2 size={14} color="#FFFFFF" strokeWidth={2.3} />
                   <Text style={styles.detailsDeleteBtnText}>Delete Plan</Text>
                 </TouchableOpacity>
 
@@ -1408,8 +1458,8 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
         presetName={presetFormName}
         showAlertOnSave={true}
         onClose={closeFormModal}
-        onSaved={async () => {
-          await refetchPlans();
+        onSaved={() => {
+          void refetchPlans();
           if (isDetailsModalOpen) {
             closeDetailsModal();
           }
@@ -1840,13 +1890,11 @@ const styles = StyleSheet.create({
   },
   planCardTopRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
-  planIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    borderWidth: 1,
+  planIconWrap: {
+    width: 30,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1994,9 +2042,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   planDeleteBtnText: {
-    color: '#EF4444',
+    color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
   },
 
   /* Modals Shared */
@@ -2112,21 +2160,20 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   detailsKicker: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '900',
-    color: '#38BDF8',
-    letterSpacing: 1.2,
+    letterSpacing: 1.5,
   },
   detailsTitle: {
-    fontSize: 18,
+    fontSize: 25,
     fontWeight: '900',
-    letterSpacing: -0.4,
-    marginTop: 2,
+    letterSpacing: -0.6,
+    marginTop: 4,
   },
   detailsSubtitle: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    marginTop: 2,
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginTop: 3,
   },
   detailsMetricsGrid: {
     flexDirection: 'row',
@@ -2156,15 +2203,101 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 2,
   },
-  detailsHealthBox: {
+  detailsSectionFlat: {
+    paddingBottom: 16,
+    marginBottom: 16,
+    borderBottomWidth: 1,
+  },
+  insightsHeaderWrap: {
+    marginBottom: 10,
+  },
+  insightsKicker: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: '#EA580C',
+    letterSpacing: 1,
+  },
+  insightsTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    letterSpacing: -0.25,
+    marginTop: 2,
+  },
+  graphCard: {
     borderRadius: 14,
     borderWidth: 1,
-    padding: 12,
+    padding: 15,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  graphCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     marginBottom: 14,
   },
-  detailsSectionHeading: {
-    fontSize: 12.5,
+  graphMetricLabel: {
+    fontSize: 9.5,
     fontWeight: '800',
+    letterSpacing: 0.7,
+  },
+  graphMetricValue: {
+    fontSize: 22,
+    fontWeight: '900',
+    marginTop: 3,
+  },
+  graphBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  graphBadgeText: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+  },
+  barChartArea: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingTop: 6,
+  },
+  barCol: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  barValueLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    marginBottom: 5,
+  },
+  barTrack: {
+    width: '100%',
+    height: 96,
+    borderRadius: 8,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  barFill: {
+    width: '100%',
+    borderRadius: 8,
+  },
+  barAxisLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    marginTop: 6,
+  },
+  detailsSectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  detailsSectionHeading: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    letterSpacing: -0.15,
     marginBottom: 10,
   },
   ratesRow: {
@@ -2206,20 +2339,21 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   privilegeItemCard: {
-    width: '48.5%',
+    flexBasis: '47%',
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
-    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1.5,
   },
   privilegeItemText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     flex: 1,
-    marginRight: 4,
+    marginRight: 6,
   },
   privilegeDot: {
     width: 6,
@@ -2244,7 +2378,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   detailsDeleteBtnText: {
-    color: '#EF4444',
+    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '800',
   },

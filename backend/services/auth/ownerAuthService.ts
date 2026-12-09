@@ -4,13 +4,14 @@
 
 import * as crypto from 'crypto';
 import { eq, and, isNull, gt } from 'drizzle-orm';
-import { db } from '../../shared/database';
+import { db, getDatabasePool } from '../../shared/database';
 import {
   gyms,
   users,
   userRefreshTokens,
   userPasswordResetTokens,
   auditLogs,
+  gymWhatsAppAccounts,
 } from '../../shared/database/schema';
 import {
   generateSecureToken,
@@ -25,6 +26,7 @@ import { logger } from '../../shared/logging';
 import { emailService } from './email';
 import { ALL_PERMISSIONS } from '../../gateway/src/middleware/rbacMiddleware';
 import { gymCheckInQrService, GymCheckInQrRecord } from '../member/gymCheckInQrService';
+import { openwaClient } from '../whatsapp/openwaClient';
 
 export interface OwnerSignupDto {
   email: string;
@@ -744,6 +746,118 @@ export class OwnerAuthService {
     });
 
     return { message: 'Password has been reset successfully. Please log in with your new password.' };
+  }
+
+  /**
+   * 8. Permanently Delete Owner Account & Entire Gym Tenant Data
+   */
+  public async deleteAccount(
+    userId: string,
+    gymId: string,
+    confirmEmail: string
+  ): Promise<{ success: boolean; message: string }> {
+    const userRecord = (
+      await db
+        .select()
+        .from(users)
+        .where(and(eq(users.id, userId), eq(users.gymId, gymId)))
+        .limit(1)
+    )[0];
+
+    if (!userRecord) {
+      throw AppError.notFound('Owner account not found.');
+    }
+    if (userRecord.role !== 'OWNER') {
+      throw AppError.forbidden('Only the gym owner can permanently delete this gym account.');
+    }
+
+    const expectedEmail = userRecord.email.trim().toLowerCase();
+    const providedEmail = confirmEmail.trim().toLowerCase();
+    if (!providedEmail || providedEmail !== expectedEmail) {
+      throw AppError.validation('Entered email does not match your account email.');
+    }
+
+    // Clean up any OpenWA WhatsApp session linked to this gym before deleting DB records
+    const waAccounts = await db
+      .select()
+      .from(gymWhatsAppAccounts)
+      .where(eq(gymWhatsAppAccounts.gymId, gymId));
+    for (const wa of waAccounts) {
+      if (wa.openwaSessionId) {
+        await openwaClient.logoutSession(wa.openwaSessionId).catch(() => {});
+        await openwaClient.deleteSession(wa.openwaSessionId).catch(() => {});
+      }
+    }
+
+    const pool = getDatabasePool();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const tableRes = await client.query<{ table_name: string }>(
+        `SELECT table_name
+         FROM information_schema.columns
+         WHERE table_schema = 'public'
+           AND column_name = 'gym_id'
+           AND table_name <> 'gyms'
+         ORDER BY table_name;`
+      );
+
+      let remaining = tableRes.rows
+        .map((r) => r.table_name)
+        .filter((t) => /^[a-zA-Z0-9_]+$/.test(t));
+
+      // Delete users last among gym-scoped tables so child FKs referencing users clear first
+      remaining.sort((a, b) => (a === 'users' ? 1 : b === 'users' ? -1 : a.localeCompare(b)));
+
+      // Multi-pass delete with SAVEPOINTs so any FK ordering between child tables resolves cleanly
+      for (let pass = 0; pass < 5 && remaining.length > 0; pass++) {
+        const nextRemaining: string[] = [];
+        for (const tableName of remaining) {
+          await client.query('SAVEPOINT sp_del_table');
+          try {
+            await client.query(`DELETE FROM "${tableName}" WHERE gym_id = $1`, [gymId]);
+            await client.query('RELEASE SAVEPOINT sp_del_table');
+          } catch {
+            await client.query('ROLLBACK TO SAVEPOINT sp_del_table');
+            await client.query('RELEASE SAVEPOINT sp_del_table');
+            nextRemaining.push(tableName);
+          }
+        }
+        if (nextRemaining.length === remaining.length) {
+          break;
+        }
+        remaining = nextRemaining;
+      }
+
+      if (remaining.length > 0) {
+        throw new Error(`Could not clear dependent tables: ${remaining.join(', ')}`);
+      }
+
+      await client.query('DELETE FROM "gyms" WHERE id = $1', [gymId]);
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      logger.error('[OwnerAuth] Failed to permanently delete gym account', {
+        userId,
+        gymId,
+        message: err instanceof Error ? err.message : 'unknown',
+      });
+      throw AppError.internal('Failed to delete account and gym data. Please try again.');
+    } finally {
+      client.release();
+    }
+
+    logger.info('[OwnerAuth] Owner account and entire gym tenant permanently deleted', {
+      userId,
+      gymId,
+      email: expectedEmail,
+    });
+
+    return {
+      success: true,
+      message: 'Your account and all gym data have been permanently deleted.',
+    };
   }
 }
 
