@@ -51,6 +51,37 @@ export interface EmailOverview {
   };
 }
 
+export interface EmailAttachmentInput {
+  name: string;
+  contentType: string;
+  data: string;
+}
+
+const TRANSIENT_ATTACHMENT_TTL_MS = 15 * 60 * 1000;
+const transientAttachments = new Map<string, { items: EmailAttachmentInput[]; expiresAt: number }>();
+
+export function registerTransientEmailAttachments(emailMessageId: string, items?: EmailAttachmentInput[]) {
+  if (!items || items.length === 0) return;
+  const now = Date.now();
+  for (const [key, entry] of transientAttachments.entries()) {
+    if (entry.expiresAt <= now) {
+      transientAttachments.delete(key);
+    }
+  }
+  transientAttachments.set(emailMessageId, {
+    items,
+    expiresAt: now + TRANSIENT_ATTACHMENT_TTL_MS,
+  });
+}
+
+export function consumeTransientEmailAttachments(emailMessageId: string): EmailAttachmentInput[] | undefined {
+  const entry = transientAttachments.get(emailMessageId);
+  if (!entry) return undefined;
+  transientAttachments.delete(emailMessageId);
+  if (entry.expiresAt <= Date.now()) return undefined;
+  return entry.items;
+}
+
 export interface ComposeEmailDto {
   subject: string;
   bodyHtml: string;
@@ -62,6 +93,7 @@ export interface ComposeEmailDto {
     email: string;
     name?: string;
   }>;
+  attachments?: EmailAttachmentInput[];
   idempotencyKey?: string;
 }
 
@@ -316,6 +348,10 @@ export class EmailService {
     });
 
     if (!message) throw AppError.database('Failed to create email message record.');
+
+    if (dto.attachments && dto.attachments.length > 0) {
+      registerTransientEmailAttachments(message.id, dto.attachments);
+    }
 
     // Trigger immediate background sweep asynchronously (disabled by tests).
     if (options.triggerWorker !== false) {

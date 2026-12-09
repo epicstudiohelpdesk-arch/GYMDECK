@@ -17,6 +17,7 @@ export interface ProviderSendOptions {
   subject?: string;
   senderName?: string;
   senderEmail?: string;
+  attachments?: Array<{ name: string; contentType: string; data: string }>;
 }
 
 export interface ProviderSendResult {
@@ -79,6 +80,10 @@ export class BrevoAdapter {
           name: _options.senderName || config.BREVO_SENDER_NAME || 'GymDeck',
           email: _options.senderEmail || config.BREVO_SENDER_EMAIL || 'notifications@mail.epic-studio.in',
         },
+        attachment: _options.attachments?.map((att) => ({
+          name: att.name,
+          content: att.data,
+        })),
       });
     } catch (err: any) {
       const isBrevoError = err instanceof BrevoApiError;

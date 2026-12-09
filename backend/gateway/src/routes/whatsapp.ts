@@ -7,12 +7,15 @@
  */
 
 import { Router, Request } from 'express';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { validateBody, validateQuery } from '../../../shared/validation';
 import { requirePermission } from '../middleware/rbacMiddleware';
 import { createRateLimiter } from '../../../shared/security/rateLimiter';
 import { AppError } from '../../../shared/errors';
 import { whatsappAccountService } from '../../../services/whatsapp/accountService';
+import { openwaClient } from '../../../services/whatsapp/openwaClient';
+import { normalizeWhatsAppNumber, toMetaRecipient } from '../../../services/whatsapp/phone';
 import { templateService } from '../../../services/whatsapp/templateService';
 import { whatsappMessageService } from '../../../services/whatsapp/messageService';
 import { whatsappConsentService } from '../../../services/whatsapp/consentService';
@@ -287,6 +290,16 @@ router.post(
   }
 );
 
+const SendReceiptPdfSchema = z
+  .object({
+    phone: z.string().min(6).max(32),
+    memberName: z.string().max(120).optional(),
+    caption: z.string().max(1024).optional(),
+    pdfBase64: z.string().min(16).max(7_500_000),
+    fileName: z.string().min(1).max(255),
+  })
+  .strict();
+
 router.post(
   '/messages/send',
   requirePermission('communications.send'),
@@ -296,6 +309,46 @@ router.post(
     try {
       const { gymId, userId } = tenantContext(req);
       res.json({ data: await whatsappMessageService.send(gymId, userId, req.body) });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  '/receipt/send',
+  requirePermission('communications.send'),
+  sendLimiter,
+  validateBody(SendReceiptPdfSchema),
+  async (req, res, next) => {
+    try {
+      const { gymId } = tenantContext(req);
+      const normalized = normalizeWhatsAppNumber(req.body.phone);
+      if (!normalized) {
+        throw AppError.validation('Invalid member phone number for WhatsApp receipt delivery.');
+      }
+
+      const account = await whatsappAccountService.assertCanSendLive(gymId);
+      const recipient = toMetaRecipient(normalized);
+      const result = await openwaClient.sendDocument(
+        account.openwaSessionId,
+        recipient,
+        {
+          base64: req.body.pdfBase64,
+          filename: req.body.fileName,
+          mimetype: 'application/pdf',
+          caption: req.body.caption,
+        },
+        randomUUID()
+      );
+
+      if (!result.ok) {
+        throw AppError.internal(
+          result.errorMessage || 'Failed to send PDF receipt via WhatsApp.'
+        );
+      }
+
+      res.json({ data: result });
     } catch (err) {
       next(err);
     }

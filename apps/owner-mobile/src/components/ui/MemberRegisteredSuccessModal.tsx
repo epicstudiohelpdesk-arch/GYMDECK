@@ -19,14 +19,16 @@ import {
   TouchableWithoutFeedback,
   Modal,
   Easing,
+  Image,
 } from 'react-native';
-import { Check, X, User, Phone, Sparkles, ShieldCheck } from 'lucide-react-native';
+import { Check, X, User, Phone, ShieldCheck } from 'lucide-react-native';
 
 export interface MemberSuccessData {
   memberId?: string;
   fullName: string;
   phone?: string;
   planName?: string;
+  profilePhotoUrl?: string | null;
   isEdit?: boolean;
 }
 
@@ -36,6 +38,7 @@ export interface MemberRegisteredSuccessModalProps {
   isDark?: boolean;
   inline?: boolean;
   onClose: () => void;
+  onDismissed?: () => void;
   onViewProfile?: (memberId: string) => void;
 }
 
@@ -45,16 +48,19 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
   isDark = false,
   inline = false,
   onClose,
+  onDismissed,
   onViewProfile,
 }) => {
   const backdropAnim = useRef(new Animated.Value(0)).current;
   const sheetTranslateY = useRef(new Animated.Value(380)).current;
   const [isRendered, setIsRendered] = useState(visible);
   const [renderedData, setRenderedData] = useState<MemberSuccessData | null>(data);
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
 
   useEffect(() => {
     if (data) {
       setRenderedData(data);
+      setAvatarLoadError(false);
     }
   }, [data]);
 
@@ -96,6 +102,11 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
         if (finished) {
           setIsRendered(false);
           setRenderedData(null);
+          if (onDismissed) {
+            setTimeout(() => {
+              onDismissed();
+            }, 80);
+          }
         }
       });
     }
@@ -108,6 +119,7 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
   const memberName = activeData?.fullName?.trim() || 'Member';
   const phone = activeData?.phone?.trim();
   const plan = activeData?.planName?.trim();
+  const profilePhotoUrl = activeData?.profilePhotoUrl?.trim() || null;
 
   const content = (
       <View
@@ -156,13 +168,13 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
               <View
                 style={[
                   styles.badgeIconBox,
-                  { backgroundColor: isDark ? '#064E3B' : '#ECFDF5' },
+                  { backgroundColor: '#059669' },
                 ]}
               >
                 <Check
-                  size={16}
-                  color={isDark ? '#34D399' : '#059669'}
-                  strokeWidth={2.5}
+                  size={19}
+                  color="#FFFFFF"
+                  strokeWidth={2.8}
                 />
               </View>
               <View style={styles.headerTextCol}>
@@ -178,7 +190,7 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
                 <Text
                   style={[
                     styles.caption,
-                    { color: isDark ? '#94A3B8' : '#64748B' },
+                    { color: isDark ? '#94A3B8' : '#475569' },
                   ]}
                 >
                   Active & Synced to Roster
@@ -194,15 +206,15 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
                 styles.squareCloseBtn,
                 {
                   backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                  borderColor: isDark ? '#334155' : '#CBD5E1',
                 },
               ]}
               activeOpacity={0.7}
             >
               <X
-                size={14}
-                color={isDark ? '#94A3B8' : '#64748B'}
-                strokeWidth={2.4}
+                size={15}
+                color={isDark ? '#CBD5E1' : '#334155'}
+                strokeWidth={2.5}
               />
             </TouchableOpacity>
           </View>
@@ -213,22 +225,34 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
               styles.memberSummaryBox,
               {
                 backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                borderColor: isDark ? '#334155' : '#E2E8F0',
+                borderColor: isDark ? '#334155' : '#CBD5E1',
               },
             ]}
           >
             <View style={styles.summaryTop}>
               <View
                 style={[
-                  styles.avatarPlaceholder,
-                  { backgroundColor: isDark ? '#334155' : '#E2E8F0' },
+                  styles.avatarCircle,
+                  {
+                    backgroundColor: isDark ? '#334155' : '#E2E8F0',
+                    borderColor: isDark ? '#475569' : '#CBD5E1',
+                  },
                 ]}
               >
-                <User
-                  size={18}
-                  color={isDark ? '#94A3B8' : '#64748B'}
-                  strokeWidth={2}
-                />
+                {profilePhotoUrl && !avatarLoadError ? (
+                  <Image
+                    source={{ uri: profilePhotoUrl }}
+                    style={styles.avatarImage}
+                    resizeMode="cover"
+                    onError={() => setAvatarLoadError(true)}
+                  />
+                ) : (
+                  <User
+                    size={22}
+                    color={isDark ? '#94A3B8' : '#64748B'}
+                    strokeWidth={2.2}
+                  />
+                )}
               </View>
               <View style={styles.summaryInfo}>
                 <Text
@@ -244,52 +268,55 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
                   <View
                     style={[
                       styles.tagBadge,
-                      { backgroundColor: isDark ? '#052E16' : '#DCFCE7' },
+                      { backgroundColor: '#059669' },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.tagBadgeText,
-                        { color: isDark ? '#4ADE80' : '#16A34A' },
-                      ]}
-                    >
+                    <Text style={styles.tagBadgeText}>
                       Active
                     </Text>
                   </View>
-                  {plan ? (
-                    <Text
-                      style={[
-                        styles.summaryMeta,
-                        { color: isDark ? '#94A3B8' : '#64748B' },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      • {plan}
-                    </Text>
+                  {phone ? (
+                    <View style={styles.inlinePhoneWrap}>
+                      <Phone
+                        size={12}
+                        color={isDark ? '#94A3B8' : '#475569'}
+                        strokeWidth={2.3}
+                      />
+                      <Text
+                        style={[
+                          styles.summaryContactText,
+                          { color: isDark ? '#E2E8F0' : '#1E293B' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {phone}
+                      </Text>
+                    </View>
                   ) : null}
                 </View>
               </View>
             </View>
 
-            {phone ? (
+            {plan ? (
               <View
                 style={[
-                  styles.summaryContactRow,
+                  styles.summaryPlanRow,
                   { borderTopColor: isDark ? '#334155' : '#E2E8F0' },
                 ]}
               >
-                <Phone
-                  size={12}
-                  color={isDark ? '#94A3B8' : '#64748B'}
-                  strokeWidth={2}
+                <ShieldCheck
+                  size={14}
+                  color={isDark ? '#34D399' : '#059669'}
+                  strokeWidth={2.3}
                 />
                 <Text
                   style={[
-                    styles.summaryContactText,
-                    { color: isDark ? '#CBD5E1' : '#475569' },
+                    styles.summaryPlanText,
+                    { color: isDark ? '#CBD5E1' : '#334155' },
                   ]}
+                  numberOfLines={1}
                 >
-                  {phone}
+                  {plan}
                 </Text>
               </View>
             ) : null}
@@ -303,7 +330,7 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
                   styles.secondaryBtn,
                   {
                     backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                    borderColor: isDark ? '#334155' : '#CBD5E1',
                   },
                 ]}
                 onPress={() => {
@@ -317,7 +344,7 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
                 <Text
                   style={[
                     styles.secondaryBtnText,
-                    { color: isDark ? '#E2E8F0' : '#334155' },
+                    { color: isDark ? '#F1F5F9' : '#0F172A' },
                   ]}
                 >
                   View Profile
@@ -329,14 +356,21 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
               style={[
                 styles.primaryBtn,
                 {
-                  backgroundColor: '#0F172A',
+                  backgroundColor: isDark ? '#FFFFFF' : '#0F172A',
                   flex: 1,
                 },
               ]}
               onPress={onClose}
               activeOpacity={0.85}
             >
-              <Text style={styles.primaryBtnText}>Done</Text>
+              <Text
+                style={[
+                  styles.primaryBtnText,
+                  { color: isDark ? '#0F172A' : '#FFFFFF' },
+                ]}
+              >
+                Done
+              </Text>
             </TouchableOpacity>
           </View>
         </Animated.View>
@@ -369,46 +403,46 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
   sheetContainer: {
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: 1.5,
+    borderLeftWidth: 1.5,
+    borderRightWidth: 1.5,
+    paddingHorizontal: 18,
+    paddingTop: 10,
     paddingBottom: 28,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 20,
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    elevation: 22,
   },
   pullIndicatorWrapper: {
     alignItems: 'center',
     paddingVertical: 5,
   },
   pullIndicator: {
-    width: 32,
-    height: 3.5,
+    width: 36,
+    height: 4,
     borderRadius: 2,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 4,
-    marginBottom: 12,
+    marginTop: 6,
+    marginBottom: 14,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     flex: 1,
   },
   badgeIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -416,81 +450,98 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
   caption: {
-    fontSize: 11,
-    fontWeight: '500',
+    fontSize: 12,
+    fontWeight: '600',
     marginTop: 1,
   },
   squareCloseBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 5,
-    borderWidth: 1,
+    width: 30,
+    height: 30,
+    borderRadius: 6,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   memberSummaryBox: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    padding: 14,
     marginBottom: 16,
   },
   summaryTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
-  avatarPlaceholder: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  avatarCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 2,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 26,
   },
   summaryInfo: {
     flex: 1,
   },
   summaryName: {
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: -0.1,
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: -0.2,
   },
   summaryTags: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 3,
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 5,
   },
   tagBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: 5,
   },
   tagBadgeText: {
+    color: '#FFFFFF',
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.3,
+    letterSpacing: 0.5,
   },
-  summaryMeta: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  summaryContactRow: {
+  inlinePhoneWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 10,
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 4,
+    flexShrink: 1,
   },
   summaryContactText: {
-    fontSize: 12,
-    fontWeight: '500',
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+  },
+  summaryPlanRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  summaryPlanText: {
+    fontSize: 13,
+    fontWeight: '700',
+    flex: 1,
   },
   actionRow: {
     flexDirection: 'row',
@@ -499,25 +550,24 @@ const styles = StyleSheet.create({
   },
   secondaryBtn: {
     flex: 1,
-    height: 42,
-    borderRadius: 8,
-    borderWidth: 1,
+    height: 46,
+    borderRadius: 10,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 14,
+    fontWeight: '700',
   },
   primaryBtn: {
-    height: 42,
-    borderRadius: 8,
+    height: 46,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '800',
   },
 });

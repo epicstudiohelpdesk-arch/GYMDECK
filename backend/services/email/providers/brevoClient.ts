@@ -26,6 +26,7 @@ export interface BrevoSendParams {
   sender?: { name?: string; email: string };
   replyTo?: string;
   headers?: Record<string, string>;
+  attachment?: Array<{ name: string; content: string }>;
 }
 
 export interface BrevoRecipientResult {
@@ -186,6 +187,7 @@ export class BrevoClient {
             email: this.senderEmail,
           },
           replyTo: params.replyTo ? { email: params.replyTo } : undefined,
+          ...(params.attachment && params.attachment.length > 0 ? { attachment: params.attachment } : {}),
         }),
       });
     } catch (netErr: any) {

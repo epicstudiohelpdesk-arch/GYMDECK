@@ -32,8 +32,10 @@ import {
   ScrollView,
   Alert,
   DeviceEventEmitter,
+  Share,
   useWindowDimensions,
 } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -93,7 +95,12 @@ import {
   Snowflake,
   Image as ImageIcon,
   FolderOpen,
+  Maximize2,
+  Home,
+  HeartPulse,
+  Send,
 } from 'lucide-react-native';
+import { MMKV } from 'react-native-mmkv';
 import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop, SvgXml } from 'react-native-svg';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalMembers } from '../hooks/useLocalMembers';
@@ -101,6 +108,11 @@ import { useLocalMemberDetail } from '../hooks/useLocalMemberDetail';
 import { useLocalPlans } from '../hooks/useLocalPlans';
 import { localMutationService } from '../services/LocalMutationService';
 import { OwnerMembersService } from '../services/api/ownerMembersService';
+import { apiClient } from '../services/api/client';
+import { ownerWhatsAppService } from '../services/api/ownerWhatsAppService';
+import { ownerEmailService } from '../services/api/ownerEmailService';
+import { getQRMatrix, isFinderModule, QR_QUIET_ZONE } from '../utils/qrMatrix';
+import { generateInvoicePdf } from '../utils/invoicePdfGenerator';
 import { optimizePdfFile } from '../utils/pdfOptimizer';
 import { WebView as DomWebView } from '@expo/dom-webview';
 import { isDatabaseOpen } from '../database/LocalDatabaseManager';
@@ -108,11 +120,15 @@ import { Avatar } from './ui/Avatar';
 import { InPlaceMembersListWireframe, InPlaceMembersPageWireframe } from './ui/LoadingSkeleton';
 import { PermissionAccessModal, PermissionAccessType } from './ui/PermissionAccessModal';
 import { MemberRegisteredSuccessModal, MemberSuccessData } from './ui/MemberRegisteredSuccessModal';
+import { PlanFormModal } from './PlanFormModal';
 import { getDefaultAvatarXml } from '../utils/avatarGenerator';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
 import { layout } from '../theme/spacing';
 import { GymMemberSummary } from '../types';
 import { useNavigationStateStore, PendingMemberTarget } from '../store/navigationStateStore';
+import { useAuthStore } from '../store/authStore';
+
+const billingProfileStorage = new MMKV({ id: 'gymdeck_gym_profile_storage' });
 
 interface InPlaceMembersViewProps {
   isDark?: boolean;
@@ -124,6 +140,8 @@ const ITEMS_PER_PAGE = 10;
 export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark = false, onClose }) => {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const authUser = useAuthStore((s) => s.user);
+  const gymDisplayName = authUser?.gymName?.trim() || 'Our Gym';
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
@@ -147,6 +165,7 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
 
   // Custom Document Vault Preview Modal State & Animations
   const [isVaultDocModalOpen, setIsVaultDocModalOpen] = useState(false);
+  const [isPdfFullscreen, setIsPdfFullscreen] = useState(false);
   const [selectedVaultDoc, setSelectedVaultDoc] = useState<{
     key: string;
     title: string;
@@ -160,6 +179,113 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
   // View Member Profile Modal State & Animations (Bottom Sheet Modal with Embedded Luxury Profile Card)
   const [isViewMemberModalOpen, setIsViewMemberModalOpen] = useState(false);
   const [selectedMemberForView, setSelectedMemberForView] = useState<any | null>(null);
+  const [profileCardImgFailed, setProfileCardImgFailed] = useState(false);
+
+  // Download Confirmation Modal State & Animations
+  const [downloadConfirmTarget, setDownloadConfirmTarget] = useState<{
+    uri: string;
+    title: string;
+    fileName: string;
+    kind: 'image' | 'pdf';
+  } | null>(null);
+  const [isDownloadingFile, setIsDownloadingFile] = useState(false);
+  const downloadConfirmBackdropAnim = useRef(new Animated.Value(0)).current;
+  const downloadConfirmSlideAnim = useRef(new Animated.Value(360)).current;
+
+  const openDownloadConfirmModal = (target: {
+    uri: string;
+    title: string;
+    fileName: string;
+    kind: 'image' | 'pdf';
+  }) => {
+    setDownloadConfirmTarget(target);
+    downloadConfirmBackdropAnim.setValue(0);
+    downloadConfirmSlideAnim.setValue(360);
+    Animated.parallel([
+      Animated.timing(downloadConfirmBackdropAnim, {
+        toValue: 1,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.spring(downloadConfirmSlideAnim, {
+        toValue: 0,
+        damping: 24,
+        stiffness: 250,
+        mass: 0.9,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const closeDownloadConfirmModal = (onClosed?: () => void) => {
+    Animated.parallel([
+      Animated.timing(downloadConfirmBackdropAnim, {
+        toValue: 0,
+        duration: 180,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(downloadConfirmSlideAnim, {
+        toValue: 360,
+        duration: 200,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setDownloadConfirmTarget(null);
+      onClosed?.();
+    });
+  };
+
+  const executeConfirmedDownload = async () => {
+    const target = downloadConfirmTarget;
+    if (!target || isDownloadingFile) return;
+    setIsDownloadingFile(true);
+    try {
+      const ext = target.kind === 'pdf' ? 'pdf' : 'jpg';
+      const safeName = `${target.fileName.replace(/[^a-zA-Z0-9._-]/g, '_')}${target.fileName.includes('.') ? '' : `.${ext}`}`;
+      const baseDir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
+      const destPath = `${baseDir}${safeName}`;
+
+      let shareUri = target.uri;
+      if (/^https?:\/\//i.test(target.uri)) {
+        const dl = await FileSystem.downloadAsync(target.uri, destPath);
+        shareUri = dl.uri;
+      } else if (target.uri.startsWith('data:')) {
+        const base64Part = target.uri.split(',')[1] || '';
+        await FileSystem.writeAsStringAsync(destPath, base64Part, {
+          encoding: FileSystem.EncodingType.Base64,
+        });
+        shareUri = destPath;
+      } else if (target.uri.startsWith('file://')) {
+        try {
+          await FileSystem.copyAsync({ from: target.uri, to: destPath });
+          shareUri = destPath;
+        } catch {
+          shareUri = target.uri;
+        }
+      }
+
+      closeDownloadConfirmModal(async () => {
+        try {
+          await Share.share({
+            url: shareUri,
+            title: target.title,
+          });
+        } catch (shareErr: any) {
+          Alert.alert('Download Saved', `File saved to device storage (${safeName}).`);
+        }
+      });
+    } catch (err: any) {
+      Alert.alert('Download Failed', err?.message || 'Could not download file to device.');
+    } finally {
+      setIsDownloadingFile(false);
+    }
+  };
+  useEffect(() => {
+    setProfileCardImgFailed(false);
+  }, [selectedMemberForView?.id, selectedMemberForView?.profilePhotoUrl]);
   const { data: memberProfileDetail } = useLocalMemberDetail(
     isViewMemberModalOpen && selectedMemberForView?.id ? String(selectedMemberForView.id) : undefined
   );
@@ -295,6 +421,24 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
 
   // New Registration Multi-Page State (Pages 1 - 5 matching desktop exactly)
   const [regPage, setRegPage] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const registrationScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const viewMemberScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+
+  useEffect(() => {
+    if (!isAddMemberModalOpen) return;
+    const rafId = requestAnimationFrame(() => {
+      registrationScrollRef.current?.scrollTo({ y: 0, animated: false });
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [regPage, isAddMemberModalOpen]);
+
+  useEffect(() => {
+    if (!isViewMemberModalOpen) return;
+    const rafId = requestAnimationFrame(() => {
+      viewMemberScrollRef.current?.scrollTo({ y: 0, animated: false });
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [isViewMemberModalOpen, selectedMemberForView?.id]);
 
   // New Registration Form Fields (Matching Desktop "New Registration" Modal)
   const [formFullName, setFormFullName] = useState('');
@@ -364,16 +508,18 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
   type DocSlotKey = 'aadhaar' | 'residential' | 'health' | 'others';
   const [docSourceTarget, setDocSourceTarget] = useState<DocSlotKey | null>(null);
   const docSourceBackdropAnim = useRef(new Animated.Value(0)).current;
-  const docSourceSlideAnim = useRef(new Animated.Value(320)).current;
+  const docSourceSlideAnim = useRef(new Animated.Value(520)).current;
 
   const openDocSourcePicker = (slot: DocSlotKey) => {
+    const offscreenY = Math.max(screenHeight * 0.65, 520);
     setDocSourceTarget(slot);
     docSourceBackdropAnim.setValue(0);
-    docSourceSlideAnim.setValue(320);
+    docSourceSlideAnim.setValue(offscreenY);
     Animated.parallel([
       Animated.timing(docSourceBackdropAnim, {
         toValue: 1,
         duration: 220,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.spring(docSourceSlideAnim, {
@@ -387,15 +533,18 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
   };
 
   const closeDocSourcePicker = (onClosed?: () => void) => {
+    const offscreenY = Math.max(screenHeight * 0.65, 520);
     Animated.parallel([
       Animated.timing(docSourceBackdropAnim, {
         toValue: 0,
-        duration: 180,
+        duration: 210,
+        easing: Easing.in(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(docSourceSlideAnim, {
-        toValue: 320,
-        duration: 200,
+        toValue: offscreenY,
+        duration: 240,
+        easing: Easing.in(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start(() => {
@@ -479,65 +628,261 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
     void persistDocumentsImmediately(nextDocs);
   };
 
-  const handlePickFromGallery = () => {
-    const slot = docSourceTarget;
-    if (!slot) return;
-    closeDocSourcePicker(() => {
-      requestCustomPermission('documents', async () => {
-        try {
-          const res = await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ['images'],
-            quality: 0.85,
-          });
-          if (!res.canceled && res.assets?.[0]?.uri) {
-            applySelectedDocument(slot, res.assets[0].uri);
-          }
-        } catch (e: any) {
-          Alert.alert('Error', e?.message || 'Could not select photo from gallery');
-        }
-      });
-    });
+  const getFileNameFromUri = (uri: string | null): string => {
+    if (!uri) return '';
+    try {
+      const clean = decodeURIComponent(uri.split('?')[0] || '');
+      return clean.split('/').pop() || 'Document';
+    } catch {
+      return 'Document';
+    }
   };
 
-  const handlePickFromFiles = () => {
+  const renderDocUploadCard = (cfg: {
+    slot: DocSlotKey;
+    title: string;
+    subtitle: string;
+    required?: boolean;
+    icon: any;
+    uploadLabel: string;
+    isPrimaryEmpty?: boolean;
+  }) => {
+    const docUri = formDocs[cfg.slot];
+    const isUploaded = Boolean(docUri);
+    const hasError = Boolean(missingFieldErrors[cfg.slot]);
+    const IconComp = cfg.icon;
+
+    return (
+      <Animated.View
+        style={[
+          { flex: 1 },
+          hasError && {
+            transform: [{ translateX: shakeAnim }],
+          },
+        ]}
+      >
+        <TouchableOpacity
+          style={[
+            styles.docCommCard,
+            {
+              backgroundColor: isUploaded
+                ? '#059669'
+                : isDark
+                ? '#1E293B'
+                : '#FFFFFF',
+              borderColor: hasError
+                ? '#EF4444'
+                : isUploaded
+                ? '#047857'
+                : isDark
+                ? '#334155'
+                : '#E2E8F0',
+              borderWidth: hasError ? 1.8 : 1,
+            },
+          ]}
+          onPress={() => {
+            if (!isUploaded) {
+              openDocSourcePicker(cfg.slot);
+            }
+          }}
+          activeOpacity={isUploaded ? 1 : 0.82}
+        >
+          <View style={styles.docCommCardTop}>
+            <IconComp
+              size={20}
+              color={
+                isUploaded
+                  ? '#FFFFFF'
+                  : isDark
+                  ? '#94A3B8'
+                  : '#475569'
+              }
+              strokeWidth={2.1}
+            />
+          </View>
+
+          <View style={{ marginTop: 8, gap: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Text
+                style={[
+                  styles.docCommTitle,
+                  {
+                    color: isUploaded
+                      ? '#FFFFFF'
+                      : isDark
+                      ? '#FFFFFF'
+                      : '#0F172A',
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {cfg.title}
+              </Text>
+              {cfg.required && (
+                <Text
+                  style={[
+                    {
+                      color: '#EF4444',
+                      fontSize: 15,
+                      fontWeight: '900',
+                      lineHeight: 17,
+                    },
+                    isUploaded && {
+                      textShadowColor: '#FFFFFF',
+                      textShadowOffset: { width: 0, height: 0 },
+                      textShadowRadius: 2.5,
+                    },
+                  ]}
+                >
+                  *
+                </Text>
+              )}
+            </View>
+            <Text
+              style={[
+                styles.docCommDesc,
+                {
+                  color: isUploaded
+                    ? 'rgba(255, 255, 255, 0.85)'
+                    : isDark
+                    ? '#94A3B8'
+                    : '#64748B',
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {cfg.subtitle}
+            </Text>
+          </View>
+
+          {isUploaded ? (
+            <View style={styles.docUploadedFileBox}>
+              <View style={styles.docUploadedFileRow}>
+                <FileText size={12} color="#FFFFFF" strokeWidth={2.2} />
+                <Text style={styles.docUploadedFileName} numberOfLines={1} ellipsizeMode="tail">
+                  {getFileNameFromUri(docUri)}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.docUploadedRemoveBtn}
+                onPress={() => removeDocumentSlot(cfg.slot)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                activeOpacity={0.8}
+                accessibilityLabel={`Remove ${cfg.title}`}
+              >
+                <X size={11} color="#FFFFFF" strokeWidth={2.8} />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View
+              style={[
+                styles.docCommActionBtn,
+                {
+                  backgroundColor: cfg.isPrimaryEmpty
+                    ? '#0F172A'
+                    : isDark
+                    ? '#0F172A'
+                    : '#F8FAFC',
+                  borderColor: cfg.isPrimaryEmpty
+                    ? isDark
+                      ? '#334155'
+                      : '#0F172A'
+                    : isDark
+                    ? '#334155'
+                    : '#CBD5E1',
+                },
+              ]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <UploadCloud
+                  size={11}
+                  color={cfg.isPrimaryEmpty ? '#FFFFFF' : isDark ? '#CBD5E1' : '#334155'}
+                  strokeWidth={2.4}
+                />
+                <Text
+                  style={[
+                    styles.docCommActionBtnText,
+                    {
+                      color: cfg.isPrimaryEmpty
+                        ? '#FFFFFF'
+                        : isDark
+                        ? '#CBD5E1'
+                        : '#334155',
+                    },
+                  ]}
+                >
+                  {cfg.uploadLabel}
+                </Text>
+              </View>
+            </View>
+          )}
+        </TouchableOpacity>
+      </Animated.View>
+    );
+  };
+
+  const handlePickFromGallery = async () => {
     const slot = docSourceTarget;
     if (!slot) return;
-    closeDocSourcePicker(async () => {
+    closeDocSourcePicker();
+    const launchGallery = async () => {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const DocumentPicker = require('expo-document-picker');
-        const res = await DocumentPicker.getDocumentAsync({
-          type: '*/*',
-          copyToCacheDirectory: true,
-          multiple: false,
+        const res = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          quality: 0.85,
         });
         if (!res.canceled && res.assets?.[0]?.uri) {
-          const pickedAsset = res.assets[0];
-          const pickedUri = pickedAsset.uri;
-          const isPdf =
-            pickedAsset.mimeType === 'application/pdf' ||
-            String(pickedAsset.name || pickedUri).toLowerCase().endsWith('.pdf');
-
-          applySelectedDocument(slot, pickedUri);
-
-          if (isPdf) {
-            // Run background PDF compression & optimization (mirrors desktop PdfOptimizer)
-            void optimizePdfFile(pickedUri).then((opt) => {
-              if (opt.wasOptimized && opt.uri !== pickedUri) {
-                setFormDocs((prev) => {
-                  if (prev[slot] !== pickedUri) return prev;
-                  const nextDocs = { ...prev, [slot]: opt.uri };
-                  void persistDocumentsImmediately(nextDocs);
-                  return nextDocs;
-                });
-              }
-            });
-          }
+          applySelectedDocument(slot, res.assets[0].uri);
         }
       } catch (e: any) {
-        Alert.alert('Error', String(e?.message || e || 'Could not select file from device'));
+        Alert.alert('Error', e?.message || 'Could not select photo from gallery');
       }
-    });
+    };
+    if (Platform.OS === 'ios') {
+      await launchGallery();
+    } else {
+      requestCustomPermission('documents', launchGallery);
+    }
+  };
+
+  const handlePickFromFiles = async () => {
+    const slot = docSourceTarget;
+    if (!slot) return;
+    closeDocSourcePicker();
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const DocumentPicker = require('expo-document-picker');
+      const res = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (!res.canceled && res.assets?.[0]?.uri) {
+        const pickedAsset = res.assets[0];
+        const pickedUri = pickedAsset.uri;
+        const isPdf =
+          pickedAsset.mimeType === 'application/pdf' ||
+          String(pickedAsset.name || pickedUri).toLowerCase().endsWith('.pdf');
+
+        applySelectedDocument(slot, pickedUri);
+
+        if (isPdf) {
+          // Run background PDF compression & optimization (mirrors desktop PdfOptimizer)
+          void optimizePdfFile(pickedUri).then((opt) => {
+            if (opt.wasOptimized && opt.uri !== pickedUri) {
+              setFormDocs((prev) => {
+                if (prev[slot] !== pickedUri) return prev;
+                const nextDocs = { ...prev, [slot]: opt.uri };
+                void persistDocumentsImmediately(nextDocs);
+                return nextDocs;
+              });
+            }
+          });
+        }
+      }
+    } catch (e: any) {
+      Alert.alert('Error', String(e?.message || e || 'Could not select file from device'));
+    }
   };
 
   // Page 4: Plan & Add-ons
@@ -562,7 +907,183 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
   const [formError, setFormError] = useState<string | null>(null);
 
   // Load available plans for membership assignment
-  const { plans: availablePlans = [] } = useLocalPlans({ activeOnly: true });
+  const { plans: availablePlans = [], refetch: refetchPlans } = useLocalPlans({ activeOnly: true });
+
+  // Gym Banking UPI Details (synced from MMKV + /owner/gym-profile) for Page 5 Scannable QR
+  const [gymUpiId, setGymUpiId] = useState<string>('');
+  const [gymUpiHolder, setGymUpiHolder] = useState<string>('');
+  const [isUpiQrZoomOpen, setIsUpiQrZoomOpen] = useState(false);
+  const upiQrZoomBackdropAnim = useRef(new Animated.Value(0)).current;
+  const upiQrZoomScaleAnim = useRef(new Animated.Value(0.9)).current;
+
+  useEffect(() => {
+    if (!isAddMemberModalOpen && regPage !== 5) return;
+    const gymId = authUser?.gymId || 'default';
+    const profileStorageKey = `gymdeck_profile_v1_${gymId}`;
+    try {
+      const raw = billingProfileStorage.getString(profileStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.upiId) setGymUpiId(String(parsed.upiId).trim());
+        if (parsed?.upiHolder) setGymUpiHolder(String(parsed.upiHolder).trim());
+      }
+    } catch {
+      // ignore storage parse errors
+    }
+
+    if (!authUser?.gymId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await apiClient.get<{
+          success: boolean;
+          data?: { profileData?: { upiId?: string; upiHolder?: string } };
+        }>('/owner/gym-profile');
+        const pd = res.data?.data?.profileData;
+        if (!cancelled && pd) {
+          setGymUpiId(pd?.upiId?.trim() || '');
+          setGymUpiHolder(pd?.upiHolder?.trim() || '');
+        }
+      } catch {
+        // ignore network fallback
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAddMemberModalOpen, regPage, authUser?.gymId]);
+
+  const page5PayableTotal = useMemo(() => {
+    const planPrice = Number(availablePlans.find((p) => p.id === formSelectedPlanId)?.price || 0);
+    const addonsSum =
+      Object.values(formSelectedAddons).reduce((acc: number, curr: number) => acc + Number(curr || 0), 0) +
+      formCustomAddons.reduce((acc, curr) => acc + Number(curr.amount || 0), 0);
+    const subtotal = planPrice + Number(formJoiningFee || 0) + addonsSum;
+    return Math.round(subtotal * (formGstEnabled ? 1 + formGstRate / 100 : 1));
+  }, [availablePlans, formSelectedPlanId, formSelectedAddons, formCustomAddons, formJoiningFee, formGstEnabled, formGstRate]);
+
+  const upiQrMatrix = useMemo(() => {
+    const cleanUpi = gymUpiId.trim();
+    if (!cleanUpi) return null;
+    const pn = gymUpiHolder.trim() || gymDisplayName || 'GymDeck';
+    const amParam = page5PayableTotal > 0 ? `&am=${page5PayableTotal}` : '';
+    const payload = `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${encodeURIComponent(pn)}${amParam}&cu=INR`;
+    return getQRMatrix(payload);
+  }, [gymUpiId, gymUpiHolder, gymDisplayName, page5PayableTotal]);
+
+  const openUpiQrZoom = () => {
+    if (!upiQrMatrix) return;
+    setIsUpiQrZoomOpen(true);
+    upiQrZoomBackdropAnim.setValue(0);
+    upiQrZoomScaleAnim.setValue(0.9);
+    Animated.parallel([
+      Animated.timing(upiQrZoomBackdropAnim, {
+        toValue: 1,
+        duration: 200,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.spring(upiQrZoomScaleAnim, {
+        toValue: 1,
+        damping: 22,
+        stiffness: 260,
+        mass: 0.85,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const closeUpiQrZoom = () => {
+    Animated.parallel([
+      Animated.timing(upiQrZoomBackdropAnim, {
+        toValue: 0,
+        duration: 180,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(upiQrZoomScaleAnim, {
+        toValue: 0.92,
+        duration: 180,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setIsUpiQrZoomOpen(false);
+    });
+  };
+
+  // Manual Digital Bill Dispatch Modal State (when WhatsApp/Email lines are inactive)
+  interface ManualBillTarget {
+    memberName: string;
+    phone?: string;
+    email?: string;
+    planName: string;
+    totalAmount: number;
+    paymentMethod: string;
+    billText: string;
+    emailBodyText?: string;
+    emailSubject: string;
+    pdfUri?: string;
+    pdfFileName?: string;
+    waLineActive: boolean;
+    emailLineActive: boolean;
+  }
+  const [pendingManualBillTarget, setPendingManualBillTarget] = useState<ManualBillTarget | null>(null);
+  const [manualBillTarget, setManualBillTarget] = useState<ManualBillTarget | null>(null);
+  const [isManualBillModalOpen, setIsManualBillModalOpen] = useState(false);
+  const manualBillBackdropAnim = useRef(new Animated.Value(0)).current;
+  const manualBillSheetAnim = useRef(new Animated.Value(480)).current;
+
+  const openManualBillModal = (target: ManualBillTarget) => {
+    const offscreenY = Math.max(screenHeight * 0.65, 480);
+    setManualBillTarget(target);
+    setIsManualBillModalOpen(true);
+    manualBillBackdropAnim.setValue(0);
+    manualBillSheetAnim.setValue(offscreenY);
+    Animated.parallel([
+      Animated.timing(manualBillBackdropAnim, {
+        toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.spring(manualBillSheetAnim, {
+        toValue: 0,
+        damping: 24,
+        stiffness: 240,
+        mass: 0.9,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const closeManualBillModal = () => {
+    const offscreenY = Math.max(screenHeight * 0.65, 480);
+    Animated.parallel([
+      Animated.timing(manualBillBackdropAnim, {
+        toValue: 0,
+        duration: 210,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(manualBillSheetAnim, {
+        toValue: offscreenY,
+        duration: 240,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setIsManualBillModalOpen(false);
+      setManualBillTarget(null);
+    });
+  };
+
+  // In-Modal Plan Configuration Wizard State (uses shared PlanFormModal inline)
+  const [isCreatePlanModalOpen, setIsCreatePlanModalOpen] = useState(false);
+
+  const openCreatePlanModal = () => {
+    setIsCreatePlanModalOpen(true);
+  };
 
   // Listen to Global Open Event (e.g. from bottom nav or member tab button)
   useEffect(() => {
@@ -1084,7 +1605,10 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
         : 'Male';
     const targetWhatsApp = member.alternatePhone || member.phone || '';
     const targetAddress = member.address || '';
-    const targetPhoto = member.profilePhotoUrl || null;
+    const targetPhoto =
+      member.profilePhotoUrl ||
+      memberProfileDetail?.member?.profilePhotoUrl ||
+      null;
 
     let extractedHeight = member.height ? String(member.height) : '';
     let extractedWeight = member.weight ? String(member.weight) : '';
@@ -1158,6 +1682,7 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
     const targetPlanId =
       member.membershipPlanId ||
       member.planId ||
+      memberProfileDetail?.membership?.planId ||
       (memberProfileDetail as any)?.activeSubscription?.planId ||
       undefined;
     setFormSelectedPlanId(targetPlanId);
@@ -1401,6 +1926,14 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
             documentsJson,
             notes: notes || null,
           });
+
+          const existingPlanId =
+            selectedMemberForView?.planId ||
+            selectedMemberForView?.membershipPlanId ||
+            memberProfileDetail?.membership?.planId;
+          if (formSelectedPlanId && formSelectedPlanId !== existingPlanId) {
+            await localMutationService.assignMemberPlan(editingMemberId, formSelectedPlanId);
+          }
         }
 
         // Also call cloud backend if reachable
@@ -1428,6 +1961,12 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
         refetch();
         queryClient.invalidateQueries({ queryKey: ['local-member-detail'] });
 
+        const selectedPlanObj = availablePlans.find((p) => p.id === formSelectedPlanId);
+        const computedExpiresAt =
+          selectedPlanObj && formSelectedPlanId !== (selectedMemberForView?.planId || memberProfileDetail?.membership?.planId)
+            ? new Date(Date.now() + (selectedPlanObj.durationDays || 30) * 24 * 60 * 60 * 1000).toISOString()
+            : selectedMemberForView?.expiresAt;
+
         // Instantly update the currently visible profile modal with the new edited attributes (overwriting/clearing old ones)
         setSelectedMemberForView((prev: any) => {
           if (!prev) return prev;
@@ -1440,17 +1979,24 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
             gender: formGender.toUpperCase(),
             dob: formDob.trim() || undefined,
             address: formAddress.trim() || undefined,
+            height: formHeight.trim() || undefined,
+            weight: formWeight.trim() || undefined,
+            bloodGroup: formBloodGroup.trim() || undefined,
             profilePhotoUrl: formProfilePhoto || undefined,
             documents: docRecords,
             documentsJson,
             notes: notes || undefined,
+            planId: formSelectedPlanId || undefined,
             membershipPlanId: formSelectedPlanId || undefined,
+            membershipPlan: selectedPlanObj?.planName || undefined,
+            expiresAt: computedExpiresAt,
           };
         });
 
         // Close Add/Edit Member Modal and show Changes Saved modal instantly (auto-closes after 1.2s)
         const updatedName = formFullName.trim();
         const updatedPhone = formContactNumber.trim();
+        const updatedPhotoUrl = formProfilePhoto || undefined;
         const selectedPlan = availablePlans.find((p) => p.id === formSelectedPlanId);
         const planName = selectedPlan?.planName;
         const savedMemberId = editingMemberId || undefined;
@@ -1460,6 +2006,7 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
           fullName: updatedName,
           phone: updatedPhone,
           planName,
+          profilePhotoUrl: updatedPhotoUrl,
           isEdit: true,
         });
         setSuccessModalVisible(true);
@@ -1495,6 +2042,7 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
       const notes = notesParts.length > 0 ? notesParts.join(' | ') : undefined;
 
       let createdMemberId: string | undefined = undefined;
+      let createdMemberCode: string | undefined = undefined;
       const newDocRecords = buildDocumentRecords(formDocs);
       const newDocumentsJson = newDocRecords.length > 0 ? JSON.stringify(newDocRecords) : undefined;
       if (isDatabaseOpen()) {
@@ -1514,6 +2062,7 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
           documentsJson: newDocumentsJson,
         });
         createdMemberId = result?.member?.id;
+        createdMemberCode = result?.member?.member_code;
       }
 
       // Refresh list
@@ -1521,7 +2070,261 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
 
       const registeredName = formFullName.trim();
       const registeredPhone = formContactNumber.trim();
+      const registeredEmail = formEmail.trim();
+      const registeredPhotoUrl = formProfilePhoto || undefined;
       const planName = selectedPlan?.planName;
+      const shouldSendReceipt = formSendDigitalReceipt;
+      const settledMethod = formPaymentMethod;
+
+      let manualFallback: ManualBillTarget | null = null;
+      if (shouldSendReceipt) {
+        const receiptDate = new Date().toLocaleDateString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        });
+        const resolvedPlanLabel = planName || 'Standard Membership';
+        const billLines = [
+          `*${gymDisplayName.toUpperCase()}*`,
+          `Official Membership Fee Receipt`,
+          `────────────────────────`,
+          `Date: ${receiptDate}`,
+          `Member: *${registeredName}*`,
+          `Plan: ${resolvedPlanLabel}`,
+          ``,
+          `*Payment Breakdown*`,
+          ...(planPrice > 0 ? [`• Membership Plan: ₹${planPrice.toLocaleString('en-IN')}`] : []),
+          ...(formJoiningFee > 0 ? [`• Joining Fee: ₹${Number(formJoiningFee).toLocaleString('en-IN')}`] : []),
+          ...(addonsTotal > 0 ? [`• Add-ons & Services: ₹${addonsTotal.toLocaleString('en-IN')}`] : []),
+          ...(formGstEnabled ? [`• GST (${formGstRate}%): ₹${Math.round(gstAmount).toLocaleString('en-IN')}`] : []),
+          `────────────────────────`,
+          `*Total Paid: ₹${totalPayable.toLocaleString('en-IN')}*`,
+          `Payment Mode: ${settledMethod}`,
+          `Status: Active`,
+          `────────────────────────`,
+          `Welcome to *${gymDisplayName}*! We're excited to support your fitness journey.`,
+        ];
+        const billText = billLines.join('\n');
+        const emailSubject = `Payment Receipt · ${resolvedPlanLabel} — ${gymDisplayName}`;
+        const emailBodyLines = [
+          `Dear ${registeredName},`,
+          ``,
+          `Thank you for enrolling with ${gymDisplayName}. Please find your official membership payment receipt below:`,
+          ``,
+          `OFFICIAL PAYMENT RECEIPT`,
+          `----------------------------------------`,
+          `Date          : ${receiptDate}`,
+          `Member Name   : ${registeredName}`,
+          `Plan          : ${resolvedPlanLabel}`,
+          ...(planPrice > 0 ? [`Plan Fee      : ₹${planPrice.toLocaleString('en-IN')}`] : []),
+          ...(formJoiningFee > 0 ? [`Joining Fee   : ₹${Number(formJoiningFee).toLocaleString('en-IN')}`] : []),
+          ...(addonsTotal > 0 ? [`Add-ons       : ₹${addonsTotal.toLocaleString('en-IN')}`] : []),
+          ...(formGstEnabled ? [`GST (${formGstRate}%)     : ₹${Math.round(gstAmount).toLocaleString('en-IN')}`] : []),
+          `----------------------------------------`,
+          `Total Paid    : ₹${totalPayable.toLocaleString('en-IN')}`,
+          `Payment Mode  : ${settledMethod}`,
+          `Status        : Active`,
+          `----------------------------------------`,
+          ``,
+          `Welcome aboard! Reach out anytime if you need assistance.`,
+          ``,
+          `Warm regards,`,
+          `${gymDisplayName}`,
+        ];
+        const emailBodyText = emailBodyLines.join('\n');
+        const billHtml = `
+          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 540px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; color: #0f172a;">
+            <div style="background: #0f172a; padding: 22px 24px; color: #ffffff;">
+              <div style="font-size: 11px; font-weight: 800; letter-spacing: 1.4px; color: #34d399; text-transform: uppercase;">Official Payment Receipt</div>
+              <div style="font-size: 20px; font-weight: 800; margin-top: 4px;">${gymDisplayName}</div>
+            </div>
+            <div style="padding: 22px 24px;">
+              <p style="margin: 0 0 16px; font-size: 14px; color: #334155;">Dear <strong>${registeredName}</strong>, thank you for enrolling with us. Here is your payment summary:</p>
+              <table style="width: 100%; border-collapse: collapse; font-size: 13.5px;">
+                <tr>
+                  <td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Receipt Date</td>
+                  <td style="padding: 8px 0; text-align: right; font-weight: 600; border-bottom: 1px solid #f1f5f9;">${receiptDate}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Membership Plan</td>
+                  <td style="padding: 8px 0; text-align: right; font-weight: 700; border-bottom: 1px solid #f1f5f9;">${resolvedPlanLabel}</td>
+                </tr>
+                ${planPrice > 0 ? `<tr><td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Plan Fee</td><td style="padding: 8px 0; text-align: right; font-weight: 600; border-bottom: 1px solid #f1f5f9;">₹${planPrice.toLocaleString('en-IN')}</td></tr>` : ''}
+                ${formJoiningFee > 0 ? `<tr><td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Joining Fee</td><td style="padding: 8px 0; text-align: right; font-weight: 600; border-bottom: 1px solid #f1f5f9;">₹${Number(formJoiningFee).toLocaleString('en-IN')}</td></tr>` : ''}
+                ${addonsTotal > 0 ? `<tr><td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Add-ons &amp; Services</td><td style="padding: 8px 0; text-align: right; font-weight: 600; border-bottom: 1px solid #f1f5f9;">₹${addonsTotal.toLocaleString('en-IN')}</td></tr>` : ''}
+                ${formGstEnabled ? `<tr><td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">GST (${formGstRate}%)</td><td style="padding: 8px 0; text-align: right; font-weight: 600; border-bottom: 1px solid #f1f5f9;">₹${Math.round(gstAmount).toLocaleString('en-IN')}</td></tr>` : ''}
+                <tr>
+                  <td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Payment Mode</td>
+                  <td style="padding: 8px 0; text-align: right; font-weight: 700; border-bottom: 1px solid #f1f5f9;">${settledMethod}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 12px 0 4px; font-size: 15px; font-weight: 800; color: #0f172a;">Total Paid</td>
+                  <td style="padding: 12px 0 4px; text-align: right; font-size: 17px; font-weight: 800; color: #059669;">₹${totalPayable.toLocaleString('en-IN')}</td>
+                </tr>
+              </table>
+              <p style="margin: 18px 0 0; font-size: 13px; color: #64748b;">Welcome aboard! Reach out anytime if you need assistance.</p>
+            </div>
+          </div>
+        `;
+
+        const withTimeout = <T,>(promise: Promise<T>, ms = 3000): Promise<T> =>
+          Promise.race([
+            promise,
+            new Promise<T>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms)),
+          ]);
+
+        let generatedPdfUri: string | undefined;
+        let generatedPdfFileName: string | undefined;
+        let generatedPdfBase64: string | undefined;
+        try {
+          let gymProfileMeta: Record<string, any> = {};
+          try {
+            const rawGymProfile = billingProfileStorage.getString(
+              `gymdeck_profile_v1_${authUser?.gymId || 'default'}`
+            );
+            if (rawGymProfile) gymProfileMeta = JSON.parse(rawGymProfile) || {};
+          } catch {
+            gymProfileMeta = {};
+          }
+          const gymAddressParts = [
+            gymProfileMeta.address,
+            gymProfileMeta.city,
+            gymProfileMeta.state,
+            gymProfileMeta.pincode,
+          ]
+            .map((part) => String(part || '').trim())
+            .filter(Boolean);
+
+          const pdfResult = await generateInvoicePdf({
+            gymName: gymDisplayName,
+            gymAddress: gymAddressParts.join(', ') || undefined,
+            gymEmail: gymProfileMeta.email || authUser?.email || undefined,
+            gymPhone: gymProfileMeta.primaryPhone || authUser?.phoneNumber || undefined,
+            gymTagline: gymProfileMeta.tagline || undefined,
+            receiptDate,
+            memberName: registeredName,
+            memberCode: createdMemberCode,
+            memberAddress: formAddress.trim() || undefined,
+            phone: registeredPhone || undefined,
+            email: registeredEmail || undefined,
+            planName: resolvedPlanLabel,
+            planDurationDays: selectedPlan?.durationDays ? Number(selectedPlan.durationDays) : undefined,
+            planPrice,
+            joiningFee: Number(formJoiningFee || 0),
+            addonsTotal,
+            gstEnabled: formGstEnabled,
+            gstRate: formGstRate,
+            gstAmount: Math.round(gstAmount),
+            totalAmount: totalPayable,
+            paymentMethod: settledMethod,
+          });
+          generatedPdfUri = pdfResult.uri;
+          generatedPdfFileName = pdfResult.fileName;
+          generatedPdfBase64 = pdfResult.base64;
+        } catch (pdfErr) {
+          console.warn('Invoice PDF generation note:', pdfErr);
+        }
+
+        const [waConnRes, emailOvRes] = await Promise.allSettled([
+          withTimeout(ownerWhatsAppService.getConnection(), 3000),
+          withTimeout(ownerEmailService.getOverview(), 3000),
+        ]);
+
+        const waConn = waConnRes.status === 'fulfilled' ? waConnRes.value : null;
+        const isWaLineActive = Boolean(
+          waConn?.status === 'CONNECTED' ||
+          waConn?.connectionStatus === 'CONNECTED' ||
+          waConn?.isLive
+        );
+
+        const emailOv = emailOvRes.status === 'fulfilled' ? emailOvRes.value : null;
+        const relayStatus = String(emailOv?.relayInfo?.status || '').toUpperCase();
+        const isEmailLineActive = Boolean(
+          emailOv?.relayInfo?.senderEmail &&
+          !['DISCONNECTED', 'INACTIVE', 'OFFLINE', 'DISABLED', 'ERROR'].includes(relayStatus) &&
+          (emailOv?.quota?.remainingQuota ?? 1) > 0
+        );
+
+        let waSent = false;
+        let emailSent = false;
+
+        if (isWaLineActive && cleanPhone) {
+          try {
+            if (generatedPdfBase64 && generatedPdfFileName) {
+              await ownerWhatsAppService.sendReceiptPdf({
+                phone: cleanPhone,
+                memberName: registeredName,
+                caption: billText,
+                pdfBase64: generatedPdfBase64,
+                fileName: generatedPdfFileName,
+              });
+              waSent = true;
+            } else if (createdMemberId) {
+              await ownerWhatsAppService.send({
+                memberIds: [createdMemberId],
+                mode: 'SELECTED',
+                body: billText,
+                title: 'Membership Fee Receipt',
+                confirm: true,
+              });
+              waSent = true;
+            }
+          } catch {
+            waSent = false;
+          }
+        }
+
+        if (isEmailLineActive && registeredEmail) {
+          try {
+            await ownerEmailService.sendEmail({
+              subject: emailSubject,
+              bodyHtml: billHtml,
+              bodyText: emailBodyText,
+              recipients: [
+                {
+                  email: registeredEmail,
+                  name: registeredName,
+                },
+              ],
+              ...(generatedPdfBase64 && generatedPdfFileName
+                ? {
+                    attachments: [
+                      {
+                        name: generatedPdfFileName,
+                        contentType: 'application/pdf',
+                        data: generatedPdfBase64,
+                      },
+                    ],
+                  }
+                : {}),
+            });
+            emailSent = true;
+          } catch {
+            emailSent = false;
+          }
+        }
+
+        const needsManualWa = Boolean(registeredPhone && !waSent);
+        const needsManualEmail = Boolean(registeredEmail && !emailSent);
+        if (needsManualWa || needsManualEmail) {
+          manualFallback = {
+            memberName: registeredName,
+            phone: registeredPhone || undefined,
+            email: registeredEmail || undefined,
+            planName: planName || 'Standard Membership',
+            totalAmount: totalPayable,
+            paymentMethod: settledMethod,
+            billText,
+            emailBodyText,
+            emailSubject,
+            pdfUri: generatedPdfUri,
+            pdfFileName: generatedPdfFileName,
+            waLineActive: waSent,
+            emailLineActive: emailSent,
+          };
+        }
+      }
+      setPendingManualBillTarget(manualFallback);
 
       // Close Add Member modal FIRST, then present Custom Success Modal from bottom to top
       closeAddMemberModal(() => {
@@ -1532,6 +2335,7 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
             fullName: registeredName,
             phone: registeredPhone,
             planName,
+            profilePhotoUrl: registeredPhotoUrl,
             isEdit: false,
           });
           setSuccessModalVisible(true);
@@ -1641,13 +2445,46 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
   }, []);
 
   const activeMembershipDetail = memberProfileDetail?.membership;
+  const resolvedPlanObj =
+    availablePlans.find(
+      (p) => p.id === (selectedMemberForView?.membershipPlanId || selectedMemberForView?.planId || activeMembershipDetail?.planId)
+    ) || null;
   const resolvedPlanName =
-    activeMembershipDetail?.planName ||
     selectedMemberForView?.membershipPlan ||
-    (selectedMemberForView?.planId
-      ? availablePlans.find((p) => p.id === selectedMemberForView.planId)?.planName
-      : undefined) ||
+    resolvedPlanObj?.planName ||
+    activeMembershipDetail?.planName ||
     'No Active Plan';
+  const resolvedDurationDays = activeMembershipDetail?.durationDays || resolvedPlanObj?.durationDays;
+
+  const resolvedBiometrics = useMemo(() => {
+    const rawNotes = selectedMemberForView?.notes || memberProfileDetail?.member?.notes || '';
+    let height = selectedMemberForView?.height ? String(selectedMemberForView.height) : '';
+    let weight = selectedMemberForView?.weight ? String(selectedMemberForView.weight) : '';
+    let bloodGroup = selectedMemberForView?.bloodGroup ? String(selectedMemberForView.bloodGroup) : '';
+
+    if (typeof rawNotes === 'string' && rawNotes.trim()) {
+      rawNotes.split('|').map((s: string) => s.trim()).forEach((part: string) => {
+        if (part.startsWith('Height:') && !height) {
+          height = part.replace('Height:', '').trim();
+        } else if (part.startsWith('Weight:') && !weight) {
+          weight = part.replace('Weight:', '').trim();
+        } else if (part.startsWith('Blood:') && !bloodGroup) {
+          bloodGroup = part.replace('Blood:', '').trim();
+        }
+      });
+    }
+
+    const formatMetric = (val: string, defaultUnit: string) => {
+      if (!val) return '-';
+      return /\s*[a-zA-Z]+$/.test(val) ? val.toUpperCase() : `${val} ${defaultUnit}`;
+    };
+
+    return {
+      heightDisplay: formatMetric(height, 'CM'),
+      weightDisplay: formatMetric(weight, 'KG'),
+      bloodDisplay: bloodGroup || '-',
+    };
+  }, [selectedMemberForView, memberProfileDetail]);
   const resolvedValidUntilRaw =
     activeMembershipDetail?.endDate ||
     selectedMemberForView?.expiresAt ||
@@ -1730,21 +2567,21 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
         key: 'residential',
         title: 'Residential Proof',
         sublabel: 'Address / ID record',
-        icon: Building2,
+        icon: Home,
         doc: findDoc(['residential', 'address', 'utility', 'lease', 'pan', 'tax_invoice', 'tax_id'], ['residentialUrl', 'addressProofUrl', 'panUrl', 'panDoc']),
       },
       {
         key: 'health',
         title: 'Health Certificate',
         sublabel: 'Fitness clearance',
-        icon: FileText,
+        icon: HeartPulse,
         doc: findDoc(['medical', 'health', 'fitness', 'noc'], ['medicalCertUrl', 'healthDoc', 'healthUrl']),
       },
       {
         key: 'others',
         title: 'Other Proofs',
         sublabel: 'Supporting docs',
-        icon: FileText,
+        icon: FolderOpen,
         doc: findDoc(['other', 'student', 'corporate', 'agreement', 'liability_waiver', 'contract'], ['otherDocUrl', 'agreementUrl', 'agreementDoc']),
       },
     ];
@@ -1760,6 +2597,7 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
     doc: any;
   }) => {
     const offscreenY = Math.max(screenHeight, 800);
+    setIsPdfFullscreen(false);
     setSelectedVaultDoc(item);
     vaultDocBackdropAnim.setValue(0);
     vaultDocTranslateY.setValue(offscreenY);
@@ -1797,6 +2635,7 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
         useNativeDriver: true,
       }),
     ]).start(() => {
+      setIsPdfFullscreen(false);
       setIsVaultDocModalOpen(false);
       setSelectedVaultDoc(null);
     });
@@ -1956,7 +2795,7 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
                     </Text>
                   </View>
 
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, position: 'relative' }}>
                     <DomWebView
                       source={{ uri }}
                       style={{ flex: 1, backgroundColor: isDark ? '#0B1120' : '#FFFFFF' }}
@@ -1964,6 +2803,43 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
                       showsVerticalScrollIndicator
                       allowsInlineMediaPlayback
                     />
+                    <View style={styles.pdfFullscreenActionsRow}>
+                      <TouchableOpacity
+                        style={[
+                          styles.pdfFullscreenTriggerBtn,
+                          {
+                            backgroundColor: isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(15, 23, 42, 0.85)',
+                            borderColor: 'rgba(255, 255, 255, 0.18)',
+                          },
+                        ]}
+                        onPress={() =>
+                          openDownloadConfirmModal({
+                            uri,
+                            title: selectedVaultDoc.title,
+                            fileName: `${selectedMemberForView?.fullName || 'Member'}_${selectedVaultDoc.title}.pdf`,
+                            kind: 'pdf',
+                          })
+                        }
+                        activeOpacity={0.82}
+                        accessibilityLabel="Download PDF"
+                      >
+                        <Download size={16} color="#FFFFFF" strokeWidth={2.3} />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.pdfFullscreenTriggerBtn,
+                          {
+                            backgroundColor: isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(15, 23, 42, 0.85)',
+                            borderColor: 'rgba(255, 255, 255, 0.18)',
+                          },
+                        ]}
+                        onPress={() => setIsPdfFullscreen(true)}
+                        activeOpacity={0.82}
+                        accessibilityLabel="View PDF in fullscreen"
+                      >
+                        <Maximize2 size={16} color="#FFFFFF" strokeWidth={2.3} />
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 </View>
               ) : isImagePreview && uri ? (
@@ -1971,16 +2847,69 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
                   style={[
                     styles.vaultModalImageWrap,
                     {
+                      position: 'relative',
                       backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
                       borderColor: isDark ? '#334155' : '#E2E8F0',
                     },
                   ]}
                 >
-                  <Image
-                    source={{ uri }}
-                    style={styles.vaultModalImage}
-                    resizeMode="contain"
-                  />
+                  <ScrollView
+                    style={{ width: '100%', height: '100%' }}
+                    contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}
+                    maximumZoomScale={4}
+                    minimumZoomScale={1}
+                    bouncesZoom
+                    centerContent
+                    showsHorizontalScrollIndicator={false}
+                    showsVerticalScrollIndicator={false}
+                  >
+                    <Image
+                      source={{ uri }}
+                      style={{
+                        width: Math.max(screenWidth - 64, 240),
+                        height: 220,
+                        borderRadius: 8,
+                      }}
+                      resizeMode="contain"
+                    />
+                  </ScrollView>
+                  <View style={styles.pdfFullscreenActionsRow}>
+                    <TouchableOpacity
+                      style={[
+                        styles.pdfFullscreenTriggerBtn,
+                        {
+                          backgroundColor: isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(15, 23, 42, 0.85)',
+                          borderColor: 'rgba(255, 255, 255, 0.18)',
+                        },
+                      ]}
+                      onPress={() =>
+                        openDownloadConfirmModal({
+                          uri,
+                          title: selectedVaultDoc.title,
+                          fileName: `${selectedMemberForView?.fullName || 'Member'}_${selectedVaultDoc.title}.jpg`,
+                          kind: 'image',
+                        })
+                      }
+                      activeOpacity={0.82}
+                      accessibilityLabel="Download image"
+                    >
+                      <Download size={16} color="#FFFFFF" strokeWidth={2.3} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.pdfFullscreenTriggerBtn,
+                        {
+                          backgroundColor: isDark ? 'rgba(15, 23, 42, 0.88)' : 'rgba(15, 23, 42, 0.85)',
+                          borderColor: 'rgba(255, 255, 255, 0.18)',
+                        },
+                      ]}
+                      onPress={() => setIsPdfFullscreen(true)}
+                      activeOpacity={0.82}
+                      accessibilityLabel="View image in fullscreen"
+                    >
+                      <Maximize2 size={16} color="#FFFFFF" strokeWidth={2.3} />
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ) : null}
 
@@ -2036,14 +2965,14 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
                   style={[
                     styles.setupGuideCancelBtn,
                     {
-                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      backgroundColor: isDark ? '#F8FAFC' : '#0F172A',
+                      borderColor: isDark ? '#F8FAFC' : '#0F172A',
                     },
                   ]}
                   onPress={closeVaultDocModal}
-                  activeOpacity={0.8}
+                  activeOpacity={0.85}
                 >
-                  <Text style={[styles.setupGuideCancelBtnText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
+                  <Text style={[styles.setupGuideCancelBtnText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
                     Close
                   </Text>
                 </TouchableOpacity>
@@ -2088,14 +3017,14 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
                   style={[
                     styles.setupGuideCancelBtn,
                     {
-                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                      backgroundColor: isDark ? '#F8FAFC' : '#0F172A',
+                      borderColor: isDark ? '#F8FAFC' : '#0F172A',
                     },
                   ]}
                   onPress={closeVaultDocModal}
-                  activeOpacity={0.8}
+                  activeOpacity={0.85}
                 >
-                  <Text style={[styles.setupGuideCancelBtnText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
+                  <Text style={[styles.setupGuideCancelBtnText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
                     Close
                   </Text>
                 </TouchableOpacity>
@@ -2132,6 +3061,73 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
             </>
           )}
         </Animated.View>
+
+        {isAvailable && (isPdfPreview || isImagePreview) && uri && isPdfFullscreen && (
+          <View
+            style={[
+              styles.pdfFullscreenOverlay,
+              { backgroundColor: isImagePreview ? '#0B1120' : isDark ? '#0B1120' : '#FFFFFF' },
+            ]}
+          >
+            {isPdfPreview ? (
+              <DomWebView
+                source={{ uri }}
+                style={{
+                  flex: 1,
+                  marginTop: insets.top,
+                  marginBottom: insets.bottom,
+                  backgroundColor: isDark ? '#0B1120' : '#FFFFFF',
+                }}
+                bounces={false}
+                showsVerticalScrollIndicator
+                allowsInlineMediaPlayback
+              />
+            ) : (
+              <ScrollView
+                style={{
+                  flex: 1,
+                  marginTop: insets.top,
+                  marginBottom: insets.bottom,
+                }}
+                contentContainerStyle={{
+                  flexGrow: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                maximumZoomScale={5}
+                minimumZoomScale={1}
+                bouncesZoom
+                centerContent
+                showsHorizontalScrollIndicator={false}
+                showsVerticalScrollIndicator={false}
+              >
+                <Image
+                  source={{ uri }}
+                  style={{
+                    width: screenWidth,
+                    height: screenHeight - insets.top - insets.bottom,
+                  }}
+                  resizeMode="contain"
+                />
+              </ScrollView>
+            )}
+            <TouchableOpacity
+              style={[
+                styles.pdfFullscreenCloseBtn,
+                {
+                  top: Math.max(insets.top + 12, 20),
+                  backgroundColor: isDark ? 'rgba(15, 23, 42, 0.9)' : 'rgba(15, 23, 42, 0.85)',
+                  borderColor: 'rgba(255, 255, 255, 0.22)',
+                },
+              ]}
+              onPress={() => setIsPdfFullscreen(false)}
+              activeOpacity={0.82}
+              accessibilityLabel="Close fullscreen document"
+            >
+              <X size={18} color="#FFFFFF" strokeWidth={2.6} />
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
     );
   };
@@ -2143,16 +3139,22 @@ export const InPlaceMembersView: React.FC<InPlaceMembersViewProps> = ({ isDark =
 
   const handleSendEmail = (email?: string | null, name?: string) => {
     if (!email) return;
-    const url = `mailto:${email}?subject=${encodeURIComponent('Greeting from GymDeck')}&body=${encodeURIComponent(`Hello ${name || 'Member'},\n\n`)}`;
+    const url = `mailto:${email}?subject=${encodeURIComponent(`Greetings from ${gymDisplayName}`)}&body=${encodeURIComponent(`Hello ${name || 'Member'},\n\n`)}`;
     Linking.openURL(url).catch(() => {});
   };
 
   const handleWhatsApp = (phoneNumber?: string) => {
     if (!phoneNumber) return;
-    const cleanPhone = phoneNumber.replace(/[^0-9]/g, '');
-    const url = `whatsapp://send?phone=${cleanPhone}`;
+    let digits = phoneNumber.replace(/[^0-9]/g, '');
+    if (digits.startsWith('0') && digits.length === 11) {
+      digits = digits.slice(1);
+    }
+    if (digits.length === 10) {
+      digits = `91${digits}`;
+    }
+    const url = `whatsapp://send?phone=${digits}`;
     Linking.openURL(url).catch(() => {
-      Linking.openURL(`https://wa.me/${cleanPhone}`).catch(() => {});
+      Linking.openURL(`https://wa.me/${digits}`).catch(() => {});
     });
   };
 
@@ -2272,6 +3274,7 @@ const renderRegistrationFormSheet = () => (
 
                 {/* Scrollable Registration Form Content */}
                 <ScrollView
+                  ref={registrationScrollRef}
                   style={styles.registrationScrollView}
                   contentContainerStyle={styles.registrationScrollContent}
                   showsVerticalScrollIndicator={false}
@@ -2357,7 +3360,6 @@ const renderRegistrationFormSheet = () => (
                                 if (missingFieldErrors.contactNumber) {
                                   setMissingFieldErrors((prev) => ({ ...prev, contactNumber: false }));
                                 }
-                                if (!formWhatsAppNumber) setFormWhatsAppNumber(txt);
                               }}
                               keyboardType="phone-pad"
                             />
@@ -2832,81 +3834,93 @@ const renderRegistrationFormSheet = () => (
                               </Text>
                             </View>
 
-                            {/* Action Buttons: Clean & Direct */}
-                            <View style={styles.proActionRow}>
-                              <TouchableOpacity
-                                style={[styles.proPrimaryBtn, { backgroundColor: '#EA580C' }]}
-                                onPress={() => {
-                                  requestCustomPermission('camera', () => {
-                                    setIsLiveCameraActive(true);
-                                  });
-                                }}
-                                activeOpacity={0.8}
-                              >
-                                <Camera size={16} color="#FFFFFF" strokeWidth={2.2} />
-                                <Text style={styles.proPrimaryBtnText}>
-                                  {formProfilePhoto ? 'Retake Photo' : 'Take Photo'}
-                                </Text>
-                              </TouchableOpacity>
-
-                              <TouchableOpacity
-                                style={[
-                                  styles.proSecondaryBtn,
-                                  {
-                                    backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
-                                    borderColor: isDark ? '#334155' : '#E2E8F0',
-                                  },
-                                ]}
-                                onPress={() => {
-                                  requestCustomPermission('gallery', async () => {
-                                    try {
-                                      const res = await ImagePicker.launchImageLibraryAsync({
-                                        mediaTypes: ['images'],
-                                        allowsEditing: true,
-                                        aspect: [1, 1],
-                                        quality: 0.85,
-                                      });
-                                      if (!res.canceled && res.assets?.[0]?.uri) {
-                                        setFormProfilePhoto(res.assets[0].uri);
-                                      }
-                                    } catch (e: any) {
-                                      Alert.alert(
-                                        'Gallery Error',
-                                        e?.message || 'Could not select photo'
-                                      );
-                                    }
-                                  });
-                                }}
-                                activeOpacity={0.8}
-                              >
-                                <UploadCloud
-                                  size={16}
-                                  color={isDark ? '#E2E8F0' : '#334155'}
-                                  strokeWidth={2.2}
-                                />
-                                <Text
-                                  style={[
-                                    styles.proSecondaryBtnText,
-                                    { color: isDark ? '#E2E8F0' : '#334155' },
-                                  ]}
+                            {/* Action Buttons: Clean & Properly Aligned */}
+                            <View style={{ width: '100%', gap: 10, marginTop: 18 }}>
+                              <View style={[styles.proActionRow, { marginTop: 0 }]}>
+                                <TouchableOpacity
+                                  style={[styles.proPrimaryBtn, { backgroundColor: '#EA580C', paddingHorizontal: 12 }]}
+                                  onPress={() => {
+                                    requestCustomPermission('camera', () => {
+                                      setIsLiveCameraActive(true);
+                                    });
+                                  }}
+                                  activeOpacity={0.82}
                                 >
-                                  Choose File
-                                </Text>
-                              </TouchableOpacity>
+                                  <Camera size={16} color="#FFFFFF" strokeWidth={2.2} />
+                                  <Text style={styles.proPrimaryBtnText} numberOfLines={1}>
+                                    {formProfilePhoto ? 'Retake Photo' : 'Take Photo'}
+                                  </Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                  style={[
+                                    styles.proSecondaryBtn,
+                                    {
+                                      backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
+                                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                                      paddingHorizontal: 12,
+                                    },
+                                  ]}
+                                  onPress={async () => {
+                                    const pickProfileImage = async () => {
+                                      try {
+                                        const res = await ImagePicker.launchImageLibraryAsync({
+                                          mediaTypes: ['images'],
+                                          allowsEditing: true,
+                                          aspect: [1, 1],
+                                          quality: 0.85,
+                                        });
+                                        if (!res.canceled && res.assets?.[0]?.uri) {
+                                          setFormProfilePhoto(res.assets[0].uri);
+                                        }
+                                      } catch (e: any) {
+                                        Alert.alert(
+                                          'Gallery Error',
+                                          e?.message || 'Could not select photo'
+                                        );
+                                      }
+                                    };
+                                    if (Platform.OS === 'ios') {
+                                      await pickProfileImage();
+                                    } else {
+                                      requestCustomPermission('gallery', pickProfileImage);
+                                    }
+                                  }}
+                                  activeOpacity={0.82}
+                                >
+                                  <UploadCloud
+                                    size={16}
+                                    color={isDark ? '#E2E8F0' : '#334155'}
+                                    strokeWidth={2.2}
+                                  />
+                                  <Text
+                                    style={[
+                                      styles.proSecondaryBtnText,
+                                      { color: isDark ? '#E2E8F0' : '#334155' },
+                                    ]}
+                                    numberOfLines={1}
+                                  >
+                                    Choose File
+                                  </Text>
+                                </TouchableOpacity>
+                              </View>
 
                               {formProfilePhoto && (
                                 <TouchableOpacity
                                   style={[
-                                    styles.proDeleteBtn,
+                                    styles.proDeletePhotoFullBtn,
                                     {
-                                      backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                                      backgroundColor: '#DC2626',
+                                      borderColor: '#DC2626',
                                     },
                                   ]}
                                   onPress={() => setFormProfilePhoto(null)}
-                                  activeOpacity={0.8}
+                                  activeOpacity={0.82}
                                 >
-                                  <Trash2 size={16} color="#EF4444" strokeWidth={2} />
+                                  <Trash2 size={15} color="#FFFFFF" strokeWidth={2.2} />
+                                  <Text style={[styles.proDeletePhotoFullText, { color: '#FFFFFF' }]}>
+                                    Delete Photo
+                                  </Text>
                                 </TouchableOpacity>
                               )}
                             </View>
@@ -3089,447 +4103,40 @@ const renderRegistrationFormSheet = () => (
                     <View style={{ flex: 1, paddingBottom: 40, gap: 14 }}>
                       {/* 2x2 Grid of Professional Monochrome / Corporate Surface Cards */}
                       <View style={styles.docCardsGrid}>
-                        {/* Row 1: Aadhaar Card & Residential Proof */}
                         <View style={styles.docCardsRow}>
-                          {/* Card 1: Aadhaar Card (National ID) */}
-                          <Animated.View
-                            style={[
-                              { flex: 1 },
-                              missingFieldErrors.aadhaar && {
-                                transform: [{ translateX: shakeAnim }],
-                              },
-                            ]}
-                          >
-                          <TouchableOpacity
-                            style={[
-                              styles.docCommCard,
-                              {
-                                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                                borderColor: missingFieldErrors.aadhaar
-                                  ? '#EF4444'
-                                  : formDocs.aadhaar
-                                  ? '#10B981'
-                                  : isDark
-                                  ? '#334155'
-                                  : '#E2E8F0',
-                                borderWidth: missingFieldErrors.aadhaar ? 1.8 : 1,
-                              },
-                            ]}
-                            onPress={() => {
-                              if (formDocs.aadhaar) {
-                                removeDocumentSlot('aadhaar');
-                                return;
-                              }
-                              openDocSourcePicker('aadhaar');
-                            }}
-                            activeOpacity={0.82}
-                          >
-                            <View style={styles.docCommCardTop}>
-                              <View
-                                style={[
-                                  styles.docCommIconBox,
-                                  {
-                                    backgroundColor: formDocs.aadhaar
-                                      ? (isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5')
-                                      : (isDark ? '#0F172A' : '#F8FAFC'),
-                                    borderColor: formDocs.aadhaar
-                                      ? (isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0')
-                                      : (isDark ? '#334155' : '#E2E8F0'),
-                                  },
-                                ]}
-                              >
-                                <CreditCard
-                                  size={16}
-                                  color={formDocs.aadhaar ? '#10B981' : (isDark ? '#94A3B8' : '#475569')}
-                                  strokeWidth={2.2}
-                                />
-                              </View>
-                            </View>
-
-                            <View style={{ marginTop: 10 }}>
-                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                                <Text
-                                  style={[
-                                    styles.docCommTitle,
-                                    { color: isDark ? '#FFFFFF' : '#0F172A' },
-                                  ]}
-                                  numberOfLines={1}
-                                >
-                                  Aadhaar Card
-                                </Text>
-                                <Text style={{ color: '#EF4444', fontSize: 14, fontWeight: '900', lineHeight: 16 }}>
-                                  *
-                                </Text>
-                              </View>
-                              <Text
-                                style={[
-                                  styles.docCommDesc,
-                                  { color: isDark ? '#94A3B8' : '#64748B' },
-                                ]}
-                                numberOfLines={1}
-                              >
-                                National ID · Front & Back
-                              </Text>
-                            </View>
-
-                            <View
-                              style={[
-                                styles.docCommActionBtn,
-                                {
-                                  backgroundColor: formDocs.aadhaar
-                                    ? (isDark ? '#064E3B' : '#ECFDF5')
-                                    : (isDark ? '#0F172A' : '#0F172A'),
-                                  borderColor: formDocs.aadhaar
-                                    ? (isDark ? '#047857' : '#A7F3D0')
-                                    : (isDark ? '#334155' : '#0F172A'),
-                                },
-                              ]}
-                            >
-                              {formDocs.aadhaar ? (
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                  <Check size={11} color="#059669" strokeWidth={3} />
-                                  <Text style={[styles.docCommActionBtnText, { color: '#059669' }]}>
-                                    Uploaded · Tap to Remove
-                                  </Text>
-                                </View>
-                              ) : (
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                  <UploadCloud size={11} color="#FFFFFF" strokeWidth={2.4} />
-                                  <Text style={[styles.docCommActionBtnText, { color: '#FFFFFF' }]}>
-                                    Upload Document
-                                  </Text>
-                                </View>
-                              )}
-                            </View>
-                          </TouchableOpacity>
-                          </Animated.View>
-
-                          {/* Card 2: Residential Proof */}
-                          <Animated.View
-                            style={[
-                              { flex: 1 },
-                              missingFieldErrors.residential && {
-                                transform: [{ translateX: shakeAnim }],
-                              },
-                            ]}
-                          >
-                          <TouchableOpacity
-                            style={[
-                              styles.docCommCard,
-                              {
-                                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                                borderColor: missingFieldErrors.residential
-                                  ? '#EF4444'
-                                  : formDocs.residential
-                                  ? '#10B981'
-                                  : isDark
-                                  ? '#334155'
-                                  : '#E2E8F0',
-                                borderWidth: missingFieldErrors.residential ? 1.8 : 1,
-                              },
-                            ]}
-                            onPress={() => {
-                              if (formDocs.residential) {
-                                removeDocumentSlot('residential');
-                                return;
-                              }
-                              openDocSourcePicker('residential');
-                            }}
-                            activeOpacity={0.82}
-                          >
-                            <View style={styles.docCommCardTop}>
-                              <View
-                                style={[
-                                  styles.docCommIconBox,
-                                  {
-                                    backgroundColor: formDocs.residential
-                                      ? (isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5')
-                                      : (isDark ? '#0F172A' : '#F8FAFC'),
-                                    borderColor: formDocs.residential
-                                      ? (isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0')
-                                      : (isDark ? '#334155' : '#E2E8F0'),
-                                  },
-                                ]}
-                              >
-                                <Building2
-                                  size={16}
-                                  color={formDocs.residential ? '#10B981' : (isDark ? '#94A3B8' : '#475569')}
-                                  strokeWidth={2.2}
-                                />
-                              </View>
-                            </View>
-
-                            <View style={{ marginTop: 10 }}>
-                              <Text
-                                style={[
-                                  styles.docCommTitle,
-                                  { color: isDark ? '#FFFFFF' : '#0F172A' },
-                                ]}
-                                numberOfLines={1}
-                              >
-                                Residential Proof
-                              </Text>
-                              <Text
-                                style={[
-                                  styles.docCommDesc,
-                                  { color: isDark ? '#94A3B8' : '#64748B' },
-                                ]}
-                                numberOfLines={1}
-                              >
-                                Utility Bill · Rent Lease
-                              </Text>
-                            </View>
-
-                            <View
-                              style={[
-                                styles.docCommActionBtn,
-                                {
-                                  backgroundColor: formDocs.residential
-                                    ? (isDark ? '#064E3B' : '#ECFDF5')
-                                    : (isDark ? '#0F172A' : '#F8FAFC'),
-                                  borderColor: formDocs.residential
-                                    ? (isDark ? '#047857' : '#A7F3D0')
-                                    : (isDark ? '#334155' : '#CBD5E1'),
-                                },
-                              ]}
-                            >
-                              {formDocs.residential ? (
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                  <Check size={11} color="#059669" strokeWidth={3} />
-                                  <Text style={[styles.docCommActionBtnText, { color: '#059669' }]}>
-                                    Uploaded · Tap to Remove
-                                  </Text>
-                                </View>
-                              ) : (
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                  <UploadCloud size={11} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
-                                  <Text style={[styles.docCommActionBtnText, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                                    Upload File
-                                  </Text>
-                                </View>
-                              )}
-                            </View>
-                          </TouchableOpacity>
-                          </Animated.View>
+                          {renderDocUploadCard({
+                            slot: 'aadhaar',
+                            title: 'Aadhaar Card',
+                            subtitle: 'National ID · Front & Back',
+                            required: true,
+                            icon: CreditCard,
+                            uploadLabel: 'Upload Document',
+                            isPrimaryEmpty: true,
+                          })}
+                          {renderDocUploadCard({
+                            slot: 'residential',
+                            title: 'Residential Proof',
+                            subtitle: 'Utility Bill · Rent Lease',
+                            icon: Home,
+                            uploadLabel: 'Upload File',
+                          })}
                         </View>
 
-                        {/* Row 2: Health Certificate & Other Documents */}
                         <View style={styles.docCardsRow}>
-                          {/* Card 3: Health Certificate */}
-                          <Animated.View
-                            style={[
-                              { flex: 1 },
-                              missingFieldErrors.health && {
-                                transform: [{ translateX: shakeAnim }],
-                              },
-                            ]}
-                          >
-                          <TouchableOpacity
-                            style={[
-                              styles.docCommCard,
-                              {
-                                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                                borderColor: missingFieldErrors.health
-                                  ? '#EF4444'
-                                  : formDocs.health
-                                  ? '#10B981'
-                                  : isDark
-                                  ? '#334155'
-                                  : '#E2E8F0',
-                                borderWidth: missingFieldErrors.health ? 1.8 : 1,
-                              },
-                            ]}
-                            onPress={() => {
-                              if (formDocs.health) {
-                                removeDocumentSlot('health');
-                                return;
-                              }
-                              openDocSourcePicker('health');
-                            }}
-                            activeOpacity={0.82}
-                          >
-                            <View style={styles.docCommCardTop}>
-                              <View
-                                style={[
-                                  styles.docCommIconBox,
-                                  {
-                                    backgroundColor: formDocs.health
-                                      ? (isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5')
-                                      : (isDark ? '#0F172A' : '#F8FAFC'),
-                                    borderColor: formDocs.health
-                                      ? (isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0')
-                                      : (isDark ? '#334155' : '#E2E8F0'),
-                                  },
-                                ]}
-                              >
-                                <ShieldCheck
-                                  size={16}
-                                  color={formDocs.health ? '#10B981' : (isDark ? '#94A3B8' : '#475569')}
-                                  strokeWidth={2.2}
-                                />
-                              </View>
-                            </View>
-
-                            <View style={{ marginTop: 10 }}>
-                              <Text
-                                style={[
-                                  styles.docCommTitle,
-                                  { color: isDark ? '#FFFFFF' : '#0F172A' },
-                                ]}
-                                numberOfLines={1}
-                              >
-                                Health Certificate
-                              </Text>
-                              <Text
-                                style={[
-                                  styles.docCommDesc,
-                                  { color: isDark ? '#94A3B8' : '#64748B' },
-                                ]}
-                                numberOfLines={1}
-                              >
-                                Medical Clearance · NOC
-                              </Text>
-                            </View>
-
-                            <View
-                              style={[
-                                styles.docCommActionBtn,
-                                {
-                                  backgroundColor: formDocs.health
-                                    ? (isDark ? '#064E3B' : '#ECFDF5')
-                                    : (isDark ? '#0F172A' : '#F8FAFC'),
-                                  borderColor: formDocs.health
-                                    ? (isDark ? '#047857' : '#A7F3D0')
-                                    : (isDark ? '#334155' : '#CBD5E1'),
-                                },
-                              ]}
-                            >
-                              {formDocs.health ? (
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                  <Check size={11} color="#059669" strokeWidth={3} />
-                                  <Text style={[styles.docCommActionBtnText, { color: '#059669' }]}>
-                                    Uploaded · Tap to Remove
-                                  </Text>
-                                </View>
-                              ) : (
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                  <UploadCloud size={11} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
-                                  <Text style={[styles.docCommActionBtnText, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                                    Upload File
-                                  </Text>
-                                </View>
-                              )}
-                            </View>
-                          </TouchableOpacity>
-                          </Animated.View>
-
-                          {/* Card 4: Other Documents */}
-                          <Animated.View
-                            style={[
-                              { flex: 1 },
-                              missingFieldErrors.others && {
-                                transform: [{ translateX: shakeAnim }],
-                              },
-                            ]}
-                          >
-                          <TouchableOpacity
-                            style={[
-                              styles.docCommCard,
-                              {
-                                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                                borderColor: missingFieldErrors.others
-                                  ? '#EF4444'
-                                  : formDocs.others
-                                  ? '#10B981'
-                                  : isDark
-                                  ? '#334155'
-                                  : '#E2E8F0',
-                                borderWidth: missingFieldErrors.others ? 1.8 : 1,
-                              },
-                            ]}
-                            onPress={() => {
-                              if (formDocs.others) {
-                                removeDocumentSlot('others');
-                                return;
-                              }
-                              openDocSourcePicker('others');
-                            }}
-                            activeOpacity={0.82}
-                          >
-                            <View style={styles.docCommCardTop}>
-                              <View
-                                style={[
-                                  styles.docCommIconBox,
-                                  {
-                                    backgroundColor: formDocs.others
-                                      ? (isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5')
-                                      : (isDark ? '#0F172A' : '#F8FAFC'),
-                                    borderColor: formDocs.others
-                                      ? (isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0')
-                                      : (isDark ? '#334155' : '#E2E8F0'),
-                                  },
-                                ]}
-                              >
-                                <FileText
-                                  size={16}
-                                  color={formDocs.others ? '#10B981' : (isDark ? '#94A3B8' : '#475569')}
-                                  strokeWidth={2.2}
-                                />
-                              </View>
-                            </View>
-
-                            <View style={{ marginTop: 10 }}>
-                              <Text
-                                style={[
-                                  styles.docCommTitle,
-                                  { color: isDark ? '#FFFFFF' : '#0F172A' },
-                                ]}
-                                numberOfLines={1}
-                              >
-                                Other Proofs
-                              </Text>
-                              <Text
-                                style={[
-                                  styles.docCommDesc,
-                                  { color: isDark ? '#94A3B8' : '#64748B' },
-                                ]}
-                                numberOfLines={1}
-                              >
-                                Student ID · Corporate Pass
-                              </Text>
-                            </View>
-
-                            <View
-                              style={[
-                                styles.docCommActionBtn,
-                                {
-                                  backgroundColor: formDocs.others
-                                    ? (isDark ? '#064E3B' : '#ECFDF5')
-                                    : (isDark ? '#0F172A' : '#F8FAFC'),
-                                  borderColor: formDocs.others
-                                    ? (isDark ? '#047857' : '#A7F3D0')
-                                    : (isDark ? '#334155' : '#CBD5E1'),
-                                },
-                              ]}
-                            >
-                              {formDocs.others ? (
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                  <Check size={11} color="#059669" strokeWidth={3} />
-                                  <Text style={[styles.docCommActionBtnText, { color: '#059669' }]}>
-                                    Uploaded · Tap to Remove
-                                  </Text>
-                                </View>
-                              ) : (
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                                  <UploadCloud size={11} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
-                                  <Text style={[styles.docCommActionBtnText, { color: isDark ? '#CBD5E1' : '#334155' }]}>
-                                    Upload File
-                                  </Text>
-                                </View>
-                              )}
-                            </View>
-                          </TouchableOpacity>
-                          </Animated.View>
+                          {renderDocUploadCard({
+                            slot: 'health',
+                            title: 'Health Certificate',
+                            subtitle: 'Medical Clearance · NOC',
+                            icon: HeartPulse,
+                            uploadLabel: 'Upload File',
+                          })}
+                          {renderDocUploadCard({
+                            slot: 'others',
+                            title: 'Other Proofs',
+                            subtitle: 'Student ID · Corporate Pass',
+                            icon: FolderOpen,
+                            uploadLabel: 'Upload File',
+                          })}
                         </View>
                       </View>
 
@@ -3764,18 +4371,23 @@ const renderRegistrationFormSheet = () => (
                             }
 
                             return (
-                              <TouchableOpacity
+                                <TouchableOpacity
                                 key={p.id}
                                 style={[
                                   styles.planSquareCard,
                                   cardWidth ? { width: cardWidth } : { flex: 1 },
                                   {
                                     backgroundColor: isPlanSelected
-                                      ? (isDark ? 'rgba(16, 185, 129, 0.12)' : '#F0FDF4')
+                                      ? '#059669'
                                       : (isDark ? '#1E293B' : '#FFFFFF'),
                                     borderColor: isPlanSelected
-                                      ? '#10B981'
+                                      ? '#047857'
                                       : (isDark ? '#334155' : '#E2E8F0'),
+                                    shadowColor: isPlanSelected ? '#059669' : '#000000',
+                                    shadowOffset: { width: 0, height: isPlanSelected ? 4 : 1 },
+                                    shadowOpacity: isPlanSelected ? 0.24 : 0.04,
+                                    shadowRadius: isPlanSelected ? 8 : 3,
+                                    elevation: isPlanSelected ? 4 : 1,
                                   },
                                 ]}
                                 onPress={() => {
@@ -3789,48 +4401,31 @@ const renderRegistrationFormSheet = () => (
                                 }}
                                 activeOpacity={0.85}
                               >
-                                {/* Top Header: Icon + Radio Indicator */}
+                                {/* Top Header: Clean Filled Icon + Radio Indicator */}
                                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                                  <View
-                                    style={[
-                                      styles.proIconBox,
-                                      {
-                                        width: 28,
-                                        height: 28,
-                                        borderRadius: 7,
-                                        backgroundColor: isPlanSelected
-                                          ? (isDark ? 'rgba(16, 185, 129, 0.2)' : '#ECFDF5')
-                                          : (isDark ? '#0F172A' : '#F8FAFC'),
-                                        borderColor: isPlanSelected
-                                          ? (isDark ? 'rgba(16, 185, 129, 0.4)' : '#A7F3D0')
-                                          : (isDark ? '#334155' : '#E2E8F0'),
-                                      },
-                                    ]}
-                                  >
-                                    <CreditCard
-                                      size={14}
-                                      color={isPlanSelected ? '#10B981' : (isDark ? '#94A3B8' : '#475569')}
-                                      strokeWidth={2.2}
-                                    />
-                                  </View>
+                                  <CreditCard
+                                    size={19}
+                                    color={isPlanSelected ? '#FFFFFF' : (isDark ? '#94A3B8' : '#334155')}
+                                    strokeWidth={2.2}
+                                  />
 
                                   <View
                                     style={[
                                       styles.planSquareRadio,
-                                      isPlanSelected && { backgroundColor: '#10B981', borderColor: '#10B981' },
+                                      isPlanSelected && { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
                                     ]}
                                   >
-                                    {isPlanSelected && <Check size={10} color="#FFFFFF" strokeWidth={3.5} />}
+                                    {isPlanSelected && <Check size={10} color="#059669" strokeWidth={3.5} />}
                                   </View>
                                 </View>
 
                                 {/* Middle Content: Plan Name & Tags */}
-                                <View style={{ marginTop: 6 }}>
+                                <View style={{ marginTop: 8 }}>
                                   <Text
                                     style={{
-                                      fontSize: 13,
+                                      fontSize: 13.5,
                                       fontWeight: '800',
-                                      color: isDark ? '#FFFFFF' : '#0F172A',
+                                      color: isPlanSelected ? '#FFFFFF' : (isDark ? '#FFFFFF' : '#0F172A'),
                                       letterSpacing: -0.2,
                                     }}
                                     numberOfLines={1}
@@ -3841,8 +4436,8 @@ const renderRegistrationFormSheet = () => (
                                     style={{
                                       fontSize: 10,
                                       fontWeight: '600',
-                                      color: isDark ? '#94A3B8' : '#64748B',
-                                      marginTop: 1,
+                                      color: isPlanSelected ? 'rgba(255, 255, 255, 0.85)' : (isDark ? '#94A3B8' : '#64748B'),
+                                      marginTop: 2,
                                     }}
                                     numberOfLines={1}
                                   >
@@ -3857,7 +4452,7 @@ const renderRegistrationFormSheet = () => (
                                       style={{
                                         fontSize: 16,
                                         fontWeight: '900',
-                                        color: isDark ? '#FFFFFF' : '#0F172A',
+                                        color: isPlanSelected ? '#FFFFFF' : (isDark ? '#FFFFFF' : '#0F172A'),
                                         letterSpacing: -0.3,
                                       }}
                                     >
@@ -3867,7 +4462,7 @@ const renderRegistrationFormSheet = () => (
                                       style={{
                                         fontSize: 9.5,
                                         fontWeight: '600',
-                                        color: isDark ? '#94A3B8' : '#64748B',
+                                        color: isPlanSelected ? 'rgba(255, 255, 255, 0.82)' : (isDark ? '#94A3B8' : '#64748B'),
                                       }}
                                     >
                                       /{p.durationDays}d
@@ -3879,10 +4474,10 @@ const renderRegistrationFormSheet = () => (
                                       styles.planSquareActionBtn,
                                       {
                                         backgroundColor: isPlanSelected
-                                          ? (isDark ? '#064E3B' : '#ECFDF5')
-                                          : (isDark ? '#0F172A' : '#0F172A'),
+                                          ? 'rgba(255, 255, 255, 0.18)'
+                                          : '#0F172A',
                                         borderColor: isPlanSelected
-                                          ? (isDark ? '#047857' : '#A7F3D0')
+                                          ? 'rgba(255, 255, 255, 0.34)'
                                           : (isDark ? '#334155' : '#0F172A'),
                                         marginTop: 6,
                                       },
@@ -3891,7 +4486,7 @@ const renderRegistrationFormSheet = () => (
                                     <Text
                                       style={[
                                         styles.planSquareActionText,
-                                        { color: isPlanSelected ? '#059669' : '#FFFFFF' },
+                                        { color: '#FFFFFF' },
                                       ]}
                                     >
                                       {isPlanSelected ? 'Selected' : 'Select'}
@@ -3913,23 +4508,10 @@ const renderRegistrationFormSheet = () => (
                                   borderColor: isDark ? '#475569' : '#CBD5E1',
                                 },
                               ]}
-                              onPress={() => {
-                                closeAddMemberModal();
-                                router.push('/plans' as any);
-                              }}
+                              onPress={openCreatePlanModal}
                               activeOpacity={0.75}
                             >
-                              <View
-                                style={[
-                                  styles.planDottedIconBox,
-                                  {
-                                    backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-                                    borderColor: isDark ? '#475569' : '#E2E8F0',
-                                  },
-                                ]}
-                              >
-                                <Plus size={18} color={isDark ? '#E2E8F0' : '#475569'} strokeWidth={2.5} />
-                              </View>
+                              <Plus size={22} color="#EA580C" strokeWidth={2.6} />
                               <Text
                                 style={{
                                   fontSize: 12,
@@ -3992,9 +4574,9 @@ const renderRegistrationFormSheet = () => (
                               horizontal
                               showsHorizontalScrollIndicator={false}
                               contentContainerStyle={{ gap: 10, paddingVertical: 2, paddingRight: 4 }}
-                              decelerationRate="fast"
-                              snapToInterval={itemWidth * 2 + 10}
-                              snapToAlignment="start"
+                              decelerationRate="normal"
+                              nestedScrollEnabled
+                              directionalLockEnabled
                             >
                               {availablePlans.map((p) => renderPlanSquareCard(p, itemWidth))}
                               {renderCreatePlanDottedCard(itemWidth)}
@@ -4014,17 +4596,7 @@ const renderRegistrationFormSheet = () => (
                         ]}
                       >
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <View
-                            style={[
-                              styles.proIconBox,
-                              {
-                                backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                                borderColor: isDark ? '#334155' : '#E2E8F0',
-                              },
-                            ]}
-                          >
-                            <CreditCard size={15} color={isDark ? '#94A3B8' : '#475569'} strokeWidth={2.2} />
-                          </View>
+                          <CreditCard size={18} color="#EA580C" strokeWidth={2.2} />
                           <View style={{ flex: 1 }}>
                             <Text style={[styles.proSectionHeaderTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
                               One-Time Joining Fee
@@ -4108,17 +4680,7 @@ const renderRegistrationFormSheet = () => (
                       >
                         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 8 }}>
-                            <View
-                              style={[
-                                styles.proIconBox,
-                                {
-                                  backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                                  borderColor: isDark ? '#334155' : '#E2E8F0',
-                                },
-                              ]}
-                            >
-                              <Percent size={15} color={isDark ? '#94A3B8' : '#475569'} strokeWidth={2.2} />
-                            </View>
+                            <Percent size={18} color="#EA580C" strokeWidth={2.3} />
                             <View style={{ flex: 1 }}>
                               <Text style={[styles.proSectionHeaderTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
                                 GST Tax
@@ -4175,46 +4737,42 @@ const renderRegistrationFormSheet = () => (
                               flexDirection: 'row',
                               alignItems: 'center',
                               justifyContent: 'space-between',
+                              gap: 10,
                               marginTop: 11,
                               paddingTop: 10,
                               borderTopWidth: 1,
                               borderTopColor: isDark ? '#334155' : '#F1F5F9',
                             }}
                           >
-                            <View style={{ flexDirection: 'row', gap: 6 }}>
-                              {([5, 12, 18] as const).map((rate) => {
-                                const isRateActive = formGstRate === rate;
-                                return (
-                                  <TouchableOpacity
-                                    key={rate}
-                                    style={[
-                                      styles.proPresetPill,
-                                      isRateActive
-                                        ? { backgroundColor: '#0F172A', borderColor: '#0F172A' }
-                                        : {
-                                            backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                                            borderColor: isDark ? '#334155' : '#E2E8F0',
-                                          },
-                                    ]}
-                                    onPress={() => setFormGstRate(rate)}
-                                  >
-                                    <Text
-                                      style={[
-                                        styles.proPresetPillText,
-                                        {
-                                          color: isRateActive
-                                            ? '#FFFFFF'
-                                            : isDark
-                                            ? '#CBD5E1'
-                                            : '#475569',
-                                        },
-                                      ]}
-                                    >
-                                      {rate}% GST
-                                    </Text>
-                                  </TouchableOpacity>
-                                );
-                              })}
+                            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <Text style={{ fontSize: 11.5, fontWeight: '700', color: isDark ? '#CBD5E1' : '#475569' }}>
+                                Custom GST
+                              </Text>
+                              <View
+                                style={[
+                                  styles.proInputWrapper,
+                                  {
+                                    flex: 1,
+                                    maxWidth: 110,
+                                    backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                                  },
+                                ]}
+                              >
+                                <TextInput
+                                  style={[styles.proInputFieldText, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                                  value={formGstRate > 0 ? String(formGstRate) : ''}
+                                  onChangeText={(val) => {
+                                    const cleaned = val.replace(/[^0-9.]/g, '');
+                                    const parsed = parseFloat(cleaned);
+                                    setFormGstRate(!cleaned || isNaN(parsed) ? 0 : Math.min(parsed, 100));
+                                  }}
+                                  keyboardType="decimal-pad"
+                                  placeholder="18"
+                                  placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                                />
+                                <Text style={[styles.proInputPrefix, { marginLeft: 2, marginRight: 0 }]}>%</Text>
+                              </View>
                             </View>
 
                             {/* Tax Amount Display */}
@@ -4260,17 +4818,7 @@ const renderRegistrationFormSheet = () => (
                         ]}
                       >
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <View
-                            style={[
-                              styles.proIconBox,
-                              {
-                                backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                                borderColor: isDark ? '#334155' : '#E2E8F0',
-                              },
-                            ]}
-                          >
-                            <Package size={15} color={isDark ? '#94A3B8' : '#475569'} strokeWidth={2.2} />
-                          </View>
+                          <Package size={18} color="#EA580C" strokeWidth={2.2} />
                           <View style={{ flex: 1 }}>
                             <Text style={[styles.proSectionHeaderTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
                               Add-on Amenities & Services
@@ -4644,7 +5192,7 @@ const renderRegistrationFormSheet = () => (
 
                   {/* PAGE 5: Payment Settlement & Bill Summary */}
                   {regPage === 5 && (
-                    <View style={{ flex: 1, paddingBottom: 60, gap: 14 }}>
+                    <View style={{ paddingBottom: 24, gap: 14 }}>
                       {/* Official Tax Invoice Itemization Card */}
                       <View
                         style={[
@@ -4669,17 +5217,7 @@ const renderRegistrationFormSheet = () => (
                         {/* Official Bill Header */}
                         <View style={styles.proBillHeader}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                            <View
-                              style={[
-                                styles.proIconBox,
-                                {
-                                  backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                                  borderColor: isDark ? '#334155' : '#E2E8F0',
-                                },
-                              ]}
-                            >
-                              <Receipt size={16} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.2} />
-                            </View>
+                            <Receipt size={20} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.2} />
                             <View>
                               <Text style={[styles.proSectionHeaderTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
                                 INVOICE ITEMIZATION
@@ -4859,13 +5397,8 @@ const renderRegistrationFormSheet = () => (
 
                       {/* Right/Bottom: Payment Mode Selection */}
                       <View style={[styles.controlBoxCard, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                           <Text style={[styles.controlBoxTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Select Payment Mode</Text>
-                          {isDynamicQrActive && (
-                            <TouchableOpacity onPress={() => setIsDynamicQrActive(false)}>
-                              <Text style={{ fontSize: 11, color: '#F97316', fontWeight: '700' }}>Change Mode</Text>
-                            </TouchableOpacity>
-                          )}
                         </View>
 
                         {/* Mode 1: Cash Settlement */}
@@ -4873,7 +5406,7 @@ const renderRegistrationFormSheet = () => (
                           style={[
                             styles.paymentModeOptionBox,
                             formPaymentMethod === 'CASH' && !isDynamicQrActive
-                              ? { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.12)' : '#ECFDF5', borderColor: '#10B981' }
+                              ? { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.14)' : '#ECFDF5', borderColor: '#10B981', borderWidth: 1.5 }
                               : { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
                           ]}
                           onPress={() => {
@@ -4882,14 +5415,25 @@ const renderRegistrationFormSheet = () => (
                           }}
                           activeOpacity={0.8}
                         >
-                          <View style={[styles.paymentModeIcon, { backgroundColor: '#ECFDF5' }]}>
-                            <Banknote size={18} color="#059669" strokeWidth={2.2} />
-                          </View>
-                          <View style={{ flex: 1, marginLeft: 10 }}>
+                          <Banknote size={22} color="#059669" strokeWidth={2.2} />
+                          <View style={{ flex: 1, marginLeft: 12 }}>
                             <Text style={[styles.paymentModeTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Cash Settlement</Text>
                             <Text style={[styles.paymentModeSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Collect physical currency at desk</Text>
                           </View>
-                          <View style={styles.tagDirectDesk}><Text style={styles.tagDirectDeskText}>DIRECT DESK</Text></View>
+                          <View
+                            style={{
+                              width: 22,
+                              height: 22,
+                              borderRadius: 11,
+                              borderWidth: 1.5,
+                              borderColor: formPaymentMethod === 'CASH' && !isDynamicQrActive ? '#059669' : isDark ? '#475569' : '#CBD5E1',
+                              backgroundColor: formPaymentMethod === 'CASH' && !isDynamicQrActive ? '#059669' : 'transparent',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            {formPaymentMethod === 'CASH' && !isDynamicQrActive && <Check size={13} color="#FFFFFF" strokeWidth={3} />}
+                          </View>
                         </TouchableOpacity>
 
                         {/* Mode 2: UPI / Scan QR */}
@@ -4897,9 +5441,9 @@ const renderRegistrationFormSheet = () => (
                           style={[
                             styles.paymentModeOptionBox,
                             formPaymentMethod === 'UPI' || isDynamicQrActive
-                              ? { backgroundColor: isDark ? 'rgba(99, 102, 241, 0.12)' : '#EEF2FF', borderColor: '#6366F1' }
+                              ? { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.14)' : '#ECFDF5', borderColor: '#10B981', borderWidth: 1.5 }
                               : { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' },
-                            { marginTop: 8 },
+                            { marginTop: 10 },
                           ]}
                           onPress={() => {
                             setFormPaymentMethod('UPI');
@@ -4907,54 +5451,179 @@ const renderRegistrationFormSheet = () => (
                           }}
                           activeOpacity={0.8}
                         >
-                          <View style={[styles.paymentModeIcon, { backgroundColor: '#EEF2FF' }]}>
-                            <QrCode size={18} color="#4F46E5" strokeWidth={2.2} />
-                          </View>
-                          <View style={{ flex: 1, marginLeft: 10 }}>
+                          <QrCode size={22} color="#059669" strokeWidth={2.2} />
+                          <View style={{ flex: 1, marginLeft: 12 }}>
                             <Text style={[styles.paymentModeTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>UPI / Scan QR</Text>
-                            <Text style={[styles.paymentModeSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Dynamic QR scan or VPA push</Text>
+                            <Text style={[styles.paymentModeSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Scan gym banking QR code</Text>
                           </View>
-                          <View style={styles.tagInstant}><Text style={styles.tagInstantText}>INSTANT</Text></View>
+                          <View
+                            style={{
+                              width: 22,
+                              height: 22,
+                              borderRadius: 11,
+                              borderWidth: 1.5,
+                              borderColor: formPaymentMethod === 'UPI' || isDynamicQrActive ? '#059669' : isDark ? '#475569' : '#CBD5E1',
+                              backgroundColor: formPaymentMethod === 'UPI' || isDynamicQrActive ? '#059669' : 'transparent',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            {(formPaymentMethod === 'UPI' || isDynamicQrActive) && <Check size={13} color="#FFFFFF" strokeWidth={3} />}
+                          </View>
                         </TouchableOpacity>
 
                         {/* Mode 3: Card Terminal (Coming Soon Disabled) */}
-                        <View style={[styles.paymentModeOptionBox, styles.paymentModeDisabled, { marginTop: 8 }]}>
-                          <View style={[styles.paymentModeIcon, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
-                            <CreditCard size={18} color="#94A3B8" strokeWidth={2.2} />
-                          </View>
-                          <View style={{ flex: 1, marginLeft: 10 }}>
+                        <View style={[styles.paymentModeOptionBox, styles.paymentModeDisabled, { marginTop: 10 }]}>
+                          <CreditCard size={22} color="#94A3B8" strokeWidth={2.2} />
+                          <View style={{ flex: 1, marginLeft: 12 }}>
                             <Text style={[styles.paymentModeTitle, { color: '#94A3B8' }]}>Card Terminal</Text>
                             <Text style={[styles.paymentModeSubtitle, { color: '#94A3B8' }]}>POS reader swipe, tap & chip processing</Text>
                           </View>
                           <View style={styles.tagComingSoon}><Text style={styles.tagComingSoonText}>COMING SOON</Text></View>
                         </View>
 
-                        {/* Dynamic QR Display or UPI Push Helper */}
+                        {/* Live Scannable Banking UPI QR Display (Clickable to Zoom) */}
                         {isDynamicQrActive && (
-                          <View style={[styles.qrOverlayBox, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                            <View style={styles.qrInnerRow}>
-                              {/* Vector QR code display */}
-                              <View style={styles.qrCodeBox}>
-                                <QrCode size={64} color="#0F172A" strokeWidth={2} />
-                                <View style={styles.qrLiveBadge}>
-                                  <View style={styles.greenPulseDot} />
-                                  <Text style={styles.qrLiveText}>Live Dynamic QR</Text>
+                          <View
+                            style={[
+                              styles.qrOverlayBox,
+                              {
+                                backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                                borderColor: isDark ? '#334155' : '#E2E8F0',
+                                marginTop: 12,
+                              },
+                            ]}
+                          >
+                            {upiQrMatrix ? (
+                              <>
+                                <View style={styles.qrInnerRow}>
+                                  <TouchableOpacity
+                                    onPress={openUpiQrZoom}
+                                    activeOpacity={0.82}
+                                    style={{
+                                      backgroundColor: '#FFFFFF',
+                                      padding: 10,
+                                      borderRadius: 12,
+                                      borderWidth: 1,
+                                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                    }}
+                                  >
+                                    <Svg
+                                      width={98}
+                                      height={98}
+                                      viewBox={`0 0 ${upiQrMatrix.length + QR_QUIET_ZONE * 2} ${upiQrMatrix.length + QR_QUIET_ZONE * 2}`}
+                                    >
+                                      <Rect
+                                        x={0}
+                                        y={0}
+                                        width={upiQrMatrix.length + QR_QUIET_ZONE * 2}
+                                        height={upiQrMatrix.length + QR_QUIET_ZONE * 2}
+                                        fill="#FFFFFF"
+                                      />
+                                      {upiQrMatrix.map((row, rIdx) =>
+                                        row.map((cell, cIdx) => {
+                                          if (!cell) return null;
+                                          const finder = isFinderModule(rIdx, cIdx, upiQrMatrix.length);
+                                          return (
+                                            <Rect
+                                              key={`p5qr-${rIdx}-${cIdx}`}
+                                              x={cIdx + QR_QUIET_ZONE}
+                                              y={rIdx + QR_QUIET_ZONE}
+                                              width={1}
+                                              height={1}
+                                              rx={finder ? 0.12 : 0.2}
+                                              fill="#0F172A"
+                                            />
+                                          );
+                                        })
+                                      )}
+                                    </Svg>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}>
+                                      <Maximize2 size={10} color="#0F172A" strokeWidth={2.5} />
+                                      <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#0F172A' }}>
+                                        Tap to Zoom
+                                      </Text>
+                                    </View>
+                                  </TouchableOpacity>
+
+                                  <View style={{ flex: 1, marginLeft: 14, justifyContent: 'center' }}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 4 }}>
+                                      <View style={styles.greenPulseDot} />
+                                      <Text style={{ fontSize: 10, fontWeight: '800', color: '#059669', letterSpacing: 0.5 }}>
+                                        SCANNABLE UPI QR
+                                      </Text>
+                                    </View>
+                                    <Text style={[styles.qrBeneficiaryName, { color: isDark ? '#FFFFFF' : '#0F172A', fontSize: 14, fontWeight: '800' }]} numberOfLines={1}>
+                                      {gymUpiHolder || gymDisplayName}
+                                    </Text>
+                                    <Text
+                                      style={[
+                                        styles.qrBeneficiaryVpa,
+                                        {
+                                          color: isDark ? '#94A3B8' : '#475569',
+                                          fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+                                          fontSize: 11.5,
+                                          marginTop: 2,
+                                        },
+                                      ]}
+                                      numberOfLines={1}
+                                    >
+                                      {gymUpiId}
+                                    </Text>
+                                    {page5PayableTotal > 0 && (
+                                      <Text style={{ fontSize: 13, fontWeight: '900', color: isDark ? '#34D399' : '#059669', marginTop: 6 }}>
+                                        ₹{page5PayableTotal.toLocaleString('en-IN')}
+                                      </Text>
+                                    )}
+                                    <View style={{ flexDirection: 'row', gap: 4, marginTop: 8, flexWrap: 'wrap' }}>
+                                      {['GPay', 'PhonePe', 'Paytm', 'BHIM'].map((app) => (
+                                        <View key={app} style={styles.appPill}><Text style={styles.appPillText}>{app}</Text></View>
+                                      ))}
+                                    </View>
+                                  </View>
+                                </View>
+                                <Text style={[styles.qrHelpNote, { color: isDark ? '#94A3B8' : '#64748B', marginTop: 10 }]}>
+                                  Tap QR to enlarge. Ask member to scan with any UPI app to pay.
+                                </Text>
+                              </>
+                            ) : (
+                              <View
+                                style={{
+                                  backgroundColor: '#0F172A',
+                                  borderRadius: 12,
+                                  borderWidth: 1.5,
+                                  borderColor: '#DC2626',
+                                  padding: 14,
+                                  flexDirection: 'row',
+                                  alignItems: 'flex-start',
+                                  gap: 12,
+                                }}
+                              >
+                                <View
+                                  style={{
+                                    width: 34,
+                                    height: 34,
+                                    borderRadius: 17,
+                                    backgroundColor: '#DC2626',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    marginTop: 1,
+                                  }}
+                                >
+                                  <AlertTriangle size={17} color="#FFFFFF" strokeWidth={2.4} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                  <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' }}>
+                                    Merchant UPI ID Not Configured
+                                  </Text>
+                                  <Text style={{ fontSize: 11.5, color: '#CBD5E1', lineHeight: 16.5, marginTop: 3 }}>
+                                    Add your UPI ID in Gym Profile → Banking to generate a live scannable payment QR code.
+                                  </Text>
                                 </View>
                               </View>
-                              <View style={{ flex: 1, marginLeft: 12 }}>
-                                <Text style={[styles.qrBeneficiaryTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Verified Settlement</Text>
-                                <Text style={[styles.qrBeneficiaryName, { color: isDark ? '#C7D2FE' : '#4F46E5' }]}>GYMDECK HEALTH PVT</Text>
-                                <Text style={[styles.qrBeneficiaryVpa, { color: isDark ? '#94A3B8' : '#64748B' }]}>gymdeck@okaxis</Text>
-                                <View style={{ flexDirection: 'row', gap: 4, marginTop: 6, flexWrap: 'wrap' }}>
-                                  {['GPay', 'PhonePe', 'Paytm', 'BHIM'].map((app) => (
-                                    <View key={app} style={styles.appPill}><Text style={styles.appPillText}>{app}</Text></View>
-                                  ))}
-                                </View>
-                              </View>
-                            </View>
-                            <Text style={[styles.qrHelpNote, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                              Ask member to scan this QR code with any UPI app to pay.
-                            </Text>
+                            )}
                           </View>
                         )}
                       </View>
@@ -4963,28 +5632,65 @@ const renderRegistrationFormSheet = () => (
                       <TouchableOpacity
                         style={[
                           styles.consentToggleRow,
-                          { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' },
+                          {
+                            backgroundColor: formSendDigitalReceipt
+                              ? '#0F172A'
+                              : isDark ? '#1E293B' : '#FFFFFF',
+                            borderColor: formSendDigitalReceipt
+                              ? '#059669'
+                              : isDark ? '#334155' : '#E2E8F0',
+                            borderWidth: 1.5,
+                            paddingVertical: 14,
+                            paddingHorizontal: 14,
+                            borderRadius: 14,
+                          },
                         ]}
                         onPress={() => setFormSendDigitalReceipt(!formSendDigitalReceipt)}
-                        activeOpacity={0.8}
+                        activeOpacity={0.85}
                       >
                         <View
                           style={[
                             styles.consentCheckbox,
-                            formSendDigitalReceipt && { backgroundColor: '#4F46E5', borderColor: '#4F46E5' },
+                            {
+                              width: 22,
+                              height: 22,
+                              borderRadius: 6,
+                              borderColor: formSendDigitalReceipt ? '#059669' : isDark ? '#475569' : '#CBD5E1',
+                              backgroundColor: formSendDigitalReceipt ? '#059669' : 'transparent',
+                            },
                           ]}
                         >
-                          {formSendDigitalReceipt && <Check size={12} color="#FFFFFF" strokeWidth={3} />}
+                          {formSendDigitalReceipt && <Check size={13} color="#FFFFFF" strokeWidth={3} />}
                         </View>
-                        <View style={{ flex: 1, marginLeft: 10 }}>
-                          <Text style={[styles.consentHeadlineText, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                        <View style={{ flex: 1, marginLeft: 12, paddingRight: 8 }}>
+                          <Text
+                            style={[
+                              styles.consentHeadlineText,
+                              {
+                                color: formSendDigitalReceipt ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A',
+                                fontWeight: '800',
+                                fontSize: 14,
+                              },
+                            ]}
+                          >
                             Generate & Send Digital Receipt
                           </Text>
-                          <Text style={{ fontSize: 10, color: isDark ? '#94A3B8' : '#64748B', marginTop: 1 }}>
-                            Delivered via WhatsApp / SMS upon profile activation.
+                          <Text
+                            style={{
+                              fontSize: 11.5,
+                              color: formSendDigitalReceipt ? '#CBD5E1' : isDark ? '#94A3B8' : '#64748B',
+                              marginTop: 2,
+                              lineHeight: 16,
+                            }}
+                          >
+                            Creates PDF bill & delivers via active WhatsApp or Email.
                           </Text>
                         </View>
-                        <View style={styles.automatedBadge}><Text style={styles.automatedBadgeText}>Automated</Text></View>
+                        <Send
+                          size={19}
+                          color={formSendDigitalReceipt ? '#34D399' : isDark ? '#64748B' : '#94A3B8'}
+                          strokeWidth={2.3}
+                        />
                       </TouchableOpacity>
                     </View>
                   )}
@@ -5227,6 +5933,152 @@ const renderRegistrationFormSheet = () => (
             }}
           />
 
+          {/* Full 4-Step Plan Configuration Modal (Identical to Plans Page Add Plan Modal) */}
+          <PlanFormModal
+            visible={isCreatePlanModalOpen}
+            isDark={isDark}
+            inline={true}
+            mode="create"
+            showAlertOnSave={false}
+            onClose={() => setIsCreatePlanModalOpen(false)}
+            onSaved={async (savedPlan) => {
+              await refetchPlans();
+              if (savedPlan?.id) {
+                setFormSelectedPlanId(savedPlan.id);
+                if (missingFieldErrors.membershipPlan) {
+                  setMissingFieldErrors((prev) => ({ ...prev, membershipPlan: false }));
+                }
+              }
+            }}
+          />
+
+          {/* In-Modal UPI QR Zoom Overlay */}
+          {isUpiQrZoomOpen && upiQrMatrix && (
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  zIndex: 99998,
+                  elevation: 99998,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  paddingHorizontal: 22,
+                },
+              ]}
+            >
+              <TouchableWithoutFeedback onPress={closeUpiQrZoom}>
+                <Animated.View
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { backgroundColor: 'rgba(0,0,0,0.68)', opacity: upiQrZoomBackdropAnim },
+                  ]}
+                />
+              </TouchableWithoutFeedback>
+
+              <Animated.View
+                style={[
+                  {
+                    width: '100%',
+                    maxWidth: 340,
+                    borderRadius: 22,
+                    borderWidth: 1.5,
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                    padding: 20,
+                    alignItems: 'center',
+                    transform: [{ scale: upiQrZoomScaleAnim }],
+                  },
+                ]}
+              >
+                <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                  <View style={{ flex: 1, paddingRight: 10 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#059669', letterSpacing: 1 }}>
+                      MERCHANT UPI QR
+                    </Text>
+                    <Text style={{ fontSize: 17, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 2 }} numberOfLines={1}>
+                      {gymUpiHolder || gymDisplayName}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={closeUpiQrZoom}
+                    style={[
+                      styles.modalCloseSquare,
+                      {
+                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                        borderColor: isDark ? '#334155' : '#CBD5E1',
+                      },
+                    ]}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <X size={16} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.5} />
+                  </TouchableOpacity>
+                </View>
+
+                <View
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    padding: 16,
+                    borderRadius: 18,
+                    borderWidth: 1,
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  }}
+                >
+                  <Svg
+                    width={220}
+                    height={220}
+                    viewBox={`0 0 ${upiQrMatrix.length + QR_QUIET_ZONE * 2} ${upiQrMatrix.length + QR_QUIET_ZONE * 2}`}
+                  >
+                    <Rect
+                      x={0}
+                      y={0}
+                      width={upiQrMatrix.length + QR_QUIET_ZONE * 2}
+                      height={upiQrMatrix.length + QR_QUIET_ZONE * 2}
+                      fill="#FFFFFF"
+                    />
+                    {upiQrMatrix.map((row, rIdx) =>
+                      row.map((cell, cIdx) => {
+                        if (!cell) return null;
+                        const finder = isFinderModule(rIdx, cIdx, upiQrMatrix.length);
+                        return (
+                          <Rect
+                            key={`zoomqr-${rIdx}-${cIdx}`}
+                            x={cIdx + QR_QUIET_ZONE}
+                            y={rIdx + QR_QUIET_ZONE}
+                            width={1}
+                            height={1}
+                            rx={finder ? 0.12 : 0.2}
+                            fill="#0F172A"
+                          />
+                        );
+                      })
+                    )}
+                  </Svg>
+                </View>
+
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: '700',
+                    color: isDark ? '#CBD5E1' : '#334155',
+                    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+                    marginTop: 14,
+                  }}
+                  numberOfLines={1}
+                >
+                  {gymUpiId}
+                </Text>
+                {page5PayableTotal > 0 && (
+                  <Text style={{ fontSize: 18, fontWeight: '900', color: isDark ? '#34D399' : '#059669', marginTop: 6 }}>
+                    Pay ₹{page5PayableTotal.toLocaleString('en-IN')}
+                  </Text>
+                )}
+                <Text style={{ fontSize: 11, color: isDark ? '#94A3B8' : '#64748B', marginTop: 6, textAlign: 'center' }}>
+                  Scan using GPay, PhonePe, Paytm, or any BHIM UPI app
+                </Text>
+              </Animated.View>
+            </View>
+          )}
+
           {/* Smooth Bottom-to-Top Document Source Picker Overlay (Gallery vs File) */}
           {docSourceTarget !== null && (
             <View
@@ -5285,7 +6137,7 @@ const renderRegistrationFormSheet = () => (
                       { color: isDark ? '#94A3B8' : '#64748B' },
                     ]}
                   >
-                    Choose whether you want to upload a photo from your gallery or browse files (PDF, images, folders) on your device.
+                    Choose whether you want to upload a photo from your gallery or browse files (PDF, images, documents) on your device.
                   </Text>
                 </View>
 
@@ -5370,7 +6222,7 @@ const renderRegistrationFormSheet = () => (
                           { color: isDark ? '#94A3B8' : '#64748B' },
                         ]}
                       >
-                        Browse PDFs, folders & all device files
+                        Browse PDFs & all device files
                       </Text>
                     </View>
                     <ChevronRight size={18} color={isDark ? '#64748B' : '#94A3B8'} />
@@ -5654,13 +6506,10 @@ const renderRegistrationFormSheet = () => (
               {/* Modal Top Header with Close Button */}
               <View style={[styles.modalHeaderRow, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9', marginBottom: 12 }]}>
                 <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={styles.registrationKickerText}>
-                    MEMBER PROFILE
+                  <Text style={[styles.modalTitle, { fontSize: 22, fontWeight: '900', letterSpacing: -0.3, color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                    Member Profile
                   </Text>
-                  <Text style={[styles.modalTitle, styles.registrationHeaderTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                    {selectedMemberForView?.fullName || 'Member Details'}
-                  </Text>
-                  <Text style={[styles.modalSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
+                  <Text style={[styles.modalSubtitle, { color: isDark ? '#94A3B8' : '#64748B', marginTop: 2 }]} numberOfLines={1}>
                     View complete membership profile and card.
                   </Text>
                 </View>
@@ -5681,6 +6530,7 @@ const renderRegistrationFormSheet = () => (
 
               {/* High-Performance Smooth Scrollable Container */}
               <ScrollView
+                ref={viewMemberScrollRef}
                 style={{ flex: 1 }}
                 contentContainerStyle={{
                   paddingHorizontal: 4,
@@ -5705,11 +6555,12 @@ const renderRegistrationFormSheet = () => (
 
                       {/* Full-Bleed Portrait Background */}
                       <View style={styles.cardPortraitWrap}>
-                        {selectedMemberForView?.profilePhotoUrl ? (
+                        {(selectedMemberForView?.profilePhotoUrl || memberProfileDetail?.member?.profilePhotoUrl) && !profileCardImgFailed ? (
                           <Image
-                            source={{ uri: selectedMemberForView.profilePhotoUrl }}
+                            source={{ uri: selectedMemberForView?.profilePhotoUrl || memberProfileDetail?.member?.profilePhotoUrl }}
                             style={styles.cardPortrait}
                             resizeMode="cover"
+                            onError={() => setProfileCardImgFailed(true)}
                           />
                         ) : (
                           <View style={styles.cardPortraitSvgWrap}>
@@ -5752,14 +6603,7 @@ const renderRegistrationFormSheet = () => (
                               <Text style={styles.cardName} numberOfLines={1}>
                                 {selectedMemberForView?.fullName || 'Member Record'}
                               </Text>
-                              <View style={styles.cardVerifyCheck}>
-                                <CheckCircle2 size={19} color="#FFFFFF" fill="#0EA5E9" strokeWidth={1.8} />
-                              </View>
                             </View>
-
-                            <Text style={styles.cardBio} numberOfLines={3}>
-                              Transforming strength into legacy. Elite member committed to peak performance.
-                            </Text>
                           </View>
 
                           {/* Footer Refined */}
@@ -5786,7 +6630,17 @@ const renderRegistrationFormSheet = () => (
                             <TouchableOpacity
                               style={styles.btnCardBottomDownload}
                               onPress={() => {
-                                Alert.alert('Download Record', 'Member portrait and identification card ready for export.');
+                                const photoUri = selectedMemberForView?.profilePhotoUrl || memberProfileDetail?.member?.profilePhotoUrl;
+                                if (!photoUri || profileCardImgFailed) {
+                                  Alert.alert('No Profile Photo', 'This member does not have an uploaded profile photo to download.');
+                                  return;
+                                }
+                                openDownloadConfirmModal({
+                                  uri: photoUri,
+                                  title: 'Profile Photo',
+                                  fileName: `${selectedMemberForView?.fullName || 'Member'}_Profile_Photo.jpg`,
+                                  kind: 'image',
+                                });
                               }}
                               activeOpacity={0.8}
                             >
@@ -5919,19 +6773,19 @@ const renderRegistrationFormSheet = () => (
                         <View style={styles.dossierTableCellThird}>
                           <Text style={[styles.dossierCellCaption, { color: isDark ? '#9CA3AF' : '#6B7280' }]}>HEIGHT</Text>
                           <Text style={[styles.dossierCellValue, { color: isDark ? '#FFFFFF' : '#0B0F19' }]}>
-                            {selectedMemberForView?.height ? `${selectedMemberForView.height} CM` : '-'}
+                            {resolvedBiometrics.heightDisplay}
                           </Text>
                         </View>
                         <View style={styles.dossierTableCellThird}>
                           <Text style={[styles.dossierCellCaption, { color: isDark ? '#9CA3AF' : '#6B7280' }]}>WEIGHT</Text>
                           <Text style={[styles.dossierCellValue, { color: isDark ? '#FFFFFF' : '#0B0F19' }]}>
-                            {selectedMemberForView?.weight ? `${selectedMemberForView.weight} KG` : '-'}
+                            {resolvedBiometrics.weightDisplay}
                           </Text>
                         </View>
                         <View style={styles.dossierTableCellThird}>
                           <Text style={[styles.dossierCellCaption, { color: isDark ? '#9CA3AF' : '#6B7280' }]}>BLOOD GROUP</Text>
                           <Text style={[styles.dossierCellValue, { color: isDark ? '#FFFFFF' : '#0B0F19' }]}>
-                            {selectedMemberForView?.bloodGroup || '-'}
+                            {resolvedBiometrics.bloodDisplay}
                           </Text>
                         </View>
                       </View>
@@ -6015,7 +6869,7 @@ const renderRegistrationFormSheet = () => (
                         <View style={styles.dossierTableCellHalf}>
                           <Text style={[styles.dossierCellCaption, { color: isDark ? '#9CA3AF' : '#6B7280' }]}>CONTRACT TERM</Text>
                           <Text style={[styles.dossierCellValue, { color: isDark ? '#FFFFFF' : '#0B0F19' }]}>
-                            {activeMembershipDetail?.durationDays ? `${activeMembershipDetail.durationDays} DAYS` : '-'}
+                            {resolvedDurationDays ? `${resolvedDurationDays} DAYS` : '-'}
                           </Text>
                         </View>
                       </View>
@@ -6061,61 +6915,43 @@ const renderRegistrationFormSheet = () => (
                                   {
                                     backgroundColor: isAvailable
                                       ? isDark
-                                        ? 'rgba(37, 99, 235, 0.16)'
-                                        : '#EFF6FF'
+                                        ? '#1D4ED8'
+                                        : '#2563EB'
                                       : isDark
                                       ? '#1E293B'
                                       : '#F8FAFC',
                                     borderColor: isAvailable
-                                      ? '#2563EB'
+                                      ? isDark
+                                        ? '#3B82F6'
+                                        : '#1D4ED8'
                                       : isDark
                                       ? '#334155'
                                       : '#E2E8F0',
                                     borderWidth: isAvailable ? 1.5 : 1,
+                                    shadowColor: isAvailable ? '#2563EB' : '#000000',
+                                    shadowOffset: { width: 0, height: isAvailable ? 4 : 1 },
+                                    shadowOpacity: isAvailable ? 0.22 : 0.03,
+                                    shadowRadius: isAvailable ? 8 : 2,
+                                    elevation: isAvailable ? 3 : 0,
                                   },
                                 ]}
                                 onPress={() => handleOpenVaultDocument(item)}
-                                activeOpacity={0.75}
+                                activeOpacity={0.78}
                                 accessibilityRole="button"
                                 accessibilityLabel={`${item.title}${isAvailable ? ', available' : ', not uploaded'}`}
                               >
                                 <View style={styles.dashDocCardTop}>
-                                  <View
-                                    style={[
-                                      styles.dashDocIconBox,
-                                      {
-                                        backgroundColor: isAvailable
-                                          ? '#2563EB'
-                                          : isDark
-                                          ? '#0F172A'
-                                          : '#FFFFFF',
-                                        borderColor: isAvailable
-                                          ? '#2563EB'
-                                          : isDark
-                                          ? '#334155'
-                                          : '#E2E8F0',
-                                      },
-                                    ]}
-                                  >
-                                    <IconComp
-                                      size={16}
-                                      color={
-                                        isAvailable
-                                          ? '#FFFFFF'
-                                          : isDark
-                                          ? '#64748B'
-                                          : '#94A3B8'
-                                      }
-                                      strokeWidth={2}
-                                    />
-                                  </View>
-                                  {isAvailable && (
-                                    <ChevronRight
-                                      size={15}
-                                      color={isDark ? '#60A5FA' : '#2563EB'}
-                                      strokeWidth={2.4}
-                                    />
-                                  )}
+                                  <IconComp
+                                    size={20}
+                                    color={
+                                      isAvailable
+                                        ? '#FFFFFF'
+                                        : isDark
+                                        ? '#64748B'
+                                        : '#94A3B8'
+                                    }
+                                    strokeWidth={2.1}
+                                  />
                                 </View>
                                 <View style={{ gap: 3 }}>
                                   <Text
@@ -6123,12 +6959,11 @@ const renderRegistrationFormSheet = () => (
                                       styles.dashDocName,
                                       {
                                         color: isAvailable
-                                          ? isDark
-                                            ? '#FFFFFF'
-                                            : '#0F172A'
+                                          ? '#FFFFFF'
                                           : isDark
                                           ? '#CBD5E1'
                                           : '#334155',
+                                        fontWeight: isAvailable ? '800' : '700',
                                       },
                                     ]}
                                     numberOfLines={1}
@@ -6140,9 +6975,7 @@ const renderRegistrationFormSheet = () => (
                                       styles.dashDocSublabel,
                                       {
                                         color: isAvailable
-                                          ? isDark
-                                            ? '#93C5FD'
-                                            : '#1D4ED8'
+                                          ? 'rgba(255, 255, 255, 0.84)'
                                           : isDark
                                           ? '#64748B'
                                           : '#94A3B8',
@@ -6150,7 +6983,7 @@ const renderRegistrationFormSheet = () => (
                                     ]}
                                     numberOfLines={1}
                                   >
-                                    {item.sublabel}
+                                    {isAvailable ? 'Uploaded • Tap to view' : item.sublabel}
                                   </Text>
                                 </View>
                               </TouchableOpacity>
@@ -6173,20 +7006,20 @@ const renderRegistrationFormSheet = () => (
                     },
                   ]}
                 >
-                  {/* Delete Button (Left side, matching Cancel button position & style) */}
+                  {/* Delete Button (Solid red with white icon & label) */}
                   <TouchableOpacity
                     style={[
                       styles.viewMemberDeleteBtn,
                       {
-                        backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#FEF2F2',
-                        borderColor: isDark ? 'rgba(239, 68, 68, 0.35)' : '#FECACA',
+                        backgroundColor: '#DC2626',
+                        borderColor: '#DC2626',
                       },
                     ]}
                     onPress={openDeleteModal}
-                    activeOpacity={0.8}
+                    activeOpacity={0.85}
                   >
-                    <Trash2 size={15} color="#EF4444" strokeWidth={2.2} />
-                    <Text style={styles.viewMemberDeleteBtnText}>Delete</Text>
+                    <Trash2 size={15} color="#FFFFFF" strokeWidth={2.2} />
+                    <Text style={[styles.viewMemberDeleteBtnText, { color: '#FFFFFF' }]}>Delete</Text>
                   </TouchableOpacity>
 
                   {/* Edit Member Button (Right side, matching Next button position & style) */}
@@ -6252,6 +7085,121 @@ const renderRegistrationFormSheet = () => (
               setSuccessModalData(null);
             }}
           />
+
+          {/* DOWNLOAD CONFIRMATION OVERLAY */}
+          {downloadConfirmTarget && (
+            <View
+              style={[
+                styles.docSourceOverlay,
+                {
+                  position: 'absolute',
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  left: 0,
+                  zIndex: 999999,
+                  elevation: 999999,
+                },
+              ]}
+            >
+              <TouchableWithoutFeedback onPress={() => !isDownloadingFile && closeDownloadConfirmModal()}>
+                <Animated.View
+                  style={[
+                    styles.docSourceBackdrop,
+                    { opacity: downloadConfirmBackdropAnim },
+                  ]}
+                />
+              </TouchableWithoutFeedback>
+
+              <Animated.View
+                style={[
+                  styles.docSourceSheet,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                    paddingBottom: Math.max(insets.bottom, 20),
+                    transform: [{ translateY: downloadConfirmSlideAnim }],
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.docSourceHandle,
+                    { backgroundColor: isDark ? '#475569' : '#CBD5E1' },
+                  ]}
+                />
+                <View style={styles.docSourceHeader}>
+                  <Text
+                    style={[
+                      styles.docSourceTitle,
+                      { color: isDark ? '#FFFFFF' : '#0F172A' },
+                    ]}
+                  >
+                    Download {downloadConfirmTarget.title}?
+                  </Text>
+                  <Text
+                    style={[
+                      styles.docSourceSubtitle,
+                      { color: isDark ? '#94A3B8' : '#64748B' },
+                    ]}
+                  >
+                    This will download and save the {downloadConfirmTarget.kind === 'pdf' ? 'PDF document' : 'image'} to your device.
+                  </Text>
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
+                  <TouchableOpacity
+                    style={[
+                      styles.docSourceCancelBtn,
+                      {
+                        flex: 1,
+                        backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
+                        borderColor: isDark ? '#334155' : '#E2E8F0',
+                      },
+                    ]}
+                    onPress={() => closeDownloadConfirmModal()}
+                    disabled={isDownloadingFile}
+                    activeOpacity={0.8}
+                  >
+                    <Text
+                      style={[
+                        styles.docSourceCancelText,
+                        { color: isDark ? '#CBD5E1' : '#475569' },
+                      ]}
+                    >
+                      Cancel
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.docSourceCancelBtn,
+                      {
+                        flex: 1.2,
+                        backgroundColor: '#2563EB',
+                        borderColor: '#2563EB',
+                        flexDirection: 'row',
+                        gap: 8,
+                      },
+                    ]}
+                    onPress={executeConfirmedDownload}
+                    disabled={isDownloadingFile}
+                    activeOpacity={0.85}
+                  >
+                    {isDownloadingFile ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Download size={16} color="#FFFFFF" strokeWidth={2.4} />
+                        <Text style={[styles.docSourceCancelText, { color: '#FFFFFF' }]}>
+                          Download
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </Animated.View>
+            </View>
+          )}
         </View>
       </Modal>
       )}
@@ -6371,7 +7319,7 @@ const renderRegistrationFormSheet = () => (
                     {member.phone && member.phone !== '0000000000' && (
                       <TouchableOpacity
                         style={[styles.whatsappActionBtn, { backgroundColor: '#25D366', borderColor: '#20BA5A' }]}
-                        onPress={() => handleWhatsApp(member.phone)}
+                        onPress={() => handleWhatsApp(member.alternatePhone || member.phone)}
                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                         activeOpacity={0.8}
                       >
@@ -6484,6 +7432,13 @@ const renderRegistrationFormSheet = () => (
             setSuccessModalVisible(false);
             setSuccessModalData(null);
           }}
+          onDismissed={() => {
+            if (pendingManualBillTarget) {
+              const target = pendingManualBillTarget;
+              setPendingManualBillTarget(null);
+              openManualBillModal(target);
+            }
+          }}
           onViewProfile={(memberId) => {
             const found = allMembers.find((m) => m.id === memberId);
             if (found) {
@@ -6492,6 +7447,174 @@ const renderRegistrationFormSheet = () => (
             }
           }}
         />
+      )}
+
+      {/* 8. Manual Bill Dispatch Modal (Shown when WhatsApp / Email automated line is inactive) */}
+      {isManualBillModalOpen && manualBillTarget && (
+        <Modal
+          visible={isManualBillModalOpen}
+          transparent
+          animationType="none"
+          onRequestClose={closeManualBillModal}
+          statusBarTranslucent
+        >
+          <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+            <TouchableWithoutFeedback onPress={closeManualBillModal}>
+              <Animated.View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: 'rgba(0,0,0,0.52)', opacity: manualBillBackdropAnim },
+                ]}
+              />
+            </TouchableWithoutFeedback>
+
+            <Animated.View
+              style={[
+                {
+                  borderTopLeftRadius: 22,
+                  borderTopRightRadius: 22,
+                  borderTopWidth: 1.5,
+                  borderLeftWidth: 1.5,
+                  borderRightWidth: 1.5,
+                  backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                  paddingHorizontal: 18,
+                  paddingTop: 10,
+                  paddingBottom: Math.max(insets.bottom + 14, 28),
+                  transform: [{ translateY: manualBillSheetAnim }],
+                },
+              ]}
+            >
+              <View style={{ alignItems: 'center', paddingVertical: 5 }}>
+                <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: isDark ? '#334155' : '#CBD5E1' }} />
+              </View>
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, marginBottom: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 10 }}>
+                  <Receipt size={22} color={isDark ? '#34D399' : '#059669'} strokeWidth={2.3} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#059669', letterSpacing: 1 }}>
+                      DIGITAL RECEIPT
+                    </Text>
+                    <Text style={{ fontSize: 18, fontWeight: '800', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 1 }}>
+                      Send Bill Manually
+                    </Text>
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  onPress={closeManualBillModal}
+                  style={[
+                    styles.modalCloseSquare,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                      borderColor: isDark ? '#334155' : '#CBD5E1',
+                    },
+                  ]}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <X size={15} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.5} />
+                </TouchableOpacity>
+              </View>
+
+              <View
+                style={{
+                  borderRadius: 14,
+                  borderWidth: 1.5,
+                  padding: 13,
+                  marginBottom: 14,
+                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                  borderColor: isDark ? '#334155' : '#CBD5E1',
+                  gap: 8,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 15.5, fontWeight: '800', color: isDark ? '#FFFFFF' : '#0F172A' }} numberOfLines={1}>
+                      {manualBillTarget.memberName}
+                    </Text>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#94A3B8' : '#64748B', marginTop: 2 }} numberOfLines={1}>
+                      {manualBillTarget.planName}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={{ fontSize: 16.5, fontWeight: '900', color: isDark ? '#34D399' : '#059669' }}>
+                      ₹{manualBillTarget.totalAmount.toLocaleString('en-IN')}
+                    </Text>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: isDark ? '#94A3B8' : '#64748B', marginTop: 2 }}>
+                      {manualBillTarget.paymentMethod}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={{ height: 1, backgroundColor: isDark ? '#334155' : '#E2E8F0' }} />
+
+                <Text style={{ fontSize: 11.5, fontWeight: '500', color: isDark ? '#CBD5E1' : '#475569' }} numberOfLines={1}>
+                  Automated line offline. Share PDF receipt below.
+                </Text>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    height: 46,
+                    borderRadius: 11,
+                    backgroundColor: '#059669',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                  }}
+                  onPress={() => {
+                    let digits = String(manualBillTarget.phone || '').replace(/[^0-9]/g, '');
+                    if (digits.length === 10) digits = `91${digits}`;
+                    const encoded = encodeURIComponent(manualBillTarget.billText);
+                    if (digits) {
+                      const appUrl = `whatsapp://send?phone=${digits}&text=${encoded}`;
+                      Linking.openURL(appUrl).catch(() => {
+                        Linking.openURL(`https://wa.me/${digits}?text=${encoded}`).catch(() => {});
+                      });
+                    } else {
+                      Linking.openURL(`https://wa.me/?text=${encoded}`).catch(() => {});
+                    }
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <MessageCircle size={17} color="#FFFFFF" strokeWidth={2.4} />
+                  <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>
+                    Send WhatsApp
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    height: 46,
+                    borderRadius: 11,
+                    backgroundColor: '#2563EB',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                  }}
+                  onPress={() => {
+                    const mailUrl = `mailto:${manualBillTarget.email || ''}?subject=${encodeURIComponent(
+                      manualBillTarget.emailSubject
+                    )}&body=${encodeURIComponent(manualBillTarget.emailBodyText || manualBillTarget.billText)}`;
+                    Linking.openURL(mailUrl).catch(() => {});
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <Mail size={17} color="#FFFFFF" strokeWidth={2.4} />
+                  <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>
+                    Send Email
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </Animated.View>
+          </View>
+        </Modal>
       )}
     </View>
   );
@@ -7427,6 +8550,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  proDeletePhotoFullBtn: {
+    width: '100%',
+    height: 40,
+    borderRadius: 9,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  proDeletePhotoFullText: {
+    color: '#EF4444',
+    fontSize: 13,
+    fontWeight: '700',
+  },
   /* FAQ Accordion Styles matching Security Policy */
   faqAccordionCard: {
     borderRadius: 10,
@@ -7528,6 +8666,41 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: -0.1,
+  },
+  docUploadedFileBox: {
+    marginTop: 10,
+    position: 'relative',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderColor: 'rgba(255, 255, 255, 0.32)',
+    borderWidth: 1,
+    borderRadius: 3,
+    paddingVertical: 8,
+    paddingLeft: 8,
+    paddingRight: 30,
+    justifyContent: 'center',
+  },
+  docUploadedFileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minWidth: 0,
+  },
+  docUploadedFileName: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  docUploadedRemoveBtn: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 18,
+    height: 18,
+    borderRadius: 3,
+    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   docUploadCard: {
     flexDirection: 'row',
@@ -8666,10 +9839,19 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   dashDocGridContainer: {
-    paddingTop: 6,
-    paddingHorizontal: 2,
-    paddingBottom: 4,
+    paddingTop: 14,
+    paddingHorizontal: 14,
+    paddingBottom: 14,
     gap: 12,
+  },
+  dashDocViewPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
   },
   dashDocRow: {
     flexDirection: 'row',
@@ -9000,6 +10182,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   vaultModalImageWrap: {
+    height: 236,
     borderRadius: 12,
     borderWidth: 1,
     overflow: 'hidden',
@@ -9076,6 +10259,51 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderBottomWidth: 1,
+  },
+  pdfFullscreenActionsRow: {
+    position: 'absolute',
+    right: 12,
+    bottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  pdfFullscreenTriggerBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 6,
+  },
+  pdfFullscreenOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 999999,
+    elevation: 999999,
+  },
+  pdfFullscreenCloseBtn: {
+    position: 'absolute',
+    right: 16,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.28,
+    shadowRadius: 6,
+    elevation: 8,
   },
   docSourceOverlay: {
     flex: 1,

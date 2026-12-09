@@ -234,6 +234,17 @@ export const ownerWhatsAppService = {
     return (res.data as any).data || (res.data as any);
   },
 
+  sendReceiptPdf: async (payload: {
+    phone: string;
+    memberName?: string;
+    caption?: string;
+    pdfBase64: string;
+    fileName: string;
+  }): Promise<any> => {
+    const res = await apiClient.post<ApiResponse<any>>('/owner/whatsapp/receipt/send', payload);
+    return (res.data as any).data || (res.data as any);
+  },
+
   getMessages: async (params?: { limit?: number; offset?: number; status?: string }): Promise<{ items: WhatsAppMessageJob[]; total: number }> => {
     const res = await apiClient.get<ApiResponse<any>>('/owner/whatsapp/messages', { params });
     const d = (res.data as any).data || (res.data as any);

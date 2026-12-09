@@ -340,15 +340,54 @@ export const openwaClient = {
     text: string,
     idempotencyKey: string
   ): Promise<OpenWAResult> {
+    return this.dispatchMessage(
+      `/sessions/${encodeURIComponent(sessionId)}/messages/send-text`,
+      {
+        chatId: `${phone}@c.us`,
+        text,
+        linkPreview: false,
+      },
+      idempotencyKey,
+      'OpenWA send failed'
+    );
+  },
+
+  async sendDocument(
+    sessionId: string,
+    phone: string,
+    params: {
+      base64: string;
+      filename: string;
+      mimetype?: string;
+      caption?: string;
+    },
+    idempotencyKey: string
+  ): Promise<OpenWAResult> {
+    return this.dispatchMessage(
+      `/sessions/${encodeURIComponent(sessionId)}/messages/send-document`,
+      {
+        chatId: `${phone}@c.us`,
+        base64: params.base64,
+        mimetype: params.mimetype || 'application/pdf',
+        filename: params.filename,
+        ...(params.caption ? { caption: params.caption.slice(0, 1024) } : {}),
+      },
+      idempotencyKey,
+      'OpenWA document send failed'
+    );
+  },
+
+  async dispatchMessage(
+    path: string,
+    body: Record<string, unknown>,
+    idempotencyKey: string,
+    logLabel: string
+  ): Promise<OpenWAResult> {
     try {
       const data = await request<{ messageId?: string }>(
         'POST',
-        `/sessions/${encodeURIComponent(sessionId)}/messages/send-text`,
-        {
-          chatId: `${phone}@c.us`,
-          text,
-          linkPreview: false,
-        },
+        path,
+        body,
         { 'Idempotency-Key': idempotencyKey }
       );
 
@@ -380,7 +419,7 @@ export const openwaClient = {
       const message = String(err?.message || 'OpenWA could not send the message.');
       const classification = classifyOpenWAError(status, message);
 
-      logger.warn('[whatsapp] OpenWA send failed', {
+      logger.warn(`[whatsapp] ${logLabel}`, {
         status,
         errorClass: classification.errorClass,
         message: message.slice(0, 300),

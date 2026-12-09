@@ -81,6 +81,11 @@ export interface ComposeEmailDto {
     email: string;
     name?: string;
   }>;
+  attachments?: Array<{
+    name: string;
+    contentType: string;
+    data: string;
+  }>;
   idempotencyKey?: string;
 }
 

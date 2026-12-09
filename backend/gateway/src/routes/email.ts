@@ -46,6 +46,13 @@ const ComposeEmailSchema = z.object({
       name: z.string().optional(),
     })
   ).min(1).max(1000),
+  attachments: z.array(
+    z.object({
+      name: z.string().min(1).max(255),
+      contentType: z.string().min(1).max(120),
+      data: z.string().min(1).max(7_500_000),
+    })
+  ).max(5).optional(),
   idempotencyKey: z.string().max(128).optional(),
 });
 

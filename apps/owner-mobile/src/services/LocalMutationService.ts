@@ -225,6 +225,52 @@ export class LocalMutationService {
   }
 
   /**
+   * Assign or update a member's active membership plan locally.
+   */
+  public async assignMemberPlan(
+    memberId: string,
+    planId: string,
+    gymId?: string
+  ): Promise<{ membership: MemberMembershipRecord; expiresAt: string }> {
+    const activeGymId = this.resolveGymId(gymId);
+    return this.dbManager.runInTransaction(async (tx: IDatabaseExecutor) => {
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const plan = await this.planRepo.findById(planId, activeGymId, tx);
+      const durationDays = plan ? plan.duration_days : 30;
+      const planPrice = plan ? plan.price_minor_units : 0;
+      const endDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+
+      const membership = await this.membershipRepo.create(
+        {
+          id: generateUUID(),
+          gymId: activeGymId,
+          memberId,
+          planId,
+          status: 'ACTIVE',
+          startDate: nowIso,
+          endDate,
+          priceAtPurchaseMinorUnits: planPrice,
+          autoRenew: false,
+        },
+        tx
+      );
+
+      await this.memberRepo.update(
+        memberId,
+        {
+          membershipStatus: 'ACTIVE',
+          expiresAt: endDate,
+        },
+        activeGymId,
+        tx
+      );
+
+      return { membership, expiresAt: endDate };
+    });
+  }
+
+  /**
    * Soft delete member locally with transactional outbox.
    */
   public async deleteMember(id: string, gymId?: string): Promise<boolean> {

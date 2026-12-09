@@ -10,6 +10,7 @@ import { eq, and, desc } from 'drizzle-orm';
 import { config } from '../../shared/config';
 import { brevoAdapter } from './providers';
 import { postalClient } from './providers';
+import { consumeTransientEmailAttachments } from './emailService';
 
 export type DeliveryProvider = 'postal' | 'brevo';
 
@@ -117,6 +118,7 @@ export class ProviderRouter {
 
     const effectiveSubject = input.subject || message.subject;
     const effectiveReplyTo = input.replyTo || message.replyToAddress || undefined;
+    const attachments = consumeTransientEmailAttachments(emailMessageId);
 
     if (provider === 'brevo') {
       const result = await brevoAdapter.send(to, htmlContent, textContent, {
@@ -126,6 +128,7 @@ export class ProviderRouter {
         subject: effectiveSubject,
         senderName: sender.name,
         senderEmail: sender.email,
+        attachments,
       });
       // Propagate the actual adapter success or failure
       return { ok: result.ok, result };
@@ -140,6 +143,7 @@ export class ProviderRouter {
         subject: effectiveSubject,
         htmlBody: htmlContent,
         plainBody: textContent,
+        attachments,
         tag: `gym_${gymId}`,
         customHeaders: {
           'X-GymDeck-Tenant': gymId,
