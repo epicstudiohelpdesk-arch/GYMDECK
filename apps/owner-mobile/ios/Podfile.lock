@@ -40,6 +40,8 @@ PODS:
     - ExpoModulesCore
   - ExpoCameraBarcodeScanning (58.0.14):
     - ExpoCamera
+  - ExpoDocumentPicker (58.0.5):
+    - ExpoModulesCore
   - ExpoDomWebView (57.0.1):
     - ExpoModulesCore
   - ExpoFileSystem (58.0.13):
@@ -2340,11 +2342,12 @@ DEPENDENCIES:
   - boost (from `build/rndeps-facades/boost`)
   - DoubleConversion (from `build/rndeps-facades/DoubleConversion`)
   - "EXConstants (from `../../../node_modules/.pnpm/expo-constants@58.0.14_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@react-nativ_4d89b619b868a872e6c868bb545eaead/node_modules/expo-constants/ios`)"
-  - "Expo (from `../../../node_modules/.pnpm/expo@58.0.21_@babel+core@7.29.7_@expo+dom-webview@57.0.1_@expo+metro-runtime@57.0.15_ex_f4f2d217020704e84e3d40ce51e419d2/node_modules/expo`)"
+  - "Expo (from `../../../node_modules/.pnpm/expo@58.0.21_@babel+core@7.29.7_@expo+dom-webview@57.0.1_@expo+metro-runtime@57.0.15_ex_48b7ae6874660859d2931b49795f13b8/node_modules/expo`)"
   - "ExpoAsset (from `../../../node_modules/.pnpm/expo-asset@58.0.19_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@react-native-co_f2cb1ccf9817e0996c35ac11d4eaf1a5/node_modules/expo-asset/ios`)"
   - "ExpoBlur (from `../../../node_modules/.pnpm/expo-blur@58.0.5_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@react-native-comm_30a99576c588cb5212150f1f7862dd4d/node_modules/expo-blur/ios`)"
   - "ExpoCamera (from `../../../node_modules/.pnpm/expo-camera@58.0.14_@types+emscripten@1.41.6_expo@58.0.21_react-native-web@0.21.4_react_733a3c7798afe5fb16aa3bf5a7f158f1/node_modules/expo-camera/ios/ExpoCamera.podspec`)"
   - "ExpoCameraBarcodeScanning (from `../../../node_modules/.pnpm/expo-camera@58.0.14_@types+emscripten@1.41.6_expo@58.0.21_react-native-web@0.21.4_react_733a3c7798afe5fb16aa3bf5a7f158f1/node_modules/expo-camera/ios/ExpoCameraBarcodeScanning.podspec`)"
+  - "ExpoDocumentPicker (from `../../../node_modules/.pnpm/expo-document-picker@58.0.5_expo@58.0.21/node_modules/expo-document-picker/ios`)"
   - "ExpoDomWebView (from `../../../node_modules/.pnpm/@expo+dom-webview@57.0.1_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@react-nat_b7fbf237aac29fe65ae591766d98f0dd/node_modules/@expo/dom-webview/ios`)"
   - "ExpoFileSystem (from `../../../node_modules/.pnpm/expo-file-system@58.0.13_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@react-nat_1b2bd91bba676c7ca4ca53479bd09c9d/node_modules/expo-file-system/ios/ExpoFileSystem.podspec`)"
   - "ExpoFont (from `../../../node_modules/.pnpm/expo-font@58.0.11_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@react-native-com_32fa55cbed15159129ac38ca7e8568dc/node_modules/expo-font/ios/ExpoFont.podspec`)"
@@ -2473,7 +2476,7 @@ EXTERNAL SOURCES:
   EXConstants:
     :path: "../../../node_modules/.pnpm/expo-constants@58.0.14_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@react-nativ_4d89b619b868a872e6c868bb545eaead/node_modules/expo-constants/ios"
   Expo:
-    :path: "../../../node_modules/.pnpm/expo@58.0.21_@babel+core@7.29.7_@expo+dom-webview@57.0.1_@expo+metro-runtime@57.0.15_ex_f4f2d217020704e84e3d40ce51e419d2/node_modules/expo"
+    :path: "../../../node_modules/.pnpm/expo@58.0.21_@babel+core@7.29.7_@expo+dom-webview@57.0.1_@expo+metro-runtime@57.0.15_ex_48b7ae6874660859d2931b49795f13b8/node_modules/expo"
   ExpoAsset:
     :path: "../../../node_modules/.pnpm/expo-asset@58.0.19_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@react-native-co_f2cb1ccf9817e0996c35ac11d4eaf1a5/node_modules/expo-asset/ios"
   ExpoBlur:
@@ -2482,6 +2485,8 @@ EXTERNAL SOURCES:
     :podspec: "../../../node_modules/.pnpm/expo-camera@58.0.14_@types+emscripten@1.41.6_expo@58.0.21_react-native-web@0.21.4_react_733a3c7798afe5fb16aa3bf5a7f158f1/node_modules/expo-camera/ios/ExpoCamera.podspec"
   ExpoCameraBarcodeScanning:
     :podspec: "../../../node_modules/.pnpm/expo-camera@58.0.14_@types+emscripten@1.41.6_expo@58.0.21_react-native-web@0.21.4_react_733a3c7798afe5fb16aa3bf5a7f158f1/node_modules/expo-camera/ios/ExpoCameraBarcodeScanning.podspec"
+  ExpoDocumentPicker:
+    :path: "../../../node_modules/.pnpm/expo-document-picker@58.0.5_expo@58.0.21/node_modules/expo-document-picker/ios"
   ExpoDomWebView:
     :path: "../../../node_modules/.pnpm/@expo+dom-webview@57.0.1_expo@58.0.21_react-native@0.88.1_@babel+core@7.29.7_@react-nat_b7fbf237aac29fe65ae591766d98f0dd/node_modules/@expo/dom-webview/ios"
   ExpoFileSystem:
@@ -2719,6 +2724,7 @@ SPEC CHECKSUMS:
   ExpoBlur: 68f7f85ae6584f0bec52a0a42ee5088b093d1473
   ExpoCamera: 5d9ae8e9c52e102d9a21b2a903478dcd79ce3ddc
   ExpoCameraBarcodeScanning: 31cb394606255ac478b9c33929e6b0a8f6c0925d
+  ExpoDocumentPicker: 3e8fdb323db3ad2f7c8bbd21fdad3b982f1cf178
   ExpoDomWebView: beaec034e51bd028428b98bb1f2633ab79c6d095
   ExpoFileSystem: b619d80b490c53117a9a9c976021a4ce5a9da440
   ExpoFont: 77eaad26c6a7ef6be8d431963358def09d8e3a73

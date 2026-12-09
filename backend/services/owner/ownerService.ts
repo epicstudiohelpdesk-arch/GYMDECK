@@ -20,6 +20,7 @@ import {
   syncIdempotencyLog,
   whatsappMessageConsents,
   whatsappConsentHistory,
+  memberDocuments,
 } from '../../shared/database/schema';
 import { AppError } from '../../shared/errors';
 import { generateSecureToken, hashToken } from '../../shared/security';
@@ -67,6 +68,7 @@ export interface UpdateMemberDto {
   membershipStatus?: 'ACTIVE' | 'EXPIRED' | 'FROZEN' | 'INACTIVE';
   notes?: string;
   whatsappOptIn?: boolean;
+  documents?: Array<{ documentType: string; displayName: string; url: string }>;
 }
 
 export class OwnerService {
@@ -390,6 +392,25 @@ export class OwnerService {
         .limit(1)
     )[0];
 
+    const memberDocs = await db
+      .select({
+        id: memberDocuments.id,
+        documentType: memberDocuments.documentType,
+        displayName: memberDocuments.displayName,
+        objectKey: memberDocuments.objectKey,
+        mimeType: memberDocuments.mimeType,
+        status: memberDocuments.status,
+        createdAt: memberDocuments.createdAt,
+      })
+      .from(memberDocuments)
+      .where(
+        and(
+          eq(memberDocuments.gymId, gymId),
+          eq(memberDocuments.memberId, memberId)
+        )
+      )
+      .orderBy(desc(memberDocuments.createdAt));
+
     return {
       member: {
         id: member.id,
@@ -419,6 +440,10 @@ export class OwnerService {
       },
       trainer: assignedPt || null,
       invite: activeInvite || null,
+      documents: memberDocs.map((d) => ({
+        ...d,
+        url: d.objectKey,
+      })),
     };
   }
 
@@ -660,6 +685,34 @@ export class OwnerService {
         .set(updates)
         .where(and(eq(gymMembers.id, memberId), eq(gymMembers.gymId, gymId)))
         .returning();
+
+      if (dto.documents !== undefined) {
+        await tx
+          .delete(memberDocuments)
+          .where(
+            and(
+              eq(memberDocuments.gymId, gymId),
+              eq(memberDocuments.memberId, memberId)
+            )
+          );
+
+        if (dto.documents.length > 0) {
+          const now = new Date();
+          await tx.insert(memberDocuments).values(
+            dto.documents.map((doc) => ({
+              gymId,
+              memberId,
+              documentType: doc.documentType.slice(0, 64),
+              displayName: doc.displayName.slice(0, 255),
+              objectKey: doc.url,
+              mimeType: doc.url.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
+              status: 'VERIFIED',
+              createdAt: now,
+              updatedAt: now,
+            }))
+          );
+        }
+      }
 
       if (dto.whatsappOptIn !== undefined) {
         const isOptedIn = Boolean(dto.whatsappOptIn);

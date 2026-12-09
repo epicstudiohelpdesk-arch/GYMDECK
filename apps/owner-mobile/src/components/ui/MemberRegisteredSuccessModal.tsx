@@ -9,7 +9,7 @@
  * - Clear primary call-to-actions (View Profile / Done)
  */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -18,6 +18,7 @@ import {
   Animated,
   TouchableWithoutFeedback,
   Modal,
+  Easing,
 } from 'react-native';
 import { Check, X, User, Phone, Sparkles, ShieldCheck } from 'lucide-react-native';
 
@@ -33,6 +34,7 @@ export interface MemberRegisteredSuccessModalProps {
   visible: boolean;
   data: MemberSuccessData | null;
   isDark?: boolean;
+  inline?: boolean;
   onClose: () => void;
   onViewProfile?: (memberId: string) => void;
 }
@@ -41,60 +43,79 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
   visible,
   data,
   isDark = false,
+  inline = false,
   onClose,
   onViewProfile,
 }) => {
   const backdropAnim = useRef(new Animated.Value(0)).current;
-  const sheetTranslateY = useRef(new Animated.Value(350)).current;
+  const sheetTranslateY = useRef(new Animated.Value(380)).current;
+  const [isRendered, setIsRendered] = useState(visible);
+  const [renderedData, setRenderedData] = useState<MemberSuccessData | null>(data);
+
+  useEffect(() => {
+    if (data) {
+      setRenderedData(data);
+    }
+  }, [data]);
 
   useEffect(() => {
     if (visible) {
-      sheetTranslateY.setValue(350);
+      setIsRendered(true);
+      backdropAnim.setValue(0);
+      sheetTranslateY.setValue(380);
       Animated.parallel([
         Animated.timing(backdropAnim, {
           toValue: 1,
-          duration: 220,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.spring(sheetTranslateY, {
           toValue: 0,
-          friction: 8.5,
-          tension: 65,
+          damping: 22,
+          stiffness: 220,
+          mass: 0.9,
           useNativeDriver: true,
         }),
       ]).start();
-    } else {
+    } else if (isRendered) {
       Animated.parallel([
         Animated.timing(backdropAnim, {
           toValue: 0,
-          duration: 180,
+          duration: 220,
+          easing: Easing.in(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(sheetTranslateY, {
-          toValue: 350,
-          duration: 180,
+          toValue: 380,
+          duration: 250,
+          easing: Easing.in(Easing.cubic),
           useNativeDriver: true,
         }),
-      ]).start();
+      ]).start(({ finished }) => {
+        if (finished) {
+          setIsRendered(false);
+          setRenderedData(null);
+        }
+      });
     }
   }, [visible]);
 
-  if (!visible && !data) return null;
+  if (!isRendered) return null;
 
-  const isEdit = data?.isEdit ?? false;
-  const memberName = data?.fullName?.trim() || 'Member';
-  const phone = data?.phone?.trim();
-  const plan = data?.planName?.trim();
+  const activeData = data || renderedData;
+  const isEdit = activeData?.isEdit ?? false;
+  const memberName = activeData?.fullName?.trim() || 'Member';
+  const phone = activeData?.phone?.trim();
+  const plan = activeData?.planName?.trim();
 
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="none"
-      onRequestClose={onClose}
-      statusBarTranslucent
-    >
-      <View style={styles.modalRoot}>
+  const content = (
+      <View
+        style={[
+          styles.modalRoot,
+          inline && [StyleSheet.absoluteFill, { zIndex: 99999, elevation: 99999 }],
+        ]}
+      >
         {/* Backdrop */}
         <Animated.View
           style={[
@@ -276,7 +297,7 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
 
           {/* Action Row */}
           <View style={styles.actionRow}>
-            {onViewProfile && data?.memberId ? (
+            {onViewProfile && activeData?.memberId ? (
               <TouchableOpacity
                 style={[
                   styles.secondaryBtn,
@@ -287,8 +308,8 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
                 ]}
                 onPress={() => {
                   onClose();
-                  if (data.memberId) {
-                    onViewProfile(data.memberId);
+                  if (activeData.memberId) {
+                    onViewProfile(activeData.memberId);
                   }
                 }}
                 activeOpacity={0.75}
@@ -320,6 +341,21 @@ export const MemberRegisteredSuccessModal: React.FC<MemberRegisteredSuccessModal
           </View>
         </Animated.View>
       </View>
+  );
+
+  if (inline) {
+    return content;
+  }
+
+  return (
+    <Modal
+      visible={isRendered}
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      {content}
     </Modal>
   );
 };

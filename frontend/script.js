@@ -4591,6 +4591,25 @@ docUploadBackButton?.addEventListener("click", () => {
 });
 
 docUploadNextButton?.addEventListener("click", async () => {
+  const aadhaarInput = document.querySelector('[data-doc-upload-input="aadhaar"]');
+  const hasAadhaar = Boolean(aadhaarInput?.files?.length);
+  if (!activeVerificationMemberId && !hasAadhaar) {
+    if (docUploadAlert) {
+      docUploadAlert.textContent = "Please upload Aadhaar Card to continue.";
+      docUploadAlert.hidden = false;
+    }
+    const aadhaarCard = aadhaarInput?.closest(".doc-upload-card");
+    if (aadhaarCard) {
+      aadhaarCard.style.borderColor = "#EF4444";
+    }
+    return;
+  }
+
+  if (docUploadAlert) {
+    docUploadAlert.hidden = true;
+    docUploadAlert.textContent = "";
+  }
+
   if (activeVerificationMemberId) {
     await saveUploadedDocuments(docUploadNextButton);
   } else {
@@ -4623,6 +4642,15 @@ addMemberUploadInputs.forEach((input) => {
     await syncUploadPreview(input);
     const field = input.closest(".member-field");
     if (field) setFieldErrorState(field, "");
+
+    if (input.dataset.docUploadInput === "aadhaar" && input.files?.length) {
+      const aadhaarCard = input.closest(".doc-upload-card");
+      if (aadhaarCard) aadhaarCard.style.borderColor = "";
+      if (docUploadAlert) {
+        docUploadAlert.hidden = true;
+        docUploadAlert.textContent = "";
+      }
+    }
 
     if (addMemberFormAlert && !validateMemberForm().length) {
       addMemberFormAlert.hidden = true;

@@ -97,6 +97,9 @@ export function useLocalMemberDetail(memberId?: string): UseLocalMemberDetailRes
               profile.paymentSummary = cloudData.paymentSummary || profile.paymentSummary;
               profile.trainer = cloudData.trainer || profile.trainer;
               profile.invite = cloudData.invite || profile.invite;
+              if (cloudData.documents && Array.isArray(cloudData.documents)) {
+                profile.documents = cloudData.documents;
+              }
               if (cloudData.membership) {
                 profile.membership = cloudData.membership;
               }

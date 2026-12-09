@@ -45,6 +45,7 @@ export interface GymMemberRecord {
   address: string | null;
   membership_status: MembershipStatusType;
   profile_photo_url?: string | null;
+  documents_json?: string | null;
   joined_at: string;
   expires_at: string | null;
   notes: string | null;

@@ -90,6 +90,11 @@ const UpdateMemberBodySchema = z.object({
   membershipStatus: z.enum(['ACTIVE', 'EXPIRED', 'FROZEN', 'INACTIVE']).optional(),
   notes: z.string().optional(),
   whatsappOptIn: z.boolean().optional(),
+  documents: z.array(z.object({
+    documentType: z.string(),
+    displayName: z.string(),
+    url: z.string(),
+  })).optional(),
 });
 
 const CreatePlanBodySchema = z.object({

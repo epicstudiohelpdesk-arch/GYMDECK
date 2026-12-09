@@ -157,6 +157,8 @@ export interface GymMemberSummary {
   joinedAt: string;
   expiresAt: string | null;
   profilePhotoUrl?: string | null;
+  documentsJson?: string | null;
+  documents?: any[];
   notes?: string | null;
   createdAt: string;
 }
@@ -387,6 +389,7 @@ export interface MemberProfileData {
     expiresAt: string;
     consumedAt?: string | null;
   } | null;
+  documents?: any[];
 }
 
 export interface CreateTrainerInput {
@@ -444,6 +447,7 @@ export interface UpdateMemberInput {
   address?: string;
   membershipStatus?: 'ACTIVE' | 'EXPIRED' | 'FROZEN' | 'INACTIVE';
   notes?: string;
+  documents?: Array<{ documentType: string; displayName: string; url: string }>;
 }
 
 export interface MemberInvitationResult {

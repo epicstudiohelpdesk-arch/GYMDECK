@@ -50,6 +50,7 @@ export interface CreateGymMemberInput {
   joinedAt?: string;
   expiresAt?: string | null;
   profilePhotoUrl?: string | null;
+  documentsJson?: string | null;
   notes?: string | null;
 }
 
@@ -64,6 +65,7 @@ export interface UpdateGymMemberInput {
   membershipStatus?: MembershipStatusType;
   expiresAt?: string | null;
   profilePhotoUrl?: string | null;
+  documentsJson?: string | null;
   notes?: string | null;
 }
 

@@ -49,6 +49,7 @@ export interface AdmitMemberInput {
   initialPaymentAmount?: number; // In Rupees (will be converted to paise)
   initialPaymentMethod?: string;
   profilePhotoUrl?: string;
+  documentsJson?: string;
 }
 
 export interface AdmitMemberResult {
@@ -133,6 +134,7 @@ export class LocalMutationService {
           membershipStatus: 'ACTIVE',
           joinedAt: nowIso,
           profilePhotoUrl: input.profilePhotoUrl || null,
+          documentsJson: input.documentsJson || null,
           notes: input.notes?.trim() || null,
         },
         tx
@@ -214,6 +216,7 @@ export class LocalMutationService {
       membershipStatus?: any;
       expiresAt?: string | null;
       profilePhotoUrl?: string | null;
+      documentsJson?: string | null;
       notes?: string | null;
     },
     gymId?: string

@@ -39,6 +39,7 @@ function mapRowToMember(row: Record<string, any>): GymMemberRecord {
     dob: (row.dob as string) || null,
     address: (row.address as string) || null,
     profile_photo_url: (row.profile_photo_url as string) || (row.profilePhotoUrl as string) || null,
+    documents_json: (row.documents_json as string) || (row.documentsJson as string) || null,
     membership_status: row.membership_status as MembershipStatusType,
     joined_at: row.joined_at as string,
     expires_at: (row.expires_at as string) || null,
@@ -55,6 +56,15 @@ function mapRowToMember(row: Record<string, any>): GymMemberRecord {
 }
 
 function mapMemberToSummary(record: GymMemberRecord): GymMemberSummary {
+  let parsedDocuments: any[] = [];
+  if (record.documents_json) {
+    try {
+      const parsed = JSON.parse(record.documents_json);
+      if (Array.isArray(parsed)) parsedDocuments = parsed;
+    } catch {
+      parsedDocuments = [];
+    }
+  }
   return {
     id: record.id,
     memberCode: record.member_code,
@@ -67,6 +77,8 @@ function mapMemberToSummary(record: GymMemberRecord): GymMemberSummary {
     address: record.address,
     membershipStatus: record.membership_status,
     profilePhotoUrl: record.profile_photo_url || null,
+    documentsJson: record.documents_json || null,
+    documents: parsedDocuments,
     joinedAt: record.joined_at,
     expiresAt: record.expires_at,
     notes: record.notes,
@@ -182,10 +194,10 @@ export class MemberRepository implements IMemberRepository {
       await exec.execute(
         `INSERT INTO gym_members (
           id, gym_id, member_code, full_name, phone, alternate_phone,
-          email, gender, dob, address, membership_status, joined_at,
+          email, gender, dob, address, profile_photo_url, documents_json, membership_status, joined_at,
           expires_at, notes, created_at, updated_at, deleted_at,
           server_version, sync_status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'PENDING_MUTATION');`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'PENDING_MUTATION');`,
         [
           id,
           activeGymId,
@@ -197,6 +209,8 @@ export class MemberRepository implements IMemberRepository {
           input.gender ?? null,
           input.dob ?? null,
           input.address ?? null,
+          input.profilePhotoUrl ?? null,
+          input.documentsJson ?? null,
           status,
           joinedAt,
           input.expiresAt ?? null,
@@ -430,6 +444,10 @@ export class MemberRepository implements IMemberRepository {
         setClauses.push('profile_photo_url = ?');
         queryParams.push(updates.profilePhotoUrl);
       }
+      if (updates.documentsJson !== undefined) {
+        setClauses.push('documents_json = ?');
+        queryParams.push(updates.documentsJson);
+      }
 
       setClauses.push('updated_at = ?');
       queryParams.push(now);
@@ -439,10 +457,22 @@ export class MemberRepository implements IMemberRepository {
       queryParams.push(id);
       queryParams.push(activeGymId);
 
-      await exec.execute(
-        `UPDATE gym_members SET ${setClauses.join(', ')} WHERE id = ? AND gym_id = ? AND deleted_at IS NULL;`,
-        queryParams
-      );
+      try {
+        await exec.execute(
+          `UPDATE gym_members SET ${setClauses.join(', ')} WHERE id = ? AND gym_id = ? AND deleted_at IS NULL;`,
+          queryParams
+        );
+      } catch (err: any) {
+        if (String(err?.message || '').includes('documents_json')) {
+          await exec.execute('ALTER TABLE gym_members ADD COLUMN documents_json TEXT;');
+          await exec.execute(
+            `UPDATE gym_members SET ${setClauses.join(', ')} WHERE id = ? AND gym_id = ? AND deleted_at IS NULL;`,
+            queryParams
+          );
+        } else {
+          throw err;
+        }
+      }
 
       // Enqueue outbox UPDATE event atomically
       const eventId = generateUUID();
