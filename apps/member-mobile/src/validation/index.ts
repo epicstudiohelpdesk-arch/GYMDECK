@@ -20,9 +20,9 @@ export const PasswordSchema = z
 
 export const PhoneSchema = z
   .string()
-  .regex(/^[0-9+]{10,15}$/, 'Please enter a valid phone number')
-  .optional()
-  .or(z.literal(''));
+  .trim()
+  .min(1, 'Phone number is required')
+  .regex(/^[0-9+\s-]{10,16}$/, 'Please enter a valid phone number');
 
 export const OtpSchema = z
   .string()
@@ -36,7 +36,11 @@ export const LoginSchema = z.object({
 
 export const SignupSchema = z
   .object({
-    fullName: z.string().min(2, 'Full name must be at least 2 characters').trim(),
+    fullName: z
+      .string()
+      .trim()
+      .min(1, 'Full name is required')
+      .min(2, 'Full name must be at least 2 characters'),
     email: EmailSchema,
     phone: PhoneSchema,
     gymCode: z.string().optional(),

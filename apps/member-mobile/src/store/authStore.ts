@@ -63,8 +63,10 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   setSession: async (user, tokens) => {
     try {
+      const nextOnboarded = user.onboardingCompleted === true;
       await SecureTokenStorage.saveTokens(tokens);
       FastAppStorage.setObject(ACTIVE_USER_CACHE_KEY, user);
+      FastAppStorage.setBoolean(ONBOARDED_CACHE_KEY, nextOnboarded);
       if (user.gymId) {
         FastAppStorage.setString(ACTIVE_GYM_CACHE_KEY, user.gymId);
       }
@@ -73,6 +75,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         isAuthenticated: true,
         user,
         activeGymId: user.gymId || null,
+        isOnboarded: nextOnboarded,
         pendingVerificationEmail: null,
       });
 
@@ -87,6 +90,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       await SecureTokenStorage.clearTokens();
       FastAppStorage.removeItem(ACTIVE_USER_CACHE_KEY);
+      FastAppStorage.removeItem(ONBOARDED_CACHE_KEY);
       
       // Clear TanStack query cache completely to guarantee tenant and account data isolation
       queryClient.clear();
@@ -94,6 +98,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({
         isAuthenticated: false,
         user: null,
+        isOnboarded: false,
         pendingVerificationEmail: null,
       });
 
@@ -107,7 +112,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       const accessToken = await SecureTokenStorage.getAccessToken();
       const cachedUser = FastAppStorage.getObject<UserProfile>(ACTIVE_USER_CACHE_KEY);
-      const isOnboarded = FastAppStorage.getBoolean(ONBOARDED_CACHE_KEY) ?? false;
+      const isOnboarded =
+        cachedUser?.onboardingCompleted === true &&
+        (FastAppStorage.getBoolean(ONBOARDED_CACHE_KEY) ?? false);
 
       if (accessToken && cachedUser) {
         set({

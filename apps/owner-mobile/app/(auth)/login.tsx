@@ -40,7 +40,6 @@ import {
   AuthField,
   AuthFieldRef,
   SwipeActionButton,
-  SocialAuthSection,
   AuthTab,
 } from '../../src/components/auth';
 import { allowDevVerificationNav } from '../../src/utils/nativeRuntimeDiagnostic';
@@ -519,9 +518,6 @@ export default function OwnerAuthScreen({ initialTab }: AuthScreenProps) {
               </View>
             </View>
           )}
-
-          {/* Social Auth Divider & Buttons */}
-          <SocialAuthSection />
 
           {/* Footer Navigation (Switches In-Place Without Page Navigation) */}
           <View style={styles.footerRow}>

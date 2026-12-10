@@ -55,9 +55,9 @@ const RootNavigator: React.FC = () => {
           contentStyle: { backgroundColor: mode === 'dark' ? '#090A0F' : '#F8FAFC' },
         }}
       >
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
+        <Stack.Screen name="index" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="(auth)" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="(onboarding)" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="(main)" options={{ headerShown: false }} />
         <Stack.Screen name="details" options={{ headerShown: false }} />
       </Stack>

@@ -31,7 +31,7 @@ import {
   User,
   Phone,
   CheckCircle2,
-  Sparkles,
+  QrCode,
 } from 'lucide-react-native';
 import { useAuthStore } from '../../src/store';
 import { authService } from '../../src/services/api';
@@ -44,9 +44,9 @@ import {
   AuthField,
   AuthFieldRef,
   MemberPrimaryButton,
-  SocialAuthSection,
   AuthTab,
 } from '../../src/components/auth';
+import { GymQrScannerModal } from '../../src/components/auth/GymQrScannerModal';
 
 interface MemberAuthScreenProps {
   initialTab?: AuthTab;
@@ -55,7 +55,7 @@ interface MemberAuthScreenProps {
 export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
-  const { setSession, setPendingVerificationEmail } = useAuthStore();
+  const { setSession, setPendingVerificationEmail, setOnboarded } = useAuthStore();
   const { isConnected } = useNetworkStatus();
 
   const startingTab: AuthTab =
@@ -67,8 +67,8 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Login State
-  const [loginEmail, setLoginEmail] = useState('sd@gmail.com');
-  const [loginPassword, setLoginPassword] = useState('sd');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(true);
 
   // Signup State
@@ -85,8 +85,12 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
 
   const fullNameRef = useRef<AuthFieldRef>(null);
   const signupEmailRef = useRef<AuthFieldRef>(null);
+  const phoneRef = useRef<AuthFieldRef>(null);
   const signupPasswordRef = useRef<AuthFieldRef>(null);
   const confirmPasswordRef = useRef<AuthFieldRef>(null);
+
+  // Gym Affiliation QR Scanner State
+  const [qrScannerOpen, setQrScannerOpen] = useState(false);
 
   const passwordCriteria = useMemo(() => {
     return {
@@ -103,13 +107,6 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
     setActiveTab(tab);
     setLocalError(null);
     setFieldErrors({});
-  };
-
-  const handleDemoFill = () => {
-    setLoginEmail('alex.morgan@gymdeck.com');
-    setLoginPassword('GymDeck@2026');
-    setFieldErrors({});
-    setLocalError(null);
   };
 
   const handleLogin = async () => {
@@ -157,7 +154,11 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
       if (!user.emailVerified) {
         setPendingVerificationEmail(user.email);
         router.replace('/(auth)/verify-email');
+      } else if (!user.onboardingCompleted) {
+        setOnboarded(false);
+        router.replace('/(onboarding)/setup');
       } else {
+        setOnboarded(true);
         router.replace('/(main)/(tabs)');
       }
     } catch (err) {
@@ -182,26 +183,32 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
 
     const trimmedName = fullName.trim();
     const trimmedEmail = signupEmail.trim();
-    let hasMissing = false;
+    const trimmedPhone = phone.trim();
+    const missingErrors: Record<string, string> = {};
 
     if (!trimmedName) {
       fullNameRef.current?.shake();
-      hasMissing = true;
+      missingErrors.fullName = 'Full name is required';
     }
     if (!trimmedEmail) {
       signupEmailRef.current?.shake();
-      hasMissing = true;
+      missingErrors.email = 'Email address is required';
+    }
+    if (!trimmedPhone) {
+      phoneRef.current?.shake();
+      missingErrors.phone = 'Phone number is required';
     }
     if (!signupPassword) {
       signupPasswordRef.current?.shake();
-      hasMissing = true;
+      missingErrors.password = 'Password is required';
     }
     if (!confirmPassword) {
       confirmPasswordRef.current?.shake();
-      hasMissing = true;
+      missingErrors.confirmPassword = 'Please confirm your password';
     }
 
-    if (hasMissing) {
+    if (Object.keys(missingErrors).length > 0) {
+      setFieldErrors(missingErrors);
       setLocalError('Please complete all required fields to create your account.');
       return;
     }
@@ -214,7 +221,7 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
     const validation = SignupSchema.safeParse({
       fullName: trimmedName,
       email: trimmedEmail,
-      phone: phone.trim() || undefined,
+      phone: trimmedPhone,
       gymCode: gymCode.trim() ? gymCode.trim().toUpperCase() : undefined,
       password: signupPassword,
       confirmPassword,
@@ -227,6 +234,7 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
         if (err.path[0]) nextErrors[String(err.path[0])] = err.message;
       });
       setFieldErrors(nextErrors);
+      if (nextErrors.phone) phoneRef.current?.shake();
       if (nextErrors.password) signupPasswordRef.current?.shake();
       if (nextErrors.confirmPassword) confirmPasswordRef.current?.shake();
       return;
@@ -244,8 +252,14 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
         agreeToTerms: true,
       });
 
-      setPendingVerificationEmail(validation.data.email);
-      router.replace('/(auth)/verify-email');
+      // Redirect to Sign In with email prefilled so user only enters password
+      setLoginEmail(validation.data.email);
+      setLoginPassword('');
+      setSignupPassword('');
+      setConfirmPassword('');
+      setFieldErrors({});
+      setLocalError(null);
+      setActiveTab('login');
     } catch (err) {
       const appErr = AppError.fromUnknown(err);
       if (appErr.validationErrors) {
@@ -262,28 +276,29 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
   };
 
   return (
-    <View style={styles.root}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.root}
+    >
       <StatusBar barStyle="dark-content" />
 
-      <CurvedAuthHeader
-        title={activeTab === 'login' ? 'Welcome Back' : 'Join Your Gym'}
-        subtitle={
-          activeTab === 'login'
-            ? 'Sign in to access your digital pass, workouts & attendance'
-            : 'Create your member profile and link your gym code'
-        }
-      />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+      >
+        <CurvedAuthHeader
+          title={activeTab === 'login' ? 'Welcome Back' : 'Join Your Gym'}
+          subtitle={
+            activeTab === 'login'
+              ? 'Sign in to access your digital pass, workouts & attendance'
+              : 'Create your member profile and link your gym code'
+          }
+        />
 
-      <View style={styles.formSheet}>
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
+        <View style={styles.formSheet}>
           <AuthSegmentedTabs activeTab={activeTab} onTabChange={handleTabChange} />
 
           {localError && (
@@ -352,32 +367,12 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
                 onPress={handleLogin}
                 isSubmitting={isSubmitting}
               />
-
-              {__DEV__ && (
-                <TouchableOpacity
-                  style={styles.demoBtn}
-                  onPress={handleDemoFill}
-                  activeOpacity={0.75}
-                >
-                  <Sparkles size={13} color="#D4F74E" />
-                  <Text style={styles.demoBtnText}>Autofill Demo Member Credentials</Text>
-                </TouchableOpacity>
-              )}
-
-              <SocialAuthSection
-                onGooglePress={() =>
-                  setLocalError('Google sign-in for Member Mobile requires OAuth configuration.')
-                }
-                onApplePress={() =>
-                  setLocalError('Apple sign-in for Member Mobile requires Apple Capability setup.')
-                }
-              />
             </View>
           ) : (
             <View>
               <AuthField
                 ref={fullNameRef}
-                label="Full Name"
+                label="Full Name *"
                 placeholder="Alex Morgan"
                 value={fullName}
                 onChangeText={(text) => {
@@ -391,7 +386,7 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
 
               <AuthField
                 ref={signupEmailRef}
-                label="Email Address"
+                label="Email Address *"
                 placeholder="member@gymdeck.com"
                 value={signupEmail}
                 onChangeText={(text) => {
@@ -406,7 +401,8 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
               />
 
               <AuthField
-                label="Phone Number (Optional)"
+                ref={phoneRef}
+                label="Phone Number *"
                 placeholder="+91 98765 43210"
                 value={phone}
                 onChangeText={(text) => {
@@ -425,11 +421,22 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
                 onChangeText={(text) => setGymCode(text.toUpperCase())}
                 autoCapitalize="characters"
                 icon={<Building2 size={18} color="#71717A" />}
+                rightAccessory={
+                  <TouchableOpacity
+                    style={styles.qrScanBtn}
+                    onPress={() => setQrScannerOpen(true)}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel="Scan gym affiliation QR code"
+                  >
+                    <QrCode size={18} color="#D4F74E" strokeWidth={2.2} />
+                  </TouchableOpacity>
+                }
               />
 
               <AuthField
                 ref={signupPasswordRef}
-                label="Password"
+                label="Password *"
                 placeholder="Create a strong password"
                 value={signupPassword}
                 onChangeText={(text) => {
@@ -443,7 +450,7 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
 
               <AuthField
                 ref={confirmPasswordRef}
-                label="Confirm Password"
+                label="Confirm Password *"
                 placeholder="Re-enter password"
                 value={confirmPassword}
                 onChangeText={(text) => {
@@ -467,20 +474,45 @@ export default function MemberAuthScreen({ initialTab }: MemberAuthScreenProps) 
               )}
 
               <MemberPrimaryButton
-                label="Create Member Account"
+                label="Create Account"
                 onPress={handleSignup}
                 isSubmitting={isSubmitting}
               />
-
-              <Text style={styles.termsText}>
-                By creating an account, you agree to GymDeck's Terms of Service & Privacy Policy.
-              </Text>
             </View>
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
-  </View>
+
+          {/* Footer Navigation (Switches In-Place Without Page Navigation) */}
+          <View style={styles.footerRow}>
+            <Text style={styles.footerText}>
+              {activeTab === 'login'
+                ? "Don't have an account? "
+                : 'Already have an account? '}
+            </Text>
+            <TouchableOpacity
+              onPress={() =>
+                handleTabChange(activeTab === 'login' ? 'signup' : 'login')
+              }
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel={
+                activeTab === 'login' ? 'Create an account' : 'Log In'
+              }
+            >
+              <Text style={styles.switchLink}>
+                {activeTab === 'login' ? 'Create an account' : 'Log In'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Gym Affiliation QR Scanner Modal (matches Owner Mobile QrScannerModal) */}
+      <GymQrScannerModal
+        visible={qrScannerOpen}
+        onClose={() => setQrScannerOpen(false)}
+        onCodeScanned={(code) => setGymCode(code)}
+      />
+    </KeyboardAvoidingView>
   );
 }
 
@@ -494,28 +526,26 @@ const CriteriaItem: React.FC<{ met: boolean; text: string }> = ({ met, text }) =
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#D4F74E',
+    backgroundColor: '#121315',
   },
-  flex: {
-    flex: 1,
+  scrollContent: {
+    flexGrow: 1,
+    backgroundColor: '#D4F74E',
   },
   formSheet: {
     flex: 1,
     backgroundColor: '#121315',
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
-    marginTop: -24,
-    overflow: 'hidden',
+    marginTop: -28,
+    paddingHorizontal: 22,
+    paddingTop: 24,
+    paddingBottom: 42,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.16,
     shadowRadius: 12,
     elevation: 10,
-  },
-  scrollContent: {
-    paddingHorizontal: 22,
-    paddingTop: 24,
-    paddingBottom: 42,
   },
   errorBanner: {
     flexDirection: 'row',
@@ -570,18 +600,21 @@ const styles = StyleSheet.create({
     color: '#D4F74E',
     fontWeight: '600',
   },
-  demoBtn: {
+  footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 14,
-    paddingVertical: 8,
-    gap: 6,
+    marginTop: 24,
   },
-  demoBtnText: {
-    fontSize: 12,
+  footerText: {
+    fontSize: 14,
+    color: '#A1A1AA',
+    fontWeight: '400',
+  },
+  switchLink: {
+    fontSize: 14,
     color: '#D4F74E',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   criteriaBox: {
     backgroundColor: '#1A1C20',
@@ -606,11 +639,13 @@ const styles = StyleSheet.create({
     color: '#D4F74E',
     fontWeight: '600',
   },
-  termsText: {
-    fontSize: 12,
-    color: '#71717A',
-    textAlign: 'center',
-    marginTop: 14,
-    lineHeight: 17,
+  qrScanBtn: {
+    paddingLeft: 10,
+    marginLeft: 8,
+    borderLeftWidth: 1,
+    borderLeftColor: '#27272A',
+    height: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

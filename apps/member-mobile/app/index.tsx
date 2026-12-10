@@ -16,10 +16,8 @@ export default function IndexScreen() {
   useEffect(() => {
     if (!isInitialized) return;
 
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !isOnboarded) {
       router.replace('/(auth)/welcome' as any);
-    } else if (!isOnboarded) {
-      router.replace('/(onboarding)/setup' as any);
     } else {
       router.replace('/(main)/(tabs)');
     }

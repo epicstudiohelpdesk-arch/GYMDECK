@@ -21,8 +21,8 @@ const SignupSchema = z.object({
     .min(8, 'Password must be at least 8 characters long')
     .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
     .regex(/[0-9]/, 'Password must contain at least one number'),
-  fullName: z.string().min(2, 'Full name must be at least 2 characters'),
-  phone: z.string().min(7, 'Phone number must be at least 7 digits').optional().default('0000000000'),
+  fullName: z.string().trim().min(2, 'Full name must be at least 2 characters'),
+  phone: z.string().trim().min(7, 'Phone number is required'),
   gymId: z.string().uuid().optional(),
   gymCode: z.string().optional(),
 });

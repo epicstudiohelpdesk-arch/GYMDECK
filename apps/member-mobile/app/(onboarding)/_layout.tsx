@@ -13,9 +13,10 @@ export default function OnboardingLayout() {
     <Stack
       screenOptions={{
         headerShown: false,
+        gestureEnabled: false,
         animation: 'slide_from_right',
         contentStyle: {
-          backgroundColor: mode === 'dark' ? '#090A0F' : '#F0F2F6',
+          backgroundColor: '#F7F8FA',
         },
       }}
     >

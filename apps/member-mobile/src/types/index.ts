@@ -12,6 +12,7 @@ export interface UserProfile {
   phone?: string;
   emailVerified: boolean;
   phoneVerified: boolean;
+  onboardingCompleted?: boolean;
   avatarUrl?: string;
   role: 'MEMBER';
   createdAt: string;

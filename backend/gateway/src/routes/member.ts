@@ -27,6 +27,20 @@ const GymLinkBodySchema = z.object({
   gymCode: z.string().min(2, 'Gym code is required'),
 });
 
+const OnboardingBodySchema = z.object({
+  gender: z.enum(['male', 'female']).optional(),
+  heightCm: z.number().positive().optional(),
+  weightKg: z.number().positive().optional(),
+  units: z.enum(['metric', 'imperial']).optional(),
+  dob: z.string().max(32).optional(),
+  primaryGoal: z.string().max(80).optional(),
+  experience: z.string().max(40).optional(),
+  trainingDays: z.number().int().min(1).max(7).optional(),
+  durationMin: z.number().int().min(10).max(240).optional(),
+  environment: z.string().max(40).optional(),
+  diet: z.string().max(60).optional(),
+});
+
 const PaginationSchema = z.object({
   page: z.coerce.number().min(1).default(1),
   limit: z.coerce.number().min(1).max(100).default(20),
@@ -100,6 +114,20 @@ router.post('/gym-link', validateBody(GymLinkBodySchema), async (req: Request, r
   }
 });
 
+router.post('/onboarding', validateBody(OnboardingBodySchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user!;
+    const result = await authService.completeOnboarding(user.sub, user.memberId!, req.body);
+    res.status(200).json({
+      success: true,
+      data: result,
+      meta: { requestId: req.id, timestamp: new Date().toISOString() },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ==============================================================================
 // 1. Dashboard & Core Membership
 // ==============================================================================
@@ -107,6 +135,18 @@ router.post('/gym-link', validateBody(GymLinkBodySchema), async (req: Request, r
 router.get('/dashboard', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const user = req.user!;
+    const onboarded = await authService.isOnboardingCompleted(user.sub);
+    if (!onboarded) {
+      res.status(403).json({
+        success: false,
+        error: {
+          code: 'ONBOARDING_REQUIRED',
+          message: 'Please complete body-metrics onboarding before accessing the dashboard.',
+        },
+        meta: { requestId: req.id, timestamp: new Date().toISOString() },
+      });
+      return;
+    }
     const result = await dashboardService.getDashboardData(user.gymId, user.memberId!);
     res.status(200).json({
       success: true,

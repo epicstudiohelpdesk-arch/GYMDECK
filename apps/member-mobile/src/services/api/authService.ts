@@ -24,7 +24,10 @@ export interface AuthResponseData {
 export interface SignupResponseData {
   message: string;
   email: string;
-  expiresInSeconds: number;
+  expiresInSeconds?: number;
+  requiresVerification?: boolean;
+  user?: UserProfile;
+  tokens?: AuthTokens;
 }
 
 export interface GenericMessageResponse {
@@ -105,20 +108,13 @@ class AuthService {
       const response = await apiClient.post<ApiResponse<SignupResponseData>>('/auth/signup', {
         fullName: input.fullName,
         email: input.email,
-        phone: input.phone || undefined,
+        phone: input.phone,
         gymCode: input.gymCode || undefined,
         password: input.password,
       });
       return response.data.data;
     } catch (err) {
-      Logger.warn('[AuthService] Live signup failed. Checking dev mode fallback.', { error: err });
-      if (__DEV__) {
-        return {
-          message: 'Account created in development mode. Verification code is 123456.',
-          email: input.email,
-          expiresInSeconds: 600,
-        };
-      }
+      Logger.warn('[AuthService] Live signup failed.', { error: err });
       throw normalizeAxiosError(err);
     }
   }
@@ -135,16 +131,7 @@ class AuthService {
       });
       return response.data.data;
     } catch (err) {
-      Logger.warn('[AuthService] Live email verification failed. Checking dev mode fallback.', { error: err });
-      if (__DEV__) {
-        return {
-          user: {
-            ...DEV_AUTH_FIXTURE.user,
-            email: email || DEV_AUTH_FIXTURE.user.email,
-          },
-          tokens: DEV_AUTH_FIXTURE.tokens,
-        };
-      }
+      Logger.warn('[AuthService] Live email verification failed.', { error: err });
       throw normalizeAxiosError(err);
     }
   }
@@ -160,9 +147,6 @@ class AuthService {
       });
       return response.data.data;
     } catch (err) {
-      if (__DEV__) {
-        return { message: 'Verification code resent in development mode: 123456' };
-      }
       throw normalizeAxiosError(err);
     }
   }
@@ -171,17 +155,6 @@ class AuthService {
    * Member email/password login.
    */
   public async login(input: LoginInput): Promise<AuthResponseData> {
-    if (__DEV__ && input.email.trim().toLowerCase() === 'sd@gmail.com' && input.password === 'sd') {
-      return {
-        user: {
-          ...DEV_AUTH_FIXTURE.user,
-          email: 'sd@gmail.com',
-          emailVerified: true,
-        },
-        tokens: DEV_AUTH_FIXTURE.tokens,
-      };
-    }
-
     try {
       Logger.info('[AuthService] Submitting login request...', { email: input.email });
       const response = await apiClient.post<ApiResponse<AuthResponseData>>('/auth/login', {
@@ -190,16 +163,7 @@ class AuthService {
       });
       return response.data.data;
     } catch (err) {
-      Logger.warn('[AuthService] Live login request failed. Checking dev fallback.', { error: err });
-      if (__DEV__) {
-        return {
-          user: {
-            ...DEV_AUTH_FIXTURE.user,
-            email: input.email,
-          },
-          tokens: DEV_AUTH_FIXTURE.tokens,
-        };
-      }
+      Logger.warn('[AuthService] Live login request failed.', { error: err });
       throw normalizeAxiosError(err);
     }
   }
@@ -304,6 +268,35 @@ class AuthService {
           },
         };
       }
+      throw normalizeAxiosError(err);
+    }
+  }
+
+  /**
+   * Complete member body-metrics & fitness onboarding once per account.
+   */
+  public async completeOnboarding(profile: {
+    gender?: 'male' | 'female';
+    heightCm?: number;
+    weightKg?: number;
+    units?: 'metric' | 'imperial';
+    dob?: string;
+    primaryGoal?: string;
+    experience?: string;
+    trainingDays?: number;
+    durationMin?: number;
+    environment?: string;
+    diet?: string;
+  }): Promise<{ onboardingCompleted: boolean }> {
+    try {
+      Logger.info('[AuthService] Saving member onboarding profile...');
+      const response = await apiClient.post<ApiResponse<{ onboardingCompleted: boolean }>>(
+        '/member/onboarding',
+        profile
+      );
+      return response.data.data;
+    } catch (err) {
+      Logger.warn('[AuthService] Failed to persist onboarding profile.', { error: err });
       throw normalizeAxiosError(err);
     }
   }

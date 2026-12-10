@@ -70,6 +70,7 @@ export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
   expiresIn: number;
+  tokenType: 'Bearer';
 }
 
 export interface AuthResponse {
@@ -82,64 +83,64 @@ export interface AuthResponse {
     phone: string;
     memberCode?: string;
     emailVerified: boolean;
+    phoneVerified: boolean;
+    onboardingCompleted: boolean;
     role: 'MEMBER';
+    createdAt: string;
+    updatedAt: string;
   };
   tokens: AuthTokens;
 }
 
+export interface SignupResponse extends AuthResponse {
+  email: string;
+  message: string;
+  requiresVerification: boolean;
+}
+
 export class AuthService {
   /**
-   * 1. Register a new Member Mobile account
+   * 1. Register a new Member Mobile account (atomic, lightweight transaction)
    */
-  public async signup(dto: SignupDto): Promise<{ email: string; message: string; requiresVerification: boolean }> {
+  public async signup(dto: SignupDto): Promise<SignupResponse> {
     const normalizedEmail = dto.email.trim().toLowerCase();
+    const cleanName = dto.fullName.trim();
+    const cleanPhone = dto.phone.trim();
 
-    // Check for existing account
+    // Check for existing account (minimal column projection)
     const existingAccount = await db
-      .select()
+      .select({ id: memberAccounts.id })
       .from(memberAccounts)
       .where(eq(memberAccounts.email, normalizedEmail))
       .limit(1);
 
     if (existingAccount.length > 0) {
-      const account = existingAccount[0]!;
-      if (account.emailVerified) {
-        // Return generic error if already registered to protect against account enumeration
-        throw AppError.conflict('An account with this email address already exists. Please log in.');
-      }
-
-      // Unverified account: issue new verification OTP
-      await this.issueVerificationOtp(normalizedEmail);
-      return {
-        email: normalizedEmail,
-        message: 'Account already created. A new verification code has been dispatched to your email.',
-        requiresVerification: true,
-      };
+      throw AppError.conflict('An account with this email address already exists. Please log in.');
     }
 
-    // Determine target Gym (By gymId, gymCode, or default to HQ gym)
+    // Determine target Gym (By gymId, gymCode, or default active gym)
     let targetGymId = dto.gymId;
-    if (!targetGymId && dto.gymCode) {
+    if (!targetGymId && dto.gymCode && dto.gymCode.trim()) {
       const cleanCode = dto.gymCode.trim().toUpperCase();
       const matchedGym = (
         await db
-          .select()
+          .select({ id: gyms.id })
           .from(gyms)
           .where(sql`UPPER(${gyms.code}) = ${cleanCode}`)
           .limit(1)
       )[0];
 
-      if (matchedGym) {
-        targetGymId = matchedGym.id;
+      if (!matchedGym) {
+        throw AppError.notFound('No gym found with that affiliation code.');
       }
+      targetGymId = matchedGym.id;
     }
 
     if (!targetGymId) {
-      const defaultGym = await db.select().from(gyms).limit(1);
+      const defaultGym = await db.select({ id: gyms.id }).from(gyms).limit(1);
       if (defaultGym.length > 0) {
         targetGymId = defaultGym[0]!.id;
       } else {
-        // Bootstrap root gym if first run
         const [newGym] = await db
           .insert(gyms)
           .values({
@@ -147,53 +148,95 @@ export class AuthService {
             code: 'GD-HQ',
             status: 'ACTIVE',
           })
-          .returning();
+          .returning({ id: gyms.id });
         targetGymId = newGym!.id;
       }
     }
 
     const hashedPassword = await hashPassword(dto.password);
+    const memberCode = `GD-${crypto.randomInt(1000, 10000)}`;
 
-    // Create physical member profile and digital account inside transaction
-    const [newMember] = await db
-      .insert(gymMembers)
-      .values({
-        gymId: targetGymId,
-        memberCode: `GD-${Math.floor(1000 + Math.random() * 9000)}`,
-        fullName: dto.fullName.trim(),
-        phone: dto.phone.trim(),
-        email: normalizedEmail,
-        membershipStatus: 'ACTIVE',
-      })
-      .returning();
+    const { member, account, tokens } = await db.transaction(async (tx) => {
+      const [newMember] = await tx
+        .insert(gymMembers)
+        .values({
+          gymId: targetGymId!,
+          memberCode,
+          fullName: cleanName,
+          phone: cleanPhone,
+          email: normalizedEmail,
+          membershipStatus: 'ACTIVE',
+        })
+        .returning({
+          id: gymMembers.id,
+          memberCode: gymMembers.memberCode,
+          fullName: gymMembers.fullName,
+          phone: gymMembers.phone,
+        });
 
-    await db.insert(memberAccounts).values({
-      gymId: targetGymId,
-      gymMemberId: newMember!.id,
-      email: normalizedEmail,
-      phoneNumber: dto.phone.trim(),
-      passwordHash: hashedPassword,
-      emailVerified: false,
-      accountStatus: 'ACTIVE',
+      const [newAccount] = await tx
+        .insert(memberAccounts)
+        .values({
+          gymId: targetGymId!,
+          gymMemberId: newMember!.id,
+          email: normalizedEmail,
+          phoneNumber: cleanPhone,
+          passwordHash: hashedPassword,
+          emailVerified: true,
+          accountStatus: 'ACTIVE',
+        })
+        .returning({
+          id: memberAccounts.id,
+          gymId: memberAccounts.gymId,
+          email: memberAccounts.email,
+          emailVerified: memberAccounts.emailVerified,
+          phoneVerified: memberAccounts.phoneVerified,
+          onboardingCompleted: memberAccounts.onboardingCompleted,
+          createdAt: memberAccounts.createdAt,
+          updatedAt: memberAccounts.updatedAt,
+        });
+
+      await tx.insert(auditLogs).values({
+        gymId: targetGymId!,
+        memberId: newMember!.id,
+        actorType: 'MEMBER',
+        action: 'AUTH_SIGNUP',
+        resource: 'member_accounts',
+        metadata: JSON.stringify({ email: normalizedEmail }),
+      });
+
+      const issuedTokens = await this.generateTokenPair(
+        newAccount!.id,
+        newMember!.id,
+        targetGymId!,
+        normalizedEmail,
+        undefined,
+        tx
+      );
+
+      return { member: newMember!, account: newAccount!, tokens: issuedTokens };
     });
-
-    // Record audit event
-    await db.insert(auditLogs).values({
-      gymId: targetGymId,
-      memberId: newMember!.id,
-      actorType: 'MEMBER',
-      action: 'AUTH_SIGNUP',
-      resource: 'member_accounts',
-      metadata: JSON.stringify({ email: normalizedEmail }),
-    });
-
-    // Generate and dispatch verification OTP
-    await this.issueVerificationOtp(normalizedEmail);
 
     return {
       email: normalizedEmail,
-      message: 'Account created successfully. Please enter the 6-digit verification code sent to your email.',
-      requiresVerification: true,
+      message: 'Account created successfully.',
+      requiresVerification: false,
+      user: {
+        id: account.id,
+        memberId: member.id,
+        gymId: account.gymId,
+        email: account.email,
+        fullName: member.fullName,
+        phone: member.phone,
+        memberCode: member.memberCode,
+        emailVerified: account.emailVerified,
+        phoneVerified: account.phoneVerified,
+        onboardingCompleted: account.onboardingCompleted,
+        role: 'MEMBER',
+        createdAt: account.createdAt.toISOString(),
+        updatedAt: account.updatedAt.toISOString(),
+      },
+      tokens,
     };
   }
 
@@ -284,8 +327,13 @@ export class AuthService {
         email: account.email,
         fullName: member.fullName,
         phone: member.phone,
+        memberCode: member.memberCode,
         emailVerified: true,
+        phoneVerified: account.phoneVerified,
+        onboardingCompleted: account.onboardingCompleted,
         role: 'MEMBER',
+        createdAt: account.createdAt.toISOString(),
+        updatedAt: account.updatedAt.toISOString(),
       },
       tokens,
     };
@@ -391,8 +439,13 @@ export class AuthService {
         email: account.email,
         fullName: member.fullName,
         phone: member.phone,
+        memberCode: member.memberCode,
         emailVerified: true,
+        phoneVerified: account.phoneVerified,
+        onboardingCompleted: account.onboardingCompleted,
         role: 'MEMBER',
+        createdAt: account.createdAt.toISOString(),
+        updatedAt: account.updatedAt.toISOString(),
       },
       tokens,
     };
@@ -486,6 +539,7 @@ export class AuthService {
       accessToken: newAccessToken,
       refreshToken: newRawRefreshToken,
       expiresIn: config.JWT_ACCESS_EXPIRATION_SECONDS,
+      tokenType: 'Bearer',
     };
   }
 
@@ -1033,10 +1087,67 @@ export class AuthService {
         fullName: member.fullName,
         memberCode: member.memberCode,
         emailVerified: true,
+        phoneVerified: newAccount!.phoneVerified,
+        onboardingCompleted: newAccount!.onboardingCompleted,
         role: 'MEMBER',
+        createdAt: newAccount!.createdAt.toISOString(),
+        updatedAt: newAccount!.updatedAt.toISOString(),
       },
       tokens,
     };
+  }
+
+  public async isOnboardingCompleted(memberAccountId: string): Promise<boolean> {
+    const rows = await db
+      .select({ onboardingCompleted: memberAccounts.onboardingCompleted })
+      .from(memberAccounts)
+      .where(eq(memberAccounts.id, memberAccountId))
+      .limit(1);
+    return rows[0]?.onboardingCompleted === true;
+  }
+
+  /**
+   * Complete member fitness/body-metrics onboarding once per account.
+   */
+  public async completeOnboarding(
+    memberAccountId: string,
+    memberId: string,
+    profile: Record<string, unknown>
+  ): Promise<{ onboardingCompleted: boolean }> {
+    const genderVal =
+      profile.gender === 'male'
+        ? 'Male'
+        : profile.gender === 'female'
+          ? 'Female'
+          : undefined;
+    const dobVal =
+      typeof profile.dob === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(profile.dob)
+        ? profile.dob
+        : undefined;
+
+    await db.transaction(async (tx) => {
+      await tx
+        .update(memberAccounts)
+        .set({
+          onboardingCompleted: true,
+          onboardingProfile: JSON.stringify(profile),
+          updatedAt: new Date(),
+        })
+        .where(eq(memberAccounts.id, memberAccountId));
+
+      if (memberId && (genderVal || dobVal)) {
+        await tx
+          .update(gymMembers)
+          .set({
+            ...(genderVal ? { gender: genderVal } : {}),
+            ...(dobVal ? { dob: dobVal } : {}),
+            updatedAt: new Date(),
+          })
+          .where(eq(gymMembers.id, memberId));
+      }
+    });
+
+    return { onboardingCompleted: true };
   }
 
   // ==============================================================================
@@ -1063,14 +1174,15 @@ export class AuthService {
     memberId: string,
     gymId: string,
     email: string,
-    deviceFingerprint?: string
+    deviceFingerprint?: string,
+    executor: Pick<typeof db, 'insert'> = db
   ): Promise<AuthTokens> {
     const rawRefreshToken = generateSecureToken(32);
     const refreshTokenHash = hashToken(rawRefreshToken);
     const familyId = crypto.randomUUID();
     const refreshExpiresAt = new Date(Date.now() + config.JWT_REFRESH_EXPIRATION_SECONDS * 1000);
 
-    await db.insert(memberRefreshTokens).values({
+    await executor.insert(memberRefreshTokens).values({
       memberAccountId,
       tokenHash: refreshTokenHash,
       familyId,
@@ -1093,6 +1205,7 @@ export class AuthService {
       accessToken,
       refreshToken: rawRefreshToken,
       expiresIn: config.JWT_ACCESS_EXPIRATION_SECONDS,
+      tokenType: 'Bearer',
     };
   }
 

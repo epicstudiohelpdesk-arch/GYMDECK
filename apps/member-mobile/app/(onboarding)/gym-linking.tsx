@@ -55,13 +55,16 @@ export default function GymLinkingScreen() {
 
     try {
       const { gym, user: updatedUser } = await authService.linkGym(cleanCode);
-      if (user) {
-        setUser({ ...user, ...updatedUser, gymId: gym.id });
+      const nextUser = user
+        ? { ...user, ...updatedUser, gymId: gym.id }
+        : { ...updatedUser, gymId: gym.id };
+      setUser(nextUser);
+      if (nextUser.onboardingCompleted) {
+        setOnboarded(true);
+        router.replace('/(main)/(tabs)');
       } else {
-        setUser({ ...updatedUser, gymId: gym.id });
+        router.replace('/(onboarding)/setup');
       }
-      setOnboarded(true);
-      router.replace('/(main)/(tabs)');
     } catch (err) {
       setGeneralError(AppError.fromUnknown(err));
     } finally {
@@ -70,8 +73,12 @@ export default function GymLinkingScreen() {
   };
 
   const handleSkip = () => {
-    setOnboarded(true);
-    router.replace('/(main)/(tabs)');
+    if (user?.onboardingCompleted) {
+      setOnboarded(true);
+      router.replace('/(main)/(tabs)');
+    } else {
+      router.replace('/(onboarding)/setup');
+    }
   };
 
   return (

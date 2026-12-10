@@ -36,7 +36,10 @@ class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
 
   override func bundleURL() -> URL? {
 #if DEBUG
-    return RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: ".expo/.virtual-metro-entry")
+    let settings = RCTBundleURLProvider.sharedSettings()
+    // Pin Member Mobile Debug Metro to port 8082 so Owner Mobile can use 8081 concurrently.
+    settings.jsLocation = "192.168.31.68:8082"
+    return settings.jsBundleURL(forBundleRoot: ".expo/.virtual-metro-entry")
       ?? Bundle.main.url(forResource: "main", withExtension: "jsbundle")
 #else
     return Bundle.main.url(forResource: "main", withExtension: "jsbundle")

@@ -21,12 +21,13 @@ export interface AuthFieldRef {
 export interface AuthFieldProps extends TextInputProps {
   label: string;
   icon?: React.ReactNode;
+  rightAccessory?: React.ReactNode;
   isPassword?: boolean;
   errorText?: string;
 }
 
 export const AuthField = forwardRef<AuthFieldRef, AuthFieldProps>(
-  ({ label, icon, isPassword = false, errorText, ...inputProps }, ref) => {
+  ({ label, icon, rightAccessory, isPassword = false, errorText, ...inputProps }, ref) => {
     const [showPassword, setShowPassword] = useState(false);
     const [isFocused, setIsFocused] = useState(false);
 
@@ -99,6 +100,8 @@ export const AuthField = forwardRef<AuthFieldRef, AuthFieldProps>(
             }}
             {...inputProps}
           />
+
+          {rightAccessory}
 
           {isPassword && (
             <TouchableOpacity

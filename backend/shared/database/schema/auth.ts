@@ -24,6 +24,8 @@ export const memberAccounts = pgTable(
     passwordHash: text('password_hash').notNull(), // Argon2id hash (never plaintext)
     emailVerified: boolean('email_verified').notNull().default(false),
     phoneVerified: boolean('phone_verified').notNull().default(false),
+    onboardingCompleted: boolean('onboarding_completed').notNull().default(false),
+    onboardingProfile: text('onboarding_profile'),
     accountStatus: varchar('account_status', { length: 32 }).notNull().default('ACTIVE'), // ACTIVE, LOCKED, SUSPENDED
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

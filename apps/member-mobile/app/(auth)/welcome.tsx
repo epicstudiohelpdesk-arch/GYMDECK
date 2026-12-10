@@ -349,7 +349,7 @@ export default function WelcomeScreen() {
 
         <TouchableOpacity
           style={[styles.ctaButton, { height: Math.round(54 * scale) }]}
-          onPress={() => router.push('/(auth)/login')}
+          onPress={() => router.replace('/(auth)/login')}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="Get started"
