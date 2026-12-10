@@ -5,7 +5,7 @@
  * Never embed API keys, secrets, or database passwords in mobile bundles.
  */
 
-import { Platform } from 'react-native';
+import { NativeModules, Platform } from 'react-native';
 
 export type Environment = 'development' | 'testing' | 'production';
 
@@ -49,10 +49,17 @@ const getDevApiBaseUrl = (): string => {
   if (process.env.EXPO_PUBLIC_API_URL) {
     return process.env.EXPO_PUBLIC_API_URL;
   }
+  const scriptURL: string | undefined = NativeModules?.SourceCode?.scriptURL;
+  if (scriptURL) {
+    const match = scriptURL.match(/^https?:\/\/([^/:]+)/i);
+    if (match?.[1] && match[1] !== 'localhost' && match[1] !== '127.0.0.1') {
+      return `http://${match[1]}:3001`;
+    }
+  }
   if (Platform.OS === 'android') {
     return 'http://10.0.2.2:3001';
   }
-  return 'http://localhost:3001';
+  return 'http://192.168.31.68:3001';
 };
 
 const currentEnv = getEnvironment();

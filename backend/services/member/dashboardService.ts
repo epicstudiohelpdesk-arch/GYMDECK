@@ -15,6 +15,7 @@ export interface DashboardResponse {
     fullName: string;
     email: string | null;
     phone: string;
+    gender: string | null;
     profilePhotoUrl: string | null;
     gymId: string;
     gymName: string;
@@ -143,6 +144,7 @@ export class DashboardService {
         fullName: member.fullName,
         email: member.email,
         phone: member.phone,
+        gender: member.gender ?? null,
         profilePhotoUrl: member.profilePhotoUrl,
         gymId: gym.id,
         gymName: gym.name,

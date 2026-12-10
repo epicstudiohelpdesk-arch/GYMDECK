@@ -81,6 +81,7 @@ export interface AuthResponse {
     email: string;
     fullName: string;
     phone: string;
+    gender?: string | null;
     memberCode?: string;
     emailVerified: boolean;
     phoneVerified: boolean;
@@ -228,6 +229,7 @@ export class AuthService {
         email: account.email,
         fullName: member.fullName,
         phone: member.phone,
+        gender: null,
         memberCode: member.memberCode,
         emailVerified: account.emailVerified,
         phoneVerified: account.phoneVerified,
@@ -327,6 +329,7 @@ export class AuthService {
         email: account.email,
         fullName: member.fullName,
         phone: member.phone,
+        gender: member.gender ?? null,
         memberCode: member.memberCode,
         emailVerified: true,
         phoneVerified: account.phoneVerified,
@@ -439,6 +442,7 @@ export class AuthService {
         email: account.email,
         fullName: member.fullName,
         phone: member.phone,
+        gender: member.gender ?? null,
         memberCode: member.memberCode,
         emailVerified: true,
         phoneVerified: account.phoneVerified,
