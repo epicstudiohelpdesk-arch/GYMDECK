@@ -514,7 +514,7 @@ export const InPlaceFreezeView: React.FC<InPlaceFreezeViewProps> = ({ isDark = f
             styles.filterTriggerBtn,
             {
               backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-              borderColor: activeFilter !== 'ALL' ? '#0284C7' : isDark ? '#334155' : '#E2E8F0',
+              borderColor: activeFilter !== 'ALL' ? '#F97316' : isDark ? '#334155' : '#E2E8F0',
             },
           ]}
           onPress={() => setIsFilterDropdownOpen(true)}
@@ -524,26 +524,26 @@ export const InPlaceFreezeView: React.FC<InPlaceFreezeViewProps> = ({ isDark = f
         >
           <View style={styles.filterTriggerInner}>
             <Filter
-              size={13}
-              color={activeFilter !== 'ALL' ? '#0284C7' : isDark ? '#CBD5E1' : '#334155'}
-              strokeWidth={2.4}
+              size={15}
+              color={activeFilter !== 'ALL' ? '#F97316' : isDark ? '#CBD5E1' : '#334155'}
+              strokeWidth={2.2}
             />
             <Text
               style={[
                 styles.filterTriggerText,
                 {
-                  color: activeFilter !== 'ALL' ? (isDark ? '#38BDF8' : '#0284C7') : (isDark ? '#FFFFFF' : '#0F172A'),
+                  color: activeFilter !== 'ALL' ? '#EA580C' : isDark ? '#FFFFFF' : '#0F172A',
                   fontWeight: activeFilter !== 'ALL' ? '800' : '700',
                 },
               ]}
               numberOfLines={1}
             >
-              {activeFilterMeta.label.split(' ')[0]}
+              {activeFilter === 'ALL' ? 'Filter' : activeFilterMeta.label.split(' ')[0]}
             </Text>
             <ChevronDown
-              size={13}
-              color={activeFilter !== 'ALL' ? '#0284C7' : isDark ? '#94A3B8' : '#64748B'}
-              strokeWidth={2.2}
+              size={14}
+              color={activeFilter !== 'ALL' ? '#EA580C' : '#94A3B8'}
+              strokeWidth={2.4}
             />
           </View>
         </TouchableOpacity>
@@ -700,33 +700,34 @@ export const InPlaceFreezeView: React.FC<InPlaceFreezeViewProps> = ({ isDark = f
               <View style={[styles.modalDragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
             </View>
 
-            <View style={styles.modalHeaderRow}>
+            <View style={[styles.modalHeaderRow, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9', borderBottomWidth: 1, paddingBottom: 12, marginBottom: 12 }]}>
               <View>
-                <Text style={styles.modalKicker}>FILTER CLASSIFICATION</Text>
-                <Text style={[styles.modalTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Filter Freeze Records</Text>
-                <Text style={[styles.modalSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                  Select roster view or approval stage
-                </Text>
+                <Text style={[styles.modalKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>FILTER CLASSIFICATION</Text>
+                <Text style={[styles.modalTitle, { color: isDark ? '#FFFFFF' : '#000000' }]}>Filter Freeze Records</Text>
               </View>
-              <TouchableOpacity onPress={closeFilterModal} style={[styles.modalCloseBtn, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
-                <X size={15} color={isDark ? '#CBD5E1' : '#475569'} />
+              <TouchableOpacity
+                onPress={closeFilterModal}
+                style={[
+                  styles.modalCloseBtn,
+                  {
+                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                    borderWidth: 1,
+                    borderRadius: 5,
+                    width: 30,
+                    height: 30,
+                  },
+                ]}
+              >
+                <X size={15} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
               </TouchableOpacity>
             </View>
 
-            <View style={{ gap: 8, marginVertical: 6 }}>
-              {FILTER_DROPDOWN_OPTIONS.map((opt) => {
+            <View style={{ gap: 6, marginVertical: 4 }}>
+              {FILTER_DROPDOWN_OPTIONS.map((opt, idx) => {
                 const isSelected = activeFilter === opt.id;
                 const OptIcon = opt.icon;
-                const count =
-                  opt.id === 'ALL'
-                    ? freezeRecords.length
-                    : opt.id === 'ACTIVE'
-                    ? freezeRecords.filter((r) => r.status === 'ACTIVE_FREEZE').length
-                    : opt.id === 'REACTIVATING'
-                    ? freezeRecords.filter((r) => r.status === 'REACTIVATING_DUE').length
-                    : opt.id === 'PENDING'
-                    ? freezeRecords.filter((r) => r.status === 'PENDING_REVIEW').length
-                    : freezeRecords.filter((r) => r.status === 'REACTIVATED').length;
+                const isLast = idx === FILTER_DROPDOWN_OPTIONS.length - 1;
 
                 return (
                   <TouchableOpacity
@@ -734,8 +735,20 @@ export const InPlaceFreezeView: React.FC<InPlaceFreezeViewProps> = ({ isDark = f
                     style={[
                       styles.filterOptionTile,
                       isSelected
-                        ? { backgroundColor: isDark ? '#1E293B' : '#F0F9FF', borderColor: opt.color, borderWidth: 1.5 }
-                        : { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', borderWidth: 1 },
+                        ? {
+                            backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                            borderColor: isDark ? '#334155' : '#0F172A',
+                            borderRadius: 12,
+                            borderWidth: 1,
+                          }
+                        : {
+                            backgroundColor: 'transparent',
+                            borderColor: 'transparent',
+                            borderBottomWidth: isLast ? 0 : 1,
+                            borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                            borderRadius: 0,
+                            borderWidth: 1,
+                          },
                     ]}
                     onPress={() => {
                       setActiveFilter(opt.id);
@@ -743,19 +756,32 @@ export const InPlaceFreezeView: React.FC<InPlaceFreezeViewProps> = ({ isDark = f
                     }}
                     activeOpacity={0.75}
                   >
-                    <View style={[styles.filterOptIconCircle, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                      <OptIcon size={16} color={opt.color} strokeWidth={2.4} />
+                    <View style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}>
+                      <OptIcon
+                        size={17}
+                        color={isSelected ? '#FFFFFF' : isDark ? '#CBD5E1' : '#0F172A'}
+                        strokeWidth={2.2}
+                      />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={[styles.filterOptTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{opt.label}</Text>
-                        <View style={[styles.filterOptBadge, { backgroundColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                          <Text style={[styles.filterOptBadgeText, { color: isDark ? '#F8FAFC' : '#475569' }]}>{count}</Text>
-                        </View>
-                      </View>
-                      <Text style={[styles.filterOptDesc, { color: isDark ? '#94A3B8' : '#64748B' }]}>{opt.desc}</Text>
+                      <Text
+                        style={[
+                          styles.filterOptTitle,
+                          { color: isSelected ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A' },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.filterOptDesc,
+                          { color: isSelected ? '#CBD5E1' : isDark ? '#94A3B8' : '#64748B' },
+                        ]}
+                      >
+                        {opt.desc}
+                      </Text>
                     </View>
-                    {isSelected && <Check size={16} color={opt.color} strokeWidth={3} />}
+                    {isSelected && <Check size={16} color="#FFFFFF" strokeWidth={2.8} />}
                   </TouchableOpacity>
                 );
               })}
@@ -1216,20 +1242,19 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   filterTriggerBtn: {
-    height: 38,
-    paddingHorizontal: 10,
-    borderRadius: 11,
+    height: 42,
+    borderRadius: 10,
     borderWidth: 1,
+    paddingHorizontal: 12,
     justifyContent: 'center',
   },
   filterTriggerInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   filterTriggerText: {
-    fontSize: 11,
-    letterSpacing: -0.1,
+    fontSize: 12.5,
   },
 
   /* 5. Records List */

@@ -953,22 +953,37 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
                 <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
               </View>
 
-              <View style={styles.dropdownHeaderRow}>
+              <View style={[styles.dropdownHeaderRow, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9', borderBottomWidth: 1, paddingBottom: 12 }]}>
                 <View>
-                  <Text style={styles.dropdownKicker}>VAULT CLASSIFICATION</Text>
-                  <Text style={[styles.dropdownTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                  <Text style={[styles.dropdownKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>VAULT CLASSIFICATION</Text>
+                  <Text style={[styles.dropdownTitle, { color: isDark ? '#FFFFFF' : '#000000' }]}>
                     Filter Past Records
                   </Text>
                 </View>
-                <TouchableOpacity onPress={closeFilterModal} style={styles.dropdownCloseBtn}>
-                  <X size={16} color={isDark ? '#CBD5E1' : '#64748B'} strokeWidth={2.4} />
+                <TouchableOpacity
+                  onPress={closeFilterModal}
+                  style={[
+                    styles.dropdownCloseBtn,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                      borderWidth: 1,
+                      borderRadius: 5,
+                      width: 30,
+                      height: 30,
+                    },
+                  ]}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <X size={15} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
                 </TouchableOpacity>
               </View>
 
               <View style={styles.filterOptionsList}>
-                {FILTER_OPTIONS.map((opt) => {
+                {FILTER_OPTIONS.map((opt, idx) => {
                   const isSelected = selectedFilter === opt.id;
                   const IconComp = opt.icon;
+                  const isLast = idx === FILTER_OPTIONS.length - 1;
                   return (
                     <TouchableOpacity
                       key={opt.id}
@@ -978,32 +993,48 @@ export const InPlacePastMembersView: React.FC<InPlacePastMembersViewProps> = ({
                       }}
                       style={[
                         styles.filterOptionItem,
-                        {
-                          backgroundColor: isSelected
-                            ? isDark ? '#1E293B' : '#FFF7ED'
-                            : 'transparent',
-                          borderColor: isSelected ? '#F97316' : isDark ? '#1E293B' : '#F1F5F9',
-                        },
+                        isSelected
+                          ? {
+                              backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                              borderColor: isDark ? '#334155' : '#0F172A',
+                              borderRadius: 12,
+                            }
+                          : {
+                              backgroundColor: 'transparent',
+                              borderColor: 'transparent',
+                              borderBottomWidth: isLast ? 0 : 1,
+                              borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                              borderRadius: 0,
+                            },
                       ]}
                       activeOpacity={0.75}
                     >
-                      <View style={[styles.filterOptionIconWrap, { backgroundColor: `${opt.color}18` }]}>
-                        <IconComp size={16} color={opt.color} strokeWidth={2.4} />
+                      <View style={styles.filterOptionIconWrap}>
+                        <IconComp
+                          size={17}
+                          color={isSelected ? '#FFFFFF' : isDark ? '#CBD5E1' : '#0F172A'}
+                          strokeWidth={2.2}
+                        />
                       </View>
                       <View style={{ flex: 1, marginLeft: 10 }}>
                         <Text
                           style={[
                             styles.filterOptionLabel,
-                            { color: isSelected ? '#EA580C' : isDark ? '#FFFFFF' : '#0F172A' },
+                            { color: isSelected ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A' },
                           ]}
                         >
                           {opt.label}
                         </Text>
-                        <Text style={[styles.filterOptionDesc, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                        <Text
+                          style={[
+                            styles.filterOptionDesc,
+                            { color: isSelected ? '#CBD5E1' : isDark ? '#94A3B8' : '#64748B' },
+                          ]}
+                        >
                           {opt.desc}
                         </Text>
                       </View>
-                      {isSelected && <Check size={16} color="#EA580C" strokeWidth={2.6} />}
+                      {isSelected && <Check size={16} color="#FFFFFF" strokeWidth={2.8} />}
                     </TouchableOpacity>
                   );
                 })}

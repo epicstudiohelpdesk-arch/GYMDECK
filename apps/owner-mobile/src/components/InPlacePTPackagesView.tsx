@@ -25,6 +25,7 @@ import {
   Animated,
   Modal,
   TouchableWithoutFeedback,
+  LayoutAnimation,
 } from 'react-native';
 import Svg, { Rect, Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import {
@@ -612,24 +613,10 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
               Icon: Layers,
             },
             {
-              label: 'AVG TICKET',
-              value: `₹${stats.avgPrice.toLocaleString('en-IN')}`,
-              sub: 'Per package avg',
-              Icon: IndianRupee,
-            },
-          ],
-          [
-            {
               label: 'ENROLLED',
               value: String(stats.totalEnrolled),
               sub: 'Active trainees',
               Icon: Users,
-            },
-            {
-              label: 'ACTIVE VALUE',
-              value: `₹${stats.estRevenue.toLocaleString('en-IN')}`,
-              sub: 'Portfolio value',
-              Icon: TrendingUp,
             },
           ],
         ].map((row, rowIdx) => (
@@ -877,21 +864,21 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                   },
                 ]}
               >
-                {/* Top Header: Professional Category Icon + Bold Title + Right Price Readout */}
+                {/* Top Header: Dark Category Icon + Bold Title + Right Price Readout */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <View
                     style={{
                       width: 44,
                       height: 44,
                       borderRadius: 13,
-                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                      backgroundColor: isDark ? '#1E293B' : '#0F172A',
                       borderWidth: 1,
-                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                      borderColor: isDark ? '#334155' : '#0F172A',
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
                   >
-                    <CategoryIcon size={20} color={isDark ? '#E2E8F0' : '#0F172A'} strokeWidth={2.2} />
+                    <CategoryIcon size={20} color="#FFFFFF" strokeWidth={2.2} />
                   </View>
 
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -900,7 +887,7 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                         fontSize: 10,
                         fontWeight: '800',
                         letterSpacing: 0.9,
-                        color: isDark ? '#C084FC' : '#7C3AED',
+                        color: isDark ? '#94A3B8' : '#475569',
                       }}
                       numberOfLines={1}
                     >
@@ -918,21 +905,6 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                     >
                       {pkg.title}
                     </Text>
-                    {!!pkg.trainerName && (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}>
-                        <UserCheck size={11} color={isDark ? '#94A3B8' : '#475569'} strokeWidth={2.2} />
-                        <Text
-                          style={{
-                            fontSize: 11.5,
-                            fontWeight: '600',
-                            color: isDark ? '#94A3B8' : '#475569',
-                          }}
-                          numberOfLines={1}
-                        >
-                          {pkg.trainerName}
-                        </Text>
-                      </View>
-                    )}
                   </View>
 
                   <View style={{ alignItems: 'flex-end' }}>
@@ -960,20 +932,48 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                   </View>
                 </View>
 
-                {/* Description */}
-                {!!pkg.description && (
+                {/* Fixed-Height Trainer Strip (keeps all cards identical in size) */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    marginTop: 10,
+                    paddingHorizontal: 10,
+                    height: 30,
+                    borderRadius: 8,
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    borderWidth: 1,
+                    borderColor: isDark ? '#334155' : '#F1F5F9',
+                  }}
+                >
+                  <UserCheck size={12} color={isDark ? '#CBD5E1' : '#0F172A'} strokeWidth={2.3} />
                   <Text
-                    numberOfLines={2}
                     style={{
-                      fontSize: 12,
-                      lineHeight: 17,
-                      color: isDark ? '#94A3B8' : '#64748B',
-                      marginTop: 11,
+                      fontSize: 11.5,
+                      fontWeight: '700',
+                      color: isDark ? '#E2E8F0' : '#0F172A',
+                      flex: 1,
                     }}
+                    numberOfLines={1}
                   >
-                    {pkg.description}
+                    {pkg.trainerName ? `Coach: ${pkg.trainerName}` : 'Coach: Any Available Trainer'}
                   </Text>
-                )}
+                </View>
+
+                {/* Fixed-Height Description (2 lines max) */}
+                <Text
+                  numberOfLines={2}
+                  style={{
+                    fontSize: 12,
+                    lineHeight: 17,
+                    minHeight: 34,
+                    color: isDark ? '#94A3B8' : '#64748B',
+                    marginTop: 10,
+                  }}
+                >
+                  {pkg.description || 'Structured 1-on-1 personal training package.'}
+                </Text>
 
                 {/* Clean Borderless 3-Column Metrics Row */}
                 <View
@@ -1119,105 +1119,77 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
           })
         )}
 
-        {/* Pagination Bar (10 packages per page) */}
-        {filteredPackages.length > 0 && totalPages > 1 && (
+        {/* Pagination Bar matching Member Directory & Trainers */}
+        {filteredPackages.length > 0 && (
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
-              marginTop: 6,
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              borderRadius: 14,
-              borderWidth: 1,
-              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+              marginTop: 14,
+              paddingVertical: 8,
+              gap: 10,
             }}
           >
-            <Text style={{ fontSize: 11.5, fontWeight: '700', color: isDark ? '#94A3B8' : '#64748B' }}>
-              Page {validCurrentPage} of {totalPages} · {filteredPackages.length} total
+            <TouchableOpacity
+              disabled={validCurrentPage <= 1}
+              onPress={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              delayPressIn={0}
+              style={{
+                paddingHorizontal: 14,
+                paddingVertical: 9,
+                borderRadius: 10,
+                borderWidth: 1,
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+                opacity: validCurrentPage <= 1 ? 0.45 : 1,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '800',
+                  color: validCurrentPage <= 1 ? (isDark ? '#475569' : '#94A3B8') : (isDark ? '#F8FAFC' : '#0F172A'),
+                }}
+              >
+                ← Prev
+              </Text>
+            </TouchableOpacity>
+
+            <Text
+              style={{
+                fontSize: 12.5,
+                fontWeight: '900',
+                color: isDark ? '#F8FAFC' : '#0F172A',
+              }}
+            >
+              {String(validCurrentPage).padStart(2, '0')}/{String(totalPages).padStart(2, '0')}
             </Text>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <TouchableOpacity
-                disabled={validCurrentPage <= 1}
-                onPress={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                delayPressIn={0}
+            <TouchableOpacity
+              disabled={validCurrentPage >= totalPages}
+              onPress={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              delayPressIn={0}
+              style={{
+                paddingHorizontal: 14,
+                paddingVertical: 9,
+                borderRadius: 10,
+                borderWidth: 1,
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+                opacity: validCurrentPage >= totalPages ? 0.45 : 1,
+              }}
+            >
+              <Text
                 style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 9,
-                  borderWidth: 1,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: validCurrentPage <= 1 ? 0.4 : 1,
-                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                  fontSize: 12,
+                  fontWeight: '800',
+                  color: validCurrentPage >= totalPages ? (isDark ? '#475569' : '#94A3B8') : (isDark ? '#F8FAFC' : '#0F172A'),
                 }}
               >
-                <ChevronLeft size={15} color={isDark ? '#E2E8F0' : '#0F172A'} strokeWidth={2.3} />
-              </TouchableOpacity>
-
-              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => {
-                const isActivePage = pageNum === validCurrentPage;
-                return (
-                  <TouchableOpacity
-                    key={pageNum}
-                    onPress={() => setCurrentPage(pageNum)}
-                    delayPressIn={0}
-                    style={{
-                      minWidth: 32,
-                      height: 32,
-                      paddingHorizontal: 8,
-                      borderRadius: 9,
-                      borderWidth: 1,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: isActivePage
-                        ? '#9333EA'
-                        : isDark
-                          ? '#1E293B'
-                          : '#F8FAFC',
-                      borderColor: isActivePage
-                        ? '#9333EA'
-                        : isDark
-                          ? '#334155'
-                          : '#E2E8F0',
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: '800',
-                        color: isActivePage ? '#FFFFFF' : isDark ? '#CBD5E1' : '#0F172A',
-                      }}
-                    >
-                      {pageNum}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-
-              <TouchableOpacity
-                disabled={validCurrentPage >= totalPages}
-                onPress={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                delayPressIn={0}
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 9,
-                  borderWidth: 1,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: validCurrentPage >= totalPages ? 0.4 : 1,
-                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                  borderColor: isDark ? '#334155' : '#E2E8F0',
-                }}
-              >
-                <ChevronRight size={15} color={isDark ? '#E2E8F0' : '#0F172A'} strokeWidth={2.3} />
-              </TouchableOpacity>
-            </View>
+                Next →
+              </Text>
+            </TouchableOpacity>
           </View>
         )}
       </View>
@@ -1241,9 +1213,9 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
             style={[
               styles.sheetContainer,
               {
-                maxHeight: '90%',
+                height: '78%',
                 padding: 20,
-                paddingBottom: 34,
+                paddingBottom: 24,
                 transform: [{ translateY: addModalTranslateY }],
                 backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
                 borderColor: isDark ? '#1E293B' : '#E2E8F0',
@@ -1251,15 +1223,35 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
             ]}
           >
             <View style={styles.sheetHandle} />
-            <Text style={[styles.sheetTitle, { fontSize: 19, color: isDark ? '#FFFFFF' : '#0F172A' }]}>Create PT Package</Text>
-            <Text style={[styles.sheetSubtitle, { fontSize: 12.5, color: isDark ? '#94A3B8' : '#64748B' }]}>Configure trainer assignment, schedule & pricing</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={[styles.sheetTitle, { fontSize: 19, color: isDark ? '#FFFFFF' : '#0F172A' }]}>Create PT Package</Text>
+                <Text style={[styles.sheetSubtitle, { fontSize: 12.5, color: isDark ? '#94A3B8' : '#64748B' }]}>Configure trainer assignment, schedule & pricing</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setIsAddModalOpen(false)}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 6,
+                  borderWidth: 1,
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                  backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <X size={16} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
+              </TouchableOpacity>
+            </View>
 
             <ScrollView
               showsVerticalScrollIndicator={false}
               nestedScrollEnabled
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ paddingHorizontal: 6, paddingBottom: 8 }}
-              style={{ marginTop: 16 }}
+              contentContainerStyle={{ paddingHorizontal: 6, paddingBottom: 12 }}
+              style={{ marginTop: 14, flex: 1 }}
             >
               <View style={{ gap: 14 }}>
                 <View>
@@ -1289,11 +1281,18 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                 </View>
 
                 {/* Assign Trainer (Left) + Category (Right) Side-by-Side Dropdowns */}
-                <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>ASSIGN TRAINER</Text>
                     <TouchableOpacity
                       onPress={() => {
+                        LayoutAnimation.configureNext({
+                          duration: 160,
+                          create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+                          update: { type: LayoutAnimation.Types.easeInEaseOut },
+                          delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+                        });
                         setIsTrainerDropdownOpen((prev) => !prev);
                         setIsCategoryDropdownOpen(false);
                       }}
@@ -1355,6 +1354,12 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                     <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>CATEGORY</Text>
                     <TouchableOpacity
                       onPress={() => {
+                        LayoutAnimation.configureNext({
+                          duration: 160,
+                          create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+                          update: { type: LayoutAnimation.Types.easeInEaseOut },
+                          delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+                        });
                         setIsCategoryDropdownOpen((prev) => !prev);
                         setIsTrainerDropdownOpen(false);
                       }}
@@ -1407,23 +1412,12 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                   </View>
                 </View>
 
-                {/* Assign Trainer Dropdown Menu (Smoothly Animated) */}
-                {isTrainerMenuMounted && (
-                  <Animated.View
+                {/* Assign Trainer Dropdown Menu (Instant & Smooth Push-Down) */}
+                {isTrainerDropdownOpen && (
+                  <View
                     style={{
-                      opacity: trainerMenuAnim,
-                      maxHeight: trainerMenuAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0, 230],
-                      }),
-                      transform: [
-                        {
-                          translateY: trainerMenuAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [-6, 0],
-                          }),
-                        },
-                      ],
+                      marginTop: 10,
+                      maxHeight: 230,
                       borderRadius: 12,
                       borderWidth: 1,
                       backgroundColor: isDark ? '#111827' : '#FFFFFF',
@@ -1535,26 +1529,14 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                         })}
                       </ScrollView>
                     )}
-                  </Animated.View>
+                  </View>
                 )}
 
-                {/* Category Dropdown Menu + Custom Category (Smoothly Animated) */}
-                {isCategoryMenuMounted && (
-                  <Animated.View
+                {/* Category Dropdown Menu + Custom Category (Instant & Smooth Push-Down) */}
+                {isCategoryDropdownOpen && (
+                  <View
                     style={{
-                      opacity: categoryMenuAnim,
-                      maxHeight: categoryMenuAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0, 300],
-                      }),
-                      transform: [
-                        {
-                          translateY: categoryMenuAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [-6, 0],
-                          }),
-                        },
-                      ],
+                      marginTop: 10,
                       borderRadius: 12,
                       borderWidth: 1,
                       backgroundColor: isDark ? '#111827' : '#FFFFFF',
@@ -1672,8 +1654,9 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                         </TouchableOpacity>
                       </View>
                     )}
-                  </Animated.View>
+                  </View>
                 )}
+                </View>
 
                 {/* Sessions (inline WK/MO toggle) + Validity (inline DAYS/MO toggle) */}
                 <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -1852,15 +1835,19 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                   />
                 </View>
 
-                <TouchableOpacity
-                  style={[styles.submitPkgBtn, { height: 48, backgroundColor: isDark ? '#A855F7' : '#9333EA' }]}
-                  onPress={handleCreatePackage}
-                >
-                  <Plus size={15} color="#FFFFFF" strokeWidth={2.6} />
-                  <Text style={styles.submitPkgBtnText}>Publish PT Package</Text>
-                </TouchableOpacity>
               </View>
             </ScrollView>
+
+            <View style={{ paddingTop: 12, paddingHorizontal: 6, borderTopWidth: 1, borderTopColor: isDark ? '#1E293B' : '#F1F5F9' }}>
+              <TouchableOpacity
+                style={[styles.submitPkgBtn, { height: 48, backgroundColor: '#0F172A' }]}
+                onPress={handleCreatePackage}
+                activeOpacity={0.85}
+              >
+                <Plus size={15} color="#FFFFFF" strokeWidth={2.6} />
+                <Text style={styles.submitPkgBtnText}>Publish PT Package</Text>
+              </TouchableOpacity>
+            </View>
           </Animated.View>
         </View>
       </Modal>
@@ -1913,9 +1900,8 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
                 }}
               >
                 <View style={{ flex: 1, paddingRight: 10 }}>
-                  <Text style={{ fontSize: 10.5, fontWeight: '800', letterSpacing: 0.9, color: isDark ? '#C084FC' : '#7C3AED' }}>
+                  <Text style={{ fontSize: 10.5, fontWeight: '800', letterSpacing: 0.9, color: isDark ? '#94A3B8' : '#64748B' }}>
                     {selectedPackage.category.toUpperCase()}
-                    {selectedPackage.trainerName ? ` · ${selectedPackage.trainerName.toUpperCase()}` : ''}
                   </Text>
                   <Text style={{ fontSize: 18, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 3 }}>
                     {selectedPackage.title}
@@ -1942,6 +1928,33 @@ export const InPlacePTPackagesView: React.FC<InPlacePTPackagesViewProps> = ({ is
               <Text style={{ fontSize: 13, lineHeight: 19, color: isDark ? '#CBD5E1' : '#475569', marginTop: 14 }}>
                 {selectedPackage.description || 'Structured 1-on-1 personal training package.'}
               </Text>
+
+              {!!selectedPackage.trainerName && (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginTop: 12,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    borderRadius: 11,
+                    borderWidth: 1,
+                    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  }}
+                >
+                  <UserCheck size={15} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.3} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 9.5, fontWeight: '800', letterSpacing: 0.6, color: isDark ? '#94A3B8' : '#64748B' }}>
+                      ASSIGNED TRAINER
+                    </Text>
+                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 1 }}>
+                      {selectedPackage.trainerName}
+                    </Text>
+                  </View>
+                </View>
+              )}
 
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
                 {[

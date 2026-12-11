@@ -117,6 +117,16 @@ const SPECIALIZATIONS_LIST = [
   'Rehabilitation & Mobility',
 ];
 
+const PAYOUT_DATES_LIST = [
+  '1st of Month',
+  '5th of Month',
+  '7th of Month',
+  '10th of Month',
+  '15th of Month',
+  '25th of Month',
+  'Last Day of Month',
+];
+
 const trainerMetaStorage = new MMKV({ id: 'gymdeck-trainer-meta' });
 
 interface CoachExtendedMeta {
@@ -124,6 +134,12 @@ interface CoachExtendedMeta {
   whatsappNumber: string | null;
   upiId: string | null;
   displayBio: string | null;
+  monthlySalary: number | null;
+  payoutDay: string | null;
+  ptCommissionPct: string | null;
+  customAllowanceLabel: string | null;
+  customAllowanceAmount: number | null;
+  payrollNotes: string | null;
   documents: {
     idProof?: string | null;
     certification?: string | null;
@@ -135,10 +151,14 @@ interface CoachExtendedMeta {
 function getCoachExtendedMeta(coach: TrainerSummary): CoachExtendedMeta {
   let stored: any = null;
   const cleanPhone = (coach.phone || '').replace(/[^0-9+]/g, '');
+  const phone10 = cleanPhone.replace(/\D/g, '').slice(-10);
+  const nameKey = (coach.fullName || '').trim().toLowerCase();
   try {
     const raw =
       (coach.id ? trainerMetaStorage.getString(`coach_meta_${coach.id}`) : undefined) ||
-      (cleanPhone ? trainerMetaStorage.getString(`coach_meta_${cleanPhone}`) : undefined);
+      (cleanPhone ? trainerMetaStorage.getString(`coach_meta_${cleanPhone}`) : undefined) ||
+      (phone10 ? trainerMetaStorage.getString(`coach_meta_${phone10}`) : undefined) ||
+      (nameKey ? trainerMetaStorage.getString(`coach_meta_name_${nameKey}`) : undefined);
     if (raw) {
       stored = JSON.parse(raw);
     }
@@ -170,6 +190,12 @@ function getCoachExtendedMeta(coach: TrainerSummary): CoachExtendedMeta {
     whatsappNumber: parsedWa,
     upiId: parsedUpi,
     displayBio,
+    monthlySalary: stored?.monthlySalary != null ? Number(stored.monthlySalary) : null,
+    payoutDay: stored?.payoutDay || null,
+    ptCommissionPct: stored?.ptCommissionPct || null,
+    customAllowanceLabel: stored?.customAllowanceLabel || null,
+    customAllowanceAmount: stored?.customAllowanceAmount != null ? Number(stored.customAllowanceAmount) : null,
+    payrollNotes: stored?.payrollNotes || null,
     documents: stored?.documents || {},
   };
 }
@@ -191,6 +217,8 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<TrainerFilterStatus>('ALL');
   const [selectedSpecialty, setSelectedSpecialty] = useState<string>('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 10;
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const [selectedCoach, setSelectedCoach] = useState<TrainerSummary | null>(null);
 
@@ -198,7 +226,8 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [coachFormMode, setCoachFormMode] = useState<'add' | 'edit'>('add');
   const [editingCoachId, setEditingCoachId] = useState<string | null>(null);
-  const [regPage, setRegPage] = useState<1 | 2 | 3>(1);
+  const [isDirectDocUpload, setIsDirectDocUpload] = useState(false);
+  const [regPage, setRegPage] = useState<1 | 2 | 3 | 4>(1);
   const coachScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [formFullName, setFormFullName] = useState('');
   const [formPhone, setFormPhone] = useState('');
@@ -209,6 +238,13 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
   const [isSpecialtyDropdownOpen, setIsSpecialtyDropdownOpen] = useState(false);
   const [formExperience, setFormExperience] = useState('3');
   const [formBio, setFormBio] = useState('');
+  const [formSalary, setFormSalary] = useState('');
+  const [formPayoutDay, setFormPayoutDay] = useState('1st of Month');
+  const [isPayoutDayDropdownOpen, setIsPayoutDayDropdownOpen] = useState(false);
+  const [formPtCommission, setFormPtCommission] = useState('');
+  const [formCustomAllowanceLabel, setFormCustomAllowanceLabel] = useState('');
+  const [formCustomAllowanceAmount, setFormCustomAllowanceAmount] = useState('');
+  const [formPayrollNotes, setFormPayrollNotes] = useState('');
   const [formProfilePhoto, setFormProfilePhoto] = useState<string | null>(null);
   const [formDocs, setFormDocs] = useState<{
     idProof: string | null;
@@ -256,7 +292,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
   const addModalTranslateY = useRef(new Animated.Value(600)).current;
   const profileModalBackdropAnim = useRef(new Animated.Value(0)).current;
   const profileModalTranslateY = useRef(new Animated.Value(750)).current;
-  const [previewCoachDoc, setPreviewCoachDoc] = useState<{ label: string; sublabel: string; icon: any; uri: string } | null>(null);
+  const [previewCoachDoc, setPreviewCoachDoc] = useState<{ label: string; sublabel: string; icon: any; uri: string | null } | null>(null);
   const [isPdfFullscreen, setIsPdfFullscreen] = useState(false);
   const [isQrZoomModalOpen, setIsQrZoomModalOpen] = useState(false);
   const qrBackdropAnim = useRef(new Animated.Value(0)).current;
@@ -265,19 +301,18 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
   const openQrZoomModal = () => {
     setIsQrZoomModalOpen(true);
     qrBackdropAnim.setValue(0);
-    qrTranslateY.setValue(500);
+    qrTranslateY.setValue(260);
     Animated.parallel([
       Animated.timing(qrBackdropAnim, {
         toValue: 1,
-        duration: 240,
+        duration: 150,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-      Animated.spring(qrTranslateY, {
+      Animated.timing(qrTranslateY, {
         toValue: 0,
-        damping: 22,
-        stiffness: 220,
-        mass: 0.9,
+        duration: 170,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start();
@@ -304,7 +339,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
   const vaultDocBackdropAnim = useRef(new Animated.Value(0)).current;
   const vaultDocTranslateY = useRef(new Animated.Value(750)).current;
 
-  const openCoachVaultDoc = (doc: { label: string; sublabel: string; icon: any; uri: string }) => {
+  const openCoachVaultDoc = (doc: { label: string; sublabel: string; icon: any; uri: string | null }) => {
     setPreviewCoachDoc(doc);
     setIsPdfFullscreen(false);
     const startOffset = Math.max(screenHeight, 750);
@@ -423,16 +458,19 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
       setIsAddModalOpen(false);
       setCoachFormMode('add');
       setEditingCoachId(null);
+      setIsDirectDocUpload(false);
       setRegPage(1);
       setIsSpecialtyDropdownOpen(false);
+      setIsPayoutDayDropdownOpen(false);
       setMissingCoachErrors({});
     });
   };
 
-  const openEditCoachModal = (coach: TrainerSummary) => {
+  const openEditCoachModal = (coach: TrainerSummary, directDocUpload = false) => {
     const meta = getCoachExtendedMeta(coach);
     setCoachFormMode('edit');
     setEditingCoachId(coach.id);
+    setIsDirectDocUpload(directDocUpload);
     setFormFullName(coach.fullName || '');
     setFormPhone(coach.phone || '');
     setFormWhatsApp(meta.whatsappNumber || coach.phone || '');
@@ -441,6 +479,13 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
     setFormSpecialization(coach.specialization || 'Strength & Conditioning');
     setFormExperience(coach.experienceYears ? String(coach.experienceYears) : '3');
     setFormBio(meta.displayBio || '');
+    setFormSalary(meta.monthlySalary ? String(meta.monthlySalary) : '');
+    setFormPayoutDay(meta.payoutDay || '1st of Month');
+    setIsPayoutDayDropdownOpen(false);
+    setFormPtCommission(meta.ptCommissionPct || '');
+    setFormCustomAllowanceLabel(meta.customAllowanceLabel || '');
+    setFormCustomAllowanceAmount(meta.customAllowanceAmount ? String(meta.customAllowanceAmount) : '');
+    setFormPayrollNotes(meta.payrollNotes || '');
     setFormProfilePhoto(meta.profilePhoto || null);
     setFormDocs({
       idProof: meta.documents?.idProof || null,
@@ -481,6 +526,17 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
     });
   }, [trainers, activeFilter, selectedSpecialty, searchQuery]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, activeFilter, selectedSpecialty]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredTrainers.length / ITEMS_PER_PAGE));
+  const validCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedTrainers = useMemo(() => {
+    const startIndex = (validCurrentPage - 1) * ITEMS_PER_PAGE;
+    return filteredTrainers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [filteredTrainers, validCurrentPage]);
+
   // Aggregate Metrics
   const stats = useMemo(() => {
     const total = trainers.length;
@@ -513,15 +569,15 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
 
   const handleNextCoachPage = () => {
     if (regPage === 1 && !validateCoachPage1()) return;
-    if (regPage < 3) {
-      setRegPage((prev) => (prev + 1) as 1 | 2 | 3);
+    if (regPage < 4) {
+      setRegPage((prev) => (prev + 1) as 1 | 2 | 3 | 4);
       coachScrollRef.current?.scrollTo({ y: 0, animated: false });
     }
   };
 
   const handlePrevCoachPage = () => {
     if (regPage > 1) {
-      setRegPage((prev) => (prev - 1) as 1 | 2 | 3);
+      setRegPage((prev) => (prev - 1) as 1 | 2 | 3 | 4);
       coachScrollRef.current?.scrollTo({ y: 0, animated: false });
     }
   };
@@ -578,11 +634,14 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
   // Custom Coach Onboarded Success Modal State
   const [onboardedCoach, setOnboardedCoach] = useState<{
     id?: string;
+    mode?: 'onboarded' | 'updated';
     fullName: string;
     phone: string;
     whatsappNumber?: string;
     email?: string;
     upiId?: string;
+    monthlySalary?: number | null;
+    payoutDay?: string | null;
     specialization: string;
     experienceYears: number;
     profilePhoto?: string | null;
@@ -745,10 +804,15 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
 
     try {
       setIsSubmitting(true);
+      const cleanUpi = formUpiId.trim();
+      const upiQrPayload =
+        cleanUpi.includes('@') && cleanUpi.length >= 5
+          ? `upi://pay?pa=${cleanUpi}&pn=${encodeURIComponent(formFullName.trim() || 'Coach')}&cu=INR`
+          : null;
       const bioExtras = [
         formBio.trim(),
         cleanWa ? `WhatsApp: ${cleanWa}` : '',
-        formUpiId.trim() ? `UPI: ${formUpiId.trim()}` : '',
+        cleanUpi ? `UPI: ${cleanUpi}` : '',
       ]
         .filter(Boolean)
         .join(' • ');
@@ -772,12 +836,25 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
         try {
           const metaPayload = JSON.stringify({
             whatsappNumber: cleanWa,
-            upiId: formUpiId.trim() || null,
+            upiId: cleanUpi || null,
+            upiQrPayload,
             profilePhoto: formProfilePhoto,
+            monthlySalary: formSalary.trim() ? Number(formSalary.replace(/[^0-9.]/g, '')) || 0 : null,
+            payoutDay: formPayoutDay.trim() || '1st of Month',
+            ptCommissionPct: formPtCommission.trim() || null,
+            customAllowanceLabel: formCustomAllowanceLabel.trim() || null,
+            customAllowanceAmount: formCustomAllowanceAmount.trim() ? Number(formCustomAllowanceAmount.replace(/[^0-9.]/g, '')) || 0 : null,
+            payrollNotes: formPayrollNotes.trim() || null,
             documents: formDocs,
           });
           trainerMetaStorage.set(`coach_meta_${editingCoachId}`, metaPayload);
-          trainerMetaStorage.set(`coach_meta_${cleanPhone}`, metaPayload);
+          if (cleanPhone) {
+            trainerMetaStorage.set(`coach_meta_${cleanPhone}`, metaPayload);
+            const phone10 = cleanPhone.replace(/\D/g, '').slice(-10);
+            if (phone10) trainerMetaStorage.set(`coach_meta_${phone10}`, metaPayload);
+          }
+          const nameKey = formFullName.trim().toLowerCase();
+          if (nameKey) trainerMetaStorage.set(`coach_meta_name_${nameKey}`, metaPayload);
         } catch {
           // Non-blocking metadata persistence
         }
@@ -796,10 +873,25 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
             : prev
         );
 
+        const updatedPayload = {
+          id: editingCoachId,
+          mode: 'updated' as const,
+          fullName: formFullName.trim(),
+          phone: cleanPhone,
+          whatsappNumber: cleanWa || undefined,
+          email: formEmail.trim() || undefined,
+          upiId: cleanUpi || undefined,
+          monthlySalary: formSalary.trim() ? Number(formSalary.replace(/[^0-9.]/g, '')) || null : null,
+          payoutDay: formPayoutDay.trim() || '1st of Month',
+          specialization: formSpecialization,
+          experienceYears: Number(formExperience) || 1,
+          profilePhoto: formProfilePhoto,
+        };
+
         await queryClient.invalidateQueries({ queryKey: ['trainers'] });
         await refetch();
         closeAddModal();
-        Alert.alert('Coach Updated', `${formFullName.trim()}'s profile has been updated.`);
+        setTimeout(() => openOnboardedModal(updatedPayload), 180);
         return;
       }
 
@@ -821,14 +913,27 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
       try {
         const metaPayload = JSON.stringify({
           whatsappNumber: cleanWa,
-          upiId: formUpiId.trim() || null,
+          upiId: cleanUpi || null,
+          upiQrPayload,
           profilePhoto: formProfilePhoto,
+          monthlySalary: formSalary.trim() ? Number(formSalary.replace(/[^0-9.]/g, '')) || 0 : null,
+          payoutDay: formPayoutDay.trim() || '1st of Month',
+          ptCommissionPct: formPtCommission.trim() || null,
+          customAllowanceLabel: formCustomAllowanceLabel.trim() || null,
+          customAllowanceAmount: formCustomAllowanceAmount.trim() ? Number(formCustomAllowanceAmount.replace(/[^0-9.]/g, '')) || 0 : null,
+          payrollNotes: formPayrollNotes.trim() || null,
           documents: formDocs,
         });
         if (createdRecord?.id) {
           trainerMetaStorage.set(`coach_meta_${createdRecord.id}`, metaPayload);
         }
-        trainerMetaStorage.set(`coach_meta_${cleanPhone}`, metaPayload);
+        if (cleanPhone) {
+          trainerMetaStorage.set(`coach_meta_${cleanPhone}`, metaPayload);
+          const phone10 = cleanPhone.replace(/\D/g, '').slice(-10);
+          if (phone10) trainerMetaStorage.set(`coach_meta_${phone10}`, metaPayload);
+        }
+        const nameKey = formFullName.trim().toLowerCase();
+        if (nameKey) trainerMetaStorage.set(`coach_meta_name_${nameKey}`, metaPayload);
       } catch {
         // Non-blocking metadata persistence
       }
@@ -1066,24 +1171,10 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
               Icon: Users,
             },
             {
-              label: 'ACTIVE ON DUTY',
-              value: String(stats.active),
-              sub: 'Currently active',
-              Icon: CheckCircle2,
-            },
-          ],
-          [
-            {
               label: 'PT CLIENTS',
               value: String(stats.totalClients),
               sub: 'Assigned trainees',
               Icon: Award,
-            },
-            {
-              label: 'DISCIPLINES',
-              value: String(stats.specialtiesCount),
-              sub: 'Specializations',
-              Icon: Dumbbell,
             },
           ],
         ].map((row, rowIdx) => (
@@ -1187,83 +1278,167 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
           style={[
             styles.filterDropdownTrigger,
             {
-              backgroundColor: isDark ? '#1E293B' : '#0F172A',
-              borderColor: isDark ? '#334155' : '#0F172A',
+              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+              borderColor: activeFilter !== 'ALL' ? '#F97316' : isDark ? '#334155' : '#E2E8F0',
             },
           ]}
           onPress={() => setIsFilterDropdownOpen((v) => !v)}
           delayPressIn={0}
-          activeOpacity={0.82}
+          activeOpacity={0.8}
         >
           <View style={styles.filterTriggerInner}>
-            <Filter size={13} color="#FFFFFF" strokeWidth={2.3} />
-            <Text style={[styles.filterDropdownLabel, { color: '#FFFFFF' }]} numberOfLines={1}>
-              {activeFilter === 'ALL' ? 'All' : activeFilter === 'ACTIVE' ? 'Active' : 'Inactive'}
+            <Filter
+              size={15}
+              color={activeFilter !== 'ALL' ? '#F97316' : isDark ? '#CBD5E1' : '#334155'}
+              strokeWidth={2.2}
+            />
+            <Text
+              style={[
+                styles.filterDropdownLabel,
+                {
+                  color: activeFilter !== 'ALL' ? '#EA580C' : isDark ? '#FFFFFF' : '#0F172A',
+                  fontWeight: activeFilter !== 'ALL' ? '800' : '700',
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {activeFilter === 'ALL' ? 'Filter' : activeFilter === 'ACTIVE' ? 'Active' : 'Inactive'}
             </Text>
-            <ChevronDown size={13} color="rgba(255,255,255,0.8)" strokeWidth={2.3} />
+            <ChevronDown
+              size={14}
+              color={activeFilter !== 'ALL' ? '#EA580C' : '#94A3B8'}
+              strokeWidth={2.4}
+            />
           </View>
         </TouchableOpacity>
       </View>
 
       {isFilterDropdownOpen && (
-        <View
-          style={{
-            marginHorizontal: 16,
-            marginBottom: 14,
-            borderRadius: 12,
-            borderWidth: 1,
-            overflow: 'hidden',
-            backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-            borderColor: isDark ? '#1E293B' : '#E2E8F0',
-          }}
+        <Modal
+          visible={isFilterDropdownOpen}
+          transparent
+          animationType="none"
+          onRequestClose={() => setIsFilterDropdownOpen(false)}
         >
-          {FILTER_DROPDOWN_OPTIONS.map((opt, idx, arr) => {
-            const selected = activeFilter === opt.id;
-            const count =
-              opt.id === 'ALL' ? stats.total : opt.id === 'ACTIVE' ? stats.active : stats.inactive;
-            return (
-              <TouchableOpacity
-                key={opt.id}
-                onPress={() => {
-                  setActiveFilter(opt.id);
-                  setIsFilterDropdownOpen(false);
-                }}
-                delayPressIn={0}
-                activeOpacity={0.78}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  paddingHorizontal: 14,
-                  paddingVertical: 11,
-                  backgroundColor: selected
-                    ? isDark
-                      ? '#1E293B'
-                      : '#F8FAFC'
-                    : 'transparent',
-                  borderBottomWidth: idx < arr.length - 1 ? 1 : 0,
-                  borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
-                }}
+          <View style={styles.modalRoot}>
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                { opacity: filterBackdropAnim, backgroundColor: 'rgba(0, 0, 0, 0.45)' },
+              ]}
+            >
+              <TouchableWithoutFeedback onPress={() => setIsFilterDropdownOpen(false)}>
+                <View style={StyleSheet.absoluteFill} />
+              </TouchableWithoutFeedback>
+            </Animated.View>
+
+            <Animated.View
+              style={[
+                styles.dropdownSheetContainer,
+                { transform: [{ translateY: filterSheetTranslateY }] },
+              ]}
+            >
+              <View
+                style={[
+                  styles.dropdownSheet,
+                  {
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  },
+                ]}
               >
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: selected ? '800' : '600',
-                    color: isDark ? '#F8FAFC' : '#0F172A',
-                  }}
-                >
-                  {opt.label}
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#64748B' : '#94A3B8' }}>
-                    {count}
-                  </Text>
-                  {selected && <Check size={14} color={isDark ? '#818CF8' : '#0F172A'} strokeWidth={2.6} />}
+                <View style={styles.dragHandleBar}>
+                  <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
                 </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+
+                <View style={[styles.dropdownHeaderRow, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9', borderBottomWidth: 1, paddingBottom: 12 }]}>
+                  <View>
+                    <Text style={[styles.dropdownKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      ROSTER SORT &amp; FILTERS
+                    </Text>
+                    <Text style={[styles.dropdownTitle, { color: isDark ? '#FFFFFF' : '#000000' }]}>
+                      Filter Coaching Staff
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setIsFilterDropdownOpen(false)}
+                    style={[
+                      styles.squareCloseBtn,
+                      {
+                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                        borderColor: isDark ? '#334155' : '#E2E8F0',
+                      },
+                    ]}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <X size={15} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.filterOptionsList}>
+                  {FILTER_DROPDOWN_OPTIONS.map((opt, idx) => {
+                    const isSelected = activeFilter === opt.id;
+                    const IconComp = opt.id === 'ALL' ? Users : opt.id === 'ACTIVE' ? CheckCircle2 : AlertCircle;
+                    const isLast = idx === FILTER_DROPDOWN_OPTIONS.length - 1;
+                    return (
+                      <TouchableOpacity
+                        key={opt.id}
+                        onPress={() => {
+                          setActiveFilter(opt.id);
+                          setIsFilterDropdownOpen(false);
+                        }}
+                        style={[
+                          styles.filterOptionItem,
+                          isSelected
+                            ? {
+                                backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                                borderColor: isDark ? '#334155' : '#0F172A',
+                                borderRadius: 12,
+                              }
+                            : {
+                                backgroundColor: 'transparent',
+                                borderColor: 'transparent',
+                                borderBottomWidth: isLast ? 0 : 1,
+                                borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                                borderRadius: 0,
+                              },
+                        ]}
+                        activeOpacity={0.75}
+                      >
+                        <View style={styles.filterOptionIconWrap}>
+                          <IconComp
+                            size={17}
+                            color={isSelected ? '#FFFFFF' : isDark ? '#CBD5E1' : '#0F172A'}
+                            strokeWidth={2.2}
+                          />
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 10 }}>
+                          <Text
+                            style={[
+                              styles.filterOptionLabel,
+                              { color: isSelected ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A' },
+                            ]}
+                          >
+                            {opt.label}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.filterOptionDesc,
+                              { color: isSelected ? '#CBD5E1' : isDark ? '#94A3B8' : '#64748B' },
+                            ]}
+                          >
+                            {opt.sublabel}
+                          </Text>
+                        </View>
+                        {isSelected && <Check size={16} color="#FFFFFF" strokeWidth={2.8} />}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            </Animated.View>
+          </View>
+        </Modal>
       )}
 
       {/* ── 4. Main Coaches Card Stream ── */}
@@ -1289,7 +1464,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
             </TouchableOpacity>
           </View>
         ) : (
-          filteredTrainers.map((coach) => {
+          paginatedTrainers.map((coach) => {
             const initials = coach.fullName
               ? coach.fullName
                   .split(' ')
@@ -1345,7 +1520,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                         {coach.fullName}
                       </Text>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
-                        <Text style={[styles.coachSpecialty, { color: '#EA580C', marginTop: 0, flexShrink: 1 }]} numberOfLines={1}>
+                        <Text style={[styles.coachSpecialty, { color: isDark ? '#94A3B8' : '#475569', marginTop: 0, flexShrink: 1 }]} numberOfLines={1}>
                           {coach.specialization || 'Personal Fitness Coach'}
                         </Text>
                         <Text style={{ fontSize: 11, fontWeight: '700', color: isDark ? '#64748B' : '#94A3B8' }}>•</Text>
@@ -1411,15 +1586,6 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={[styles.iconQuickBtn, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}
-                    onPress={() => handlePhoneCall(coach.phone)}
-                    delayPressIn={0}
-                    activeOpacity={0.75}
-                  >
-                    <Phone size={14} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.3} />
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
                     style={[styles.ptAssignBtn, { backgroundColor: isDark ? '#4F46E5' : '#0F172A', borderColor: isDark ? '#6366F1' : '#0F172A' }]}
                     onPress={() => router.push('/pt' as any)}
                     delayPressIn={0}
@@ -1434,6 +1600,63 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
           })
         )}
       </View>
+
+      {/* Pagination Bar matching Member Directory */}
+      {!showListWireframe && filteredTrainers.length > 0 && (
+        <View style={styles.paginationContainer}>
+          <TouchableOpacity
+            style={[
+              styles.pageBtn,
+              {
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+              },
+              validCurrentPage <= 1 && styles.pageBtnDisabled,
+            ]}
+            disabled={validCurrentPage <= 1}
+            onPress={() => setCurrentPage((p) => Math.max(1, p - 1))}
+          >
+            <Text
+              style={[
+                styles.pageBtnText,
+                { color: isDark ? '#F8FAFC' : '#0F172A' },
+                validCurrentPage <= 1 && { color: isDark ? '#475569' : '#94A3B8' },
+              ]}
+            >
+              ← Prev
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.pageInfoBox}>
+            <Text style={[styles.pageInfoText, { color: isDark ? '#F8FAFC' : '#0F172A', fontWeight: '900' }]}>
+              {String(validCurrentPage).padStart(2, '0')}/{String(totalPages).padStart(2, '0')}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.pageBtn,
+              {
+                backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+              },
+              validCurrentPage >= totalPages && styles.pageBtnDisabled,
+            ]}
+            disabled={validCurrentPage >= totalPages}
+            onPress={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+          >
+            <Text
+              style={[
+                styles.pageBtnText,
+                { color: isDark ? '#F8FAFC' : '#0F172A' },
+                validCurrentPage >= totalPages && { color: isDark ? '#475569' : '#94A3B8' },
+              ]}
+            >
+              Next →
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Brand Signature Footer with ample clearance */}
       <View style={{ marginTop: 28, marginBottom: 16 }}>
@@ -1489,6 +1712,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                       {coachFormMode !== 'edit' && regPage === 1 && 'NEW COACH REGISTRATION'}
                       {regPage === 2 && 'IDENTITY CAPTURE'}
                       {regPage === 3 && 'DOCUMENT UPLOAD'}
+                      {regPage === 4 && 'PAYROLL & PAYOUT'}
                     </Text>
                     <Text
                       style={[
@@ -1501,6 +1725,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                         : regPage === 1 && 'Register New Coach'}
                       {regPage === 2 && 'Capture Coach Photo'}
                       {regPage === 3 && 'Upload Official Documents'}
+                      {regPage === 4 && 'Salary & Payout Setup'}
                     </Text>
                     <Text
                       style={[
@@ -1514,6 +1739,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                         : regPage === 1 && 'Start a clean new profile with key trainer info in one focused flow.'}
                       {regPage === 2 && 'Upload a clear profile photo for identification & coaching roster.'}
                       {regPage === 3 && 'Add supporting official documents to complete the coach profile.'}
+                      {regPage === 4 && 'Configure monthly base salary, payout date, and custom allowances.'}
                     </Text>
                   </View>
                   <TouchableOpacity
@@ -1693,27 +1919,6 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                               </View>
                             </View>
                           </View>
-                        </View>
-
-                        <View style={styles.coachFormField}>
-                          <Text style={[styles.coachFieldLabel, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>
-                            UPI ID (For Payouts &amp; Commissions)
-                          </Text>
-                          <TextInput
-                            style={[
-                              styles.coachFormInput,
-                              {
-                                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                                borderColor: isDark ? '#334155' : '#E2E8F0',
-                                color: isDark ? '#FFFFFF' : '#0F172A',
-                              },
-                            ]}
-                            placeholder="e.g. vikram@okicici or 9876543210@upi"
-                            placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                            autoCapitalize="none"
-                            value={formUpiId}
-                            onChangeText={setFormUpiId}
-                          />
                         </View>
                       </View>
 
@@ -2040,64 +2245,11 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                                 activeOpacity={isUploaded ? 1 : 0.82}
                               >
                                 <View style={styles.docCommCardTop}>
-                                  <View
-                                    style={[
-                                      styles.docCommIconBox,
-                                      {
-                                        backgroundColor: isUploaded
-                                          ? 'rgba(255,255,255,0.2)'
-                                          : isDark ? '#0F172A' : '#F8FAFC',
-                                        borderColor: isUploaded
-                                          ? 'rgba(255,255,255,0.3)'
-                                          : isDark ? '#334155' : '#E2E8F0',
-                                      },
-                                    ]}
-                                  >
-                                    <IconComp
-                                      size={16}
-                                      color={isUploaded ? '#FFFFFF' : '#EA580C'}
-                                      strokeWidth={2.2}
-                                    />
-                                  </View>
-
-                                  {isUploaded ? (
-                                    <TouchableOpacity
-                                      onPress={() =>
-                                        setFormDocs((prev) => ({ ...prev, [cfg.slot]: null }))
-                                      }
-                                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                                      style={[
-                                        styles.docCommBadge,
-                                        {
-                                          backgroundColor: 'rgba(255,255,255,0.2)',
-                                          borderColor: 'rgba(255,255,255,0.35)',
-                                        },
-                                      ]}
-                                    >
-                                      <Text style={[styles.docCommBadgeText, { color: '#FFFFFF' }]}>
-                                        REMOVE
-                                      </Text>
-                                    </TouchableOpacity>
-                                  ) : (
-                                    <View
-                                      style={[
-                                        styles.docCommBadge,
-                                        {
-                                          backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
-                                          borderColor: isDark ? '#334155' : '#E2E8F0',
-                                        },
-                                      ]}
-                                    >
-                                      <Text
-                                        style={[
-                                          styles.docCommBadgeText,
-                                          { color: isDark ? '#94A3B8' : '#64748B' },
-                                        ]}
-                                      >
-                                        OPTIONAL
-                                      </Text>
-                                    </View>
-                                  )}
+                                  <IconComp
+                                    size={20}
+                                    color={isUploaded ? '#FFFFFF' : isDark ? '#F8FAFC' : '#000000'}
+                                    strokeWidth={2.1}
+                                  />
                                 </View>
 
                                 <View>
@@ -2160,6 +2312,247 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                       ))}
                     </View>
                   )}
+                  {/* PAGE 4: Payroll & Payout Schedule */}
+                  {regPage === 4 && (() => {
+                    const cleanUpi = formUpiId.trim();
+                    const hasValidUpi = cleanUpi.includes('@') && cleanUpi.length >= 5;
+                    const liveQrMatrix = hasValidUpi
+                      ? getQRMatrix(
+                          `upi://pay?pa=${cleanUpi}&pn=${encodeURIComponent(formFullName.trim() || 'Coach')}&cu=INR`,
+                        )
+                      : null;
+                    return (
+                      <View style={styles.formSectionBox}>
+                        <View style={{ gap: 16 }}>
+                          {/* Monthly Base Salary */}
+                          <View style={styles.coachFormField}>
+                            <Text style={[styles.coachFieldLabel, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>
+                              Monthly Base Salary (₹)
+                            </Text>
+                            <View
+                              style={{
+                                height: 48,
+                                borderRadius: 12,
+                                borderWidth: 1,
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                paddingLeft: 14,
+                                overflow: 'hidden',
+                                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                                borderColor: isDark ? '#334155' : '#E2E8F0',
+                              }}
+                            >
+                              <Text style={{ fontSize: 15, fontWeight: '900', color: isDark ? '#94A3B8' : '#0F172A', marginRight: 8 }}>
+                                ₹
+                              </Text>
+                              <TextInput
+                                style={{
+                                  flex: 1,
+                                  height: '100%',
+                                  fontSize: 15,
+                                  fontWeight: '800',
+                                  paddingVertical: 0,
+                                  paddingRight: 10,
+                                  color: isDark ? '#FFFFFF' : '#0F172A',
+                                }}
+                                placeholder="e.g. 25000"
+                                placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                                keyboardType="numeric"
+                                value={formSalary}
+                                onChangeText={setFormSalary}
+                              />
+                              <View style={styles.coachMetricUnitBadge}>
+                                <Text style={styles.coachMetricUnitText}>MO</Text>
+                              </View>
+                            </View>
+                          </View>
+
+                          {/* Monthly Payout Date Dropdown */}
+                          <View style={styles.coachFormField}>
+                            <Text style={[styles.coachFieldLabel, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>
+                              Monthly Payout Date
+                            </Text>
+                            <TouchableOpacity
+                              style={[
+                                styles.specialtyDropdownTrigger,
+                                {
+                                  height: 48,
+                                  borderRadius: 12,
+                                  paddingHorizontal: 14,
+                                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                                  borderColor: isPayoutDayDropdownOpen ? '#0F172A' : isDark ? '#334155' : '#E2E8F0',
+                                },
+                              ]}
+                              onPress={() => setIsPayoutDayDropdownOpen((prev) => !prev)}
+                              activeOpacity={0.8}
+                            >
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                                <Calendar size={16} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.3} />
+                                <Text
+                                  style={[styles.specialtyDropdownTriggerText, { color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                                  numberOfLines={1}
+                                >
+                                  {formPayoutDay || '1st of Month'}
+                                </Text>
+                              </View>
+                              <ChevronDown
+                                size={16}
+                                color={isDark ? '#94A3B8' : '#64748B'}
+                                strokeWidth={2.4}
+                                style={{ transform: [{ rotate: isPayoutDayDropdownOpen ? '180deg' : '0deg' }] }}
+                              />
+                            </TouchableOpacity>
+
+                            {isPayoutDayDropdownOpen && (
+                              <View
+                                style={[
+                                  styles.specialtyDropdownMenu,
+                                  {
+                                    backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                                  },
+                                ]}
+                              >
+                                {PAYOUT_DATES_LIST.map((day, idx) => {
+                                  const isSel = formPayoutDay === day;
+                                  return (
+                                    <TouchableOpacity
+                                      key={day}
+                                      style={[
+                                        styles.specialtyDropdownItem,
+                                        idx < PAYOUT_DATES_LIST.length - 1 && {
+                                          borderBottomWidth: StyleSheet.hairlineWidth,
+                                          borderBottomColor: isDark ? '#334155' : '#E2E8F0',
+                                        },
+                                        isSel && {
+                                          backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
+                                        },
+                                      ]}
+                                      onPress={() => {
+                                        setFormPayoutDay(day);
+                                        setIsPayoutDayDropdownOpen(false);
+                                      }}
+                                      activeOpacity={0.75}
+                                    >
+                                      <Text
+                                        style={[
+                                          styles.specialtyDropdownItemText,
+                                          {
+                                            color: isDark ? '#F8FAFC' : '#0F172A',
+                                            fontWeight: isSel ? '800' : '600',
+                                          },
+                                        ]}
+                                      >
+                                        {day}
+                                      </Text>
+                                      {isSel && <Check size={15} color={isDark ? '#FFFFFF' : '#0F172A'} strokeWidth={2.8} />}
+                                    </TouchableOpacity>
+                                  );
+                                })}
+                              </View>
+                            )}
+                          </View>
+
+                          {/* UPI ID Input */}
+                          <View style={styles.coachFormField}>
+                            <Text style={[styles.coachFieldLabel, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>
+                              UPI ID (For Instant Payouts)
+                            </Text>
+                            <TextInput
+                              style={[
+                                styles.coachFormInput,
+                                {
+                                  height: 48,
+                                  borderRadius: 12,
+                                  paddingHorizontal: 14,
+                                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                                  borderColor: hasValidUpi ? '#0F172A' : isDark ? '#334155' : '#E2E8F0',
+                                  color: isDark ? '#FFFFFF' : '#0F172A',
+                                },
+                              ]}
+                              placeholder="e.g. vikram@okicici or 9876543210@upi"
+                              placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                              autoCapitalize="none"
+                              value={formUpiId}
+                              onChangeText={setFormUpiId}
+                            />
+                          </View>
+
+                          {/* Auto-Generated Scannable UPI QR Code */}
+                          {liveQrMatrix && (
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 14,
+                                padding: 14,
+                                borderRadius: 14,
+                                borderWidth: 1,
+                                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                                borderColor: isDark ? '#334155' : '#E2E8F0',
+                              }}
+                            >
+                              <View
+                                style={{
+                                  padding: 6,
+                                  borderRadius: 10,
+                                  backgroundColor: '#FFFFFF',
+                                  borderWidth: 1,
+                                  borderColor: '#E2E8F0',
+                                }}
+                              >
+                                <Svg
+                                  width={88}
+                                  height={88}
+                                  viewBox={`0 0 ${liveQrMatrix.length + QR_QUIET_ZONE * 2} ${liveQrMatrix.length + QR_QUIET_ZONE * 2}`}
+                                >
+                                  <Rect
+                                    x={0}
+                                    y={0}
+                                    width={liveQrMatrix.length + QR_QUIET_ZONE * 2}
+                                    height={liveQrMatrix.length + QR_QUIET_ZONE * 2}
+                                    fill="#FFFFFF"
+                                  />
+                                  {liveQrMatrix.map((row, rIdx) =>
+                                    row.map((cell, cIdx) => {
+                                      if (!cell) return null;
+                                      const finder = isFinderModule(rIdx, cIdx, liveQrMatrix.length);
+                                      return (
+                                        <Rect
+                                          key={`pqr-${rIdx}-${cIdx}`}
+                                          x={cIdx + QR_QUIET_ZONE}
+                                          y={rIdx + QR_QUIET_ZONE}
+                                          width={1}
+                                          height={1}
+                                          rx={finder ? 0.1 : 0.16}
+                                          fill="#000000"
+                                        />
+                                      );
+                                    }),
+                                  )}
+                                </Svg>
+                              </View>
+
+                              <View style={{ flex: 1, gap: 4 }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                  <QrCode size={14} color={isDark ? '#FFFFFF' : '#0F172A'} strokeWidth={2.4} />
+                                  <Text style={{ fontSize: 11, fontWeight: '900', letterSpacing: 0.6, color: isDark ? '#FFFFFF' : '#0F172A' }}>
+                                    SCANNABLE UPI QR READY
+                                  </Text>
+                                </View>
+                                <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? '#E2E8F0' : '#0F172A' }} numberOfLines={1}>
+                                  {cleanUpi}
+                                </Text>
+                                <Text style={{ fontSize: 11, fontWeight: '600', color: isDark ? '#94A3B8' : '#64748B', lineHeight: 15 }}>
+                                  Verified for instant salary &amp; commission transfers.
+                                </Text>
+                              </View>
+                            </View>
+                          )}
+                        </View>
+                      </View>
+                    );
+                  })()}
                 </ScrollView>
 
                 {/* Fixed Executive Bottom Bar */}
@@ -2218,7 +2611,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                     </TouchableOpacity>
                   )}
 
-                  {regPage < 3 ? (
+                  {regPage < 4 ? (
                     <>
                       <TouchableOpacity
                         style={[
@@ -2521,39 +2914,20 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                         View complete coaching profile, UPI QR &amp; official documents.
                       </Text>
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <TouchableOpacity
-                        onPress={() => openEditCoachModal(selectedCoach)}
-                        delayPressIn={0}
-                        activeOpacity={0.8}
-                        style={[
-                          styles.profileEditHeaderBtn,
-                          {
-                            backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                            borderColor: isDark ? '#334155' : '#E2E8F0',
-                          },
-                        ]}
-                      >
-                        <Edit3 size={14} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.3} />
-                        <Text style={{ fontSize: 12, fontWeight: '800', color: isDark ? '#F8FAFC' : '#0F172A' }}>
-                          Edit
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => closeProfileModal()}
-                        delayPressIn={0}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        style={[
-                          styles.modalCloseSquare,
-                          {
-                            backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-                            borderColor: isDark ? '#334155' : '#E2E8F0',
-                          },
-                        ]}
-                      >
-                        <X size={16} color={isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.5} />
-                      </TouchableOpacity>
-                    </View>
+                    <TouchableOpacity
+                      onPress={() => closeProfileModal()}
+                      delayPressIn={0}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      style={[
+                        styles.modalCloseSquare,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                        },
+                      ]}
+                    >
+                      <X size={16} color={isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.5} />
+                    </TouchableOpacity>
                   </View>
 
                   <ScrollView
@@ -2760,8 +3134,8 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                         >
                           <View style={styles.upiQrFrame}>
                             <Svg
-                              width={116}
-                              height={116}
+                              width={112}
+                              height={112}
                               viewBox={`0 0 ${upiQrMatrix.length + QR_QUIET_ZONE * 2} ${upiQrMatrix.length + QR_QUIET_ZONE * 2}`}
                             >
                               <Rect
@@ -2790,19 +3164,42 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                               )}
                             </Svg>
                           </View>
-                          <View style={{ flex: 1, gap: 5 }}>
+
+                          <View style={{ flex: 1, justifyContent: 'center', gap: 8 }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                               <QrCode size={15} color="#EA580C" strokeWidth={2.4} />
-                              <Text style={{ fontSize: 13.5, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A' }}>
+                              <Text style={{ fontSize: 14, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', letterSpacing: -0.2 }}>
                                 Scan to Pay Coach
                               </Text>
                             </View>
-                            <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#EA580C' }} numberOfLines={2}>
-                              {meta.upiId.trim()}
-                            </Text>
+
+                            <View
+                              style={{
+                                alignSelf: 'flex-start',
+                                paddingHorizontal: 10,
+                                paddingVertical: 5,
+                                borderRadius: 8,
+                                backgroundColor: isDark ? 'rgba(234, 88, 12, 0.14)' : '#FFF7ED',
+                                borderWidth: 1,
+                                borderColor: isDark ? 'rgba(234, 88, 12, 0.35)' : '#FED7AA',
+                                maxWidth: '100%',
+                              }}
+                            >
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#EA580C' }} numberOfLines={1}>
+                                {meta.upiId.trim()}
+                              </Text>
+                            </View>
+
                             <Text style={{ fontSize: 11, fontWeight: '500', lineHeight: 15, color: isDark ? '#94A3B8' : '#64748B' }}>
-                              Auto-generated UPI QR for PT payouts. Tap QR to enlarge.
+                              Instant PT commission &amp; payout settlement.
                             </Text>
+
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 }}>
+                              <Maximize2 size={11} color={isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.3} />
+                              <Text style={{ fontSize: 10.5, fontWeight: '800', color: isDark ? '#CBD5E1' : '#475569' }}>
+                                Tap QR to enlarge
+                              </Text>
+                            </View>
                           </View>
                         </TouchableOpacity>
                       </View>
@@ -2853,39 +3250,21 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                                     },
                                   ]}
                                   onPress={() => {
-                                    if (doc.uri) {
-                                      openCoachVaultDoc({
-                                        label: doc.label,
-                                        sublabel: doc.sublabel,
-                                        icon: doc.icon,
-                                        uri: doc.uri,
-                                      });
-                                    } else {
-                                      Alert.alert(doc.label, 'This document has not been uploaded yet.');
-                                    }
+                                    openCoachVaultDoc({
+                                      label: doc.label,
+                                      sublabel: doc.sublabel,
+                                      icon: doc.icon,
+                                      uri: doc.uri,
+                                    });
                                   }}
                                   activeOpacity={0.82}
                                 >
                                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' }}>
-                                    <View
-                                      style={[
-                                        styles.docCommIconBox,
-                                        {
-                                          backgroundColor: isAvailable
-                                            ? 'rgba(255,255,255,0.2)'
-                                            : isDark ? '#0F172A' : '#FFFFFF',
-                                          borderColor: isAvailable
-                                            ? 'rgba(255,255,255,0.3)'
-                                            : isDark ? '#334155' : '#E2E8F0',
-                                        },
-                                      ]}
-                                    >
-                                      <IconComp
-                                        size={15}
-                                        color={isAvailable ? '#FFFFFF' : '#64748B'}
-                                        strokeWidth={2.2}
-                                      />
-                                    </View>
+                                    <IconComp
+                                      size={20}
+                                      color={isAvailable ? '#FFFFFF' : isDark ? '#F8FAFC' : '#000000'}
+                                      strokeWidth={2.1}
+                                    />
                                   </View>
 
                                   <View style={{ gap: 2 }}>
@@ -2919,7 +3298,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                     </View>
                   </ScrollView>
 
-                  {/* Fixed Profile Bottom Action Bar: Solid Black Call, Official Green WhatsApp, Non-Colored Assign PT */}
+                  {/* Fixed Profile Bottom Action Bar: Solid Black Call, Official Green WhatsApp, Non-Colored Edit */}
                   <View
                     style={[
                       styles.registrationBottomBar,
@@ -2962,30 +3341,28 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                     >
                       <Image
                         source={require('../../assets/whatsapp-logo.png')}
-                        style={{ width: 16, height: 16, tintColor: '#FFFFFF' }}
+                        style={{ width: 17, height: 17 }}
                         resizeMode="contain"
                       />
                       <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>WhatsApp</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                      onPress={() => {
-                        closeProfileModal(() => router.push('/pt' as any));
-                      }}
+                      onPress={() => openEditCoachModal(selectedCoach)}
                       delayPressIn={0}
                       activeOpacity={0.82}
                       style={[
                         styles.profileActionBtn,
                         {
-                          flex: 1.15,
+                          flex: 1.05,
                           backgroundColor: 'transparent',
                           borderColor: isDark ? '#334155' : '#CBD5E1',
                         },
                       ]}
                     >
-                      <Award size={14} color={isDark ? '#E2E8F0' : '#0F172A'} strokeWidth={2.3} />
+                      <Edit3 size={14} color={isDark ? '#E2E8F0' : '#0F172A'} strokeWidth={2.3} />
                       <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? '#E2E8F0' : '#0F172A' }}>
-                        Assign PT
+                        Edit
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -2995,8 +3372,10 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
               {/* Member-Profile-Style Document Viewer Bottom Sheet */}
               {previewCoachDoc && (() => {
                 const uri = previewCoachDoc.uri;
+                const isAvailable = Boolean(uri);
                 const isPdfPreview =
-                  /\.pdf(\?.*)?$/i.test(uri) || uri.startsWith('data:application/pdf');
+                  typeof uri === 'string' &&
+                  (/\.pdf(\?.*)?$/i.test(uri) || uri.startsWith('data:application/pdf'));
                 const IconComp = previewCoachDoc.icon || FileText;
                 const fileName = getCoachDocFileName(uri);
 
@@ -3025,7 +3404,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                           paddingBottom: Math.max(insets.bottom, 20),
                           transform: [{ translateY: vaultDocTranslateY }],
                         },
-                        isPdfPreview && {
+                        isAvailable && isPdfPreview && {
                           height: Math.min(screenHeight * 0.84, 680),
                         },
                       ]}
@@ -3054,8 +3433,21 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                       </TouchableOpacity>
 
                       <View style={styles.vaultModalHeaderRow}>
-                        <View style={styles.vaultModalIconBadge}>
-                          <IconComp size={20} color="#FFFFFF" strokeWidth={2.1} />
+                        <View
+                          style={[
+                            styles.vaultModalIconBadge,
+                            {
+                              backgroundColor: isAvailable
+                                ? '#2563EB'
+                                : isDark ? '#1E293B' : '#F1F5F9',
+                            },
+                          ]}
+                        >
+                          <IconComp
+                            size={20}
+                            color={isAvailable ? '#FFFFFF' : isDark ? '#94A3B8' : '#64748B'}
+                            strokeWidth={2.1}
+                          />
                         </View>
                         <View style={{ flex: 1, paddingRight: 36 }}>
                           <Text
@@ -3081,155 +3473,211 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                         </View>
                       </View>
 
-                      {isPdfPreview ? (
-                        <View
-                          style={[
-                            styles.vaultModalPdfWrap,
-                            {
-                              backgroundColor: isDark ? '#0B1120' : '#F8FAFC',
-                              borderColor: isDark ? '#334155' : '#E2E8F0',
-                            },
-                          ]}
-                        >
+                      {isAvailable && uri ? (
+                        <>
+                          {isPdfPreview ? (
+                            <View
+                              style={[
+                                styles.vaultModalPdfWrap,
+                                {
+                                  backgroundColor: isDark ? '#0B1120' : '#F8FAFC',
+                                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                                },
+                              ]}
+                            >
+                              <View
+                                style={[
+                                  styles.vaultModalPdfToolbar,
+                                  {
+                                    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                                    borderBottomColor: isDark ? '#334155' : '#E2E8F0',
+                                  },
+                                ]}
+                              >
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                  <FileText size={13} color="#2563EB" strokeWidth={2.3} />
+                                  <Text
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: '800',
+                                      color: isDark ? '#E2E8F0' : '#0F172A',
+                                      letterSpacing: 0.3,
+                                    }}
+                                  >
+                                    PDF VIEWER
+                                  </Text>
+                                </View>
+                                <Text style={{ fontSize: 11, fontWeight: '600', color: isDark ? '#94A3B8' : '#64748B' }}>
+                                  Pinch to zoom • Scroll pages
+                                </Text>
+                              </View>
+
+                              <View style={{ flex: 1, position: 'relative' }}>
+                                <DomWebView
+                                  source={{ uri }}
+                                  style={{ flex: 1, backgroundColor: isDark ? '#0B1120' : '#FFFFFF' }}
+                                  bounces={false}
+                                  showsVerticalScrollIndicator
+                                  allowsInlineMediaPlayback
+                                />
+                                <View style={styles.pdfFullscreenActionsRow}>
+                                  <TouchableOpacity
+                                    style={styles.pdfFullscreenTriggerBtn}
+                                    onPress={() => {
+                                      Share.share({ url: uri, title: previewCoachDoc.label }).catch(() => {});
+                                    }}
+                                    activeOpacity={0.82}
+                                  >
+                                    <Download size={16} color="#FFFFFF" strokeWidth={2.3} />
+                                  </TouchableOpacity>
+                                  <TouchableOpacity
+                                    style={styles.pdfFullscreenTriggerBtn}
+                                    onPress={() => setIsPdfFullscreen(true)}
+                                    activeOpacity={0.82}
+                                  >
+                                    <Maximize2 size={16} color="#FFFFFF" strokeWidth={2.3} />
+                                  </TouchableOpacity>
+                                </View>
+                              </View>
+                            </View>
+                          ) : (
+                            <View
+                              style={[
+                                styles.vaultModalImageWrap,
+                                {
+                                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                                },
+                              ]}
+                            >
+                              <ScrollView
+                                style={{ width: '100%', height: '100%' }}
+                                contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}
+                                maximumZoomScale={4}
+                                minimumZoomScale={1}
+                                bouncesZoom
+                                centerContent
+                                showsHorizontalScrollIndicator={false}
+                                showsVerticalScrollIndicator={false}
+                              >
+                                <Image
+                                  source={{ uri }}
+                                  style={{
+                                    width: Math.max(screenWidth - 64, 240),
+                                    height: 220,
+                                    borderRadius: 8,
+                                  }}
+                                  resizeMode="contain"
+                                />
+                              </ScrollView>
+                              <View style={styles.pdfFullscreenActionsRow}>
+                                <TouchableOpacity
+                                  style={styles.pdfFullscreenTriggerBtn}
+                                  onPress={() => {
+                                    Share.share({ url: uri, title: previewCoachDoc.label }).catch(() => {});
+                                  }}
+                                  activeOpacity={0.82}
+                                >
+                                  <Download size={16} color="#FFFFFF" strokeWidth={2.3} />
+                                </TouchableOpacity>
+                              </View>
+                            </View>
+                          )}
+
                           <View
                             style={[
-                              styles.vaultModalPdfToolbar,
+                              styles.vaultMetaCard,
                               {
-                                backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-                                borderBottomColor: isDark ? '#334155' : '#E2E8F0',
+                                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                                borderColor: isDark ? '#334155' : '#E2E8F0',
                               },
                             ]}
                           >
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                              <FileText size={13} color="#2563EB" strokeWidth={2.3} />
-                              <Text
-                                style={{
-                                  fontSize: 11,
-                                  fontWeight: '800',
-                                  color: isDark ? '#E2E8F0' : '#0F172A',
-                                  letterSpacing: 0.3,
-                                }}
-                              >
-                                PDF VIEWER
+                            <View style={styles.vaultMetaRow}>
+                              <Text style={[styles.vaultMetaKey, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                                Document Type
+                              </Text>
+                              <Text style={[styles.vaultMetaVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                                {previewCoachDoc.label}
                               </Text>
                             </View>
-                            <Text style={{ fontSize: 11, fontWeight: '600', color: isDark ? '#94A3B8' : '#64748B' }}>
-                              Pinch to zoom • Scroll pages
+                            <View style={styles.vaultMetaRow}>
+                              <Text style={[styles.vaultMetaKey, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                                File Name
+                              </Text>
+                              <Text style={[styles.vaultMetaVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
+                                {fileName}
+                              </Text>
+                            </View>
+                          </View>
+
+                          <TouchableOpacity
+                            onPress={closeCoachVaultDoc}
+                            style={[
+                              styles.registrationSubmitBtn,
+                              { flex: undefined, width: '100%', backgroundColor: isDark ? '#4F46E5' : '#0F172A' },
+                            ]}
+                          >
+                            <Text style={styles.registrationSubmitBtnText}>Done</Text>
+                          </TouchableOpacity>
+                        </>
+                      ) : (
+                        <>
+                          <View
+                            style={[
+                              styles.vaultModalEmptyCard,
+                              {
+                                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                                borderColor: isDark ? '#334155' : '#E2E8F0',
+                              },
+                            ]}
+                          >
+                            <FileText size={24} color={isDark ? '#64748B' : '#94A3B8'} strokeWidth={1.8} />
+                            <Text style={[styles.vaultModalEmptyTitle, { color: isDark ? '#E2E8F0' : '#0F172A' }]}>
+                              No document on file
+                            </Text>
+                            <Text style={[styles.vaultModalEmptyDesc, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                              {previewCoachDoc.label} has not been uploaded for this coach yet. You can add it from Edit Coach.
                             </Text>
                           </View>
 
-                          <View style={{ flex: 1, position: 'relative' }}>
-                            <DomWebView
-                              source={{ uri }}
-                              style={{ flex: 1, backgroundColor: isDark ? '#0B1120' : '#FFFFFF' }}
-                              bounces={false}
-                              showsVerticalScrollIndicator
-                              allowsInlineMediaPlayback
-                            />
-                            <View style={styles.pdfFullscreenActionsRow}>
-                              <TouchableOpacity
-                                style={styles.pdfFullscreenTriggerBtn}
-                                onPress={() => {
-                                  Share.share({ url: uri, title: previewCoachDoc.label }).catch(() => {});
-                                }}
-                                activeOpacity={0.82}
-                              >
-                                <Download size={16} color="#FFFFFF" strokeWidth={2.3} />
-                              </TouchableOpacity>
-                              <TouchableOpacity
-                                style={styles.pdfFullscreenTriggerBtn}
-                                onPress={() => setIsPdfFullscreen(true)}
-                                activeOpacity={0.82}
-                              >
-                                <Maximize2 size={16} color="#FFFFFF" strokeWidth={2.3} />
-                              </TouchableOpacity>
-                            </View>
-                          </View>
-                        </View>
-                      ) : (
-                        <View
-                          style={[
-                            styles.vaultModalImageWrap,
-                            {
-                              backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                              borderColor: isDark ? '#334155' : '#E2E8F0',
-                            },
-                          ]}
-                        >
-                          <ScrollView
-                            style={{ width: '100%', height: '100%' }}
-                            contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}
-                            maximumZoomScale={4}
-                            minimumZoomScale={1}
-                            bouncesZoom
-                            centerContent
-                            showsHorizontalScrollIndicator={false}
-                            showsVerticalScrollIndicator={false}
-                          >
-                            <Image
-                              source={{ uri }}
-                              style={{
-                                width: Math.max(screenWidth - 64, 240),
-                                height: 220,
-                                borderRadius: 8,
-                              }}
-                              resizeMode="contain"
-                            />
-                          </ScrollView>
-                          <View style={styles.pdfFullscreenActionsRow}>
+                          <View style={{ flexDirection: 'row', gap: 10 }}>
                             <TouchableOpacity
-                              style={styles.pdfFullscreenTriggerBtn}
-                              onPress={() => {
-                                Share.share({ url: uri, title: previewCoachDoc.label }).catch(() => {});
-                              }}
-                              activeOpacity={0.82}
+                              onPress={closeCoachVaultDoc}
+                              style={[
+                                styles.registrationCancelBtn,
+                                {
+                                  flex: 1,
+                                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                                },
+                              ]}
                             >
-                              <Download size={16} color="#FFFFFF" strokeWidth={2.3} />
+                              <Text style={[styles.registrationCancelBtnText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
+                                Close
+                              </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => {
+                                closeCoachVaultDoc();
+                                openEditCoachModal(selectedCoach, true);
+                                setRegPage(3);
+                              }}
+                              style={[
+                                styles.registrationSubmitBtn,
+                                { flex: 1.2, backgroundColor: isDark ? '#4F46E5' : '#0F172A' },
+                              ]}
+                            >
+                              <UploadCloud size={15} color="#FFFFFF" strokeWidth={2.3} />
+                              <Text style={styles.registrationSubmitBtnText}>Upload Now</Text>
                             </TouchableOpacity>
                           </View>
-                        </View>
+                        </>
                       )}
-
-                      <View
-                        style={[
-                          styles.vaultMetaCard,
-                          {
-                            backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                            borderColor: isDark ? '#334155' : '#E2E8F0',
-                          },
-                        ]}
-                      >
-                        <View style={styles.vaultMetaRow}>
-                          <Text style={[styles.vaultMetaKey, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                            Document Type
-                          </Text>
-                          <Text style={[styles.vaultMetaVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                            {previewCoachDoc.label}
-                          </Text>
-                        </View>
-                        <View style={styles.vaultMetaRow}>
-                          <Text style={[styles.vaultMetaKey, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                            File Name
-                          </Text>
-                          <Text style={[styles.vaultMetaVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
-                            {fileName}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <TouchableOpacity
-                        onPress={closeCoachVaultDoc}
-                        style={[
-                          styles.registrationSubmitBtn,
-                          { flex: undefined, width: '100%', backgroundColor: isDark ? '#4F46E5' : '#0F172A' },
-                        ]}
-                      >
-                        <Text style={styles.registrationSubmitBtnText}>Done</Text>
-                      </TouchableOpacity>
                     </Animated.View>
 
                     {/* Fullscreen PDF Modal Covering Entire Screen */}
-                    {isPdfFullscreen && isPdfPreview && (
+                    {isPdfFullscreen && isPdfPreview && uri && (
                       <Modal
                         visible={isPdfFullscreen}
                         transparent={false}
@@ -3325,23 +3773,21 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                     </Text>
 
                     <View style={styles.qrArtworkOuter}>
-                      <View style={styles.qrNotchedCard}>
-                        <Svg
-                          width={246}
-                          height={264}
-                          viewBox="0 0 246 264"
-                          style={StyleSheet.absoluteFill}
-                          pointerEvents="none"
-                        >
-                          <Path
-                            d="M 20 1 H 226 A 19 19 0 0 1 245 20 V 244 A 19 19 0 0 1 226 263 H 184 C 172 263 170 235 158 235 H 88 C 76 235 74 263 62 263 H 20 A 19 19 0 0 1 1 244 V 20 A 19 19 0 0 1 20 1 Z"
-                            fill={isDark ? '#1E293B' : '#FFFFFF'}
-                            stroke={isDark ? '#475569' : '#CBD5E1'}
-                            strokeWidth={1.5}
-                          />
-                        </Svg>
-
-                        <View style={styles.qrArtworkInner}>
+                      <View
+                        style={[
+                          styles.qrNotchedCard,
+                          {
+                            height: 'auto',
+                            padding: 16,
+                            borderRadius: 20,
+                            borderWidth: 1.5,
+                            backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+                            borderColor: isDark ? '#475569' : '#CBD5E1',
+                            gap: 12,
+                          },
+                        ]}
+                      >
+                        <View style={[styles.qrArtworkInner, { padding: 8, backgroundColor: '#FFFFFF', borderRadius: 14 }]}>
                           <Svg
                             width={210}
                             height={210}
@@ -3384,12 +3830,24 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                           </Svg>
                         </View>
 
-                        <View style={styles.qrNotchCodeWrap}>
+                        <View
+                          style={{
+                            width: '100%',
+                            paddingHorizontal: 12,
+                            paddingVertical: 8,
+                            borderRadius: 10,
+                            backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                            borderWidth: 1,
+                            borderColor: isDark ? '#334155' : '#E2E8F0',
+                            alignItems: 'center',
+                          }}
+                        >
                           <Text
-                            style={[
-                              styles.qrNotchCodeText,
-                              { color: isDark ? '#CBD5E1' : '#334155' },
-                            ]}
+                            style={{
+                              fontSize: 13,
+                              fontWeight: '800',
+                              color: isDark ? '#F8FAFC' : '#0F172A',
+                            }}
                             numberOfLines={1}
                           >
                             {meta.upiId.trim()}
@@ -3469,13 +3927,13 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                         <View style={[styles.registrationHeaderRow, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
                           <View style={{ flex: 1, paddingRight: 10 }}>
                             <Text style={styles.registrationKickerText}>
-                              {regPage === 1 ? 'MODIFY REGISTRATION' : regPage === 2 ? 'IDENTITY CAPTURE' : 'DOCUMENT UPLOAD'}
+                              {regPage === 1 ? 'MODIFY REGISTRATION' : regPage === 2 ? 'IDENTITY CAPTURE' : regPage === 3 ? 'DOCUMENT UPLOAD' : 'PAYROLL & PAYOUT'}
                             </Text>
                             <Text style={[styles.registrationHeaderTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                              {regPage === 1 ? 'Edit Coach Details' : regPage === 2 ? 'Capture Coach Photo' : 'Upload Official Documents'}
+                              {regPage === 1 ? 'Edit Coach Details' : regPage === 2 ? 'Capture Coach Photo' : regPage === 3 ? 'Upload Official Documents' : 'Salary & Payout Setup'}
                             </Text>
                             <Text style={[styles.registrationHeaderSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]} numberOfLines={1}>
-                              {regPage === 1 ? 'Update coach profile, contact details, UPI & credentials.' : regPage === 2 ? 'Upload a clear profile photo for identification & coaching roster.' : 'Add supporting official documents to complete the coach profile.'}
+                              {regPage === 1 ? 'Update coach profile, contact details, UPI & credentials.' : regPage === 2 ? 'Upload a clear profile photo for identification & coaching roster.' : regPage === 3 ? 'Add supporting official documents to complete the coach profile.' : 'Configure monthly base salary, payout date, and custom allowances.'}
                             </Text>
                           </View>
                           <TouchableOpacity
@@ -3568,17 +4026,6 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                                       <View style={styles.coachMetricUnitBadge}><Text style={styles.coachMetricUnitText}>YRS</Text></View>
                                     </View>
                                   </View>
-                                </View>
-                                <View style={styles.coachFormField}>
-                                  <Text style={[styles.coachFieldLabel, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>UPI ID (For Payouts &amp; Commissions)</Text>
-                                  <TextInput
-                                    style={[styles.coachFormInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                                    placeholder="e.g. vikram@okicici or 9876543210@upi"
-                                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                                    autoCapitalize="none"
-                                    value={formUpiId}
-                                    onChangeText={setFormUpiId}
-                                  />
                                 </View>
                               </View>
                               <View style={styles.formSectionBox}>
@@ -3701,18 +4148,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                                         activeOpacity={isUploaded ? 1 : 0.82}
                                       >
                                         <View style={styles.docCommCardTop}>
-                                          <View style={[styles.docCommIconBox, { backgroundColor: isUploaded ? 'rgba(255,255,255,0.2)' : isDark ? '#0F172A' : '#F8FAFC', borderColor: isUploaded ? 'rgba(255,255,255,0.3)' : isDark ? '#334155' : '#E2E8F0' }]}>
-                                            <IconComp size={16} color={isUploaded ? '#FFFFFF' : '#EA580C'} strokeWidth={2.2} />
-                                          </View>
-                                          {isUploaded ? (
-                                            <TouchableOpacity onPress={() => setFormDocs((prev) => ({ ...prev, [cfg.slot]: null }))} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} style={[styles.docCommBadge, { backgroundColor: 'rgba(255,255,255,0.2)', borderColor: 'rgba(255,255,255,0.35)' }]}>
-                                              <Text style={[styles.docCommBadgeText, { color: '#FFFFFF' }]}>REMOVE</Text>
-                                            </TouchableOpacity>
-                                          ) : (
-                                            <View style={[styles.docCommBadge, { backgroundColor: isDark ? '#0F172A' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                                              <Text style={[styles.docCommBadgeText, { color: isDark ? '#94A3B8' : '#64748B' }]}>OPTIONAL</Text>
-                                            </View>
-                                          )}
+                                          <IconComp size={20} color={isUploaded ? '#FFFFFF' : isDark ? '#F8FAFC' : '#000000'} strokeWidth={2.1} />
                                         </View>
                                         <View>
                                           <Text style={[styles.docCommTitle, { color: isUploaded ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>{cfg.title}</Text>
@@ -3728,18 +4164,118 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                               ))}
                             </View>
                           )}
+                          {regPage === 4 && (() => {
+                            const cleanUpi = formUpiId.trim();
+                            const hasValidUpi = cleanUpi.includes('@') && cleanUpi.length >= 5;
+                            const liveQrMatrix = hasValidUpi
+                              ? getQRMatrix(
+                                  `upi://pay?pa=${cleanUpi}&pn=${encodeURIComponent(formFullName.trim() || 'Coach')}&cu=INR`,
+                                )
+                              : null;
+                            return (
+                              <View style={styles.formSectionBox}>
+                                <View style={{ gap: 16 }}>
+                                  <View style={styles.coachFormField}>
+                                    <Text style={[styles.coachFieldLabel, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>Monthly Base Salary (₹)</Text>
+                                    <View style={[styles.coachMetricInputContainer, { height: 48, backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                                      <Text style={{ fontSize: 15, fontWeight: '900', color: isDark ? '#94A3B8' : '#0F172A', marginRight: 6 }}>₹</Text>
+                                      <TextInput
+                                        style={[styles.coachMetricInputField, { fontSize: 15, fontWeight: '800', color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                                        placeholder="e.g. 25000"
+                                        placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                                        keyboardType="numeric"
+                                        value={formSalary}
+                                        onChangeText={setFormSalary}
+                                      />
+                                      <View style={styles.coachMetricUnitBadge}><Text style={styles.coachMetricUnitText}>MO</Text></View>
+                                    </View>
+                                  </View>
+
+                                  <View style={styles.coachFormField}>
+                                    <Text style={[styles.coachFieldLabel, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>Monthly Payout Date</Text>
+                                    <TouchableOpacity
+                                      style={[styles.specialtyDropdownTrigger, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isPayoutDayDropdownOpen ? '#0F172A' : isDark ? '#334155' : '#E2E8F0' }]}
+                                      onPress={() => setIsPayoutDayDropdownOpen((prev) => !prev)}
+                                      activeOpacity={0.8}
+                                    >
+                                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
+                                        <Calendar size={15} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.3} />
+                                        <Text style={[styles.specialtyDropdownTriggerText, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>{formPayoutDay || '1st of Month'}</Text>
+                                      </View>
+                                      <ChevronDown size={16} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.4} style={{ transform: [{ rotate: isPayoutDayDropdownOpen ? '180deg' : '0deg' }] }} />
+                                    </TouchableOpacity>
+                                    {isPayoutDayDropdownOpen && (
+                                      <View style={[styles.specialtyDropdownMenu, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                                        {PAYOUT_DATES_LIST.map((day, idx) => {
+                                          const isSel = formPayoutDay === day;
+                                          return (
+                                            <TouchableOpacity
+                                              key={day}
+                                              style={[styles.specialtyDropdownItem, idx < PAYOUT_DATES_LIST.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: isDark ? '#334155' : '#E2E8F0' }, isSel && { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' }]}
+                                              onPress={() => { setFormPayoutDay(day); setIsPayoutDayDropdownOpen(false); }}
+                                              activeOpacity={0.75}
+                                            >
+                                              <Text style={[styles.specialtyDropdownItemText, { color: isDark ? '#F8FAFC' : '#0F172A', fontWeight: isSel ? '800' : '600' }]}>{day}</Text>
+                                              {isSel && <Check size={15} color={isDark ? '#FFFFFF' : '#0F172A'} strokeWidth={2.8} />}
+                                            </TouchableOpacity>
+                                          );
+                                        })}
+                                      </View>
+                                    )}
+                                  </View>
+
+                                  <View style={styles.coachFormField}>
+                                    <Text style={[styles.coachFieldLabel, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>UPI ID (For Instant Payouts)</Text>
+                                    <TextInput
+                                      style={[styles.coachFormInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: hasValidUpi ? '#0F172A' : isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
+                                      placeholder="e.g. vikram@okicici or 9876543210@upi"
+                                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                                      autoCapitalize="none"
+                                      value={formUpiId}
+                                      onChangeText={setFormUpiId}
+                                    />
+                                  </View>
+
+                                  {liveQrMatrix && (
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 14, borderWidth: 1, backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }}>
+                                      <View style={{ padding: 6, borderRadius: 10, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' }}>
+                                        <Svg width={88} height={88} viewBox={`0 0 ${liveQrMatrix.length + QR_QUIET_ZONE * 2} ${liveQrMatrix.length + QR_QUIET_ZONE * 2}`}>
+                                          <Rect x={0} y={0} width={liveQrMatrix.length + QR_QUIET_ZONE * 2} height={liveQrMatrix.length + QR_QUIET_ZONE * 2} fill="#FFFFFF" />
+                                          {liveQrMatrix.map((row, rIdx) =>
+                                            row.map((cell, cIdx) => {
+                                              if (!cell) return null;
+                                              const finder = isFinderModule(rIdx, cIdx, liveQrMatrix.length);
+                                              return <Rect key={`pqr2-${rIdx}-${cIdx}`} x={cIdx + QR_QUIET_ZONE} y={rIdx + QR_QUIET_ZONE} width={1} height={1} rx={finder ? 0.1 : 0.16} fill="#000000" />;
+                                            }),
+                                          )}
+                                        </Svg>
+                                      </View>
+                                      <View style={{ flex: 1, gap: 4 }}>
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                                          <QrCode size={14} color={isDark ? '#FFFFFF' : '#0F172A'} strokeWidth={2.4} />
+                                          <Text style={{ fontSize: 11, fontWeight: '900', letterSpacing: 0.6, color: isDark ? '#FFFFFF' : '#0F172A' }}>SCANNABLE UPI QR READY</Text>
+                                        </View>
+                                        <Text style={{ fontSize: 13, fontWeight: '800', color: isDark ? '#E2E8F0' : '#0F172A' }} numberOfLines={1}>{cleanUpi}</Text>
+                                        <Text style={{ fontSize: 11, fontWeight: '600', color: isDark ? '#94A3B8' : '#64748B', lineHeight: 15 }}>Verified for instant salary &amp; commission transfers.</Text>
+                                      </View>
+                                    </View>
+                                  )}
+                                </View>
+                              </View>
+                            );
+                          })()}
                         </ScrollView>
                         <View style={[styles.registrationBottomBar, { borderTopColor: isDark ? '#1E293B' : '#F1F5F9', paddingBottom: Math.max(insets.bottom, 16) }]}>
                           {regPage === 1 ? (
                             <TouchableOpacity onPress={closeAddModal} delayPressIn={0} activeOpacity={0.82} style={[styles.registrationCancelBtn, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
                               <Text style={[styles.registrationCancelBtnText, { color: isDark ? '#CBD5E1' : '#475569' }]}>Cancel</Text>
                             </TouchableOpacity>
-                          ) : (
+                          ) : !(isDirectDocUpload && regPage === 3) ? (
                             <TouchableOpacity onPress={handlePrevCoachPage} delayPressIn={0} activeOpacity={0.82} style={[styles.registrationCancelBtn, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
                               <Text style={[styles.registrationCancelBtnText, { color: isDark ? '#CBD5E1' : '#475569' }]}>← Back</Text>
                             </TouchableOpacity>
-                          )}
-                          {regPage < 3 ? (
+                          ) : null}
+                          {regPage < 4 ? (
                             <>
                               <TouchableOpacity style={[styles.registrationSubmitBtn, { flex: 0.9, backgroundColor: '#0F172A' }]} onPress={handleNextCoachPage} delayPressIn={0} activeOpacity={0.85}>
                                 <Text style={styles.registrationSubmitBtnText}>NEXT</Text>
@@ -3861,7 +4397,7 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                 </View>
 
                 <Text style={{ fontSize: 11, fontWeight: '900', letterSpacing: 1.2, color: '#10B981', textTransform: 'uppercase' }}>
-                  COACH ONBOARDED
+                  {onboardedCoach.mode === 'updated' ? 'COACH PROFILE UPDATED' : 'COACH ONBOARDED'}
                 </Text>
                 <Text style={{ fontSize: 21, fontWeight: '900', color: isDark ? '#FFFFFF' : '#0F172A', marginTop: 3, letterSpacing: -0.3 }}>
                   {onboardedCoach.fullName}
@@ -3901,6 +4437,14 @@ export const InPlaceTrainersView: React.FC<InPlaceTrainersViewProps> = ({ isDark
                   <View style={styles.onboardedSummaryRow}>
                     <Text style={[styles.onboardedSummaryKey, { color: isDark ? '#94A3B8' : '#64748B' }]}>UPI ID</Text>
                     <Text style={[styles.onboardedSummaryVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>{onboardedCoach.upiId}</Text>
+                  </View>
+                ) : null}
+                {onboardedCoach.monthlySalary ? (
+                  <View style={styles.onboardedSummaryRow}>
+                    <Text style={[styles.onboardedSummaryKey, { color: isDark ? '#94A3B8' : '#64748B' }]}>Base Salary</Text>
+                    <Text style={[styles.onboardedSummaryVal, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                      ₹{onboardedCoach.monthlySalary.toLocaleString('en-IN')}/mo · {onboardedCoach.payoutDay || '1st of Month'}
+                    </Text>
                   </View>
                 ) : null}
               </View>
@@ -4194,9 +4738,9 @@ const styles = StyleSheet.create({
   },
   filterDropdownTrigger: {
     height: 42,
-    borderRadius: 11,
+    borderRadius: 10,
     borderWidth: 1,
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     justifyContent: 'center',
   },
   filterTriggerInner: {
@@ -4205,8 +4749,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   filterDropdownLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontSize: 12.5,
   },
 
   /* 5. Coach Cards */
@@ -5597,5 +6140,131 @@ const styles = StyleSheet.create({
   qrDoneBtnText: {
     fontSize: 13.5,
     fontWeight: '700',
+  },
+  vaultModalEmptyCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 26,
+    paddingHorizontal: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginBottom: 16,
+  },
+  vaultModalEmptyTitle: {
+    fontSize: 15.5,
+    fontWeight: '800',
+  },
+  vaultModalEmptyDesc: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  paginationContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 18,
+    marginHorizontal: 16,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  pageBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  pageBtnDisabled: {
+    opacity: 0.45,
+  },
+  pageBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  pageInfoBox: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  pageInfoText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  dropdownSheetContainer: {
+    justifyContent: 'flex-end',
+  },
+  dropdownSheet: {
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 36,
+  },
+  dragHandleBar: {
+    alignItems: 'center',
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  dragHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+  },
+  dropdownHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+    marginBottom: 14,
+  },
+  dropdownKicker: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  dropdownTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+    marginTop: 2,
+  },
+  squareCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 5,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterOptionsList: {
+    gap: 6,
+  },
+  filterOptionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  filterOptionIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterOptionLabel: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  filterOptionDesc: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    marginTop: 1,
   },
 });

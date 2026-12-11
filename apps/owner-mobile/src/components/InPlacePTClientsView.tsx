@@ -1,17 +1,8 @@
 /**
  * GymDeck Owner Mobile - In-Place PT Clients Command View
  *
- * Designed to seamlessly embed inside Home/Finance tabs when 'assign-trainer' is active,
- * or as a standalone screen (/pt-clients).
- *
- * Features:
- * - Executive Hero Card with obsidian/amber aura styling & active client stats
- * - 4 Compact KPI Tiles (Enrolled Clients, Active Sessions, Total Trainers, Renewals Due)
- * - Side-by-side search bar and dropdown filter button (All, Active, Expiring Soon, Completed)
- * - BottomSheet Filter Modal with count badges
- * - PT Client Cards with assigned coach, package title, remaining sessions progress bar, and contact actions
- * - Assign Coach / Enroll PT Client Modal with member picker, trainer picker, and session allocation
- * - Clean spacing, NO cross button, executive light/dark theme support
+ * Clean, modern, bold, non-clumsy executive layout with zero mock data.
+ * Uses real trainers and members from local SQLite + MMKV persistence.
  */
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
@@ -28,7 +19,6 @@ import {
   Alert,
   Linking,
 } from 'react-native';
-import Svg, { Rect, Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import {
   Award,
   Search,
@@ -39,11 +29,9 @@ import {
   Check,
   Dumbbell,
   Clock,
-  UserCheck,
-  ShieldCheck,
-  Calendar,
   CheckCircle2,
-  TrendingUp,
+  X,
+  Trash2,
 } from 'lucide-react-native';
 import { MMKV } from 'react-native-mmkv';
 import { useLocalTrainers } from '../hooks/useLocalTrainers';
@@ -53,6 +41,7 @@ import { layout } from '../theme';
 
 const ptStorage = new MMKV({ id: 'gymdeck_pt_clients_storage' });
 const STORAGE_KEY = 'gymdeck_pt_assignments';
+const LEGACY_MOCK_PT_IDS = new Set(['pt-01', 'pt-02', 'pt-03']);
 
 export interface PTClientRecord {
   id: string;
@@ -70,10 +59,10 @@ export interface PTClientRecord {
 }
 
 const FILTER_OPTIONS = [
-  { id: 'ALL', label: 'All PT Clients', sublabel: 'Entire enrolled client base' },
-  { id: 'ACTIVE', label: 'Active Training', sublabel: 'Members with remaining sessions' },
-  { id: 'DUE_SOON', label: 'Due for Renewal', sublabel: 'Less than 3 sessions remaining' },
-  { id: 'COMPLETED', label: 'Completed Packages', sublabel: 'All allocated sessions conducted' },
+  { id: 'ALL', label: 'All PT Clients', sublabel: 'Entire enrolled client base', icon: Award },
+  { id: 'ACTIVE', label: 'Active Training', sublabel: 'Members with remaining sessions', icon: CheckCircle2 },
+  { id: 'DUE_SOON', label: 'Due for Renewal', sublabel: 'Less than 3 sessions remaining', icon: Clock },
+  { id: 'COMPLETED', label: 'Completed Packages', sublabel: 'All allocated sessions conducted', icon: Dumbbell },
 ];
 
 export interface InPlacePTClientsViewProps {
@@ -85,68 +74,27 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
   const { trainers = [] } = useLocalTrainers();
   const { members = [] } = useLocalMembers({ status: 'ALL' });
 
-  // Load PT records from MMKV or default seed
+  // Load real PT records from MMKV (strip legacy mock seed data)
   const [ptRecords, setPtRecords] = useState<PTClientRecord[]>(() => {
     try {
       const raw = ptStorage.getString(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((r) => r && !LEGACY_MOCK_PT_IDS.has(r.id));
+        }
       }
-    } catch (e) {
+    } catch {
       // ignore
     }
-    return [
-      {
-        id: 'pt-01',
-        memberId: 'mem-101',
-        memberName: 'Aarav Mehta',
-        memberPhone: '+91 98200 12345',
-        trainerId: 'tr-01',
-        trainerName: 'Vikram Malhotra',
-        packageTitle: 'Transformation 24 Sessions',
-        totalSessions: 24,
-        completedSessions: 18,
-        startDate: '2026-01-10',
-        endDate: '2026-03-10',
-        status: 'ACTIVE',
-      },
-      {
-        id: 'pt-02',
-        memberId: 'mem-102',
-        memberName: 'Sneha Kapoor',
-        memberPhone: '+91 98300 23456',
-        trainerId: 'tr-02',
-        trainerName: 'Ananya Roy',
-        packageTitle: 'Functional & Mobility 12',
-        totalSessions: 12,
-        completedSessions: 10,
-        startDate: '2026-02-01',
-        endDate: '2026-03-01',
-        status: 'DUE_SOON',
-      },
-      {
-        id: 'pt-03',
-        memberId: 'mem-103',
-        memberName: 'Karan Singhania',
-        memberPhone: '+91 98400 34567',
-        trainerId: 'tr-01',
-        trainerName: 'Vikram Malhotra',
-        packageTitle: 'Hypertrophy Sprint 16',
-        totalSessions: 16,
-        completedSessions: 16,
-        startDate: '2025-12-01',
-        endDate: '2026-01-31',
-        status: 'COMPLETED',
-      },
-    ];
+    return [];
   });
 
   // Save changes
   useEffect(() => {
     try {
       ptStorage.set(STORAGE_KEY, JSON.stringify(ptRecords));
-    } catch (e) {
+    } catch {
       // ignore
     }
   }, [ptRecords]);
@@ -158,7 +106,10 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
 
   // Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [selectedMemberId, setSelectedMemberId] = useState('');
   const [selectedMemberName, setSelectedMemberName] = useState('');
+  const [selectedMemberPhone, setSelectedMemberPhone] = useState('');
+  const [selectedTrainerId, setSelectedTrainerId] = useState('');
   const [selectedTrainerName, setSelectedTrainerName] = useState('');
   const [selectedPackageTitle, setSelectedPackageTitle] = useState('12 Sessions Personal Training');
   const [sessionCountInput, setSessionCountInput] = useState('12');
@@ -169,7 +120,6 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
   const addModalBackdropAnim = useRef(new Animated.Value(0)).current;
   const addModalTranslateY = useRef(new Animated.Value(600)).current;
 
-  // Filter Sheet Effect
   useEffect(() => {
     if (isFilterDropdownOpen) {
       filterSheetTranslateY.setValue(600);
@@ -185,7 +135,6 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
     }
   }, [isFilterDropdownOpen]);
 
-  // Add Modal Effect
   useEffect(() => {
     if (isAddModalOpen) {
       addModalTranslateY.setValue(600);
@@ -201,7 +150,6 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
     }
   }, [isAddModalOpen]);
 
-  // Filtered dataset
   const filteredRecords = useMemo(() => {
     return ptRecords.filter((r) => {
       if (activeFilter === 'ACTIVE' && r.status !== 'ACTIVE') return false;
@@ -220,32 +168,29 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
     });
   }, [ptRecords, activeFilter, searchQuery]);
 
-  // KPIs
   const stats = useMemo(() => {
     const total = ptRecords.length;
     const active = ptRecords.filter((r) => r.status === 'ACTIVE').length;
     const dueSoon = ptRecords.filter((r) => r.status === 'DUE_SOON').length;
-    const completed = ptRecords.filter((r) => r.status === 'COMPLETED').length;
-    return { total, active, dueSoon, completed };
+    return { total, active, dueSoon };
   }, [ptRecords]);
 
-  // Enroll Client
   const handleEnrollClient = () => {
     if (!selectedMemberName.trim()) {
       Alert.alert('Required', 'Please enter or select a client name.');
       return;
     }
-    const coachName = selectedTrainerName.trim() || (trainers[0]?.fullName ?? 'Lead Coach');
-    const totalSes = Number(sessionCountInput) || 12;
+    const coachName = selectedTrainerName.trim() || trainers[0]?.fullName || 'Unassigned Coach';
+    const totalSes = Math.max(1, Number(sessionCountInput) || 12);
 
     const newRec: PTClientRecord = {
-      id: `pt-${Date.now().toString(36)}`,
-      memberId: `mem-${Date.now()}`,
+      id: `ptc-${Date.now().toString(36)}`,
+      memberId: selectedMemberId || `mem-${Date.now()}`,
       memberName: selectedMemberName.trim(),
-      memberPhone: '+91 98123 45678',
-      trainerId: 'tr-assigned',
+      memberPhone: selectedMemberPhone || '',
+      trainerId: selectedTrainerId || trainers[0]?.id || '',
       trainerName: coachName,
-      packageTitle: selectedPackageTitle,
+      packageTitle: selectedPackageTitle.trim() || `${totalSes} Sessions Personal Training`,
       totalSessions: totalSes,
       completedSessions: 0,
       startDate: new Date().toISOString().slice(0, 10),
@@ -255,152 +200,115 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
 
     setPtRecords((prev) => [newRec, ...prev]);
     setIsAddModalOpen(false);
+    setSelectedMemberId('');
     setSelectedMemberName('');
-    Alert.alert('Client Enrolled', `${newRec.memberName} assigned to ${coachName}.`);
+    setSelectedMemberPhone('');
   };
 
-  const activeFilterMeta = FILTER_OPTIONS.find((f) => f.id === activeFilter) || FILTER_OPTIONS[0];
+  const handleLogSession = (clientId: string) => {
+    setPtRecords((prev) =>
+      prev.map((rec) => {
+        if (rec.id !== clientId) return rec;
+        const nextCompleted = Math.min(rec.totalSessions, rec.completedSessions + 1);
+        const remaining = rec.totalSessions - nextCompleted;
+        const nextStatus: PTClientRecord['status'] =
+          remaining <= 0 ? 'COMPLETED' : remaining <= 2 ? 'DUE_SOON' : 'ACTIVE';
+        return { ...rec, completedSessions: nextCompleted, status: nextStatus };
+      }),
+    );
+  };
+
+  const handleDeleteRecord = (rec: PTClientRecord) => {
+    Alert.alert('Remove PT Client', `Remove ${rec.memberName} from PT clients?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => setPtRecords((prev) => prev.filter((item) => item.id !== rec.id)),
+      },
+    ]);
+  };
 
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? '#090D16' : '#F4F7FB' }]}>
-      {/* ── 1. Top Section Header Bar with Action Button (No Cross Button) ── */}
+    <View style={[styles.container, { backgroundColor: isDark ? '#090D16' : '#F8FAFC' }]}>
+      {/* ── 1. Top Section Header Bar ── */}
       <View style={styles.topControlBar}>
         <View style={styles.topTitleGroup}>
-          <View style={[styles.iconLeadCircle, { backgroundColor: isDark ? '#451A03' : '#FEF3C7', borderColor: isDark ? '#78350F' : '#FDE68A' }]}>
-            <Award size={18} color={isDark ? '#FBBF24' : '#D97706'} strokeWidth={2.4} />
+          <View
+            style={[
+              styles.iconLeadCircle,
+              {
+                backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+              },
+            ]}
+          >
+            <Award size={18} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.4} />
           </View>
           <View>
-            <Text style={[styles.topOverline, { color: isDark ? '#FBBF24' : '#D97706' }]}>
+            <Text style={[styles.topOverline, { color: isDark ? '#94A3B8' : '#64748B' }]}>
               PERSONAL TRAINING DESK
             </Text>
             <Text style={[styles.topMainHeading, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-              PT Clients & Roster
+              PT Clients &amp; Roster
             </Text>
           </View>
         </View>
 
-        <View style={styles.topActionCluster}>
-          <TouchableOpacity
-            style={[styles.createRequestBtn, { backgroundColor: isDark ? '#F59E0B' : '#D97706' }]}
-            onPress={() => setIsAddModalOpen(true)}
-            activeOpacity={0.85}
-          >
-            <Plus size={13} color="#FFFFFF" strokeWidth={2.6} />
-            <Text style={styles.createRequestBtnText}>Assign Client</Text>
-          </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.assignBtn, { backgroundColor: isDark ? '#FFFFFF' : '#0F172A' }]}
+          onPress={() => setIsAddModalOpen(true)}
+          activeOpacity={0.85}
+        >
+          <Plus size={14} color={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth={2.8} />
+          <Text style={[styles.assignBtnText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
+            Assign Client
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* ── 2. Clean 2-Column Bold KPI Row ── */}
+      <View style={styles.kpiRow}>
+        <View
+          style={[
+            styles.kpiCard,
+            {
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+            },
+          ]}
+        >
+          <View style={styles.kpiTopRow}>
+            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ACTIVE CLIENTS</Text>
+            <Award size={15} color={isDark ? '#CBD5E1' : '#0F172A'} strokeWidth={2.2} />
+          </View>
+          <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{stats.active}</Text>
+          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>
+            {stats.total} total enrolled
+          </Text>
+        </View>
+
+        <View
+          style={[
+            styles.kpiCard,
+            {
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+            },
+          ]}
+        >
+          <View style={styles.kpiTopRow}>
+            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>DUE FOR RENEWAL</Text>
+            <Clock size={15} color={isDark ? '#CBD5E1' : '#0F172A'} strokeWidth={2.2} />
+          </View>
+          <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{stats.dueSoon}</Text>
+          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>
+            {'< 3 sessions remaining'}
+          </Text>
         </View>
       </View>
 
-      {/* ── 2. Compact Executive Hero Card ── */}
-      <View style={styles.heroOuterWrapper}>
-        <View style={[styles.heroCard, { backgroundColor: isDark ? '#0F172A' : '#1C1917', borderColor: isDark ? '#1E293B' : '#292524' }]}>
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Svg width="100%" height="100%">
-              <Defs>
-                <LinearGradient id="ptClientsGrad" x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0%" stopColor="#451A03" stopOpacity={1} />
-                  <Stop offset="50%" stopColor="#292524" stopOpacity={0.9} />
-                  <Stop offset="100%" stopColor="#0F172A" stopOpacity={0.95} />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height="100%" fill="url(#ptClientsGrad)" rx={18} />
-              <Circle cx="88%" cy="18%" r="70" fill="none" stroke="rgba(251, 191, 36, 0.12)" strokeWidth={1.5} />
-              <Circle cx="88%" cy="18%" r="45" fill="none" stroke="rgba(251, 191, 36, 0.08)" strokeWidth={1} />
-            </Svg>
-          </View>
-
-          {/* Top Status Badges */}
-          <View style={styles.heroTopRow}>
-            <View style={styles.heroBadgeRow}>
-              <View style={[styles.heroStatusDot, { backgroundColor: '#FBBF24' }]} />
-              <Text style={styles.heroStatusTag}>1-ON-1 COACHING DESK</Text>
-            </View>
-            <View style={styles.heroProtectionPill}>
-              <ShieldCheck size={11} color="#FBBF24" strokeWidth={2.4} />
-              <Text style={styles.heroProtectionText}>TRACKING SESSIONS</Text>
-            </View>
-          </View>
-
-          {/* Numerical Focus */}
-          <View style={styles.heroMetricRow}>
-            <View>
-              <Text style={styles.heroBigNumber}>{stats.active}</Text>
-              <Text style={styles.heroSubLabel}>Active Enrolled PT Members</Text>
-            </View>
-            <View style={styles.heroRightBadge}>
-              <Text style={styles.heroRevenueTag}>UPCOMING RENEWALS</Text>
-              <Text style={styles.heroRevenueAmount}>{stats.dueSoon} Clients Due</Text>
-            </View>
-          </View>
-
-          {/* Bottom Micro Metrics Bar */}
-          <View style={styles.heroBottomStrip}>
-            <View style={styles.heroStripCol}>
-              <Text style={styles.heroStripLabel}>TOTAL ENROLLED</Text>
-              <Text style={styles.heroStripValue}>{stats.total} Clients</Text>
-            </View>
-            <View style={styles.heroStripDivider} />
-            <View style={styles.heroStripCol}>
-              <Text style={styles.heroStripLabel}>COMPLETED</Text>
-              <Text style={styles.heroStripValue}>{stats.completed} Graduated</Text>
-            </View>
-            <View style={styles.heroStripDivider} />
-            <View style={styles.heroStripCol}>
-              <Text style={styles.heroStripLabel}>UTILIZATION</Text>
-              <Text style={[styles.heroStripValue, { color: '#34D399' }]}>92% Attendance</Text>
-            </View>
-          </View>
-        </View>
-      </View>
-
-      {/* ── 3. Four Compact KPI Metric Tiles ── */}
-      <View style={styles.kpiGridRow}>
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>CLIENTS</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7' }]}>
-              <Award size={12} color="#D97706" strokeWidth={2.4} />
-            </View>
-          </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.total}</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>Allocated</Text>
-        </View>
-
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ACTIVE</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#DCFCE7' }]}>
-              <CheckCircle2 size={12} color="#10B981" strokeWidth={2.4} />
-            </View>
-          </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.active}</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>In progress</Text>
-        </View>
-
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>DUE SOON</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEE2E2' }]}>
-              <Clock size={12} color="#DC2626" strokeWidth={2.4} />
-            </View>
-          </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.dueSoon}</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>{'< 3 sessions'}</Text>
-        </View>
-
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>DONE</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.15)' : '#DBEAFE' }]}>
-              <TrendingUp size={12} color="#2563EB" strokeWidth={2.4} />
-            </View>
-          </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.completed}</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>Finished</Text>
-        </View>
-      </View>
-
-      {/* ── 4. Unified Compact Search & Dropdown Filter Row ── */}
+      {/* ── 3. Search & Filter Row ── */}
       <View style={styles.searchFilterRow}>
         <View
           style={[
@@ -420,58 +328,87 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
             onChangeText={setSearchQuery}
             autoCorrect={false}
           />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <X size={14} color="#94A3B8" strokeWidth={2.4} />
+            </TouchableOpacity>
+          )}
         </View>
 
         <TouchableOpacity
           style={[
-            styles.filterDropdownTrigger,
+            styles.filterTriggerBtn,
             {
               backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-              borderColor: activeFilter !== 'ALL' ? '#F59E0B' : isDark ? '#334155' : '#E2E8F0',
+              borderColor: activeFilter !== 'ALL' ? '#F97316' : isDark ? '#334155' : '#E2E8F0',
             },
           ]}
           onPress={() => setIsFilterDropdownOpen(true)}
-          activeOpacity={0.75}
+          activeOpacity={0.8}
         >
           <View style={styles.filterTriggerInner}>
-            <Filter size={14} color={activeFilter !== 'ALL' ? '#F59E0B' : isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.2} />
+            <Filter
+              size={15}
+              color={activeFilter !== 'ALL' ? '#F97316' : isDark ? '#CBD5E1' : '#334155'}
+              strokeWidth={2.2}
+            />
             <Text
               style={[
-                styles.filterDropdownLabel,
-                { color: activeFilter !== 'ALL' ? '#F59E0B' : isDark ? '#CBD5E1' : '#334155' },
+                styles.filterTriggerText,
+                {
+                  color: activeFilter !== 'ALL' ? '#EA580C' : isDark ? '#FFFFFF' : '#0F172A',
+                  fontWeight: activeFilter !== 'ALL' ? '800' : '700',
+                },
               ]}
               numberOfLines={1}
             >
-              {activeFilterMeta.label}
+              {activeFilter === 'ALL' ? 'Filter' : activeFilter === 'ACTIVE' ? 'Active' : activeFilter === 'DUE_SOON' ? 'Due Soon' : 'Completed'}
             </Text>
-            <ChevronDown size={12} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.4} />
+            <ChevronDown
+              size={14}
+              color={activeFilter !== 'ALL' ? '#EA580C' : '#94A3B8'}
+              strokeWidth={2.4}
+            />
           </View>
         </TouchableOpacity>
       </View>
 
-      {/* ── 5. Main PT Client Cards Stream ── */}
+      {/* ── 4. PT Client Cards Stream ── */}
       <View style={styles.cardListContainer}>
         {filteredRecords.length === 0 ? (
-          <View style={[styles.emptyBox, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <Award size={36} color={isDark ? '#334155' : '#CBD5E1'} strokeWidth={1.8} />
+          <View
+            style={[
+              styles.emptyBox,
+              {
+                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                borderColor: isDark ? '#1E293B' : '#E2E8F0',
+              },
+            ]}
+          >
+            <Award size={36} color={isDark ? '#475569' : '#94A3B8'} strokeWidth={1.8} />
             <Text style={[styles.emptyTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-              No PT Clients Found
+              No PT Clients Enrolled
             </Text>
             <Text style={[styles.emptySub, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-              Assign personal training packages to members to track workout routines and progress.
+              {searchQuery || activeFilter !== 'ALL'
+                ? 'No PT clients match your current search or filter criteria.'
+                : 'Assign personal training packages to members to track sessions and progress.'}
             </Text>
             <TouchableOpacity
-              style={[styles.emptyCta, { backgroundColor: isDark ? '#F59E0B' : '#D97706' }]}
+              style={[styles.emptyCta, { backgroundColor: isDark ? '#FFFFFF' : '#0F172A' }]}
               onPress={() => setIsAddModalOpen(true)}
+              activeOpacity={0.85}
             >
-              <Plus size={13} color="#FFFFFF" strokeWidth={2.6} />
-              <Text style={styles.emptyCtaText}>Assign First Client</Text>
+              <Plus size={14} color={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth={2.8} />
+              <Text style={[styles.emptyCtaText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
+                Assign First Client
+              </Text>
             </TouchableOpacity>
           </View>
         ) : (
           filteredRecords.map((client) => {
-            const remaining = client.totalSessions - client.completedSessions;
-            const progress = client.totalSessions > 0 ? (client.completedSessions / client.totalSessions) * 100 : 0;
+            const remaining = Math.max(0, client.totalSessions - client.completedSessions);
+            const progress = client.totalSessions > 0 ? Math.min(100, (client.completedSessions / client.totalSessions) * 100) : 0;
 
             return (
               <View
@@ -487,19 +424,20 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
                 {/* Header */}
                 <View style={styles.clientCardHeader}>
                   <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={[styles.clientName, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                    <View style={styles.clientNameRow}>
+                      <Text style={[styles.clientName, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
                         {client.memberName}
                       </Text>
                       <View
                         style={[
                           styles.statusTag,
                           {
-                            backgroundColor: client.status === 'ACTIVE'
-                              ? isDark ? 'rgba(16, 185, 129, 0.2)' : '#DCFCE7'
-                              : client.status === 'DUE_SOON'
-                              ? isDark ? 'rgba(239, 68, 68, 0.2)' : '#FEE2E2'
-                              : isDark ? '#1E293B' : '#F1F5F9',
+                            backgroundColor:
+                              client.status === 'ACTIVE'
+                                ? isDark ? 'rgba(16, 185, 129, 0.16)' : '#DCFCE7'
+                                : client.status === 'DUE_SOON'
+                                ? isDark ? 'rgba(239, 68, 68, 0.16)' : '#FEE2E2'
+                                : isDark ? '#1E293B' : '#F1F5F9',
                           },
                         ]}
                       >
@@ -507,11 +445,12 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
                           style={[
                             styles.statusTagText,
                             {
-                              color: client.status === 'ACTIVE'
-                                ? '#059669'
-                                : client.status === 'DUE_SOON'
-                                ? '#DC2626'
-                                : '#64748B',
+                              color:
+                                client.status === 'ACTIVE'
+                                  ? '#059669'
+                                  : client.status === 'DUE_SOON'
+                                  ? '#DC2626'
+                                  : isDark ? '#94A3B8' : '#475569',
                             },
                           ]}
                         >
@@ -519,21 +458,43 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
                         </Text>
                       </View>
                     </View>
-                    <Text style={[styles.packageTitle, { color: isDark ? '#FBBF24' : '#D97706' }]}>
+                    <Text style={[styles.packageTitle, { color: isDark ? '#94A3B8' : '#475569' }]} numberOfLines={1}>
                       {client.packageTitle}
                     </Text>
                   </View>
+
+                  <TouchableOpacity
+                    onPress={() => handleDeleteRecord(client)}
+                    style={[
+                      styles.deleteIconBtn,
+                      {
+                        backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                        borderColor: isDark ? '#334155' : '#E2E8F0',
+                      },
+                    ]}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Trash2 size={14} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.2} />
+                  </TouchableOpacity>
                 </View>
 
-                {/* Coach Assignment Info */}
-                <View style={[styles.coachAssignedStrip, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC' }]}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Dumbbell size={13} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.2} />
-                    <Text style={[styles.assignedCoachText, { color: isDark ? '#E2E8F0' : '#1E293B' }]}>
+                {/* Coach & Sessions Strip */}
+                <View
+                  style={[
+                    styles.coachAssignedStrip,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                      borderColor: isDark ? '#334155' : '#F1F5F9',
+                    },
+                  ]}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                    <Dumbbell size={13} color={isDark ? '#CBD5E1' : '#0F172A'} strokeWidth={2.2} />
+                    <Text style={[styles.assignedCoachText, { color: isDark ? '#E2E8F0' : '#0F172A' }]} numberOfLines={1}>
                       Coach: <Text style={{ fontWeight: '800' }}>{client.trainerName}</Text>
                     </Text>
                   </View>
-                  <Text style={[styles.sessionsRemainingTag, { color: remaining <= 2 ? '#EF4444' : '#10B981' }]}>
+                  <Text style={[styles.sessionsRemainingTag, { color: remaining <= 2 ? '#DC2626' : '#059669' }]}>
                     {remaining} Left
                   </Text>
                 </View>
@@ -546,7 +507,7 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
                         styles.progressFill,
                         {
                           width: `${progress}%`,
-                          backgroundColor: client.status === 'DUE_SOON' ? '#EF4444' : '#10B981',
+                          backgroundColor: client.status === 'DUE_SOON' ? '#DC2626' : '#0F172A',
                         },
                       ]}
                     />
@@ -561,18 +522,39 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
                   </View>
                 </View>
 
-                {/* Footer Phone Button */}
+                {/* Footer Actions */}
                 <View style={styles.cardFooterRow}>
-                  <TouchableOpacity
-                    style={[styles.phoneBtn, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9', borderColor: isDark ? '#334155' : '#E2E8F0' }]}
-                    onPress={() => Linking.openURL(`tel:${client.memberPhone}`).catch(() => {})}
-                    activeOpacity={0.75}
-                  >
-                    <Phone size={13} color={isDark ? '#FBBF24' : '#D97706'} strokeWidth={2.4} />
-                    <Text style={[styles.phoneBtnText, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-                      {client.memberPhone}
-                    </Text>
-                  </TouchableOpacity>
+                  {remaining > 0 && (
+                    <TouchableOpacity
+                      style={[styles.logSessionBtn, { backgroundColor: isDark ? '#FFFFFF' : '#0F172A' }]}
+                      onPress={() => handleLogSession(client.id)}
+                      activeOpacity={0.82}
+                    >
+                      <CheckCircle2 size={13} color={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth={2.4} />
+                      <Text style={[styles.logSessionBtnText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
+                        Log Session
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {Boolean(client.memberPhone) && (
+                    <TouchableOpacity
+                      style={[
+                        styles.phoneBtn,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                        },
+                      ]}
+                      onPress={() => Linking.openURL(`tel:${client.memberPhone}`).catch(() => {})}
+                      activeOpacity={0.75}
+                    >
+                      <Phone size={13} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.4} />
+                      <Text style={[styles.phoneBtnText, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                        Call
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             );
@@ -580,158 +562,338 @@ export const InPlacePTClientsView: React.FC<InPlacePTClientsViewProps> = ({ isDa
         )}
       </View>
 
-      {/* Brand Signature Footer with ample clearance */}
       <View style={{ marginTop: 28, marginBottom: 16 }}>
         <BrandSignatureFooter isDark={isDark} />
       </View>
 
-      {/* ── 6. BottomSheet Filter Modal ── */}
+      {/* ── 5. Plans-Style BottomSheet Filter Modal ── */}
       {isFilterDropdownOpen && (
-      <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={() => setIsFilterDropdownOpen(false)}>
-        <View style={styles.modalRoot} pointerEvents="box-none">
-          <Animated.View style={[StyleSheet.absoluteFill, { opacity: filterBackdropAnim, backgroundColor: 'rgba(0,0,0,0.5)' }]}>
-            <TouchableWithoutFeedback onPress={() => setIsFilterDropdownOpen(false)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-          </Animated.View>
+        <Modal
+          visible={isFilterDropdownOpen}
+          transparent
+          animationType="none"
+          onRequestClose={() => setIsFilterDropdownOpen(false)}
+        >
+          <View style={styles.modalRoot} pointerEvents="box-none">
+            <Animated.View style={[StyleSheet.absoluteFill, { opacity: filterBackdropAnim, backgroundColor: 'rgba(0,0,0,0.45)' }]}>
+              <TouchableWithoutFeedback onPress={() => setIsFilterDropdownOpen(false)}>
+                <View style={StyleSheet.absoluteFill} />
+              </TouchableWithoutFeedback>
+            </Animated.View>
 
-          <Animated.View
-            style={[
-              styles.sheetContainer,
-              {
-                transform: [{ translateY: filterSheetTranslateY }],
-                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                borderColor: isDark ? '#1E293B' : '#E2E8F0',
-              },
-            ]}
-          >
-            <View style={styles.sheetHandle} />
-            <Text style={[styles.sheetTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Filter PT Clients</Text>
-            <Text style={[styles.sheetSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Select training status</Text>
+            <Animated.View style={[styles.dropdownSheetContainer, { transform: [{ translateY: filterSheetTranslateY }] }]}>
+              <View
+                style={[
+                  styles.dropdownSheet,
+                  {
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  },
+                ]}
+              >
+                <View style={styles.dragHandleBar}>
+                  <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
+                </View>
 
-            <View style={{ marginTop: 14, gap: 8 }}>
-              {FILTER_OPTIONS.map((opt) => {
-                const isSelected = activeFilter === opt.id;
-                return (
+                <View
+                  style={[
+                    styles.dropdownHeaderRow,
+                    {
+                      borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                      borderBottomWidth: 1,
+                      paddingBottom: 12,
+                    },
+                  ]}
+                >
+                  <View>
+                    <Text style={[styles.dropdownKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      ROSTER SORT &amp; FILTERS
+                    </Text>
+                    <Text style={[styles.dropdownTitle, { color: isDark ? '#FFFFFF' : '#000000' }]}>
+                      Filter PT Clients
+                    </Text>
+                  </View>
                   <TouchableOpacity
-                    key={opt.id}
+                    onPress={() => setIsFilterDropdownOpen(false)}
                     style={[
-                      styles.sheetOptionRow,
+                      styles.squareCloseBtn,
                       {
-                        backgroundColor: isSelected
-                          ? isDark ? '#451A03' : '#FEF3C7'
-                          : isDark ? '#1E293B' : '#F8FAFC',
-                        borderColor: isSelected ? '#F59E0B' : isDark ? '#334155' : '#E2E8F0',
+                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                        borderColor: isDark ? '#334155' : '#E2E8F0',
                       },
                     ]}
-                    onPress={() => {
-                      setActiveFilter(opt.id);
-                      setIsFilterDropdownOpen(false);
-                    }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.sheetOptLabel, { color: isSelected ? '#F59E0B' : isDark ? '#FFFFFF' : '#0F172A' }]}>
-                        {opt.label}
-                      </Text>
-                      <Text style={[styles.sheetOptSub, { color: isDark ? '#94A3B8' : '#64748B' }]}>{opt.sublabel}</Text>
-                    </View>
-                    {isSelected && <Check size={16} color="#F59E0B" strokeWidth={2.8} />}
+                    <X size={15} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
                   </TouchableOpacity>
-                );
-              })}
-            </View>
-          </Animated.View>
-        </View>
-      </Modal>
+                </View>
+
+                <View style={styles.filterOptionsList}>
+                  {FILTER_OPTIONS.map((opt, idx) => {
+                    const isSelected = activeFilter === opt.id;
+                    const IconComp = opt.icon;
+                    const isLast = idx === FILTER_OPTIONS.length - 1;
+                    return (
+                      <TouchableOpacity
+                        key={opt.id}
+                        style={[
+                          styles.filterOptionItem,
+                          isSelected
+                            ? {
+                                backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                                borderColor: isDark ? '#334155' : '#0F172A',
+                                borderRadius: 12,
+                              }
+                            : {
+                                backgroundColor: 'transparent',
+                                borderColor: 'transparent',
+                                borderBottomWidth: isLast ? 0 : 1,
+                                borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                                borderRadius: 0,
+                              },
+                        ]}
+                        onPress={() => {
+                          setActiveFilter(opt.id);
+                          setIsFilterDropdownOpen(false);
+                        }}
+                        activeOpacity={0.75}
+                      >
+                        <View style={styles.filterOptionIconWrap}>
+                          <IconComp
+                            size={17}
+                            color={isSelected ? '#FFFFFF' : isDark ? '#CBD5E1' : '#0F172A'}
+                            strokeWidth={2.2}
+                          />
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 10 }}>
+                          <Text
+                            style={[
+                              styles.filterOptionLabel,
+                              { color: isSelected ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A' },
+                            ]}
+                          >
+                            {opt.label}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.filterOptionDesc,
+                              { color: isSelected ? '#CBD5E1' : isDark ? '#94A3B8' : '#64748B' },
+                            ]}
+                          >
+                            {opt.sublabel}
+                          </Text>
+                        </View>
+                        {isSelected && <Check size={16} color="#FFFFFF" strokeWidth={2.8} />}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            </Animated.View>
+          </View>
+        </Modal>
       )}
 
-      {/* ── 7. Assign PT Client Modal ── */}
+      {/* ── 6. Assign PT Client Modal ── */}
       {isAddModalOpen && (
-      <Modal visible={isAddModalOpen} transparent animationType="none" onRequestClose={() => setIsAddModalOpen(false)}>
-        <View style={styles.modalRoot} pointerEvents="box-none">
-          <Animated.View style={[StyleSheet.absoluteFill, { opacity: addModalBackdropAnim, backgroundColor: 'rgba(0,0,0,0.5)' }]}>
-            <TouchableWithoutFeedback onPress={() => setIsAddModalOpen(false)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-          </Animated.View>
+        <Modal visible={isAddModalOpen} transparent animationType="none" onRequestClose={() => setIsAddModalOpen(false)}>
+          <View style={styles.modalRoot} pointerEvents="box-none">
+            <Animated.View style={[StyleSheet.absoluteFill, { opacity: addModalBackdropAnim, backgroundColor: 'rgba(0,0,0,0.45)' }]}>
+              <TouchableWithoutFeedback onPress={() => setIsAddModalOpen(false)}>
+                <View style={StyleSheet.absoluteFill} />
+              </TouchableWithoutFeedback>
+            </Animated.View>
 
-          <Animated.View
-            style={[
-              styles.sheetContainer,
-              {
-                maxHeight: '85%',
-                transform: [{ translateY: addModalTranslateY }],
-                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                borderColor: isDark ? '#1E293B' : '#E2E8F0',
-              },
-            ]}
-          >
-            <View style={styles.sheetHandle} />
-            <Text style={[styles.sheetTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Assign Personal Trainer</Text>
-            <Text style={[styles.sheetSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Enroll member into coaching sessions</Text>
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              nestedScrollEnabled
-              keyboardShouldPersistTaps="handled"
-              style={{ marginTop: 14 }}
+            <Animated.View
+              style={[
+                styles.sheetContainer,
+                {
+                  maxHeight: '88%',
+                  transform: [{ translateY: addModalTranslateY }],
+                  backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                  borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                },
+              ]}
             >
-              <View style={{ gap: 12 }}>
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>CLIENT NAME *</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="e.g. Varun Dhawan"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    value={selectedMemberName}
-                    onChangeText={setSelectedMemberName}
-                  />
-                </View>
+              <View style={styles.dragHandleBar}>
+                <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
+              </View>
 
+              <View style={[styles.dropdownHeaderRow, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9', borderBottomWidth: 1, paddingBottom: 12 }]}>
                 <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>ASSIGN COACH *</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="e.g. Vikram Malhotra"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    value={selectedTrainerName}
-                    onChangeText={setSelectedTrainerName}
-                  />
+                  <Text style={[styles.dropdownKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>1-ON-1 TRAINING ENROLLMENT</Text>
+                  <Text style={[styles.dropdownTitle, { color: isDark ? '#FFFFFF' : '#000000' }]}>Assign PT Client</Text>
                 </View>
-
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>PACKAGE TITLE</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    value={selectedPackageTitle}
-                    onChangeText={setSelectedPackageTitle}
-                  />
-                </View>
-
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>TOTAL SESSIONS</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="12"
-                    keyboardType="numeric"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    value={sessionCountInput}
-                    onChangeText={setSessionCountInput}
-                  />
-                </View>
-
                 <TouchableOpacity
-                  style={[styles.submitClientBtn, { backgroundColor: isDark ? '#F59E0B' : '#D97706' }]}
-                  onPress={handleEnrollClient}
+                  onPress={() => setIsAddModalOpen(false)}
+                  style={[
+                    styles.squareCloseBtn,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Plus size={15} color="#FFFFFF" strokeWidth={2.6} />
-                  <Text style={styles.submitClientBtnText}>Confirm Assignment</Text>
+                  <X size={15} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
                 </TouchableOpacity>
               </View>
-            </ScrollView>
-          </Animated.View>
-        </View>
-      </Modal>
+
+              <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                <View style={{ gap: 14, paddingBottom: 12 }}>
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>MEMBER NAME *</Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder="Select below or type member name"
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      value={selectedMemberName}
+                      onChangeText={setSelectedMemberName}
+                    />
+                    {members.length > 0 && (
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
+                        {members.slice(0, 12).map((m) => {
+                          const isSel = selectedMemberName === m.fullName;
+                          return (
+                            <TouchableOpacity
+                              key={m.id}
+                              style={[
+                                styles.chipOption,
+                                {
+                                  backgroundColor: isSel ? (isDark ? '#FFFFFF' : '#0F172A') : isDark ? '#1E293B' : '#F1F5F9',
+                                  borderColor: isSel ? (isDark ? '#FFFFFF' : '#0F172A') : isDark ? '#334155' : '#E2E8F0',
+                                },
+                              ]}
+                              onPress={() => {
+                                setSelectedMemberId(m.id);
+                                setSelectedMemberName(m.fullName);
+                                setSelectedMemberPhone(m.phone || '');
+                              }}
+                            >
+                              <Text
+                                style={[
+                                  styles.chipOptionText,
+                                  { color: isSel ? (isDark ? '#0F172A' : '#FFFFFF') : isDark ? '#CBD5E1' : '#334155' },
+                                ]}
+                              >
+                                {m.fullName}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </ScrollView>
+                    )}
+                  </View>
+
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>ASSIGN COACH</Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder="Select coach below or enter name"
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      value={selectedTrainerName}
+                      onChangeText={setSelectedTrainerName}
+                    />
+                    {trainers.length > 0 && (
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
+                        {trainers.map((t) => {
+                          const isSel = selectedTrainerName === t.fullName;
+                          return (
+                            <TouchableOpacity
+                              key={t.id}
+                              style={[
+                                styles.chipOption,
+                                {
+                                  backgroundColor: isSel ? (isDark ? '#FFFFFF' : '#0F172A') : isDark ? '#1E293B' : '#F1F5F9',
+                                  borderColor: isSel ? (isDark ? '#FFFFFF' : '#0F172A') : isDark ? '#334155' : '#E2E8F0',
+                                },
+                              ]}
+                              onPress={() => {
+                                setSelectedTrainerId(t.id);
+                                setSelectedTrainerName(t.fullName);
+                              }}
+                            >
+                              <Text
+                                style={[
+                                  styles.chipOptionText,
+                                  { color: isSel ? (isDark ? '#0F172A' : '#FFFFFF') : isDark ? '#CBD5E1' : '#334155' },
+                                ]}
+                              >
+                                {t.fullName}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </ScrollView>
+                    )}
+                  </View>
+
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>PACKAGE TITLE</Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder="12 Sessions Personal Training"
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      value={selectedPackageTitle}
+                      onChangeText={setSelectedPackageTitle}
+                    />
+                  </View>
+
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>TOTAL SESSIONS</Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder="12"
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      keyboardType="numeric"
+                      value={sessionCountInput}
+                      onChangeText={setSessionCountInput}
+                    />
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.submitAssignBtn, { backgroundColor: isDark ? '#FFFFFF' : '#0F172A' }]}
+                    onPress={handleEnrollClient}
+                    activeOpacity={0.85}
+                  >
+                    <Plus size={15} color={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth={2.8} />
+                    <Text style={[styles.submitAssignBtnText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
+                      Enroll PT Client
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </Animated.View>
+          </View>
+        </Modal>
       )}
     </View>
   );
@@ -752,222 +914,82 @@ const styles = StyleSheet.create({
   topTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 10,
   },
   iconLeadCircle: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 11,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   topOverline: {
-    fontSize: 8.5,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  topMainHeading: {
-    fontSize: 17,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-  },
-  topActionCluster: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  createRequestBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 9,
-    shadowColor: '#D97706',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.18,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  createRequestBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.1,
-  },
-  heroOuterWrapper: {
-    paddingHorizontal: 16,
-    marginBottom: 12,
-  },
-  heroCard: {
-    borderRadius: 18,
-    padding: 15,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
-    shadowColor: '#451A03',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-    zIndex: 2,
-  },
-  heroBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  heroStatusDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-  },
-  heroStatusTag: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#FBBF24',
-    letterSpacing: 0.8,
+    letterSpacing: 0.9,
   },
-  heroProtectionPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2.5,
-    borderRadius: 5,
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.25)',
-  },
-  heroProtectionText: {
-    fontSize: 8.5,
-    fontWeight: '800',
-    color: '#FBBF24',
-    letterSpacing: 0.4,
-  },
-  heroMetricRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    zIndex: 2,
-  },
-  heroBigNumber: {
-    fontSize: 32,
+  topMainHeading: {
+    fontSize: 18,
     fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: -1,
-    lineHeight: 36,
+    letterSpacing: -0.4,
   },
-  heroSubLabel: {
-    fontSize: 10.5,
-    fontWeight: '500',
-    color: '#94A3B8',
-    marginTop: 2,
-  },
-  heroRightBadge: {
-    alignItems: 'flex-end',
-  },
-  heroRevenueTag: {
-    fontSize: 8,
-    fontWeight: '800',
-    color: '#94A3B8',
-    letterSpacing: 0.5,
-  },
-  heroRevenueAmount: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#F8FAFC',
-    marginTop: 1,
-  },
-  heroBottomStrip: {
+  assignBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 9,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
-    zIndex: 2,
+    gap: 6,
+    paddingHorizontal: 13,
+    height: 38,
+    borderRadius: 10,
   },
-  heroStripCol: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  heroStripDivider: {
-    width: 1,
-    height: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  heroStripLabel: {
-    fontSize: 8,
+  assignBtnText: {
+    fontSize: 12.5,
     fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.5,
   },
-  heroStripValue: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#F8FAFC',
-    marginTop: 2,
-  },
-  kpiGridRow: {
+  kpiRow: {
     flexDirection: 'row',
     paddingHorizontal: 16,
-    gap: 8,
-    marginBottom: 12,
+    gap: 10,
+    marginBottom: 14,
   },
-  kpiTileCard: {
+  kpiCard: {
     flex: 1,
-    borderRadius: 12,
-    padding: 10,
+    borderRadius: 14,
     borderWidth: 1,
+    padding: 14,
   },
   kpiTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 8,
   },
   kpiLabel: {
-    fontSize: 8.5,
+    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  kpiIconWrap: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
+    letterSpacing: 0.7,
   },
   kpiValue: {
-    fontSize: 17,
+    fontSize: 22,
     fontWeight: '900',
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
   },
   kpiSubtext: {
-    fontSize: 8,
+    fontSize: 11,
     fontWeight: '600',
-    marginTop: 1,
+    marginTop: 2,
   },
   searchFilterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    gap: 8,
+    gap: 10,
     marginBottom: 14,
   },
   searchBox: {
     flex: 1,
     height: 42,
-    borderRadius: 11,
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -976,14 +998,15 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 12.5,
+    fontSize: 13,
+    fontWeight: '600',
     paddingVertical: 0,
   },
-  filterDropdownTrigger: {
+  filterTriggerBtn: {
     height: 42,
-    borderRadius: 11,
+    borderRadius: 10,
     borderWidth: 1,
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     justifyContent: 'center',
   },
   filterTriggerInner: {
@@ -991,209 +1014,290 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  filterDropdownLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
+  filterTriggerText: {
+    fontSize: 12.5,
   },
   cardListContainer: {
     paddingHorizontal: 16,
-    gap: 10,
-  },
-  clientCard: {
-    borderRadius: 15,
-    padding: 13,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  clientCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  clientName: {
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-  },
-  statusTag: {
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 4,
-  },
-  statusTagText: {
-    fontSize: 8,
-    fontWeight: '900',
-    letterSpacing: 0.4,
-  },
-  packageTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    marginTop: 2,
-  },
-  coachAssignedStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    marginBottom: 10,
-  },
-  assignedCoachText: {
-    fontSize: 11.5,
-  },
-  sessionsRemainingTag: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  progressContainer: {
-    marginBottom: 10,
-  },
-  progressTrack: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-    marginBottom: 4,
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  progressLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  progressCountText: {
-    fontSize: 9.5,
-    fontWeight: '600',
-  },
-  progressPercentText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-  },
-  cardFooterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  phoneBtn: {
-    flex: 1,
-    height: 32,
-    borderRadius: 8,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-  },
-  phoneBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
+    gap: 12,
   },
   emptyBox: {
-    padding: 30,
     borderRadius: 16,
     borderWidth: 1,
+    padding: 28,
     alignItems: 'center',
-    gap: 8,
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '900',
+    marginTop: 12,
   },
   emptySub: {
-    fontSize: 12,
+    fontSize: 12.5,
+    fontWeight: '500',
     textAlign: 'center',
-    lineHeight: 17,
+    marginTop: 6,
+    lineHeight: 18,
   },
   emptyCta: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 9,
-    marginTop: 6,
+    marginTop: 16,
+    paddingHorizontal: 16,
+    height: 40,
+    borderRadius: 10,
   },
   emptyCtaText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '800',
-    color: '#FFFFFF',
+  },
+  clientCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 11,
+  },
+  clientCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  clientNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  clientName: {
+    fontSize: 15.5,
+    fontWeight: '900',
+    letterSpacing: -0.2,
+    flexShrink: 1,
+  },
+  statusTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  statusTagText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  packageTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginTop: 3,
+  },
+  deleteIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  coachAssignedStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 8,
+  },
+  assignedCoachText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  sessionsRemainingTag: {
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  progressContainer: {
+    gap: 5,
+  },
+  progressTrack: {
+    height: 7,
+    borderRadius: 99,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 99,
+  },
+  progressLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  progressCountText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  progressPercentText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  cardFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  logSessionBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  logSessionBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  phoneBtn: {
+    height: 38,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  phoneBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
   },
   modalRoot: {
     flex: 1,
     justifyContent: 'flex-end',
   },
+  dropdownSheetContainer: {
+    justifyContent: 'flex-end',
+  },
+  dropdownSheet: {
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 36,
+  },
   sheetContainer: {
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
-    borderWidth: 1,
-    padding: 18,
-    paddingBottom: 36,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 28,
   },
-  sheetHandle: {
+  dragHandleBar: {
+    alignItems: 'center',
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  dragHandle: {
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#94A3B8',
-    alignSelf: 'center',
-    marginBottom: 12,
   },
-  sheetTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-  },
-  sheetSubtitle: {
-    fontSize: 11.5,
-    marginTop: 2,
-  },
-  sheetOptionRow: {
+  dropdownHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
-    borderRadius: 11,
+    marginTop: 6,
+    marginBottom: 14,
+  },
+  dropdownKicker: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  dropdownTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+    marginTop: 2,
+  },
+  squareCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 5,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterOptionsList: {
+    gap: 6,
+  },
+  filterOptionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: 10,
     borderWidth: 1,
   },
-  sheetOptLabel: {
+  filterOptionIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterOptionLabel: {
     fontSize: 13,
     fontWeight: '800',
   },
-  sheetOptSub: {
+  filterOptionDesc: {
     fontSize: 10.5,
-    marginTop: 2,
+    fontWeight: '500',
+    marginTop: 1,
   },
   inputLabel: {
-    fontSize: 9.5,
+    fontSize: 10.5,
     fontWeight: '800',
-    letterSpacing: 0.5,
-    marginBottom: 4,
+    letterSpacing: 0.7,
+    marginBottom: 6,
   },
   textInput: {
-    height: 42,
+    height: 44,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 12,
-    fontSize: 13,
+    fontSize: 13.5,
+    fontWeight: '600',
   },
-  submitClientBtn: {
-    height: 44,
+  chipOption: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 9,
+    borderWidth: 1,
+    marginRight: 8,
+  },
+  chipOptionText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  submitAssignBtn: {
+    height: 46,
     borderRadius: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    marginTop: 10,
+    gap: 7,
+    marginTop: 6,
   },
-  submitClientBtnText: {
-    fontSize: 13,
+  submitAssignBtnText: {
+    fontSize: 13.5,
     fontWeight: '800',
-    color: '#FFFFFF',
   },
 });

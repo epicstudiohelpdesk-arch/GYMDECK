@@ -754,10 +754,7 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
               style={[
                 styles.filterBtn,
                 {
-                  backgroundColor:
-                    statusFilter !== 'All' || methodFilter !== 'All' || sortBy !== 'newest'
-                      ? isDark ? '#1E293B' : '#FFF7ED'
-                      : isDark ? '#1E293B' : '#FFFFFF',
+                  backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
                   borderColor:
                     statusFilter !== 'All' || methodFilter !== 'All' || sortBy !== 'newest'
                       ? '#F97316'
@@ -765,29 +762,44 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
                 },
               ]}
             >
-              <Filter
-                size={14}
-                color={
-                  statusFilter !== 'All' || methodFilter !== 'All' || sortBy !== 'newest'
-                    ? '#EA580C'
-                    : '#64748B'
-                }
-                strokeWidth={2.3}
-              />
-              <Text
-                style={[
-                  styles.filterBtnText,
-                  {
-                    color:
-                      statusFilter !== 'All' || methodFilter !== 'All' || sortBy !== 'newest'
-                        ? '#EA580C'
-                        : isDark ? '#E2E8F0' : '#334155',
-                  },
-                ]}
-              >
-                {statusFilter === 'All' ? 'Filter' : statusFilter}
-              </Text>
-              <ChevronDown size={14} color="#94A3B8" strokeWidth={2.4} />
+              <View style={styles.filterTriggerInner}>
+                <Filter
+                  size={15}
+                  color={
+                    statusFilter !== 'All' || methodFilter !== 'All' || sortBy !== 'newest'
+                      ? '#F97316'
+                      : isDark ? '#CBD5E1' : '#334155'
+                  }
+                  strokeWidth={2.2}
+                />
+                <Text
+                  style={[
+                    styles.filterBtnText,
+                    {
+                      color:
+                        statusFilter !== 'All' || methodFilter !== 'All' || sortBy !== 'newest'
+                          ? '#EA580C'
+                          : isDark ? '#FFFFFF' : '#0F172A',
+                      fontWeight:
+                        statusFilter !== 'All' || methodFilter !== 'All' || sortBy !== 'newest'
+                          ? '800'
+                          : '700',
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {statusFilter === 'All' ? 'Filter' : statusFilter}
+                </Text>
+                <ChevronDown
+                  size={14}
+                  color={
+                    statusFilter !== 'All' || methodFilter !== 'All' || sortBy !== 'newest'
+                      ? '#EA580C'
+                      : '#94A3B8'
+                  }
+                  strokeWidth={2.4}
+                />
+              </View>
             </TouchableOpacity>
           </View>
         </>
@@ -1262,61 +1274,91 @@ export const InPlaceDailyCheckinView: React.FC<InPlaceDailyCheckinViewProps> = (
                   <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
                 </View>
 
-                <View style={styles.dropdownHeaderRow}>
+                <View style={[styles.dropdownHeaderRow, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9', borderBottomWidth: 1, paddingBottom: 12 }]}>
                   <View>
-                    <Text style={styles.dropdownKicker}>ATTENDANCE STREAM FILTERS</Text>
-                    <Text style={[styles.dropdownTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
+                    <Text style={[styles.dropdownKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>ATTENDANCE STREAM FILTERS</Text>
+                    <Text style={[styles.dropdownTitle, { color: isDark ? '#FFFFFF' : '#000000' }]}>
                       Filter &amp; Sort Visits
                     </Text>
                   </View>
-                  <TouchableOpacity onPress={closeFilterModal} style={styles.dropdownCloseBtn}>
-                    <X size={16} color={isDark ? '#CBD5E1' : '#64748B'} strokeWidth={2.4} />
+                  <TouchableOpacity
+                    onPress={closeFilterModal}
+                    style={[
+                      styles.dropdownCloseBtn,
+                      {
+                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                        borderColor: isDark ? '#334155' : '#E2E8F0',
+                        borderWidth: 1,
+                        borderRadius: 5,
+                        width: 30,
+                        height: 30,
+                      },
+                    ]}
+                  >
+                    <X size={15} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
                   </TouchableOpacity>
                 </View>
 
-                <Text style={[styles.sheetSectionLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>STATUS</Text>
                 <View style={{ gap: 6, marginBottom: 4 }}>
-                  {STATUS_FILTER_OPTIONS.map((opt) => {
+                  {STATUS_FILTER_OPTIONS.map((opt, idx) => {
                     const isSelected = statusFilter === opt.id;
                     const IconComp = opt.icon;
+                    const isLast = idx === STATUS_FILTER_OPTIONS.length - 1;
                     return (
                       <TouchableOpacity
                         key={opt.id}
-                        onPress={() => setStatusFilter(opt.id)}
+                        onPress={() => {
+                          setStatusFilter(opt.id);
+                          closeFilterModal();
+                        }}
                         style={[
                           styles.filterOptionItem,
-                          {
-                            backgroundColor: isSelected ? (isDark ? '#1E293B' : '#FFF7ED') : 'transparent',
-                            borderColor: isSelected ? '#F97316' : isDark ? '#1E293B' : '#F1F5F9',
-                          },
+                          isSelected
+                            ? {
+                                backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                                borderColor: isDark ? '#334155' : '#0F172A',
+                                borderRadius: 12,
+                              }
+                            : {
+                                backgroundColor: 'transparent',
+                                borderColor: 'transparent',
+                                borderBottomWidth: isLast ? 0 : 1,
+                                borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                                borderRadius: 0,
+                              },
                         ]}
                         activeOpacity={0.75}
                       >
-                        <View style={[styles.filterOptionIconWrap, { backgroundColor: `${opt.color}18` }]}>
-                          <IconComp size={15} color={opt.color} strokeWidth={2.4} />
+                        <View style={styles.filterOptionIconWrap}>
+                          <IconComp
+                            size={17}
+                            color={isSelected ? '#FFFFFF' : isDark ? '#CBD5E1' : '#0F172A'}
+                            strokeWidth={2.2}
+                          />
                         </View>
                         <View style={{ flex: 1, marginLeft: 10 }}>
                           <Text
                             style={[
                               styles.filterOptionLabel,
-                              { color: isSelected ? '#EA580C' : isDark ? '#FFFFFF' : '#0F172A' },
+                              { color: isSelected ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A' },
                             ]}
                           >
                             {opt.label}
                           </Text>
-                          <Text style={[styles.filterOptionDesc, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                          <Text
+                            style={[
+                              styles.filterOptionDesc,
+                              { color: isSelected ? '#CBD5E1' : isDark ? '#94A3B8' : '#64748B' },
+                            ]}
+                          >
                             {opt.desc}
                           </Text>
                         </View>
-                        {isSelected && <Check size={16} color="#EA580C" strokeWidth={2.6} />}
+                        {isSelected && <Check size={16} color="#FFFFFF" strokeWidth={2.8} />}
                       </TouchableOpacity>
                     );
                   })}
                 </View>
-
-                <TouchableOpacity style={styles.applyFilterBtn} onPress={closeFilterModal} activeOpacity={0.85}>
-                  <Text style={styles.applyFilterBtnText}>Apply Filters</Text>
-                </TouchableOpacity>
               </View>
             </Animated.View>
           </View>
@@ -1698,17 +1740,19 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   filterBtn: {
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+  },
+  filterTriggerInner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 42,
-    borderRadius: 11,
-    borderWidth: 1,
-    paddingHorizontal: 12,
   },
   filterBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 12.5,
   },
   emptyContainer: {
     borderRadius: 14,

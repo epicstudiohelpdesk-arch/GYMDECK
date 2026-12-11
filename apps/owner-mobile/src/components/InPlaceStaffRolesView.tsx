@@ -1,18 +1,8 @@
 /**
  * GymDeck Owner Mobile - In-Place Staff Roles & Team Governance View
  *
- * Designed to seamlessly embed inside Home/Finance tabs when 'staff-roles' is active,
- * or as a standalone screen (/staff-roles).
- *
- * Features:
- * - Executive Hero Card with obsidian/indigo aura styling & staff payroll/headcount KPIs
- * - 4 Compact KPI Tiles (Staff Roster, Operations, On Duty, Payroll Budget)
- * - Side-by-side search bar and dropdown filter button (All, Operations, Finance, Management, Facilities)
- * - BottomSheet Filter Modal with count badges
- * - Staff Cards with role tags, department pills, shift intervals, call shortcuts, and permission summary
- * - Add Staff Member Modal with Role picker, shift assignment, salary & department selection
- * - Persistent storage with MMKV / local cache mirror (matches desktop gymdeck_staff catalog)
- * - Clean spacing, NO cross button, executive light/dark theme support
+ * Clean, modern, bold, non-clumsy executive layout with zero mock data.
+ * Stores real appointed staff members in MMKV ('gymdeck_staff_roster').
  */
 
 import React, { useState, useMemo, useRef, useEffect } from 'react';
@@ -29,24 +19,20 @@ import {
   Alert,
   Linking,
 } from 'react-native';
-import Svg, { Rect, Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import {
   UserCog,
   Search,
   Plus,
   Filter,
   Phone,
-  Mail,
   ChevronDown,
   Check,
-  Shield,
   Clock,
-  Briefcase,
   Building,
-  Key,
-  ShieldCheck,
-  CheckCircle2,
-  Lock,
+  Users,
+  IndianRupee,
+  X,
+  Trash2,
 } from 'lucide-react-native';
 import { MMKV } from 'react-native-mmkv';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
@@ -54,6 +40,7 @@ import { layout } from '../theme';
 
 const staffStorage = new MMKV({ id: 'gymdeck_staff_storage' });
 const STORAGE_KEY = 'gymdeck_staff_roster';
+const LEGACY_MOCK_IDS = new Set(['st-01', 'st-02', 'st-03', 'st-04']);
 
 export interface StaffItem {
   id: string;
@@ -70,22 +57,22 @@ export interface StaffItem {
 }
 
 export const STAFF_ROLES_CATALOG = [
-  { id: 'FRONT_DESK', label: 'Front Desk & Reception', dept: 'Operations', color: '#0284C7', perms: 2 },
-  { id: 'FLOOR_MANAGER', label: 'Floor Manager / Ops Supervisor', dept: 'Management', color: '#6366F1', perms: 4 },
-  { id: 'ACCOUNTANT', label: 'Accountant & Billing Exec', dept: 'Finance', color: '#059669', perms: 3 },
-  { id: 'PHYSIOTHERAPIST', label: 'In-House Physiotherapist', dept: 'Wellness', color: '#E11D48', perms: 2 },
-  { id: 'MAINTENANCE', label: 'Equipment & Maintenance', dept: 'Facilities', color: '#D97706', perms: 1 },
-  { id: 'HOUSEKEEPING', label: 'Housekeeping & Pantry', dept: 'Facilities', color: '#0D9488', perms: 1 },
-  { id: 'ADMIN_OFFICER', label: 'General Administrator', dept: 'Management', color: '#7C3AED', perms: 5 },
+  { id: 'FRONT_DESK', label: 'Front Desk & Reception', dept: 'Operations', perms: 2 },
+  { id: 'FLOOR_MANAGER', label: 'Floor Manager / Ops Supervisor', dept: 'Management', perms: 4 },
+  { id: 'ACCOUNTANT', label: 'Accountant & Billing Exec', dept: 'Finance', perms: 3 },
+  { id: 'PHYSIOTHERAPIST', label: 'In-House Physiotherapist', dept: 'Wellness', perms: 2 },
+  { id: 'MAINTENANCE', label: 'Equipment & Maintenance', dept: 'Facilities', perms: 1 },
+  { id: 'HOUSEKEEPING', label: 'Housekeeping & Pantry', dept: 'Facilities', perms: 1 },
+  { id: 'ADMIN_OFFICER', label: 'General Administrator', dept: 'Management', perms: 5 },
 ];
 
 export const DEPARTMENTS_LIST = [
-  'All Departments',
-  'Operations',
-  'Management',
-  'Finance',
-  'Wellness',
-  'Facilities',
+  { id: 'All Departments', label: 'All Departments', desc: 'Entire facility staff roster' },
+  { id: 'Operations', label: 'Operations', desc: 'Front desk & member reception' },
+  { id: 'Management', label: 'Management', desc: 'Floor supervisors & administrators' },
+  { id: 'Finance', label: 'Finance', desc: 'Billing & accounting personnel' },
+  { id: 'Wellness', label: 'Wellness', desc: 'Physiotherapy & recovery specialists' },
+  { id: 'Facilities', label: 'Facilities', desc: 'Maintenance & housekeeping crew' },
 ];
 
 export const SHIFT_OPTIONS = [
@@ -101,78 +88,27 @@ export interface InPlaceStaffRolesViewProps {
 }
 
 export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ isDark = false }) => {
-  // Load staff state from persistent MMKV
+  // Load real staff state from persistent MMKV (no mock/seed records)
   const [staffList, setStaffList] = useState<StaffItem[]>(() => {
     try {
       const raw = staffStorage.getString(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((item) => item && !LEGACY_MOCK_IDS.has(item.id));
+        }
       }
-    } catch (e) {
+    } catch {
       // ignore
     }
-    // Default seed staff to mirror gymdeck_staff catalog if fresh
-    return [
-      {
-        id: 'st-01',
-        fullName: 'Rahul Sharma',
-        phone: '+91 98112 34567',
-        email: 'rahul.frontdesk@gymdeck.io',
-        roleId: 'FRONT_DESK',
-        roleLabel: 'Front Desk & Reception',
-        department: 'Operations',
-        shift: '06:00 - 14:00 (Morning Shift)',
-        monthlySalary: 22000,
-        isActive: true,
-        permissionsCount: 2,
-      },
-      {
-        id: 'st-02',
-        fullName: 'Pooja Verma',
-        phone: '+91 98223 45678',
-        email: 'pooja.ops@gymdeck.io',
-        roleId: 'FLOOR_MANAGER',
-        roleLabel: 'Floor Manager / Ops Supervisor',
-        department: 'Management',
-        shift: '10:00 - 18:30 (General Shift)',
-        monthlySalary: 35000,
-        isActive: true,
-        permissionsCount: 4,
-      },
-      {
-        id: 'st-03',
-        fullName: 'Amit Saxena',
-        phone: '+91 98334 56789',
-        email: 'accounts@gymdeck.io',
-        roleId: 'ACCOUNTANT',
-        roleLabel: 'Accountant & Billing Exec',
-        department: 'Finance',
-        shift: '10:00 - 18:30 (General Shift)',
-        monthlySalary: 28000,
-        isActive: true,
-        permissionsCount: 3,
-      },
-      {
-        id: 'st-04',
-        fullName: 'Deepak Yadav',
-        phone: '+91 98445 67890',
-        roleId: 'MAINTENANCE',
-        roleLabel: 'Equipment & Maintenance',
-        department: 'Facilities',
-        shift: '13:30 - 22:00 (Evening Shift)',
-        monthlySalary: 18000,
-        isActive: true,
-        permissionsCount: 1,
-      },
-    ];
+    return [];
   });
 
   // Persist changes
   useEffect(() => {
     try {
       staffStorage.set(STORAGE_KEY, JSON.stringify(staffList));
-    } catch (e) {
+    } catch {
       // ignore
     }
   }, [staffList]);
@@ -189,7 +125,7 @@ export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ is
   const [formEmail, setFormEmail] = useState('');
   const [formRole, setFormRole] = useState(STAFF_ROLES_CATALOG[0]);
   const [formShift, setFormShift] = useState(SHIFT_OPTIONS[0]);
-  const [formSalary, setFormSalary] = useState('25000');
+  const [formSalary, setFormSalary] = useState('');
 
   // Animations
   const filterBackdropAnim = useRef(new Animated.Value(0)).current;
@@ -197,7 +133,6 @@ export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ is
   const addModalBackdropAnim = useRef(new Animated.Value(0)).current;
   const addModalTranslateY = useRef(new Animated.Value(600)).current;
 
-  // Filter Animation
   useEffect(() => {
     if (isFilterDropdownOpen) {
       filterSheetTranslateY.setValue(600);
@@ -213,7 +148,6 @@ export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ is
     }
   }, [isFilterDropdownOpen]);
 
-  // Add Modal Animation
   useEffect(() => {
     if (isAddModalOpen) {
       addModalTranslateY.setValue(600);
@@ -248,13 +182,10 @@ export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ is
   // KPIs
   const stats = useMemo(() => {
     const total = staffList.length;
-    const active = staffList.filter((s) => s.isActive).length;
     const totalPayroll = staffList.reduce((acc, curr) => acc + (curr.monthlySalary || 0), 0);
-    const operationsCount = staffList.filter((s) => s.department === 'Operations').length;
-    return { total, active, totalPayroll, operationsCount };
+    return { total, totalPayroll };
   }, [staffList]);
 
-  // Onboard new staff
   const handleCreateStaff = () => {
     if (!formName.trim()) {
       Alert.alert('Required Field', 'Please enter staff full name.');
@@ -267,7 +198,7 @@ export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ is
     }
 
     const newStaff: StaffItem = {
-      id: `st-${Date.now().toString(36)}`,
+      id: `staff-${Date.now().toString(36)}`,
       fullName: formName.trim(),
       phone: cleanPhone,
       email: formEmail.trim() || undefined,
@@ -275,7 +206,7 @@ export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ is
       roleLabel: formRole.label,
       department: formRole.dept,
       shift: formShift,
-      monthlySalary: Number(formSalary) || 20000,
+      monthlySalary: Number(formSalary) || 0,
       isActive: true,
       permissionsCount: formRole.perms,
     };
@@ -285,7 +216,18 @@ export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ is
     setFormName('');
     setFormPhone('');
     setFormEmail('');
-    Alert.alert('Staff Appointed', `${formName.trim()} has been registered as ${formRole.label}.`);
+    setFormSalary('');
+  };
+
+  const handleDeleteStaff = (staff: StaffItem) => {
+    Alert.alert('Remove Staff', `Remove ${staff.fullName} from the staff roster?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => setStaffList((prev) => prev.filter((item) => item.id !== staff.id)),
+      },
+    ]);
   };
 
   const handlePhoneCall = (phoneNumber?: string) => {
@@ -294,148 +236,88 @@ export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ is
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? '#090D16' : '#F4F7FB' }]}>
-      {/* ── 1. Top Section Header Bar with Action Button (No Cross Button) ── */}
+    <View style={[styles.container, { backgroundColor: isDark ? '#090D16' : '#F8FAFC' }]}>
+      {/* ── 1. Top Section Header Bar ── */}
       <View style={styles.topControlBar}>
         <View style={styles.topTitleGroup}>
-          <View style={[styles.iconLeadCircle, { backgroundColor: isDark ? '#312E81' : '#EEF2FF', borderColor: isDark ? '#3730A3' : '#C7D2FE' }]}>
-            <UserCog size={18} color={isDark ? '#818CF8' : '#4F46E5'} strokeWidth={2.4} />
+          <View
+            style={[
+              styles.iconLeadCircle,
+              {
+                backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+              },
+            ]}
+          >
+            <UserCog size={18} color={isDark ? '#F8FAFC' : '#0F172A'} strokeWidth={2.4} />
           </View>
           <View>
-            <Text style={[styles.topOverline, { color: isDark ? '#818CF8' : '#4F46E5' }]}>
-              WORKFORCE & ACCESS
+            <Text style={[styles.topOverline, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+              WORKFORCE &amp; ACCESS
             </Text>
             <Text style={[styles.topMainHeading, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-              Staff & Role Access
+              Staff &amp; Role Access
             </Text>
           </View>
         </View>
 
-        <View style={styles.topActionCluster}>
-          <TouchableOpacity
-            style={[styles.createRequestBtn, { backgroundColor: isDark ? '#6366F1' : '#4F46E5' }]}
-            onPress={() => setIsAddModalOpen(true)}
-            activeOpacity={0.85}
-          >
-            <Plus size={13} color="#FFFFFF" strokeWidth={2.6} />
-            <Text style={styles.createRequestBtnText}>Add Staff</Text>
-          </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.addStaffBtn, { backgroundColor: isDark ? '#FFFFFF' : '#0F172A' }]}
+          onPress={() => setIsAddModalOpen(true)}
+          activeOpacity={0.85}
+        >
+          <Plus size={14} color={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth={2.8} />
+          <Text style={[styles.addStaffBtnText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
+            Add Staff
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* ── 2. Clean 2-Column Bold KPI Row ── */}
+      <View style={styles.kpiRow}>
+        <View
+          style={[
+            styles.kpiCard,
+            {
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+            },
+          ]}
+        >
+          <View style={styles.kpiTopRow}>
+            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>TOTAL STAFF</Text>
+            <Users size={15} color={isDark ? '#CBD5E1' : '#0F172A'} strokeWidth={2.2} />
+          </View>
+          <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>{stats.total}</Text>
+          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>
+            Appointed team members
+          </Text>
+        </View>
+
+        <View
+          style={[
+            styles.kpiCard,
+            {
+              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+            },
+          ]}
+        >
+          <View style={styles.kpiTopRow}>
+            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>MONTHLY PAYROLL</Text>
+            <IndianRupee size={15} color={isDark ? '#CBD5E1' : '#0F172A'} strokeWidth={2.2} />
+          </View>
+          <Text style={[styles.kpiValue, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
+            ₹{stats.totalPayroll.toLocaleString('en-IN')}
+          </Text>
+          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>
+            Active staff commitment
+          </Text>
         </View>
       </View>
 
-      {/* ── 2. Compact Executive Hero Card ── */}
-      <View style={styles.heroOuterWrapper}>
-        <View style={[styles.heroCard, { backgroundColor: isDark ? '#0F172A' : '#111827', borderColor: isDark ? '#1E293B' : '#1F2937' }]}>
-          {/* Ambient SVG Mesh Depth */}
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Svg width="100%" height="100%">
-              <Defs>
-                <LinearGradient id="staffHeroGrad" x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0%" stopColor="#1E1B4B" stopOpacity={1} />
-                  <Stop offset="50%" stopColor="#312E81" stopOpacity={0.85} />
-                  <Stop offset="100%" stopColor="#0F172A" stopOpacity={0.95} />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height="100%" fill="url(#staffHeroGrad)" rx={18} />
-              <Circle cx="88%" cy="18%" r="70" fill="none" stroke="rgba(129, 140, 248, 0.12)" strokeWidth={1.5} />
-              <Circle cx="88%" cy="18%" r="45" fill="none" stroke="rgba(129, 140, 248, 0.08)" strokeWidth={1} />
-            </Svg>
-          </View>
-
-          {/* Top Status & Role Governance Badges */}
-          <View style={styles.heroTopRow}>
-            <View style={styles.heroBadgeRow}>
-              <View style={[styles.heroStatusDot, { backgroundColor: '#818CF8' }]} />
-              <Text style={styles.heroStatusTag}>FACILITY WORKFORCE DESK</Text>
-            </View>
-            <View style={styles.heroProtectionPill}>
-              <ShieldCheck size={11} color="#818CF8" strokeWidth={2.4} />
-              <Text style={styles.heroProtectionText}>RBAC ENFORCED</Text>
-            </View>
-          </View>
-
-          {/* Numerical Focus */}
-          <View style={styles.heroMetricRow}>
-            <View>
-              <Text style={styles.heroBigNumber}>{stats.active}</Text>
-              <Text style={styles.heroSubLabel}>Active Personnel On Roster</Text>
-            </View>
-            <View style={styles.heroRightBadge}>
-              <Text style={styles.heroRevenueTag}>ESTIMATED PAYROLL</Text>
-              <Text style={styles.heroRevenueAmount}>₹{stats.totalPayroll.toLocaleString('en-IN')}/mo</Text>
-            </View>
-          </View>
-
-          {/* Bottom Micro Metrics Bar */}
-          <View style={styles.heroBottomStrip}>
-            <View style={styles.heroStripCol}>
-              <Text style={styles.heroStripLabel}>HEADCOUNT</Text>
-              <Text style={styles.heroStripValue}>{stats.total} Employees</Text>
-            </View>
-            <View style={styles.heroStripDivider} />
-            <View style={styles.heroStripCol}>
-              <Text style={styles.heroStripLabel}>OPERATIONS</Text>
-              <Text style={styles.heroStripValue}>{stats.operationsCount} Front Desk</Text>
-            </View>
-            <View style={styles.heroStripDivider} />
-            <View style={styles.heroStripCol}>
-              <Text style={styles.heroStripLabel}>COMPLIANCE</Text>
-              <Text style={[styles.heroStripValue, { color: '#34D399' }]}>100% Verified</Text>
-            </View>
-          </View>
-        </View>
-      </View>
-
-      {/* ── 3. Four Compact KPI Metric Tiles ── */}
-      <View style={styles.kpiGridRow}>
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>STAFF</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(99, 102, 241, 0.15)' : '#EEF2FF' }]}>
-              <UserCog size={12} color="#6366F1" strokeWidth={2.4} />
-            </View>
-          </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.total}</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>Total team</Text>
-        </View>
-
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ON DUTY</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#DCFCE7' }]}>
-              <CheckCircle2 size={12} color="#10B981" strokeWidth={2.4} />
-            </View>
-          </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>{stats.active}</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>Active shift</Text>
-        </View>
-
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>DEPTS</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(14, 165, 233, 0.15)' : '#E0F2FE' }]}>
-              <Building size={12} color="#0284C7" strokeWidth={2.4} />
-            </View>
-          </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>5</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>Divisions</Text>
-        </View>
-
-        <View style={[styles.kpiTileCard, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-          <View style={styles.kpiTopRow}>
-            <Text style={[styles.kpiLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ROLES</Text>
-            <View style={[styles.kpiIconWrap, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.15)' : '#FEF3C7' }]}>
-              <Key size={12} color="#D97706" strokeWidth={2.4} />
-            </View>
-          </View>
-          <Text style={[styles.kpiValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>7</Text>
-          <Text style={[styles.kpiSubtext, { color: isDark ? '#64748B' : '#94A3B8' }]}>Access tiers</Text>
-        </View>
-      </View>
-
-      {/* ── 4. Unified Compact Search & Dropdown Filter Row ── */}
+      {/* ── 3. Search & Filter Row ── */}
       <View style={styles.searchFilterRow}>
-        {/* Search Bar on the left */}
         <View
           style={[
             styles.searchBox,
@@ -454,53 +336,81 @@ export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ is
             onChangeText={setSearchQuery}
             autoCorrect={false}
           />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <X size={14} color="#94A3B8" strokeWidth={2.4} />
+            </TouchableOpacity>
+          )}
         </View>
 
-        {/* Dropdown Filter Button */}
         <TouchableOpacity
           style={[
-            styles.filterDropdownTrigger,
+            styles.filterTriggerBtn,
             {
               backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-              borderColor: selectedDept !== 'All Departments' ? '#6366F1' : isDark ? '#334155' : '#E2E8F0',
+              borderColor: selectedDept !== 'All Departments' ? '#F97316' : isDark ? '#334155' : '#E2E8F0',
             },
           ]}
           onPress={() => setIsFilterDropdownOpen(true)}
-          activeOpacity={0.75}
+          activeOpacity={0.8}
         >
           <View style={styles.filterTriggerInner}>
-            <Filter size={14} color={selectedDept !== 'All Departments' ? '#6366F1' : isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.2} />
+            <Filter
+              size={15}
+              color={selectedDept !== 'All Departments' ? '#F97316' : isDark ? '#CBD5E1' : '#334155'}
+              strokeWidth={2.2}
+            />
             <Text
               style={[
-                styles.filterDropdownLabel,
-                { color: selectedDept !== 'All Departments' ? '#6366F1' : isDark ? '#CBD5E1' : '#334155' },
+                styles.filterTriggerText,
+                {
+                  color: selectedDept !== 'All Departments' ? '#EA580C' : isDark ? '#FFFFFF' : '#0F172A',
+                  fontWeight: selectedDept !== 'All Departments' ? '800' : '700',
+                },
               ]}
               numberOfLines={1}
             >
-              {selectedDept}
+              {selectedDept === 'All Departments' ? 'Filter' : selectedDept}
             </Text>
-            <ChevronDown size={12} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.4} />
+            <ChevronDown
+              size={14}
+              color={selectedDept !== 'All Departments' ? '#EA580C' : '#94A3B8'}
+              strokeWidth={2.4}
+            />
           </View>
         </TouchableOpacity>
       </View>
 
-      {/* ── 5. Main Staff Cards Stream ── */}
+      {/* ── 4. Staff Cards Stream ── */}
       <View style={styles.cardListContainer}>
         {filteredStaff.length === 0 ? (
-          <View style={[styles.emptyBox, { backgroundColor: isDark ? '#0F172A' : '#FFFFFF', borderColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
-            <UserCog size={36} color={isDark ? '#334155' : '#CBD5E1'} strokeWidth={1.8} />
+          <View
+            style={[
+              styles.emptyBox,
+              {
+                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                borderColor: isDark ? '#1E293B' : '#E2E8F0',
+              },
+            ]}
+          >
+            <UserCog size={36} color={isDark ? '#475569' : '#94A3B8'} strokeWidth={1.8} />
             <Text style={[styles.emptyTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-              No Staff Found
+              No Staff Appointed Yet
             </Text>
             <Text style={[styles.emptySub, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-              {searchQuery ? 'Try clearing your search query or reset filter options.' : 'Onboard your first facility staff member or reception team.'}
+              {searchQuery || selectedDept !== 'All Departments'
+                ? 'No staff members match your current search or department filter.'
+                : 'Appoint front desk, billing, or operations staff to manage shifts and access.'}
             </Text>
             <TouchableOpacity
-              style={[styles.emptyCta, { backgroundColor: isDark ? '#6366F1' : '#4F46E5' }]}
+              style={[styles.emptyCta, { backgroundColor: isDark ? '#FFFFFF' : '#0F172A' }]}
               onPress={() => setIsAddModalOpen(true)}
+              activeOpacity={0.85}
             >
-              <Plus size={13} color="#FFFFFF" strokeWidth={2.6} />
-              <Text style={styles.emptyCtaText}>Add First Staff</Text>
+              <Plus size={14} color={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth={2.8} />
+              <Text style={[styles.emptyCtaText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
+                Add First Staff
+              </Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -527,56 +437,84 @@ export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ is
               >
                 {/* Header Row */}
                 <View style={styles.staffCardHeader}>
-                  <View style={styles.staffAvatarBlock}>
-                    <View style={[styles.staffAvatar, { backgroundColor: isDark ? '#1E1B4B' : '#EEF2FF' }]}>
-                      <Text style={[styles.staffAvatarText, { color: isDark ? '#818CF8' : '#4F46E5' }]}>
-                        {initials}
-                      </Text>
-                    </View>
-                    <View style={styles.staffIdentityText}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={[styles.staffName, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>
-                          {staff.fullName}
-                        </Text>
-                        <View style={[styles.deptPill, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
-                          <Text style={[styles.deptPillText, { color: isDark ? '#94A3B8' : '#475569' }]}>
-                            {staff.department}
-                          </Text>
-                        </View>
-                      </View>
-                      <Text style={[styles.staffRole, { color: isDark ? '#818CF8' : '#4F46E5' }]}>
-                        {staff.roleLabel}
-                      </Text>
-                    </View>
+                  <View
+                    style={[
+                      styles.staffAvatar,
+                      {
+                        backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                      },
+                    ]}
+                  >
+                    <Text style={styles.staffAvatarText}>{initials}</Text>
                   </View>
+
+                  <View style={styles.staffIdentityText}>
+                    <View style={styles.staffNameRow}>
+                      <Text style={[styles.staffName, { color: isDark ? '#FFFFFF' : '#0F172A' }]} numberOfLines={1}>
+                        {staff.fullName}
+                      </Text>
+                      <View
+                        style={[
+                          styles.deptPill,
+                          {
+                            backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                            borderColor: isDark ? '#334155' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.deptPillText, { color: isDark ? '#CBD5E1' : '#334155' }]}>
+                          {staff.department}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.staffRole, { color: isDark ? '#94A3B8' : '#475569' }]} numberOfLines={1}>
+                      {staff.roleLabel}
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    onPress={() => handleDeleteStaff(staff)}
+                    style={[
+                      styles.deleteIconBtn,
+                      {
+                        backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                        borderColor: isDark ? '#334155' : '#E2E8F0',
+                      },
+                    ]}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Trash2 size={14} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.2} />
+                  </TouchableOpacity>
                 </View>
 
-                {/* Shift & Access Row */}
-                <View style={[styles.staffDetailsRow, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC' }]}>
+                {/* Metrics Strip */}
+                <View
+                  style={[
+                    styles.staffDetailsRow,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                      borderColor: isDark ? '#334155' : '#F1F5F9',
+                    },
+                  ]}
+                >
                   <View style={styles.staffDetailItem}>
-                    <Text style={[styles.staffDetailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      WORKING SHIFT
-                    </Text>
+                    <Text style={[styles.staffDetailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>SHIFT</Text>
                     <Text style={[styles.staffDetailValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]} numberOfLines={1}>
                       {staff.shift.split('(')[0].trim()}
                     </Text>
                   </View>
-                  <View style={styles.staffDetailDivider} />
+                  <View style={[styles.staffDetailDivider, { backgroundColor: isDark ? '#334155' : '#E2E8F0' }]} />
                   <View style={styles.staffDetailItem}>
-                    <Text style={[styles.staffDetailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      RBAC PERMISSIONS
-                    </Text>
-                    <Text style={[styles.staffDetailValue, { color: isDark ? '#34D399' : '#059669' }]}>
-                      {staff.permissionsCount} Policies Active
+                    <Text style={[styles.staffDetailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>ACCESS</Text>
+                    <Text style={[styles.staffDetailValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                      {staff.permissionsCount} Policies
                     </Text>
                   </View>
-                  <View style={styles.staffDetailDivider} />
+                  <View style={[styles.staffDetailDivider, { backgroundColor: isDark ? '#334155' : '#E2E8F0' }]} />
                   <View style={styles.staffDetailItem}>
-                    <Text style={[styles.staffDetailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                      COMPENSATION
-                    </Text>
+                    <Text style={[styles.staffDetailLabel, { color: isDark ? '#94A3B8' : '#64748B' }]}>SALARY</Text>
                     <Text style={[styles.staffDetailValue, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
-                      ₹{(staff.monthlySalary || 0).toLocaleString('en-IN')}
+                      {staff.monthlySalary ? `₹${staff.monthlySalary.toLocaleString('en-IN')}` : '—'}
                     </Text>
                   </View>
                 </View>
@@ -584,30 +522,20 @@ export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ is
                 {/* Action Footer */}
                 <View style={styles.staffActionFooter}>
                   <TouchableOpacity
-                    style={[styles.phoneBtn, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9', borderColor: isDark ? '#334155' : '#E2E8F0' }]}
+                    style={[
+                      styles.callBtn,
+                      {
+                        backgroundColor: isDark ? '#FFFFFF' : '#0F172A',
+                      },
+                    ]}
                     onPress={() => handlePhoneCall(staff.phone)}
-                    activeOpacity={0.75}
+                    activeOpacity={0.82}
                   >
-                    <Phone size={13} color={isDark ? '#818CF8' : '#4F46E5'} strokeWidth={2.4} />
-                    <Text style={[styles.phoneBtnText, { color: isDark ? '#F8FAFC' : '#0F172A' }]}>
+                    <Phone size={13} color={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth={2.4} />
+                    <Text style={[styles.callBtnText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
                       {staff.phone}
                     </Text>
                   </TouchableOpacity>
-
-                  <View
-                    style={[
-                      styles.permissionPill,
-                      {
-                        backgroundColor: isDark ? 'rgba(99, 102, 241, 0.15)' : '#EEF2FF',
-                        borderColor: isDark ? '#312E81' : '#C7D2FE',
-                      },
-                    ]}
-                  >
-                    <Lock size={11} color={isDark ? '#818CF8' : '#4F46E5'} strokeWidth={2.4} />
-                    <Text style={[styles.permissionPillText, { color: isDark ? '#818CF8' : '#4F46E5' }]}>
-                      Verified Access
-                    </Text>
-                  </View>
                 </View>
               </View>
             );
@@ -615,222 +543,348 @@ export const InPlaceStaffRolesView: React.FC<InPlaceStaffRolesViewProps> = ({ is
         )}
       </View>
 
-      {/* Brand Signature Footer with ample clearance */}
       <View style={{ marginTop: 28, marginBottom: 16 }}>
         <BrandSignatureFooter isDark={isDark} />
       </View>
 
-      {/* ── 6. BottomSheet Filter Modal ── */}
+      {/* ── 5. Plans-Style BottomSheet Filter Modal ── */}
       {isFilterDropdownOpen && (
-      <Modal visible={isFilterDropdownOpen} transparent animationType="none" onRequestClose={() => setIsFilterDropdownOpen(false)}>
-        <View style={styles.modalRoot} pointerEvents="box-none">
-          <Animated.View style={[StyleSheet.absoluteFill, { opacity: filterBackdropAnim, backgroundColor: 'rgba(0,0,0,0.5)' }]}>
-            <TouchableWithoutFeedback onPress={() => setIsFilterDropdownOpen(false)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-          </Animated.View>
+        <Modal
+          visible={isFilterDropdownOpen}
+          transparent
+          animationType="none"
+          onRequestClose={() => setIsFilterDropdownOpen(false)}
+        >
+          <View style={styles.modalRoot} pointerEvents="box-none">
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                { opacity: filterBackdropAnim, backgroundColor: 'rgba(0,0,0,0.45)' },
+              ]}
+            >
+              <TouchableWithoutFeedback onPress={() => setIsFilterDropdownOpen(false)}>
+                <View style={StyleSheet.absoluteFill} />
+              </TouchableWithoutFeedback>
+            </Animated.View>
 
-          <Animated.View
-            style={[
-              styles.sheetContainer,
-              {
-                transform: [{ translateY: filterSheetTranslateY }],
-                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                borderColor: isDark ? '#1E293B' : '#E2E8F0',
-              },
-            ]}
-          >
-            <View style={styles.sheetHandle} />
-            <Text style={[styles.sheetTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Filter by Department</Text>
-            <Text style={[styles.sheetSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Select organizational division</Text>
+            <Animated.View
+              style={[
+                styles.dropdownSheetContainer,
+                { transform: [{ translateY: filterSheetTranslateY }] },
+              ]}
+            >
+              <View
+                style={[
+                  styles.dropdownSheet,
+                  {
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  },
+                ]}
+              >
+                <View style={styles.dragHandleBar}>
+                  <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
+                </View>
 
-            <View style={{ marginTop: 14, gap: 8 }}>
-              {DEPARTMENTS_LIST.map((dept) => {
-                const isSelected = selectedDept === dept;
-                const count = dept === 'All Departments' ? staffList.length : staffList.filter((s) => s.department === dept).length;
-
-                return (
+                <View
+                  style={[
+                    styles.dropdownHeaderRow,
+                    {
+                      borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                      borderBottomWidth: 1,
+                      paddingBottom: 12,
+                    },
+                  ]}
+                >
+                  <View>
+                    <Text style={[styles.dropdownKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                      DEPARTMENT SORT &amp; FILTERS
+                    </Text>
+                    <Text style={[styles.dropdownTitle, { color: isDark ? '#FFFFFF' : '#000000' }]}>
+                      Filter Staff Roster
+                    </Text>
+                  </View>
                   <TouchableOpacity
-                    key={dept}
+                    onPress={() => setIsFilterDropdownOpen(false)}
                     style={[
-                      styles.sheetOptionRow,
+                      styles.squareCloseBtn,
                       {
-                        backgroundColor: isSelected
-                          ? isDark ? '#1E1B4B' : '#EEF2FF'
-                          : isDark ? '#1E293B' : '#F8FAFC',
-                        borderColor: isSelected ? '#6366F1' : isDark ? '#334155' : '#E2E8F0',
+                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                        borderColor: isDark ? '#334155' : '#E2E8F0',
                       },
                     ]}
-                    onPress={() => {
-                      setSelectedDept(dept);
-                      setIsFilterDropdownOpen(false);
-                    }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <Text style={[styles.sheetOptLabel, { color: isSelected ? '#6366F1' : isDark ? '#FFFFFF' : '#0F172A' }]}>
-                        {dept}
-                      </Text>
-                      <View style={[styles.filterCountBadge, { backgroundColor: isSelected ? '#6366F1' : isDark ? '#334155' : '#E2E8F0' }]}>
-                        <Text style={[styles.filterCountText, { color: isSelected ? '#FFFFFF' : isDark ? '#94A3B8' : '#475569' }]}>
-                          {count}
-                        </Text>
-                      </View>
-                    </View>
-                    {isSelected && <Check size={16} color="#6366F1" strokeWidth={2.8} style={{ marginLeft: 8 }} />}
+                    <X size={15} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
                   </TouchableOpacity>
-                );
-              })}
-            </View>
-          </Animated.View>
-        </View>
-      </Modal>
+                </View>
+
+                <View style={styles.filterOptionsList}>
+                  {DEPARTMENTS_LIST.map((dept, idx) => {
+                    const isSelected = selectedDept === dept.id;
+                    const isLast = idx === DEPARTMENTS_LIST.length - 1;
+                    return (
+                      <TouchableOpacity
+                        key={dept.id}
+                        style={[
+                          styles.filterOptionItem,
+                          isSelected
+                            ? {
+                                backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                                borderColor: isDark ? '#334155' : '#0F172A',
+                                borderRadius: 12,
+                              }
+                            : {
+                                backgroundColor: 'transparent',
+                                borderColor: 'transparent',
+                                borderBottomWidth: isLast ? 0 : 1,
+                                borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                                borderRadius: 0,
+                              },
+                        ]}
+                        onPress={() => {
+                          setSelectedDept(dept.id);
+                          setIsFilterDropdownOpen(false);
+                        }}
+                        activeOpacity={0.75}
+                      >
+                        <View style={styles.filterOptionIconWrap}>
+                          <Building
+                            size={17}
+                            color={isSelected ? '#FFFFFF' : isDark ? '#CBD5E1' : '#0F172A'}
+                            strokeWidth={2.2}
+                          />
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 10 }}>
+                          <Text
+                            style={[
+                              styles.filterOptionLabel,
+                              { color: isSelected ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A' },
+                            ]}
+                          >
+                            {dept.label}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.filterOptionDesc,
+                              { color: isSelected ? '#CBD5E1' : isDark ? '#94A3B8' : '#64748B' },
+                            ]}
+                          >
+                            {dept.desc}
+                          </Text>
+                        </View>
+                        {isSelected && <Check size={16} color="#FFFFFF" strokeWidth={2.8} />}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            </Animated.View>
+          </View>
+        </Modal>
       )}
 
-      {/* ── 7. Add Staff Modal ── */}
+      {/* ── 6. Add Staff Modal ── */}
       {isAddModalOpen && (
-      <Modal visible={isAddModalOpen} transparent animationType="none" onRequestClose={() => setIsAddModalOpen(false)}>
-        <View style={styles.modalRoot} pointerEvents="box-none">
-          <Animated.View style={[StyleSheet.absoluteFill, { opacity: addModalBackdropAnim, backgroundColor: 'rgba(0,0,0,0.5)' }]}>
-            <TouchableWithoutFeedback onPress={() => setIsAddModalOpen(false)}>
-              <View style={StyleSheet.absoluteFill} />
-            </TouchableWithoutFeedback>
-          </Animated.View>
+        <Modal visible={isAddModalOpen} transparent animationType="none" onRequestClose={() => setIsAddModalOpen(false)}>
+          <View style={styles.modalRoot} pointerEvents="box-none">
+            <Animated.View style={[StyleSheet.absoluteFill, { opacity: addModalBackdropAnim, backgroundColor: 'rgba(0,0,0,0.45)' }]}>
+              <TouchableWithoutFeedback onPress={() => setIsAddModalOpen(false)}>
+                <View style={StyleSheet.absoluteFill} />
+              </TouchableWithoutFeedback>
+            </Animated.View>
 
-          <Animated.View
-            style={[
-              styles.sheetContainer,
-              {
-                maxHeight: '88%',
-                transform: [{ translateY: addModalTranslateY }],
-                backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                borderColor: isDark ? '#1E293B' : '#E2E8F0',
-              },
-            ]}
-          >
-            <View style={styles.sheetHandle} />
-            <Text style={[styles.sheetTitle, { color: isDark ? '#FFFFFF' : '#0F172A' }]}>Appoint Staff Member</Text>
-            <Text style={[styles.sheetSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>Assign role, shift, and permission tier</Text>
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              nestedScrollEnabled
-              keyboardShouldPersistTaps="handled"
-              style={{ marginTop: 14 }}
+            <Animated.View
+              style={[
+                styles.sheetContainer,
+                {
+                  maxHeight: '88%',
+                  transform: [{ translateY: addModalTranslateY }],
+                  backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                  borderColor: isDark ? '#1E293B' : '#E2E8F0',
+                },
+              ]}
             >
-              <View style={{ gap: 12 }}>
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>FULL NAME *</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="e.g. Ramesh Chandra"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    value={formName}
-                    onChangeText={setFormName}
-                  />
-                </View>
+              <View style={styles.dragHandleBar}>
+                <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
+              </View>
 
+              <View style={[styles.dropdownHeaderRow, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9', borderBottomWidth: 1, paddingBottom: 12 }]}>
                 <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>CONTACT PHONE *</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="+91 98765 43210"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    keyboardType="phone-pad"
-                    value={formPhone}
-                    onChangeText={setFormPhone}
-                  />
+                  <Text style={[styles.dropdownKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>STAFF APPOINTMENT</Text>
+                  <Text style={[styles.dropdownTitle, { color: isDark ? '#FFFFFF' : '#000000' }]}>Appoint Staff Member</Text>
                 </View>
-
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>EMAIL ADDRESS</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="staff@gymdeck.io"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    value={formEmail}
-                    onChangeText={setFormEmail}
-                  />
-                </View>
-
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>ASSIGN ROLE</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: 'row', marginTop: 4 }}>
-                    {STAFF_ROLES_CATALOG.map((role) => {
-                      const isSel = formRole.id === role.id;
-                      return (
-                        <TouchableOpacity
-                          key={role.id}
-                          style={[
-                            styles.roleChip,
-                            {
-                              backgroundColor: isSel ? '#4F46E5' : isDark ? '#1E293B' : '#F1F5F9',
-                              borderColor: isSel ? '#4F46E5' : isDark ? '#334155' : '#E2E8F0',
-                            },
-                          ]}
-                          onPress={() => setFormRole(role)}
-                        >
-                          <Text style={[styles.roleChipText, { color: isSel ? '#FFFFFF' : isDark ? '#CBD5E1' : '#475569' }]}>
-                            {role.label}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>SHIFT SCHEDULE</Text>
-                  <View style={{ gap: 6 }}>
-                    {SHIFT_OPTIONS.map((shift) => {
-                      const isSel = formShift === shift;
-                      return (
-                        <TouchableOpacity
-                          key={shift}
-                          style={[
-                            styles.shiftRow,
-                            {
-                              backgroundColor: isSel ? (isDark ? '#1E1B4B' : '#EEF2FF') : (isDark ? '#1E293B' : '#F8FAFC'),
-                              borderColor: isSel ? '#6366F1' : (isDark ? '#334155' : '#E2E8F0'),
-                            },
-                          ]}
-                          onPress={() => setFormShift(shift)}
-                        >
-                          <Clock size={13} color={isSel ? '#6366F1' : '#64748B'} strokeWidth={2.2} />
-                          <Text style={[styles.shiftText, { color: isSel ? '#6366F1' : (isDark ? '#CBD5E1' : '#334155') }]}>
-                            {shift}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                <View>
-                  <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>MONTHLY SALARY (₹)</Text>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: isDark ? '#334155' : '#E2E8F0', color: isDark ? '#FFFFFF' : '#0F172A' }]}
-                    placeholder="25000"
-                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-                    keyboardType="numeric"
-                    value={formSalary}
-                    onChangeText={setFormSalary}
-                  />
-                </View>
-
                 <TouchableOpacity
-                  style={[styles.submitStaffBtn, { backgroundColor: isDark ? '#6366F1' : '#4F46E5' }]}
-                  onPress={handleCreateStaff}
+                  onPress={() => setIsAddModalOpen(false)}
+                  style={[
+                    styles.squareCloseBtn,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Plus size={15} color="#FFFFFF" strokeWidth={2.6} />
-                  <Text style={styles.submitStaffBtnText}>Onboard Staff Member</Text>
+                  <X size={15} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
                 </TouchableOpacity>
               </View>
-            </ScrollView>
-          </Animated.View>
-        </View>
-      </Modal>
+
+              <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                <View style={{ gap: 14, paddingBottom: 12 }}>
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>FULL NAME *</Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder="Enter staff full name"
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      value={formName}
+                      onChangeText={setFormName}
+                    />
+                  </View>
+
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>CONTACT PHONE *</Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder="+91 98765 43210"
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      keyboardType="phone-pad"
+                      value={formPhone}
+                      onChangeText={setFormPhone}
+                    />
+                  </View>
+
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>EMAIL ADDRESS</Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder="staff@gymdeck.io"
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      value={formEmail}
+                      onChangeText={setFormEmail}
+                    />
+                  </View>
+
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>ASSIGN ROLE</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 4 }}>
+                      {STAFF_ROLES_CATALOG.map((role) => {
+                        const isSel = formRole.id === role.id;
+                        return (
+                          <TouchableOpacity
+                            key={role.id}
+                            style={[
+                              styles.roleChip,
+                              {
+                                backgroundColor: isSel ? (isDark ? '#FFFFFF' : '#0F172A') : isDark ? '#1E293B' : '#F1F5F9',
+                                borderColor: isSel ? (isDark ? '#FFFFFF' : '#0F172A') : isDark ? '#334155' : '#E2E8F0',
+                              },
+                            ]}
+                            onPress={() => setFormRole(role)}
+                          >
+                            <Text
+                              style={[
+                                styles.roleChipText,
+                                { color: isSel ? (isDark ? '#0F172A' : '#FFFFFF') : isDark ? '#CBD5E1' : '#334155' },
+                              ]}
+                            >
+                              {role.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>SHIFT SCHEDULE</Text>
+                    <View style={{ gap: 6 }}>
+                      {SHIFT_OPTIONS.map((shift) => {
+                        const isSel = formShift === shift;
+                        return (
+                          <TouchableOpacity
+                            key={shift}
+                            style={[
+                              styles.shiftRow,
+                              {
+                                backgroundColor: isSel ? (isDark ? '#1E293B' : '#0F172A') : isDark ? '#1E293B' : '#F8FAFC',
+                                borderColor: isSel ? (isDark ? '#475569' : '#0F172A') : isDark ? '#334155' : '#E2E8F0',
+                              },
+                            ]}
+                            onPress={() => setFormShift(shift)}
+                          >
+                            <Clock size={13} color={isSel ? '#FFFFFF' : '#64748B'} strokeWidth={2.2} />
+                            <Text
+                              style={[
+                                styles.shiftText,
+                                { color: isSel ? '#FFFFFF' : isDark ? '#CBD5E1' : '#334155' },
+                              ]}
+                            >
+                              {shift}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  <View>
+                    <Text style={[styles.inputLabel, { color: isDark ? '#94A3B8' : '#475569' }]}>MONTHLY SALARY (₹)</Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                          color: isDark ? '#FFFFFF' : '#0F172A',
+                        },
+                      ]}
+                      placeholder="e.g. 25000"
+                      placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                      keyboardType="numeric"
+                      value={formSalary}
+                      onChangeText={setFormSalary}
+                    />
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.submitStaffBtn, { backgroundColor: isDark ? '#FFFFFF' : '#0F172A' }]}
+                    onPress={handleCreateStaff}
+                    activeOpacity={0.85}
+                  >
+                    <Plus size={15} color={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth={2.8} />
+                    <Text style={[styles.submitStaffBtnText, { color: isDark ? '#0F172A' : '#FFFFFF' }]}>
+                      Onboard Staff Member
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </Animated.View>
+          </View>
+        </Modal>
       )}
     </View>
   );
@@ -841,8 +895,6 @@ const styles = StyleSheet.create({
     paddingTop: 48,
     paddingBottom: layout.bottomNavHeight + 64,
   },
-
-  /* 1. Top Section Header Bar */
   topControlBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -853,228 +905,82 @@ const styles = StyleSheet.create({
   topTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 10,
   },
   iconLeadCircle: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     borderRadius: 11,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   topOverline: {
-    fontSize: 8.5,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  topMainHeading: {
-    fontSize: 17,
-    fontWeight: '900',
-    letterSpacing: -0.3,
-  },
-  topActionCluster: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  createRequestBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 9,
-    shadowColor: '#4F46E5',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.18,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  createRequestBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.1,
-  },
-
-  /* 2. Hero Card */
-  heroOuterWrapper: {
-    paddingHorizontal: 16,
-    marginBottom: 12,
-  },
-  heroCard: {
-    borderRadius: 18,
-    padding: 15,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
-    shadowColor: '#312E81',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-    zIndex: 2,
-  },
-  heroBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  heroStatusDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-  },
-  heroStatusTag: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#818CF8',
-    letterSpacing: 0.8,
+    letterSpacing: 0.9,
   },
-  heroProtectionPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2.5,
-    borderRadius: 5,
-    backgroundColor: 'rgba(129, 140, 248, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(129, 140, 248, 0.25)',
-  },
-  heroProtectionText: {
-    fontSize: 8.5,
-    fontWeight: '800',
-    color: '#818CF8',
-    letterSpacing: 0.4,
-  },
-  heroMetricRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-    zIndex: 2,
-  },
-  heroBigNumber: {
-    fontSize: 32,
+  topMainHeading: {
+    fontSize: 18,
     fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: -1,
-    lineHeight: 36,
+    letterSpacing: -0.4,
   },
-  heroSubLabel: {
-    fontSize: 10.5,
-    fontWeight: '500',
-    color: '#94A3B8',
-    marginTop: 2,
-  },
-  heroRightBadge: {
-    alignItems: 'flex-end',
-  },
-  heroRevenueTag: {
-    fontSize: 8,
-    fontWeight: '800',
-    color: '#94A3B8',
-    letterSpacing: 0.5,
-  },
-  heroRevenueAmount: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#F8FAFC',
-    marginTop: 1,
-  },
-  heroBottomStrip: {
+  addStaffBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 9,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
-    zIndex: 2,
+    gap: 6,
+    paddingHorizontal: 13,
+    height: 38,
+    borderRadius: 10,
   },
-  heroStripCol: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  heroStripDivider: {
-    width: 1,
-    height: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  heroStripLabel: {
-    fontSize: 8,
+  addStaffBtnText: {
+    fontSize: 12.5,
     fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.5,
   },
-  heroStripValue: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#F8FAFC',
-    marginTop: 2,
-  },
-
-  /* 3. KPI Grid Row */
-  kpiGridRow: {
+  kpiRow: {
     flexDirection: 'row',
     paddingHorizontal: 16,
-    gap: 8,
-    marginBottom: 12,
+    gap: 10,
+    marginBottom: 14,
   },
-  kpiTileCard: {
+  kpiCard: {
     flex: 1,
-    borderRadius: 12,
-    padding: 10,
+    borderRadius: 14,
     borderWidth: 1,
+    padding: 14,
   },
   kpiTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    marginBottom: 8,
   },
   kpiLabel: {
-    fontSize: 8.5,
+    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  kpiIconWrap: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
+    letterSpacing: 0.7,
   },
   kpiValue: {
-    fontSize: 17,
+    fontSize: 22,
     fontWeight: '900',
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
   },
   kpiSubtext: {
-    fontSize: 8,
+    fontSize: 11,
     fontWeight: '600',
-    marginTop: 1,
+    marginTop: 2,
   },
-
-  /* 4. Search & Filter Bar */
   searchFilterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    gap: 8,
+    gap: 10,
     marginBottom: 14,
   },
   searchBox: {
     flex: 1,
     height: 42,
-    borderRadius: 11,
+    borderRadius: 10,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1083,14 +989,15 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 12.5,
+    fontSize: 13,
+    fontWeight: '600',
     paddingVertical: 0,
   },
-  filterDropdownTrigger: {
+  filterTriggerBtn: {
     height: 42,
-    borderRadius: 11,
+    borderRadius: 10,
     borderWidth: 1,
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     justifyContent: 'center',
   },
   filterTriggerInner: {
@@ -1098,80 +1005,111 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  filterDropdownLabel: {
-    fontSize: 11.5,
-    fontWeight: '700',
+  filterTriggerText: {
+    fontSize: 12.5,
   },
-
-  /* 5. Staff Cards */
   cardListContainer: {
     paddingHorizontal: 16,
-    gap: 10,
+    gap: 12,
+  },
+  emptyBox: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 28,
+    alignItems: 'center',
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    marginTop: 12,
+  },
+  emptySub: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 18,
+  },
+  emptyCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 16,
+    paddingHorizontal: 16,
+    height: 40,
+    borderRadius: 10,
+  },
+  emptyCtaText: {
+    fontSize: 12.5,
+    fontWeight: '800',
   },
   staffCard: {
-    borderRadius: 15,
-    padding: 13,
+    borderRadius: 16,
     borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    padding: 14,
+    gap: 12,
   },
   staffCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  staffAvatarBlock: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
+    gap: 12,
   },
   staffAvatar: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   staffAvatarText: {
-    fontSize: 14,
+    color: '#FFFFFF',
+    fontSize: 15,
     fontWeight: '900',
   },
   staffIdentityText: {
     flex: 1,
   },
+  staffNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   staffName: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 15.5,
+    fontWeight: '900',
     letterSpacing: -0.2,
+    flexShrink: 1,
   },
   deptPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
   },
   deptPillText: {
-    fontSize: 8.5,
+    fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.3,
   },
   staffRole: {
-    fontSize: 11,
+    fontSize: 12.5,
     fontWeight: '700',
     marginTop: 2,
+  },
+  deleteIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   staffDetailsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
+    borderRadius: 11,
+    borderWidth: 1,
+    paddingVertical: 10,
     paddingHorizontal: 10,
-    borderRadius: 9,
-    marginBottom: 10,
   },
   staffDetailItem: {
     flex: 1,
@@ -1179,182 +1117,173 @@ const styles = StyleSheet.create({
   },
   staffDetailDivider: {
     width: 1,
-    height: 18,
-    backgroundColor: 'rgba(150, 150, 150, 0.15)',
+    height: 24,
   },
   staffDetailLabel: {
-    fontSize: 7.5,
+    fontSize: 9.5,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
   },
   staffDetailValue: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    marginTop: 1,
+    marginTop: 2,
   },
   staffActionFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
   },
-  phoneBtn: {
+  callBtn: {
     flex: 1,
-    height: 32,
-    borderRadius: 8,
-    borderWidth: 1,
+    height: 38,
+    borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
+    gap: 7,
   },
-  phoneBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  permissionPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    height: 32,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  permissionPillText: {
-    fontSize: 10.5,
+  callBtnText: {
+    fontSize: 12.5,
     fontWeight: '800',
   },
-
-  /* Empty State */
-  emptyBox: {
-    padding: 30,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    gap: 8,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  emptySub: {
-    fontSize: 12,
-    textAlign: 'center',
-    lineHeight: 17,
-  },
-  emptyCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 9,
-    marginTop: 6,
-  },
-  emptyCtaText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-
-  /* BottomSheet */
   modalRoot: {
     flex: 1,
     justifyContent: 'flex-end',
   },
+  dropdownSheetContainer: {
+    justifyContent: 'flex-end',
+  },
+  dropdownSheet: {
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 36,
+  },
   sheetContainer: {
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
-    borderWidth: 1,
-    padding: 18,
-    paddingBottom: 36,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 28,
   },
-  sheetHandle: {
+  dragHandleBar: {
+    alignItems: 'center',
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  dragHandle: {
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#94A3B8',
-    alignSelf: 'center',
-    marginBottom: 12,
   },
-  sheetTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-  },
-  sheetSubtitle: {
-    fontSize: 11.5,
-    marginTop: 2,
-  },
-  sheetOptionRow: {
+  dropdownHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
-    borderRadius: 11,
+    marginTop: 6,
+    marginBottom: 14,
+  },
+  dropdownKicker: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  dropdownTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+    marginTop: 2,
+  },
+  squareCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 5,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterOptionsList: {
+    gap: 6,
+  },
+  filterOptionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderRadius: 10,
     borderWidth: 1,
   },
-  sheetOptLabel: {
+  filterOptionIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterOptionLabel: {
     fontSize: 13,
     fontWeight: '800',
   },
-  filterCountBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  filterCountText: {
+  filterOptionDesc: {
     fontSize: 10.5,
-    fontWeight: '800',
+    fontWeight: '500',
+    marginTop: 1,
   },
   inputLabel: {
-    fontSize: 9.5,
+    fontSize: 10.5,
     fontWeight: '800',
-    letterSpacing: 0.5,
-    marginBottom: 4,
+    letterSpacing: 0.7,
+    marginBottom: 6,
   },
   textInput: {
-    height: 42,
+    height: 44,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 12,
-    fontSize: 13,
+    fontSize: 13.5,
+    fontWeight: '600',
   },
   roleChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 9,
     borderWidth: 1,
-    marginRight: 6,
+    marginRight: 8,
   },
   roleChipText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
   },
   shiftRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    padding: 9,
-    borderRadius: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
     borderWidth: 1,
   },
   shiftText: {
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontWeight: '700',
   },
   submitStaffBtn: {
-    height: 44,
+    height: 46,
     borderRadius: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    marginTop: 10,
+    gap: 7,
+    marginTop: 6,
   },
   submitStaffBtnText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
-    color: '#FFFFFF',
   },
 });

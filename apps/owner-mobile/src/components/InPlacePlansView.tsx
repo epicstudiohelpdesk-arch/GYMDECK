@@ -640,20 +640,6 @@ export const InPlacePlansView: React.FC<InPlacePlansViewProps> = ({ isDark = fal
               Icon: DollarSign,
             },
           ],
-          [
-            {
-              label: 'RETENTION INDEX',
-              value: `${portfolioStats.avgRetention}%`,
-              sub: 'Weighted score',
-              Icon: TrendingUp,
-            },
-            {
-              label: '5D EXPIRING',
-              value: `${portfolioStats.expiringSoonCount}`,
-              sub: `${formatCurrency(portfolioStats.forecastedRenewal)} pipeline`,
-              Icon: Calendar,
-            },
-          ],
         ].map((row, rowIdx) => (
           <View key={rowIdx} style={{ flexDirection: 'row', gap: 10 }}>
             {row.map((item) => {

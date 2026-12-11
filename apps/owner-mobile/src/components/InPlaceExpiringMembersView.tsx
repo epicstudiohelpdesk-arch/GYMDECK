@@ -523,15 +523,40 @@ export const InPlaceExpiringMembersView: React.FC<InPlaceExpiringMembersViewProp
 
         {/* Filter Dropdown Pill */}
         <TouchableOpacity
-          style={[styles.filterDropdownPill, isDark && styles.filterDropdownPillDark]}
+          style={[
+            styles.filterDropdownPill,
+            {
+              backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+              borderColor: selectedFilter !== 'All' ? '#F97316' : isDark ? '#334155' : '#E2E8F0',
+            },
+          ]}
           onPress={openFilterModal}
           activeOpacity={0.8}
         >
-          <FilterIcon size={14} color={isDark ? '#38BDF8' : '#0284C7'} strokeWidth={2.2} />
-          <Text style={[styles.filterDropdownPillText, isDark && styles.filterDropdownPillTextDark]}>
-            {FILTER_OPTIONS.find((f) => f.id === selectedFilter)?.label}
-          </Text>
-          <ChevronDown size={14} color={isDark ? '#94A3B8' : '#64748B'} />
+          <View style={styles.filterTriggerInner}>
+            <FilterIcon
+              size={15}
+              color={selectedFilter !== 'All' ? '#F97316' : isDark ? '#CBD5E1' : '#334155'}
+              strokeWidth={2.2}
+            />
+            <Text
+              style={[
+                styles.filterDropdownPillText,
+                {
+                  color: selectedFilter !== 'All' ? '#EA580C' : isDark ? '#FFFFFF' : '#0F172A',
+                  fontWeight: selectedFilter !== 'All' ? '800' : '700',
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {selectedFilter === 'All' ? 'Filter' : FILTER_OPTIONS.find((f) => f.id === selectedFilter)?.label}
+            </Text>
+            <ChevronDown
+              size={14}
+              color={selectedFilter !== 'All' ? '#EA580C' : '#94A3B8'}
+              strokeWidth={2.4}
+            />
+          </View>
         </TouchableOpacity>
       </View>
 
@@ -770,59 +795,99 @@ export const InPlaceExpiringMembersView: React.FC<InPlaceExpiringMembersViewProp
                 },
               ]}
             >
-              <View style={styles.filterModalHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <FilterIcon size={18} color={isDark ? '#38BDF8' : '#0284C7'} strokeWidth={2.2} />
-                  <Text style={[styles.filterModalTitle, isDark && styles.filterModalTitleDark]}>
+              <View style={styles.dragHandleBar}>
+                <View style={[styles.dragHandle, { backgroundColor: isDark ? '#334155' : '#CBD5E1' }]} />
+              </View>
+
+              <View
+                style={[
+                  styles.dropdownHeaderRow,
+                  {
+                    borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                    borderBottomWidth: 1,
+                    paddingBottom: 12,
+                  },
+                ]}
+              >
+                <View>
+                  <Text style={[styles.dropdownKicker, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                    COHORT SORT &amp; FILTERS
+                  </Text>
+                  <Text style={[styles.dropdownTitle, { color: isDark ? '#FFFFFF' : '#000000' }]}>
                     Filter Expiring Cohort
                   </Text>
                 </View>
                 <TouchableOpacity
                   onPress={closeFilterModal}
-                  style={styles.modalCloseSquare}
+                  style={[
+                    styles.squareCloseBtn,
+                    {
+                      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                    },
+                  ]}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <X size={16} color={isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.2} />
+                  <X size={15} color={isDark ? '#CBD5E1' : '#334155'} strokeWidth={2.4} />
                 </TouchableOpacity>
               </View>
 
               <View style={styles.filterOptionsList}>
-                {FILTER_OPTIONS.map((opt) => {
+                {FILTER_OPTIONS.map((opt, idx) => {
                   const isSelected = selectedFilter === opt.id;
                   const IconComp = opt.icon;
+                  const isLast = idx === FILTER_OPTIONS.length - 1;
                   return (
                     <TouchableOpacity
                       key={opt.id}
                       style={[
                         styles.filterOptionItem,
-                        isSelected && (isDark ? styles.filterOptionItemActiveDark : styles.filterOptionItemActive),
+                        isSelected
+                          ? {
+                              backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                              borderColor: isDark ? '#334155' : '#0F172A',
+                              borderRadius: 12,
+                            }
+                          : {
+                              backgroundColor: 'transparent',
+                              borderColor: 'transparent',
+                              borderBottomWidth: isLast ? 0 : 1,
+                              borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                              borderRadius: 0,
+                            },
                       ]}
                       onPress={() => {
                         setSelectedFilter(opt.id);
                         closeFilterModal();
                       }}
-                      activeOpacity={0.7}
+                      activeOpacity={0.75}
                     >
-                      <View
-                        style={[
-                          styles.filterOptionIconWrap,
-                          { backgroundColor: `${opt.color}15` },
-                        ]}
-                      >
-                        <IconComp size={16} color={opt.color} strokeWidth={2.2} />
+                      <View style={styles.filterOptionIconWrap}>
+                        <IconComp
+                          size={17}
+                          color={isSelected ? '#FFFFFF' : isDark ? '#CBD5E1' : '#0F172A'}
+                          strokeWidth={2.2}
+                        />
                       </View>
-                      <View style={{ flex: 1 }}>
+                      <View style={{ flex: 1, marginLeft: 10 }}>
                         <Text
                           style={[
                             styles.filterOptionLabel,
-                            isSelected && { color: opt.color, fontWeight: '700' },
-                            isDark && !isSelected && styles.filterOptionLabelDark,
+                            { color: isSelected ? '#FFFFFF' : isDark ? '#FFFFFF' : '#0F172A' },
                           ]}
                         >
                           {opt.label}
                         </Text>
-                        <Text style={styles.filterOptionDesc}>{opt.desc}</Text>
+                        <Text
+                          style={[
+                            styles.filterOptionDesc,
+                            { color: isSelected ? '#CBD5E1' : isDark ? '#94A3B8' : '#64748B' },
+                          ]}
+                        >
+                          {opt.desc}
+                        </Text>
                       </View>
-                      {isSelected && <Check size={18} color={opt.color} strokeWidth={2.5} />}
+                      {isSelected && <Check size={16} color="#FFFFFF" strokeWidth={2.8} />}
                     </TouchableOpacity>
                   );
                 })}
@@ -1252,27 +1317,19 @@ const styles = StyleSheet.create({
     color: '#F8FAFC',
   },
   filterDropdownPill: {
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+  },
+  filterTriggerInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F0F9FF',
-    borderWidth: 1,
-    borderColor: '#BAE6FD',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    height: 40,
     gap: 6,
   },
-  filterDropdownPillDark: {
-    backgroundColor: '#0F172A',
-    borderColor: '#0284C7',
-  },
   filterDropdownPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0284C7',
-  },
-  filterDropdownPillTextDark: {
-    color: '#38BDF8',
+    fontSize: 12.5,
   },
 
   /* 4. Expiring Members List */
@@ -1562,21 +1619,53 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   dropdownSheetContainer: {
-    width: '100%',
+    justifyContent: 'flex-end',
   },
   dropdownSheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 36,
+  },
+  dragHandleBar: {
+    alignItems: 'center',
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  dragHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+  },
+  dropdownHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+    marginBottom: 14,
+  },
+  dropdownKicker: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  dropdownTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+    marginTop: 2,
+  },
+  squareCloseBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 5,
     borderWidth: 1,
-    borderBottomWidth: 0,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 32,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filterModalOverlay: {
     flex: 1,
@@ -1608,16 +1697,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
   },
   filterOptionsList: {
-    gap: 8,
+    gap: 6,
   },
   filterOptionItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
     padding: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
   },
   filterOptionItemActive: {
     backgroundColor: '#F8FAFC',
@@ -1628,23 +1715,23 @@ const styles = StyleSheet.create({
     borderColor: '#475569',
   },
   filterOptionIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
   },
   filterOptionLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '800',
     color: '#0F172A',
   },
   filterOptionLabelDark: {
     color: '#F8FAFC',
   },
   filterOptionDesc: {
-    fontSize: 10,
-    color: '#64748B',
+    fontSize: 10.5,
+    fontWeight: '500',
     marginTop: 1,
   },
 
