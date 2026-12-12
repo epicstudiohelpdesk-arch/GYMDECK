@@ -227,6 +227,7 @@ export class MarketplaceCatalogService {
         )
         .returning();
       if (!updated) throw AppError.notFound('Variant not found.');
+      await this.syncProductAvailability(product.id);
       return updated;
     }
 
@@ -249,7 +250,41 @@ export class MarketplaceCatalogService {
       })
       .returning();
 
+    await this.syncProductAvailability(product.id);
     return inserted!;
+  }
+
+  /**
+   * AUD-05: Sync LIVE <-> OUT_OF_STOCK when variant stock is replenished or depleted.
+   */
+  async syncProductAvailability(productId: string): Promise<void> {
+    const [product] = await db
+      .select({ status: marketplaceProducts.status })
+      .from(marketplaceProducts)
+      .where(eq(marketplaceProducts.id, productId))
+      .limit(1);
+    if (!product || !['LIVE', 'OUT_OF_STOCK'].includes(product.status)) return;
+
+    const variants = await db
+      .select({
+        stockQty: marketplaceProductVariants.stockQty,
+        reservedQty: marketplaceProductVariants.reservedQty,
+        isActive: marketplaceProductVariants.isActive,
+      })
+      .from(marketplaceProductVariants)
+      .where(eq(marketplaceProductVariants.productId, productId));
+
+    const avail = variants
+      .filter((v) => v.isActive)
+      .reduce((sum, v) => sum + Math.max(0, v.stockQty - v.reservedQty), 0);
+
+    const nextStatus: ProductStatus = avail > 0 ? 'LIVE' : 'OUT_OF_STOCK';
+    if (nextStatus !== product.status) {
+      await db
+        .update(marketplaceProducts)
+        .set({ status: nextStatus, updatedAt: new Date() })
+        .where(eq(marketplaceProducts.id, productId));
+    }
   }
 
   /**

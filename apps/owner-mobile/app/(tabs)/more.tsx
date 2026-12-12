@@ -370,7 +370,7 @@ export default function MoreScreen() {
         }
       >
         {/* ============================================================ */}
-        {/* 2. ORDERS · INVENTORY ACTION CARDS                           */}
+        {/* 2. ORDERS · SELLER SHOP ACTION CARDS                         */}
         {/* ============================================================ */}
         <View style={[styles.supplyStripRow, { marginBottom: 10 }]}>
           {[
@@ -387,25 +387,13 @@ export default function MoreScreen() {
               route: '/member-orders',
             },
             {
-              key: 'inventory',
-              title: 'Inventory',
-              subtitle: 'Stock & SKUs',
-              icon: Package,
-              cardBg: isDark ? '#0F172A' : '#FFFFFF',
-              cardBorder: isDark ? '#1E293B' : '#E2E8F0',
-              iconColor: isDark ? '#F8FAFC' : '#09090B',
-              titleColor: isDark ? '#F8FAFC' : '#0F172A',
-              subColor: isDark ? '#94A3B8' : '#64748B',
-              route: '/inventory?tab=inventory',
-            },
-            {
               key: 'seller-marketplace',
               title: 'Seller Shop',
               subtitle: 'KYC & Payouts',
-              icon: ShoppingBag,
+              icon: Package,
               cardBg: isDark ? '#0F172A' : '#FFFFFF',
               cardBorder: isDark ? '#1E293B' : '#E2E8F0',
-              iconColor: '#EA580C',
+              iconColor: '#F4511E',
               titleColor: isDark ? '#F8FAFC' : '#0F172A',
               subColor: isDark ? '#94A3B8' : '#64748B',
               route: '/seller-marketplace',
@@ -453,9 +441,9 @@ export default function MoreScreen() {
           })}
         </View>
 
-        {/* My Orders Action Card (Owner Purchase Orders & Restock Ledger) */}
+        {/* My Orders Action Card (Seller Marketplace Orders Hub) */}
         <TouchableOpacity
-          onPress={() => router.push('/inventory?tab=orders' as any)}
+          onPress={() => router.push('/seller-marketplace?tab=orders' as any)}
           delayPressIn={0}
           activeOpacity={0.82}
           accessibilityRole="button"

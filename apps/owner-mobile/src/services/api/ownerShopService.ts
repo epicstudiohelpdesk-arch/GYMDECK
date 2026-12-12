@@ -148,6 +148,7 @@ export class OwnerShopService {
     description: string;
     ingredients?: string | null;
     fssaiLicense?: string | null;
+    imagesJson?: string[];
     supportsGymPickup?: boolean;
     supportsSelfDelivery?: boolean;
     supportsPlatformCourier?: boolean;
@@ -174,6 +175,35 @@ export class OwnerShopService {
       `/owner/shop/products/${productId}/submit`
     );
     return res.data.data.product;
+  }
+
+  public static async upsertVariant(
+    productId: string,
+    payload: {
+      variantId?: string;
+      sku: string;
+      flavour?: string | null;
+      sizeLabel?: string | null;
+      mrpMinor: number;
+      priceMinor: number;
+      stockQty: number;
+      batchNumber?: string | null;
+      expiryDate?: string | null;
+    }
+  ): Promise<MarketplaceVariantDto> {
+    const res = await apiClient.put<ApiResponse<{ variant: MarketplaceVariantDto }>>(
+      `/owner/shop/products/${productId}/variants`,
+      payload
+    );
+    return res.data.data.variant;
+  }
+
+  public static async createDispute(
+    orderId: string,
+    payload: { subject: string; description: string }
+  ) {
+    const res = await apiClient.post(`/owner/shop/orders/${orderId}/dispute`, payload);
+    return res.data.data;
   }
 
   public static async listOrders(status?: string): Promise<SellerOrderDto[]> {

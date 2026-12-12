@@ -27,6 +27,7 @@ import {
   buildCompanyUpiIntent,
   calculateCheckoutDiscounts,
   calculateCommissionBreakdown,
+  calculateShippingMinor,
   FulfilmentMode,
   generateOrderNumber,
   MarketplacePaymentMethod,
@@ -294,12 +295,7 @@ export class MarketplaceOrderService {
         remainingCoins -= coinsForOrder;
         const coinDisc = coinsForOrder * 100;
 
-        const shippingMinor =
-          input.fulfilmentMode === 'PLATFORM_COURIER'
-            ? 4900
-            : input.fulfilmentMode === 'SELLER_SELF_DELIVERY'
-              ? 2900
-              : 0;
+        const shippingMinor = calculateShippingMinor(1, input.fulfilmentMode);
 
         const totalMinor = Math.max(100, sellerSubtotal - streakDisc - coinDisc + shippingMinor);
         totalPayableAcrossOrders += totalMinor;
@@ -466,6 +462,14 @@ export class MarketplaceOrderService {
           initialPaymentStatus,
         ]
       );
+
+      // AUD-05: Synchronize product OUT_OF_STOCK status when all variants reach 0 availability
+      const affectedProductIds = Array.from(
+        new Set(lockedVariantsRes.rows.map((r) => r.product_id))
+      );
+      for (const pid of affectedProductIds) {
+        await this.syncProductAvailabilityTx(client, pid);
+      }
 
       // Clear cart items after successful order placement
       await client.query(`DELETE FROM marketplace_cart_items WHERE cart_id = $1`, [activeCart.id]);
@@ -942,10 +946,13 @@ export class MarketplaceOrderService {
       const res = await client.query<{
         id: string;
         order_number: string;
+        checkout_group_id: string;
+        seller_id: string;
         status: string;
         coins_redeemed: number;
+        net_seller_payable_minor: string;
       }>(
-        `SELECT id, order_number, status, coins_redeemed
+        `SELECT id, order_number, checkout_group_id, seller_id, status, coins_redeemed, net_seller_payable_minor
          FROM marketplace_orders
          WHERE id = $1 AND gym_id = $2 AND member_id = $3
          FOR UPDATE`,
@@ -953,9 +960,15 @@ export class MarketplaceOrderService {
       );
       const ord = res.rows[0];
       if (!ord) throw AppError.notFound('Order not found.');
+      if (ord.status === 'CANCELLED') {
+        await client.query('COMMIT');
+        return { orderId: ord.id, status: 'CANCELLED', idempotent: true };
+      }
       if (!['PLACED', 'PAYMENT_UNDER_REVIEW', 'PAID', 'SELLER_ACCEPTED'].includes(ord.status)) {
         throw AppError.conflict(`Order cannot be cancelled once '${ord.status}'.`);
       }
+
+      const wasPaid = ['PAID', 'SELLER_ACCEPTED'].includes(ord.status);
 
       const holds = await client.query<{
         id: string;
@@ -988,12 +1001,58 @@ export class MarketplaceOrderService {
         );
       }
 
-      if (ord.coins_redeemed > 0) {
-        await client.query(
-          `INSERT INTO marketplace_coin_ledger (gym_id, member_id, order_id, entry_type, coins_delta, reason)
-           VALUES ($1, $2, $3, 'REVERSED', $4, $5)`,
-          [gymId, memberId, ord.id, ord.coins_redeemed, `Cancelled order ${ord.order_number}`]
+      // AUD-02: Idempotent ledger reversal & REFUND_PENDING for paid-order cancellations
+      if (wasPaid) {
+        const existingClawback = await client.query(
+          `SELECT id FROM marketplace_ledger_entries
+           WHERE order_id = $1 AND entry_type = 'REFUND_CLAWBACK'
+           LIMIT 1`,
+          [ord.id]
         );
+        if (existingClawback.rows.length === 0) {
+          await client.query(
+            `INSERT INTO marketplace_ledger_entries (seller_id, order_id, entry_type, amount_minor, notes)
+             VALUES ($1, $2, 'REFUND_CLAWBACK', $3, $4)`,
+            [
+              ord.seller_id,
+              ord.id,
+              -Number(ord.net_seller_payable_minor),
+              `Paid order ${ord.order_number} cancelled by member`,
+            ]
+          );
+        }
+
+        await client.query(
+          `UPDATE marketplace_payments
+           SET status = 'REFUND_PENDING', updated_at = NOW()
+           WHERE checkout_group_id = $1 AND status IN ('APPROVED', 'PAID_AT_COUNTER')`,
+          [ord.checkout_group_id]
+        );
+      }
+
+      if (ord.coins_redeemed > 0) {
+        const existingCoinRev = await client.query(
+          `SELECT id FROM marketplace_coin_ledger
+           WHERE order_id = $1 AND entry_type = 'REVERSED'
+           LIMIT 1`,
+          [ord.id]
+        );
+        if (existingCoinRev.rows.length === 0) {
+          await client.query(
+            `INSERT INTO marketplace_coin_ledger (gym_id, member_id, order_id, entry_type, coins_delta, reason)
+             VALUES ($1, $2, $3, 'REVERSED', $4, $5)`,
+            [gymId, memberId, ord.id, ord.coins_redeemed, `Cancelled order ${ord.order_number}`]
+          );
+        }
+      }
+
+      // AUD-05: Restore LIVE status if stock was replenished on cancellation
+      const orderProducts = await client.query<{ product_id: string }>(
+        `SELECT DISTINCT product_id FROM marketplace_order_items WHERE order_id = $1`,
+        [ord.id]
+      );
+      for (const row of orderProducts.rows) {
+        await this.syncProductAvailabilityTx(client, row.product_id);
       }
 
       await client.query(
@@ -1010,6 +1069,34 @@ export class MarketplaceOrderService {
       throw err;
     } finally {
       client.release();
+    }
+  }
+
+  /**
+   * AUD-05: Synchronize product status between LIVE and OUT_OF_STOCK based on total variant availability.
+   * Preserves DRAFT, PENDING_REVIEW, REJECTED, and TAKEN_DOWN states.
+   */
+  private async syncProductAvailabilityTx(client: PoolClient, productId: string): Promise<void> {
+    const prodRes = await client.query<{ status: string }>(
+      `SELECT status FROM marketplace_products WHERE id = $1 FOR UPDATE`,
+      [productId]
+    );
+    const prod = prodRes.rows[0];
+    if (!prod || !['LIVE', 'OUT_OF_STOCK'].includes(prod.status)) return;
+
+    const availRes = await client.query<{ avail: string }>(
+      `SELECT COALESCE(SUM(GREATEST(0, stock_qty - reserved_qty)), 0)::text AS avail
+       FROM marketplace_product_variants
+       WHERE product_id = $1 AND is_active = TRUE`,
+      [productId]
+    );
+    const avail = Number(availRes.rows[0]?.avail || 0);
+    const nextStatus = avail > 0 ? 'LIVE' : 'OUT_OF_STOCK';
+    if (nextStatus !== prod.status) {
+      await client.query(
+        `UPDATE marketplace_products SET status = $2, updated_at = NOW() WHERE id = $1`,
+        [productId, nextStatus]
+      );
     }
   }
 

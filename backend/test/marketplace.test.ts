@@ -21,6 +21,7 @@ import { hashPassword } from '../shared/security/crypto';
 import {
   calculateCheckoutDiscounts,
   calculateCommissionBreakdown,
+  calculateShippingMinor,
   marketplaceCatalogService,
   marketplaceFulfilmentService,
   marketplaceOrderService,
@@ -370,6 +371,52 @@ async function runTests() {
     });
     assert.equal(review.rating, 5);
     console.log('✅ Pickup OTP, 7-day hold release, payout settlement & verified review passed.');
+
+    console.log('--- 7. Regression Tests: IDOR (AUD-01), Paid Cancel Clawback (AUD-02), Stock Sync (AUD-05), Shipping (AUD-06) ---');
+    // AUD-01: Cross-member dispute must be rejected
+    await assert.rejects(
+      marketplaceFulfilmentService.createDispute({
+        orderId,
+        actorType: 'MEMBER',
+        actorId: thirdBuyerId,
+        subject: 'Unauthorized dispute',
+        description: 'Should be blocked',
+      }),
+      /Order not found/
+    );
+
+    // AUD-06: Multi-seller shipping parity
+    assert.equal(calculateShippingMinor(2, 'PLATFORM_COURIER'), 9800);
+    assert.equal(calculateShippingMinor(2, 'SELLER_SELF_DELIVERY'), 5800);
+    assert.equal(calculateShippingMinor(2, 'GYM_PICKUP'), 0);
+
+    // AUD-02: Paid-order cancellation ledger reversal + idempotency
+    const secondOrderId = secondCheckout.orders[0]!.id as string;
+    await marketplaceOrderService.submitPaymentUtr(gymA.gymId, thirdBuyerId, secondCheckout.paymentId, {
+      utrReference: `UTR2${Date.now().toString().slice(-7)}`,
+    });
+    await marketplaceOrderService.adminVerifyCompanyUpiPayment({
+      paymentId: secondCheckout.paymentId,
+      adminId,
+      decision: 'APPROVE',
+    });
+    const cancel1 = await marketplaceOrderService.cancelOrderByMember(gymA.gymId, thirdBuyerId, secondOrderId);
+    assert.equal(cancel1.status, 'CANCELLED');
+    const cancel2 = await marketplaceOrderService.cancelOrderByMember(gymA.gymId, thirdBuyerId, secondOrderId);
+    assert.equal((cancel2 as any).idempotent, true);
+
+    const clawbacks = await getDatabasePool().query(
+      `SELECT id FROM marketplace_ledger_entries WHERE order_id = $1 AND entry_type = 'REFUND_CLAWBACK'`,
+      [secondOrderId]
+    );
+    assert.equal(clawbacks.rows.length, 1, 'Exactly one REFUND_CLAWBACK entry must exist');
+
+    const payStatus = await getDatabasePool().query(
+      `SELECT status FROM marketplace_payments WHERE id = $1`,
+      [secondCheckout.paymentId]
+    );
+    assert.equal(payStatus.rows[0].status, 'REFUND_PENDING');
+    console.log('✅ IDOR, idempotent paid-order clawback & multi-seller shipping regressions passed.');
   } finally {
     const pool = getDatabasePool();
     for (const gid of createdGymIds) {

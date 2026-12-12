@@ -9,14 +9,18 @@
  *  - Order tracking: 6-digit Pickup OTP, 7-day Returns, and Verified Reviews
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
+  KeyboardAvoidingView,
   Linking,
   Modal,
+  Platform,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -24,9 +28,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Rect } from 'react-native-svg';
 import {
   Award,
   CheckCircle2,
+  Copy,
+  ExternalLink,
   Minus,
   Package,
   Plus,
@@ -37,6 +44,7 @@ import {
   Star,
   X,
 } from 'lucide-react-native';
+import qrcode from '../../../src/utils/qrLib';
 import { memberShopService, ShopProductDto, ShopVariantDto } from '../../../src/services/api/memberShopService';
 
 type ShopViewTab = 'browse' | 'cart' | 'orders';
@@ -44,6 +52,38 @@ type ShopViewTab = 'browse' | 'cart' | 'orders';
 function formatInr(minor: number | undefined | null): string {
   const n = Number(minor || 0) / 100;
   return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+}
+
+function CompanyUpiQr({ value, size = 156 }: { value: string; size?: number }) {
+  const matrix = useMemo(() => {
+    const qr = qrcode(0, 'M');
+    qr.addData(value);
+    qr.make();
+    const count = qr.getModuleCount();
+    const rows: boolean[][] = [];
+    for (let r = 0; r < count; r += 1) {
+      const row: boolean[] = [];
+      for (let c = 0; c < count; c += 1) {
+        row.push(Boolean(qr.isDark(r, c)));
+      }
+      rows.push(row);
+    }
+    return rows;
+  }, [value]);
+
+  const total = matrix.length + 8;
+  return (
+    <View style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 12 }}>
+      <Svg width={size} height={size} viewBox={`0 0 ${total} ${total}`}>
+        <Rect width={total} height={total} fill="#FFFFFF" />
+        {matrix.map((row, r) =>
+          row.map((on, c) =>
+            on ? <Rect key={`${r}-${c}`} x={c + 4} y={r + 4} width={1} height={1} fill="#000000" /> : null
+          )
+        )}
+      </Svg>
+    </View>
+  );
 }
 
 export default function MemberShopScreen() {
@@ -354,7 +394,20 @@ export default function MemberShopScreen() {
                     key={p.id}
                     onPress={() => openProductDetail(p)}
                     style={styles.productCard}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${p.title}`}
                   >
+                    {p.imagesJson?.[0] ? (
+                      <Image
+                        source={{ uri: p.imagesJson[0] }}
+                        style={styles.productThumb}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <View style={styles.productThumbPlaceholder}>
+                        <ShoppingBag size={24} color="#71717A" />
+                      </View>
+                    )}
                     <View style={styles.cardTopRow}>
                       <View style={styles.verifiedTag}>
                         <ShieldCheck size={12} color="#111318" />
@@ -597,6 +650,40 @@ export default function MemberShopScreen() {
                       {ord.sellerName} · {ord.fulfilmentMode} · {formatInr(ord.totalMinor)}
                     </Text>
 
+                    {ord.payment?.status === 'REFUND_PENDING' ? (
+                      <Text style={styles.refundPendingText}>
+                        Refund Pending · Amount will be credited back to your UPI/Bank
+                      </Text>
+                    ) : null}
+
+                    {ord.payment?.status === 'REJECTED' && ord.payment?.rejectionReason ? (
+                      <Text style={styles.rejectedText}>
+                        Payment Rejected: {ord.payment.rejectionReason}
+                      </Text>
+                    ) : null}
+
+                    {ord.status === 'SHIPPED' && ord.shipment?.awbNumber ? (
+                      <View style={styles.shipmentInfoBox}>
+                        <Text style={styles.summaryLine}>
+                          Courier: {ord.shipment.courierName || ord.shipment.provider} · AWB:{' '}
+                          {ord.shipment.awbNumber}
+                        </Text>
+                        {ord.shipment.trackingUrl ? (
+                          <TouchableOpacity
+                            onPress={() => Linking.openURL(ord.shipment.trackingUrl).catch(() => {})}
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 }}
+                            accessibilityRole="button"
+                            accessibilityLabel="Track shipment"
+                          >
+                            <ExternalLink size={12} color="#C6F432" />
+                            <Text style={{ color: '#C6F432', fontSize: 12, fontWeight: '800' }}>
+                              Track Shipment
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+                    ) : null}
+
                     {ord.status === 'READY_FOR_PICKUP' && ord.pickupOtp ? (
                       <View style={styles.otpBanner}>
                         <Text style={styles.otpLabel}>COUNTER PICKUP OTP</Text>
@@ -622,6 +709,35 @@ export default function MemberShopScreen() {
                       >
                         <Text style={styles.voltBtnText}>
                           {ord.payment.status === 'REJECTED' ? 'Re-submit UTR' : 'Submit Company UPI UTR'}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+
+                    {['PLACED', 'PAYMENT_UNDER_REVIEW', 'PAID', 'SELLER_ACCEPTED'].includes(ord.status) ? (
+                      <TouchableOpacity
+                        onPress={() =>
+                          Alert.alert('Cancel Order', `Cancel ${ord.orderNumber}?`, [
+                            { text: 'Keep Order', style: 'cancel' },
+                            {
+                              text: 'Cancel Order',
+                              style: 'destructive',
+                              onPress: async () => {
+                                try {
+                                  await memberShopService.cancelOrder(ord.id, 'Cancelled by member');
+                                  await loadAll();
+                                } catch (err: any) {
+                                  Alert.alert('Error', err?.message || 'Unable to cancel order.');
+                                }
+                              },
+                            },
+                          ])
+                        }
+                        style={[styles.outlineBtn, { borderColor: '#EF4444', marginTop: 8 }]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Cancel order ${ord.orderNumber}`}
+                      >
+                        <Text style={[styles.outlineBtnText, { color: '#EF4444' }]}>
+                          Cancel Order
                         </Text>
                       </TouchableOpacity>
                     ) : null}
@@ -739,46 +855,76 @@ export default function MemberShopScreen() {
 
       {/* Company UPI Payment & UTR Modal */}
       <Modal visible={Boolean(utrModalData)} animationType="slide" transparent>
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <View style={styles.modalCard}>
             <View style={styles.cardTopRow}>
               <Text style={styles.productTitle}>Pay via Company UPI</Text>
-              <TouchableOpacity onPress={() => setUtrModalData(null)}>
+              <TouchableOpacity
+                onPress={() => setUtrModalData(null)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close payment modal"
+              >
                 <X size={20} color="#FFF" />
               </TouchableOpacity>
             </View>
-            <Text style={styles.detailDesc}>
-              Pay <Text style={{ color: '#C6F432', fontWeight: '800' }}>{formatInr(utrModalData?.totalMinor)}</Text> to:
-            </Text>
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryLine}>Beneficiary: {utrModalData?.beneficiaryName}</Text>
-              <Text style={[styles.summaryHighlight, { fontSize: 15 }]}>
-                UPI ID: {utrModalData?.companyUpiVpa}
+            <ScrollView style={{ maxHeight: 500 }} keyboardShouldPersistTaps="handled">
+              <Text style={styles.detailDesc}>
+                Pay <Text style={{ color: '#C6F432', fontWeight: '800' }}>{formatInr(utrModalData?.totalMinor)}</Text> to:
               </Text>
-            </View>
-            {utrModalData?.upiIntentUrl ? (
-              <TouchableOpacity
-                onPress={() => Linking.openURL(utrModalData.upiIntentUrl!).catch(() => {})}
-                style={styles.outlineBtn}
-              >
-                <Text style={styles.outlineBtnText}>Open UPI Payment App</Text>
-              </TouchableOpacity>
-            ) : null}
-            <Text style={styles.sectionHeading}>Enter 12-Digit UPI UTR / Reference *</Text>
-            <TextInput
-              value={utrInput}
-              onChangeText={setUtrInput}
-              placeholder="e.g. 423198765432"
-              placeholderTextColor="#71717A"
-              autoCapitalize="characters"
-              style={styles.darkInput}
-            />
+              <View style={styles.summaryBox}>
+                <Text style={styles.summaryLine}>Beneficiary: {utrModalData?.beneficiaryName}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+                  <Text style={[styles.summaryHighlight, { fontSize: 15 }]}>
+                    {utrModalData?.companyUpiVpa}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() =>
+                      Share.share({ message: utrModalData?.companyUpiVpa || '' }).catch(() => {})
+                    }
+                    style={styles.copyChip}
+                    accessibilityRole="button"
+                    accessibilityLabel="Copy or share Company UPI ID"
+                  >
+                    <Copy size={12} color="#111318" />
+                    <Text style={{ color: '#111318', fontSize: 11, fontWeight: '800' }}>Copy UPI</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {utrModalData?.upiIntentUrl ? (
+                <View style={{ alignItems: 'center', marginVertical: 10 }}>
+                  <CompanyUpiQr value={utrModalData.upiIntentUrl} size={156} />
+                </View>
+              ) : null}
+
+              {utrModalData?.upiIntentUrl ? (
+                <TouchableOpacity
+                  onPress={() => Linking.openURL(utrModalData.upiIntentUrl!).catch(() => {})}
+                  style={styles.outlineBtn}
+                >
+                  <Text style={styles.outlineBtnText}>Open UPI Payment App</Text>
+                </TouchableOpacity>
+              ) : null}
+              <Text style={[styles.sectionHeading, { marginTop: 10 }]}>Enter 12-Digit UPI UTR / Reference *</Text>
+              <TextInput
+                value={utrInput}
+                onChangeText={setUtrInput}
+                placeholder="e.g. 423198765432"
+                placeholderTextColor="#71717A"
+                autoCapitalize="characters"
+                style={styles.darkInput}
+              />
+            </ScrollView>
             <TouchableOpacity onPress={handleSubmitUtr} style={styles.voltBtn}>
               <CheckCircle2 size={16} color="#111318" />
               <Text style={styles.voltBtnText}>Submit UTR for Verification</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* 7-Day Return Request Modal */}
@@ -1085,6 +1231,28 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     padding: 20,
     gap: 10,
+  },
+  productThumb: { width: '100%', height: 140, borderRadius: 12, marginBottom: 6, backgroundColor: '#121315' },
+  productThumbPlaceholder: {
+    width: '100%',
+    height: 96,
+    borderRadius: 12,
+    marginBottom: 6,
+    backgroundColor: '#121315',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shipmentInfoBox: { backgroundColor: '#121315', borderRadius: 10, padding: 10, marginTop: 4 },
+  refundPendingText: { color: '#FACC15', fontSize: 11, fontWeight: '700', marginTop: 4 },
+  rejectedText: { color: '#EF4444', fontSize: 11, fontWeight: '700', marginTop: 4 },
+  copyChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#C6F432',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   detailDesc: { color: '#D4D4D8', fontSize: 13, lineHeight: 19, marginTop: 6 },
   metaText: { color: '#9CA3AF', fontSize: 11, marginTop: 4 },

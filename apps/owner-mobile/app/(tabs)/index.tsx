@@ -70,7 +70,6 @@ import { InPlaceStaffRolesView } from '../../src/components/InPlaceStaffRolesVie
 import { InPlacePTClientsView } from '../../src/components/InPlacePTClientsView';
 import { InPlacePTPackagesView } from '../../src/components/InPlacePTPackagesView';
 import { InPlaceCCTVView } from '../../src/components/InPlaceCCTVView';
-import { InPlaceInventoryView } from '../../src/components/InPlaceInventoryView';
 import { InPlaceDailyCheckinView } from '../../src/components/InPlaceDailyCheckinView';
 import { MemberShopOrdersSection } from '../../src/components/MemberShopOrdersHub';
 import { QrScannerModal } from '../../src/components/QrScannerModal';
@@ -397,29 +396,6 @@ const renderCctvCategoryIcon = (_isDark: boolean, active: boolean) => {
       <Path d="M16 10l4.3-2.5a.9.9 0 0 1 1.35.78v7.44a.9.9 0 0 1-1.35.78L16 14" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} strokeLinejoin="round" />
       <Rect x="2.4" y="6.4" width="13.6" height="11.2" rx="2.6" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
       <Circle cx="9.2" cy="12" r="2.2" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.5} />
-    </Svg>
-  );
-};
-
-// 12. Inventory Icon (3D Package Cube: Solid White + Dark Isometric Seams when Active)
-const renderInventoryCategoryIcon = (_isDark: boolean, active: boolean) => {
-  if (active) {
-    return (
-      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-        <Path
-          d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2l8-4.4z"
-          fill="#FFFFFF"
-        />
-        <Path d="M4.3 7.4L12 11.7l7.7-4.3M12 11.7v9.3" stroke="#14100D" strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" />
-        <Path d="M8.2 5l7.7 4.3" stroke="#14100D" strokeWidth={1.5} strokeLinecap="round" />
-      </Svg>
-    );
-  }
-  return (
-    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-      <Path d="M12 2.8l8 4.4v9.6l-8 4.4-8-4.4V7.2l8-4.4z" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} strokeLinejoin="round" />
-      <Path d="M4.3 7.4L12 11.7l7.7-4.3M12 11.7v9.3" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M8.2 5l7.7 4.3" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.45} strokeLinecap="round" />
     </Svg>
   );
 };
@@ -1967,12 +1943,6 @@ export default function OwnerHomeScreen() {
                 return (
                   <View key={catId} style={visibleStyle}>
                     <InPlacePTPackagesView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-                  </View>
-                );
-              case 'inventory':
-                return (
-                  <View key={catId} style={visibleStyle}>
-                    <InPlaceInventoryView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
                   </View>
                 );
               default:

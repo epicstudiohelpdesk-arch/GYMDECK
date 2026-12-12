@@ -299,3 +299,17 @@ export function generateOrderNumber(): string {
   const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
   return `GD-${ymd}-${rand}`;
 }
+
+/**
+ * Shared shipping fee calculator used by both checkout preview and order placement.
+ * Charges per distinct seller suborder for delivery modes.
+ */
+export function calculateShippingMinor(
+  sellerCount: number,
+  fulfilmentMode?: FulfilmentMode | null
+): number {
+  const count = Math.max(1, sellerCount);
+  if (fulfilmentMode === 'PLATFORM_COURIER') return 4900 * count;
+  if (fulfilmentMode === 'SELLER_SELF_DELIVERY') return 2900 * count;
+  return 0;
+}

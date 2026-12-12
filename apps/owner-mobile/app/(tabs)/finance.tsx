@@ -111,7 +111,6 @@ import { InPlaceStaffRolesView } from '../../src/components/InPlaceStaffRolesVie
 import { InPlacePTClientsView } from '../../src/components/InPlacePTClientsView';
 import { InPlacePTPackagesView } from '../../src/components/InPlacePTPackagesView';
 import { InPlaceCCTVView } from '../../src/components/InPlaceCCTVView';
-import { InPlaceInventoryView } from '../../src/components/InPlaceInventoryView';
 import { MonetaryCollectFeesView } from '../../src/components/MonetaryCollectFeesView';
 import { MonetaryPaymentHistoryView } from '../../src/components/MonetaryPaymentHistoryView';
 import { QrScannerModal } from '../../src/components/QrScannerModal';
@@ -1083,12 +1082,6 @@ export default function FinanceScreen() {
               return (
                 <View key={catId} style={visibleStyle}>
                   <InPlacePTPackagesView isDark={isDark} onClose={() => setActiveCategory(null)} />
-                </View>
-              );
-            case 'inventory':
-              return (
-                <View key={catId} style={visibleStyle}>
-                  <InPlaceInventoryView isDark={isDark} onClose={() => setActiveCategory(null)} />
                 </View>
               );
             default:

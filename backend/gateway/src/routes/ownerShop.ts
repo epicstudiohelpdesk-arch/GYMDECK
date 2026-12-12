@@ -4,7 +4,7 @@
 
 import { Router, Request } from 'express';
 import { z } from 'zod';
-import { requirePermission } from '../middleware/rbacMiddleware';
+import { requirePermission, requireRole } from '../middleware/rbacMiddleware';
 import { AppError } from '../../../shared/errors';
 import { validateBody } from '../../../shared/validation';
 import {
@@ -16,6 +16,9 @@ import {
 } from '../../../services/marketplace';
 
 const router: Router = Router();
+
+// AUD-04: Restrict all seller KYC, bank/UPI, catalog, order & payout operations to OWNER / MANAGER
+router.use(requireRole(['OWNER', 'MANAGER']));
 
 function ownerCtx(req: Request) {
   const gymId = req.user?.gymId;
@@ -358,6 +361,32 @@ router.post(
         req.body.proofOfDeliveryUrl
       );
       res.status(200).json({ success: true, data: result });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  '/orders/:orderId/dispute',
+  requirePermission('payments.write'),
+  validateBody(
+    z.object({
+      subject: z.string().min(3).max(200),
+      description: z.string().min(5).max(3000),
+    })
+  ),
+  async (req, res, next) => {
+    try {
+      const { gymId } = ownerCtx(req);
+      const sellerId = await resolveApprovedOrExistingSellerId(gymId);
+      const dispute = await marketplaceFulfilmentService.createDispute({
+        orderId: req.params.orderId!,
+        actorType: 'SELLER',
+        actorId: sellerId,
+        ...req.body,
+      });
+      res.status(201).json({ success: true, data: { dispute } });
     } catch (err) {
       next(err);
     }

@@ -25,6 +25,7 @@ import {
 import {
   buildCompanyUpiIntent,
   calculateCheckoutDiscounts,
+  calculateShippingMinor,
   ProductCategory,
 } from './types';
 import { dashboardService } from '../member/dashboardService';
@@ -530,12 +531,8 @@ export class MarketplaceShopService {
       coinsPer100Inr: loyaltyRule.coinsPer100Inr,
     });
 
-    const shippingMinor =
-      params.fulfilmentMode === 'PLATFORM_COURIER'
-        ? 4900
-        : params.fulfilmentMode === 'SELLER_SELF_DELIVERY'
-          ? 2900
-          : 0;
+    const distinctSellerCount = new Set(cart.items.map((i: any) => i.sellerId)).size;
+    const shippingMinor = calculateShippingMinor(distinctSellerCount, params.fulfilmentMode);
 
     const totalMinor = Math.max(
       100,

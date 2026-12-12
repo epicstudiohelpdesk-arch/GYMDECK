@@ -114,7 +114,7 @@ export class MarketplaceFulfilmentService {
         .update(marketplaceShipments)
         .set({
           status: 'READY_FOR_PICKUP',
-          metaJson: { pickupOtpEnc: otpEnc },
+          metaJson: sql`COALESCE(${marketplaceShipments.metaJson}, '{}'::jsonb) || ${JSON.stringify({ pickupOtpEnc: otpEnc })}::jsonb`,
           updatedAt: new Date(),
         })
         .where(eq(marketplaceShipments.orderId, order.id));
@@ -748,7 +748,7 @@ export class MarketplaceFulfilmentService {
   }
 
   /**
-   * Create dispute (Member or Seller).
+   * Create dispute (Member or Seller) with strict order ownership check (AUD-01).
    */
   async createDispute(params: {
     orderId: string;
@@ -763,6 +763,13 @@ export class MarketplaceFulfilmentService {
       .where(eq(marketplaceOrders.id, params.orderId))
       .limit(1);
     if (!order) throw AppError.notFound('Order not found.');
+
+    if (params.actorType === 'MEMBER' && order.memberId !== params.actorId) {
+      throw AppError.notFound('Order not found.');
+    }
+    if (params.actorType === 'SELLER' && order.sellerId !== params.actorId) {
+      throw AppError.notFound('Order not found.');
+    }
 
     const [created] = await db
       .insert(marketplaceDisputes)
