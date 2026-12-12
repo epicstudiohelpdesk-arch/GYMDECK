@@ -8,6 +8,7 @@ import ownerRouter from './owner';
 import syncRouter from './sync';
 import webhookRouter from './webhooks';
 import courierWebhookRouter from './webhooksCourier';
+import mediaMarketplaceRouter from './mediaMarketplace';
 import paymentConfigRouter from './paymentConfig';
 import cctvRouter from './cctv';
 import emailRouter from './email';
@@ -40,6 +41,9 @@ router.use('/v1/sync', syncRouter);
 // Provider Webhooks API (/v1/webhooks)
 router.use('/v1/webhooks/courier', courierWebhookRouter);
 router.use('/v1/webhooks', webhookRouter);
+
+// Marketplace Media Delivery (/v1/media/marketplace)
+router.use('/v1/media/marketplace', mediaMarketplaceRouter);
 
 // GymDeck Central Internal Control Plane API (/v1/central)
 router.use('/v1/central', centralRouter);

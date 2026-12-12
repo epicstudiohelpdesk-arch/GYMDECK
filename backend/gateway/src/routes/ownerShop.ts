@@ -3,6 +3,7 @@
  */
 
 import { Router, Request } from 'express';
+import express from 'express';
 import { z } from 'zod';
 import { requirePermission, requireRole } from '../middleware/rbacMiddleware';
 import { AppError } from '../../../shared/errors';
@@ -10,6 +11,7 @@ import { validateBody } from '../../../shared/validation';
 import {
   marketplaceCatalogService,
   marketplaceFulfilmentService,
+  marketplaceMediaService,
   marketplaceOrderService,
   marketplaceSellerService,
   PRODUCT_CATEGORIES,
@@ -411,6 +413,80 @@ router.get('/payouts', requirePermission('payments.read'), async (req, res, next
     }
     const summary = await marketplaceFulfilmentService.getSellerPayoutSummary(seller.id);
     res.status(200).json({ success: true, data: summary });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 5. Native Media & Private KYC Upload Lifecycle
+router.post(
+  '/media/init',
+  requirePermission('settings.write'),
+  validateBody(
+    z.object({
+      category: z.enum(['PRODUCT_IMAGE', 'KYC_DOCUMENT']),
+      originalName: z.string().min(1).max(255),
+      mimeType: z.string().min(3).max(80),
+      fileSizeBytes: z.number().int().positive(),
+      idempotencyKey: z.string().max(128).optional(),
+    })
+  ),
+  async (req, res, next) => {
+    try {
+      const { gymId } = ownerCtx(req);
+      const sellerId = await resolveApprovedOrExistingSellerId(gymId);
+      const data = await marketplaceMediaService.initUpload({
+        sellerId,
+        ...req.body,
+      });
+      res.status(201).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.put(
+  '/media/:assetId/upload',
+  requirePermission('settings.write'),
+  express.raw({ type: '*/*', limit: '12mb' }),
+  async (req, res, next) => {
+    try {
+      const { gymId } = ownerCtx(req);
+      const sellerId = await resolveApprovedOrExistingSellerId(gymId);
+      const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body || '');
+      const data = await marketplaceMediaService.uploadBinary({
+        sellerId,
+        assetId: req.params.assetId!,
+        buffer,
+      });
+      res.status(200).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.get('/media/kyc/:assetId/signed-url', requirePermission('settings.read'), async (req, res, next) => {
+  try {
+    const { gymId } = ownerCtx(req);
+    const sellerId = await resolveApprovedOrExistingSellerId(gymId);
+    const data = await marketplaceMediaService.getSignedKycUrlForSeller(
+      sellerId,
+      req.params.assetId!
+    );
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/media/:assetId', requirePermission('settings.write'), async (req, res, next) => {
+  try {
+    const { gymId } = ownerCtx(req);
+    const sellerId = await resolveApprovedOrExistingSellerId(gymId);
+    const data = await marketplaceMediaService.deleteMediaAsset(sellerId, req.params.assetId!);
+    res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);
   }

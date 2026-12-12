@@ -15,6 +15,7 @@ import {
   centralMarketplaceService,
   marketplaceCatalogService,
   marketplaceFulfilmentService,
+  marketplaceMediaService,
   marketplaceOrderService,
   marketplaceSellerService,
 } from '../../../../services/marketplace';
@@ -45,6 +46,19 @@ router.get(
 );
 
 // 2. Seller Review Queue & Status Transitions
+router.get(
+  '/kyc/:kycId/signed-url',
+  requireCentralPermission('central.marketplace.read'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await marketplaceMediaService.getSignedKycUrlForAdmin(req.params.kycId!);
+      res.status(200).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 router.get(
   '/sellers',
   requireCentralPermission('central.marketplace.read'),

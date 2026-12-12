@@ -1,6 +1,5 @@
 import React from 'react';
-import { StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../src/theme';
 import { OwnerMarketplaceView } from '../src/components/OwnerMarketplaceView';
@@ -14,9 +13,9 @@ export default function SellerMarketplaceScreen() {
       : 'dashboard';
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#0B0F19' : '#F8FAFC' }]} edges={['top']}>
+    <View style={[styles.container, { backgroundColor: isDark ? '#0F1115' : '#FAF9F7' }]}>
       <OwnerMarketplaceView isDark={isDark} initialScreen={initialScreen} />
-    </SafeAreaView>
+    </View>
   );
 }
 

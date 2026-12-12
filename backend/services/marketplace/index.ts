@@ -7,3 +7,4 @@ export * from './shopService';
 export * from './orderService';
 export * from './fulfilmentService';
 export * from './centralMarketplaceService';
+export * from './mediaService';

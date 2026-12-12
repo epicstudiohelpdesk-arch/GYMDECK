@@ -583,3 +583,36 @@ export const marketplaceXpLedger = pgTable(
     memberIdx: index('idx_mp_xp_member').on(table.gymId, table.memberId, table.createdAt),
   })
 );
+
+export const marketplaceMediaAssets = pgTable(
+  'marketplace_media_assets',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sellerId: uuid('seller_id')
+      .notNull()
+      .references(() => marketplaceSellers.id, { onDelete: 'cascade' }),
+    productId: uuid('product_id').references(() => marketplaceProducts.id, {
+      onDelete: 'set null',
+    }),
+    kycDocId: uuid('kyc_doc_id').references(() => marketplaceSellerKyc.id, {
+      onDelete: 'set null',
+    }),
+    category: varchar('category', { length: 32 }).notNull(), // PRODUCT_IMAGE | KYC_DOCUMENT
+    storageKey: text('storage_key').notNull(),
+    originalName: varchar('original_name', { length: 255 }).notNull(),
+    mimeType: varchar('mime_type', { length: 80 }).notNull(),
+    fileSizeBytes: integer('file_size_bytes').notNull().default(0),
+    sha256: varchar('sha256', { length: 64 }),
+    status: varchar('status', { length: 24 }).notNull().default('INITIATED'), // INITIATED | UPLOADED | ATTACHED | FAILED | DELETED
+    idempotencyKey: varchar('idempotency_key', { length: 128 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+  },
+  (table) => ({
+    sellerIdx: index('idx_mp_media_seller').on(table.sellerId, table.category, table.status),
+    idempotencyUid: uniqueIndex('uidx_mp_media_seller_idem').on(
+      table.sellerId,
+      table.idempotencyKey
+    ),
+  })
+);
