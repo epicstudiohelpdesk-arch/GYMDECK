@@ -25,7 +25,15 @@ export type CentralPermission =
   | 'central.admin.users.read'
   | 'central.admin.users.manage'
   | 'central.audit.read'
-  | 'central.config.manage';
+  | 'central.config.manage'
+  | 'central.marketplace.read'
+  | 'central.marketplace.sellers.manage'
+  | 'central.marketplace.products.moderate'
+  | 'central.marketplace.payments.verify'
+  | 'central.marketplace.payouts.settle'
+  | 'central.marketplace.config.manage'
+  | 'central.marketplace.disputes.manage'
+  | 'central.marketplace.ads.manage';
 
 export interface CentralAdminProfile {
   adminUserId: string;

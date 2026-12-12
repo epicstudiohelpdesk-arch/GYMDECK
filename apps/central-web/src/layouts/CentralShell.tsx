@@ -10,6 +10,7 @@ import {
   Shield,
   LogOut,
   ShieldCheck,
+  ShoppingBag,
   Users,
 } from 'lucide-react';
 import { CentralModuleId, CentralNavItem, getVisibleNavItems } from '../auth/permissions';
@@ -22,6 +23,7 @@ const MODULE_ICONS: Record<CentralModuleId, React.ComponentType<{ className?: st
   gyms: Building2,
   consents: ShieldCheck,
   'ad-studio': Megaphone,
+  marketplace: ShoppingBag,
   distribution: Send,
   content: FileText,
   engineering: Activity,

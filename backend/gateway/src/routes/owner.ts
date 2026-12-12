@@ -20,6 +20,7 @@ import whatsappRouter from './whatsapp';
 import { backupRouter } from './backup';
 import paymentAccountsRouter from './paymentAccounts';
 import paymentReconciliationRouter from './paymentReconciliation';
+import ownerShopRouter from './ownerShop';
 import { requireAuth } from '../middleware/authMiddleware';
 import { requireRole, requirePermission } from '../middleware/rbacMiddleware';
 import { validateQuery, validateBody } from '../../../shared/validation';
@@ -46,6 +47,9 @@ router.use('/whatsapp', whatsappRouter);
 // Payments V2: receiving accounts and reconciliation
 router.use('/payment-accounts', paymentAccountsRouter);
 router.use('/payment-reconciliation', paymentReconciliationRouter);
+
+// Seller Marketplace ("Shop") for Gym Owners (/v1/owner/shop)
+router.use('/shop', ownerShopRouter);
 
 // ==============================================================================
 // Validation Schemas

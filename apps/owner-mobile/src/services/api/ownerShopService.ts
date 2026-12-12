@@ -1,0 +1,232 @@
+/**
+ * GymDeck Owner Mobile - Marketplace Seller API Service (/v1/owner/shop)
+ */
+
+import { apiClient } from './client';
+import { ApiResponse } from '../../types';
+
+export interface MarketplaceSellerDto {
+  id: string;
+  sellerType: string;
+  gymId: string | null;
+  businessName: string;
+  displayName: string;
+  panMasked: string | null;
+  gstin: string | null;
+  fssaiNumber: string | null;
+  payoutUpiVpaMasked: string | null;
+  payoutBankAccountLast4: string | null;
+  payoutBankIfsc: string | null;
+  payoutBankBeneficiary: string | null;
+  status: 'APPLIED' | 'KYC_PENDING' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+  verifiedBadge: boolean;
+  rejectionReason: string | null;
+  suspensionReason: string | null;
+  city: string | null;
+  state: string | null;
+  pincode: string | null;
+  kycDocuments: Array<{
+    id: string;
+    docType: string;
+    fileUrl: string;
+    mimeType: string | null;
+    verifiedStatus: string;
+  }>;
+}
+
+export interface MarketplaceVariantDto {
+  id: string;
+  sku: string;
+  flavour: string | null;
+  sizeLabel: string | null;
+  mrpMinor: number;
+  priceMinor: number;
+  gstRateBps: number;
+  stockQty: number;
+  reservedQty: number;
+  availableQty: number;
+  batchNumber: string | null;
+  expiryDate: string | null;
+}
+
+export interface MarketplaceProductDto {
+  id: string;
+  title: string;
+  brand: string;
+  category: 'SUPPLEMENTS' | 'APPAREL' | 'EQUIPMENT' | 'ACCESSORIES' | 'BEVERAGES';
+  description: string;
+  ingredients: string | null;
+  fssaiLicense: string | null;
+  status: 'DRAFT' | 'PENDING_REVIEW' | 'LIVE' | 'REJECTED' | 'TAKEN_DOWN' | 'OUT_OF_STOCK';
+  moderationReason: string | null;
+  supportsGymPickup: boolean;
+  supportsSelfDelivery: boolean;
+  supportsPlatformCourier: boolean;
+  variants: MarketplaceVariantDto[];
+}
+
+export interface SellerOrderDto {
+  id: string;
+  orderNumber: string;
+  fulfilmentMode: 'GYM_PICKUP' | 'SELLER_SELF_DELIVERY' | 'PLATFORM_COURIER';
+  paymentMethod: 'PAY_AT_COUNTER' | 'COMPANY_UPI' | 'COMPANY_BANK_TRANSFER';
+  status: string;
+  totalMinor: number;
+  commissionBps: number;
+  commissionMinor: number;
+  netSellerPayableMinor: number;
+  buyerName: string;
+  buyerPhone: string | null;
+  shippingAddressJson: Record<string, unknown>;
+  items: Array<{
+    id: string;
+    titleSnapshot: string;
+    skuSnapshot: string;
+    variantLabelSnapshot: string | null;
+    qty: number;
+    lineTotalMinor: number;
+  }>;
+  shipment: {
+    provider: string;
+    awbNumber: string | null;
+    trackingUrl: string | null;
+    status: string;
+  } | null;
+  createdAt: string;
+}
+
+export class OwnerShopService {
+  public static async getSeller(): Promise<MarketplaceSellerDto | null> {
+    const res = await apiClient.get<ApiResponse<{ seller: MarketplaceSellerDto | null }>>('/owner/shop/seller');
+    return res.data.data.seller;
+  }
+
+  public static async applySeller(payload: {
+    businessName: string;
+    displayName: string;
+    pan: string;
+    gstin?: string | null;
+    fssaiNumber?: string | null;
+    payoutUpiVpa?: string | null;
+    payoutBankAccount?: string | null;
+    payoutBankIfsc?: string | null;
+    payoutBankBeneficiary?: string | null;
+    city?: string | null;
+    state?: string | null;
+    pincode?: string | null;
+  }): Promise<MarketplaceSellerDto> {
+    const res = await apiClient.post<ApiResponse<{ seller: MarketplaceSellerDto }>>(
+      '/owner/shop/seller/apply',
+      payload
+    );
+    return res.data.data.seller;
+  }
+
+  public static async addKycDoc(payload: {
+    docType: 'PAN' | 'GST_CERT' | 'FSSAI_LICENSE' | 'CANCELLED_CHEQUE' | 'ADDRESS_PROOF';
+    fileUrl: string;
+    mimeType?: string;
+  }) {
+    const res = await apiClient.post<ApiResponse<{ document: any }>>('/owner/shop/seller/kyc', payload);
+    return res.data.data.document;
+  }
+
+  public static async submitSellerReview(): Promise<MarketplaceSellerDto> {
+    const res = await apiClient.post<ApiResponse<{ seller: MarketplaceSellerDto }>>('/owner/shop/seller/submit');
+    return res.data.data.seller;
+  }
+
+  public static async listProducts(): Promise<MarketplaceProductDto[]> {
+    const res = await apiClient.get<ApiResponse<{ products: MarketplaceProductDto[] }>>('/owner/shop/products');
+    return res.data.data.products;
+  }
+
+  public static async createProduct(payload: {
+    title: string;
+    brand: string;
+    category: 'SUPPLEMENTS' | 'APPAREL' | 'EQUIPMENT' | 'ACCESSORIES' | 'BEVERAGES';
+    description: string;
+    ingredients?: string | null;
+    fssaiLicense?: string | null;
+    supportsGymPickup?: boolean;
+    supportsSelfDelivery?: boolean;
+    supportsPlatformCourier?: boolean;
+    variants: Array<{
+      sku: string;
+      flavour?: string | null;
+      sizeLabel?: string | null;
+      mrpMinor: number;
+      priceMinor: number;
+      stockQty: number;
+      batchNumber?: string | null;
+      expiryDate?: string | null;
+    }>;
+  }): Promise<MarketplaceProductDto> {
+    const res = await apiClient.post<ApiResponse<{ product: MarketplaceProductDto }>>(
+      '/owner/shop/products',
+      payload
+    );
+    return res.data.data.product;
+  }
+
+  public static async submitProductForModeration(productId: string): Promise<MarketplaceProductDto> {
+    const res = await apiClient.post<ApiResponse<{ product: MarketplaceProductDto }>>(
+      `/owner/shop/products/${productId}/submit`
+    );
+    return res.data.data.product;
+  }
+
+  public static async listOrders(status?: string): Promise<SellerOrderDto[]> {
+    const res = await apiClient.get<ApiResponse<{ orders: SellerOrderDto[] }>>('/owner/shop/orders', {
+      params: status ? { status } : undefined,
+    });
+    return res.data.data.orders;
+  }
+
+  public static async confirmCounterPayment(orderId: string) {
+    const res = await apiClient.post(`/owner/shop/orders/${orderId}/confirm-counter-payment`);
+    return res.data.data;
+  }
+
+  public static async acceptOrder(orderId: string) {
+    const res = await apiClient.post(`/owner/shop/orders/${orderId}/accept`);
+    return res.data.data;
+  }
+
+  public static async packOrder(orderId: string) {
+    const res = await apiClient.post(`/owner/shop/orders/${orderId}/pack`);
+    return res.data.data;
+  }
+
+  public static async markReadyPickup(orderId: string) {
+    const res = await apiClient.post(`/owner/shop/orders/${orderId}/ready-pickup`);
+    return res.data.data;
+  }
+
+  public static async verifyPickupOtp(orderId: string, otp: string) {
+    const res = await apiClient.post(`/owner/shop/orders/${orderId}/verify-pickup-otp`, { otp });
+    return res.data.data;
+  }
+
+  public static async dispatchOrder(
+    orderId: string,
+    payload: { provider?: 'SELLER_OWN' | 'SHIPROCKET' | 'DELHIVERY'; awbNumber?: string; courierName?: string }
+  ) {
+    const res = await apiClient.post(`/owner/shop/orders/${orderId}/dispatch`, payload);
+    return res.data.data;
+  }
+
+  public static async markSelfDelivered(orderId: string) {
+    const res = await apiClient.post(`/owner/shop/orders/${orderId}/deliver-self`, {});
+    return res.data.data;
+  }
+
+  public static async getPayoutSummary(): Promise<{
+    totals: { inHoldMinor: number; eligibleMinor: number; settledMinor: number; commissionTotalMinor: number };
+    payouts: any[];
+    ledger: any[];
+  }> {
+    const res = await apiClient.get<ApiResponse<any>>('/owner/shop/payouts');
+    return res.data.data;
+  }
+}

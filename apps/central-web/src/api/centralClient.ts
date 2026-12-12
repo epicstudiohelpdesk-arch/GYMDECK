@@ -455,6 +455,175 @@ export class CentralApiClient {
       authRequired: true,
     });
   }
+
+  // --- Marketplace Governance -----------------------------------------------
+
+  public async getMarketplaceOverview(): Promise<any> {
+    return this.request<any>('/v1/central/marketplace/overview', {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async listMarketplaceSellers(status?: string): Promise<{ sellers: any[] }> {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    return this.request<{ sellers: any[] }>(`/v1/central/marketplace/sellers${qs}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async reviewMarketplaceSeller(
+    sellerId: string,
+    body: { action: 'APPROVE' | 'REJECT' | 'SUSPEND' | 'RESTORE'; reason?: string; verifiedBadge?: boolean }
+  ): Promise<{ seller: any }> {
+    return this.request<{ seller: any }>(`/v1/central/marketplace/sellers/${sellerId}/review`, {
+      method: 'POST',
+      authRequired: true,
+      body,
+    });
+  }
+
+  public async listMarketplaceProducts(status?: string): Promise<{ products: any[] }> {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    return this.request<{ products: any[] }>(`/v1/central/marketplace/products${qs}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async moderateMarketplaceProduct(
+    productId: string,
+    body: { action: 'APPROVE' | 'REJECT' | 'TAKE_DOWN'; reason?: string }
+  ): Promise<{ product: any }> {
+    return this.request<{ product: any }>(`/v1/central/marketplace/products/${productId}/moderate`, {
+      method: 'POST',
+      authRequired: true,
+      body,
+    });
+  }
+
+  public async listMarketplacePayments(status?: string): Promise<{ payments: any[] }> {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    return this.request<{ payments: any[] }>(`/v1/central/marketplace/payments${qs}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async verifyMarketplacePayment(
+    paymentId: string,
+    body: { decision: 'APPROVE' | 'REJECT'; reason?: string }
+  ): Promise<any> {
+    return this.request<any>(`/v1/central/marketplace/payments/${paymentId}/verify`, {
+      method: 'POST',
+      authRequired: true,
+      body,
+    });
+  }
+
+  public async listMarketplaceReturnsDisputes(): Promise<{ returns: any[]; disputes: any[] }> {
+    return this.request<{ returns: any[]; disputes: any[] }>('/v1/central/marketplace/returns-disputes', {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async reviewMarketplaceReturn(
+    returnId: string,
+    body: { action: 'APPROVE' | 'REJECT' | 'MARK_REFUNDED'; notes?: string; refundUtr?: string }
+  ): Promise<any> {
+    return this.request<any>(`/v1/central/marketplace/returns/${returnId}/review`, {
+      method: 'POST',
+      authRequired: true,
+      body,
+    });
+  }
+
+  public async resolveMarketplaceDispute(
+    disputeId: string,
+    body: { status: 'UNDER_REVIEW' | 'RESOLVED_BUYER' | 'RESOLVED_SELLER' | 'CLOSED'; notes: string }
+  ): Promise<any> {
+    return this.request<any>(`/v1/central/marketplace/disputes/${disputeId}/resolve`, {
+      method: 'POST',
+      authRequired: true,
+      body,
+    });
+  }
+
+  public async listMarketplacePayouts(status?: string): Promise<{ payouts: any[] }> {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    return this.request<{ payouts: any[] }>(`/v1/central/marketplace/payouts${qs}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async settleMarketplacePayout(
+    payoutId: string,
+    body: { settlementMode: 'UPI' | 'IMPS' | 'NEFT'; settlementUtr: string }
+  ): Promise<any> {
+    return this.request<any>(`/v1/central/marketplace/payouts/${payoutId}/settle`, {
+      method: 'POST',
+      authRequired: true,
+      body,
+    });
+  }
+
+  public async getMarketplaceConfig(): Promise<any> {
+    return this.request<any>('/v1/central/marketplace/config', {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async updateMarketplaceFlags(body: Record<string, unknown>): Promise<any> {
+    return this.request<any>('/v1/central/marketplace/config/flags', {
+      method: 'PATCH',
+      authRequired: true,
+      body,
+    });
+  }
+
+  public async updateMarketplaceCommission(body: {
+    defaultCommissionBps?: number;
+    holdDays?: number;
+    enforceTcs?: boolean;
+  }): Promise<any> {
+    return this.request<any>('/v1/central/marketplace/config/commission', {
+      method: 'PATCH',
+      authRequired: true,
+      body,
+    });
+  }
+
+  public async upsertCompanyBankAccount(body: {
+    id?: string;
+    label: string;
+    beneficiaryName: string;
+    upiVpa: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+    isPrimary?: boolean;
+  }): Promise<any> {
+    return this.request<any>('/v1/central/marketplace/config/company-accounts', {
+      method: 'POST',
+      authRequired: true,
+      body,
+    });
+  }
+
+  public async updateMarketplaceAdRateCard(
+    id: string,
+    body: { unitPriceMinor: number; minBudgetMinor: number }
+  ): Promise<any> {
+    return this.request<any>(`/v1/central/marketplace/config/ad-rate-cards/${id}`, {
+      method: 'PATCH',
+      authRequired: true,
+      body,
+    });
+  }
 }
 
 export const centralApi = new CentralApiClient();

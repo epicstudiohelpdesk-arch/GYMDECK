@@ -7,7 +7,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Tabs } from 'expo-router';
-import { House, BarChart2, CreditCard, User } from 'lucide-react-native';
+import { House, BarChart2, CreditCard, ShoppingBag, User } from 'lucide-react-native';
 
 interface CustomBottomTabBarProps {
   state: {
@@ -39,6 +39,7 @@ function CustomTabBar({
   const navItems = [
     { name: 'index', label: 'Home', icon: House },
     { name: 'workouts', label: 'Report', icon: BarChart2 },
+    { name: 'shop', label: 'Shop', icon: ShoppingBag },
     { name: 'membership', label: 'Plans', icon: CreditCard },
     { name: 'profile', label: 'Profile', icon: User },
   ];
@@ -133,6 +134,7 @@ export default function MainTabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="workouts" options={{ title: 'Report' }} />
+      <Tabs.Screen name="shop" options={{ title: 'Shop' }} />
       <Tabs.Screen name="membership" options={{ title: 'Plans' }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
       <Tabs.Screen name="check-in" options={{ title: 'GO!' }} />

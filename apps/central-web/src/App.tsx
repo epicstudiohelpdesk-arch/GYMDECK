@@ -15,6 +15,7 @@ import { DistributionCentrePage } from './pages/DistributionCentrePage';
 import { ContentManagementPage } from './pages/ContentManagementPage';
 import { EngineeringHealthPage } from './pages/EngineeringHealthPage';
 import { CompanyAdministrationPage } from './pages/CompanyAdministrationPage';
+import { MarketplaceGovernancePage } from './pages/MarketplaceGovernancePage';
 import { PlannedModulePage } from './pages/PlannedModulePage';
 
 const CentralWorkspace: React.FC = () => {
@@ -58,6 +59,8 @@ const CentralWorkspace: React.FC = () => {
         <ConsentPrivacyPage />
       ) : currentItem.id === 'ad-studio' ? (
         <AdvertisementStudioPage />
+      ) : currentItem.id === 'marketplace' ? (
+        <MarketplaceGovernancePage />
       ) : currentItem.id === 'distribution' ? (
         <DistributionCentrePage />
       ) : currentItem.id === 'content' ? (

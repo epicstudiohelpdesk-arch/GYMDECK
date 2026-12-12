@@ -398,6 +398,18 @@ export default function MoreScreen() {
               subColor: isDark ? '#94A3B8' : '#64748B',
               route: '/inventory?tab=inventory',
             },
+            {
+              key: 'seller-marketplace',
+              title: 'Seller Shop',
+              subtitle: 'KYC & Payouts',
+              icon: ShoppingBag,
+              cardBg: isDark ? '#0F172A' : '#FFFFFF',
+              cardBorder: isDark ? '#1E293B' : '#E2E8F0',
+              iconColor: '#EA580C',
+              titleColor: isDark ? '#F8FAFC' : '#0F172A',
+              subColor: isDark ? '#94A3B8' : '#64748B',
+              route: '/seller-marketplace',
+            },
           ].map((item) => {
             const IconComp = item.icon;
             return (

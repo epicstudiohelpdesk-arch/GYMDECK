@@ -16,6 +16,7 @@ import { notificationService } from '../../../services/notifications';
 import { progressService } from '../../../services/progress';
 import { validateQuery, validateBody } from '../../../shared/validation';
 import memberPaymentsRouter from './memberPayments';
+import memberShopRouter from './memberShop';
 
 const router: Router = Router();
 
@@ -95,6 +96,9 @@ router.use(requireAuth);
 
 // Payments V2: invoices, payment requests, UTR submissions
 router.use('/payments', memberPaymentsRouter);
+
+// Seller Marketplace ("Shop") Storefront, Cart, Checkout & Orders (/v1/member/shop)
+router.use('/shop', memberShopRouter);
 
 // ==============================================================================
 // 0. Gym Affiliation & Onboarding Linking

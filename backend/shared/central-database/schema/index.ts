@@ -6,3 +6,4 @@ export * from './consents';
 export * from './telemetry';
 export * from './promotions';
 export * from './content';
+export * from './marketplace';

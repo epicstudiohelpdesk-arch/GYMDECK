@@ -21,6 +21,7 @@ import distributionRoutes from './distributions';
 import contentRoutes from './content';
 import engineeringRoutes from './engineering';
 import companyRoutes from './company';
+import marketplaceRoutes from './marketplace';
 
 const router: Router = Router();
 
@@ -69,5 +70,6 @@ router.use('/distributions', distributionRoutes);
 router.use('/content', contentRoutes);
 router.use('/engineering', engineeringRoutes);
 router.use('/company', companyRoutes);
+router.use('/marketplace', marketplaceRoutes);
 
 export default router;

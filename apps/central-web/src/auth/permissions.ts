@@ -7,6 +7,7 @@ export type CentralModuleId =
   | 'gyms'
   | 'consents'
   | 'ad-studio'
+  | 'marketplace'
   | 'distribution'
   | 'content'
   | 'engineering'
@@ -83,6 +84,16 @@ export const CENTRAL_NAV_ITEMS: CentralNavItem[] = [
     implemented: true,
     plannedPhase: 'Phase D5',
     summary: 'Promotional templates, creative assets, and campaign scheduling.',
+  },
+  {
+    id: 'marketplace',
+    path: '/marketplace',
+    label: 'Shop & Marketplace',
+    group: 'GROWTH',
+    requiredPermissions: ['central.marketplace.read'],
+    implemented: true,
+    plannedPhase: 'Marketplace P1–P3',
+    summary: 'Seller KYC review, catalog moderation, Company UPI verification, 10% payouts & feature flags.',
   },
   {
     id: 'distribution',

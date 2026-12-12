@@ -66,6 +66,14 @@ export const CENTRAL_PERMISSIONS = [
   'central.admin.users.manage',
   'central.audit.read',
   'central.config.manage',
+  'central.marketplace.read',
+  'central.marketplace.sellers.manage',
+  'central.marketplace.products.moderate',
+  'central.marketplace.payments.verify',
+  'central.marketplace.payouts.settle',
+  'central.marketplace.config.manage',
+  'central.marketplace.disputes.manage',
+  'central.marketplace.ads.manage',
 ] as const;
 
 export type CentralPermission = (typeof CENTRAL_PERMISSIONS)[number];
@@ -122,6 +130,8 @@ export const CENTRAL_ROLE_DEFAULTS: Record<CentralRoleKey, readonly CentralPermi
     'central.content.pause',
     'central.content.manage',
     'central.engineering.overview.read',
+    'central.marketplace.read',
+    'central.marketplace.ads.manage',
   ],
   CUSTOMER_OPERATIONS: [
     'central.overview.read',
@@ -145,6 +155,12 @@ export const CENTRAL_ROLE_DEFAULTS: Record<CentralRoleKey, readonly CentralPermi
     'central.engineering.overview.read',
     'central.company.admins.read',
     'central.health.read',
+    'central.marketplace.read',
+    'central.marketplace.sellers.manage',
+    'central.marketplace.products.moderate',
+    'central.marketplace.payments.verify',
+    'central.marketplace.payouts.settle',
+    'central.marketplace.disputes.manage',
   ],
   ANALYST: [
     'central.overview.read',
@@ -159,6 +175,7 @@ export const CENTRAL_ROLE_DEFAULTS: Record<CentralRoleKey, readonly CentralPermi
     'central.engineering.overview.read',
     'central.releases.read',
     'central.health.read',
+    'central.marketplace.read',
   ],
 };
 
