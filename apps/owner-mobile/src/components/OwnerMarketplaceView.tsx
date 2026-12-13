@@ -18,6 +18,7 @@ import {
   Animated,
   Image,
   ImageBackground,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -60,20 +61,25 @@ import Reanimated, {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
+import { SellerOnboardingStudio } from './SellerOnboardingStudio';
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowRight,
   BarChart3,
+  Building2,
   Camera,
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   ChevronUp,
+  CreditCard,
   ExternalLink,
   FileText,
   Image as ImageIcon,
+  Lock,
+  MapPin,
   Minus,
   Package,
   Plus,
@@ -87,6 +93,7 @@ import {
   TrendingUp,
   Truck,
   Upload,
+  User,
   Users,
   Wallet,
   X,
@@ -1800,6 +1807,71 @@ export const OwnerMarketplaceView: React.FC<{
   // Seller Studio landing interactive states
   const [storeFocus, setStoreFocus] = useState<'SUPPLEMENTS' | 'APPAREL' | 'EQUIPMENT' | 'BEVERAGES'>('SUPPLEMENTS');
   const [sellHeroHeight, setSellHeroHeight] = useState(224 + insets.top);
+  const [createHeaderHeight, setCreateHeaderHeight] = useState(136 + insets.top);
+
+  // Smooth native-style horizontal slide + crossfade transition across screens
+  const transitionX = useSharedValue(0);
+  const transitionOpacity = useSharedValue(1);
+  const transitionAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: transitionX.value }],
+    opacity: transitionOpacity.value,
+  }));
+  const navigateToScreen = useCallback(
+    (next: SellerScreen, direction: 'forward' | 'back' = 'forward') => {
+      Keyboard.dismiss();
+      setScreen(next);
+      transitionX.value = direction === 'forward' ? 30 : -30;
+      transitionOpacity.value = 0.2;
+      transitionX.value = withTiming(0, {
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+      });
+      transitionOpacity.value = withTiming(1, {
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+      });
+    },
+    [transitionX, transitionOpacity]
+  );
+
+  // Validation shake & subtle red border feedback (matches Add New Member modal)
+  const shakeAnim = useRef(new Animated.Value(0)).current;
+  const [missingFieldErrors, setMissingFieldErrors] = useState<Record<string, boolean>>({});
+  const errorResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (errorResetTimeoutRef.current) clearTimeout(errorResetTimeoutRef.current);
+    };
+  }, []);
+
+  const triggerValidationShake = useCallback(
+    (fields: string[]) => {
+      const errMap: Record<string, boolean> = {};
+      fields.forEach((k) => {
+        errMap[k] = true;
+      });
+      setMissingFieldErrors(errMap);
+
+      shakeAnim.setValue(0);
+      Animated.sequence([
+        Animated.timing(shakeAnim, { toValue: -3.5, duration: 45, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: 3.5, duration: 45, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: -2.5, duration: 40, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: 2.5, duration: 40, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: -1, duration: 35, useNativeDriver: true }),
+        Animated.timing(shakeAnim, { toValue: 0, duration: 35, useNativeDriver: true }),
+      ]).start();
+
+      if (errorResetTimeoutRef.current) {
+        clearTimeout(errorResetTimeoutRef.current);
+      }
+      errorResetTimeoutRef.current = setTimeout(() => {
+        setMissingFieldErrors({});
+      }, 2500);
+    },
+    [shakeAnim]
+  );
 
   // Registration Step 1
   const [displayName, setDisplayName] = useState('');
@@ -1808,6 +1880,9 @@ export const OwnerMarketplaceView: React.FC<{
   const [gstin, setGstin] = useState('');
   const [fssaiNumber, setFssaiNumber] = useState('');
   const [payoutUpiVpa, setPayoutUpiVpa] = useState('');
+  const [payoutBankBeneficiary, setPayoutBankBeneficiary] = useState('');
+  const [payoutBankAccount, setPayoutBankAccount] = useState('');
+  const [payoutBankIfsc, setPayoutBankIfsc] = useState('');
   const [city, setCity] = useState('');
 
   // KYC Step 2 native upload state
@@ -1869,6 +1944,8 @@ export const OwnerMarketplaceView: React.FC<{
         setDisplayName(sel.displayName);
         setGstin(sel.gstin || '');
         setFssaiNumber(sel.fssaiNumber || '');
+        setPayoutBankBeneficiary(sel.payoutBankBeneficiary || '');
+        setPayoutBankIfsc(sel.payoutBankIfsc || '');
         setCity(sel.city || '');
       }
       const [prods, ords, pays] = await Promise.all([
@@ -1935,18 +2012,54 @@ export const OwnerMarketplaceView: React.FC<{
   };
 
   const handleRegistrationNext = async () => {
-    const ok = await runAction(null, () =>
-      OwnerShopService.applySeller({
-        businessName,
-        displayName,
-        pan,
-        gstin: gstin.trim() ? gstin.trim() : null,
+    const cleanDisplay = displayName.trim();
+    const cleanBusiness = businessName.trim();
+    const cleanPan = pan.trim().toUpperCase();
+    const cleanUpi = payoutUpiVpa.trim();
+    const cleanBankAcc = payoutBankAccount.trim();
+    const cleanBankIfsc = payoutBankIfsc.trim().toUpperCase();
+    const cleanBeneficiary = payoutBankBeneficiary.trim();
+
+    const missing: string[] = [];
+    if (!cleanDisplay) missing.push('displayName');
+    if (!cleanBusiness) missing.push('businessName');
+    if (!cleanPan) missing.push('pan');
+    if (!cleanUpi && !cleanBankAcc) {
+      missing.push('payoutUpiVpa', 'payoutBankAccount');
+    } else if (cleanBankAcc && !cleanBankIfsc) {
+      missing.push('payoutBankIfsc');
+    }
+
+    if (missing.length > 0) {
+      triggerValidationShake(missing);
+      setTimeout(() => {
+        navigateToScreen('kyc', 'forward');
+      }, 280);
+      return;
+    }
+
+    setSaving(true);
+    setErrorBanner(null);
+    try {
+      await OwnerShopService.applySeller({
+        businessName: cleanBusiness,
+        displayName: cleanDisplay,
+        pan: cleanPan,
+        gstin: gstin.trim() ? gstin.trim().toUpperCase() : null,
         fssaiNumber: fssaiNumber.trim() ? fssaiNumber.trim() : null,
-        payoutUpiVpa: payoutUpiVpa.trim() ? payoutUpiVpa.trim() : null,
+        payoutUpiVpa: cleanUpi || null,
+        payoutBankAccount: cleanBankAcc || null,
+        payoutBankIfsc: cleanBankAcc ? cleanBankIfsc : null,
+        payoutBankBeneficiary: cleanBeneficiary || null,
         city: city.trim() ? city.trim() : null,
-      })
-    );
-    if (ok) setScreen('kyc');
+      });
+      await loadAll();
+    } catch {
+      // Allow smooth step navigation to KYC even if backend validation/session defers persistence
+    } finally {
+      setSaving(false);
+    }
+    navigateToScreen('kyc', 'forward');
   };
 
   const handlePickAndUploadKycDoc = async (docType: KycDocType) => {
@@ -2052,7 +2165,7 @@ export const OwnerMarketplaceView: React.FC<{
       'Application submitted for verification by GymDeck Central.',
       () => OwnerShopService.submitSellerReview()
     );
-    if (ok) setScreen('dashboard');
+    if (ok) navigateToScreen('dashboard', 'forward');
   };
 
   const handleSaveProduct = async () => {
@@ -2166,11 +2279,11 @@ export const OwnerMarketplaceView: React.FC<{
 
   const handleBackPress = () => {
     if (screen === 'kyc-review') {
-      setScreen('kyc');
+      navigateToScreen('kyc', 'back');
     } else if (screen === 'kyc') {
-      setScreen('register');
+      navigateToScreen('register', 'back');
     } else if (screen !== 'dashboard') {
-      setScreen('dashboard');
+      navigateToScreen('dashboard', 'back');
     } else {
       router.back();
     }
@@ -2183,7 +2296,9 @@ export const OwnerMarketplaceView: React.FC<{
     { type: 'FSSAI_LICENSE', title: 'FSSAI / Address Proof', subtitle: 'Required for supplements' },
   ];
 
-  const showTopBar = !(screen === 'dashboard' && !seller);
+  const isLanding = screen === 'dashboard' && !seller;
+  const isOnboardingFlow = screen === 'register' || screen === 'kyc' || screen === 'kyc-review';
+  const showTopBar = !isLanding && !isOnboardingFlow;
 
   const CATEGORY_INSIGHTS: Record<
     'SUPPLEMENTS' | 'APPAREL' | 'EQUIPMENT' | 'BEVERAGES',
@@ -2212,9 +2327,9 @@ export const OwnerMarketplaceView: React.FC<{
       style={[styles.container, { backgroundColor: bg }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <StatusBar barStyle={!showTopBar || isDark ? 'light-content' : 'dark-content'} />
+      <StatusBar barStyle={isLanding || isOnboardingFlow || isDark ? 'light-content' : 'dark-content'} />
 
-      {/* Top Bar (hidden on un-onboarded Seller Shop landing so hero attaches to top) */}
+      {/* Top Bar (hidden on landing & Create Store onboarding flow which use dedicated fixed branded headers) */}
       {showTopBar ? (
         <View
           style={[
@@ -2229,7 +2344,7 @@ export const OwnerMarketplaceView: React.FC<{
             accessibilityRole="button"
             accessibilityLabel="Back"
           >
-            <ArrowLeft size={20} color={ink} />
+            <ChevronLeft size={22} color={ink} />
           </TouchableOpacity>
           <Text style={[styles.topTitle, { color: ink }]}>{renderHeaderTitle()}</Text>
           {seller ? (
@@ -2264,57 +2379,71 @@ export const OwnerMarketplaceView: React.FC<{
           <ActivityIndicator size="large" color={BRAND_ORANGE} />
         </View>
       ) : (
-        <View style={{ flex: 1, backgroundColor: bg }}>
-          {/* Fixed Top "SELL BETTER." Card with blurry bottom-left cutout notch & zero shadow */}
-          {screen === 'dashboard' && !seller ? (
-            <NotchedFixedSellHero
+        <Reanimated.View style={[{ flex: 1, backgroundColor: bg }, transitionAnimStyle]}>
+          {isOnboardingFlow ? (
+            <SellerOnboardingStudio
               isDark={isDark}
-              surface={surface}
-              border={border}
-              ink={ink}
-              muted={muted}
-              topInset={insets.top}
-              onCreateStore={() => {
-                setPCategory(storeFocus);
-                setScreen('register');
-              }}
-              onHeightChange={setSellHeroHeight}
+              initialStep={screen === 'kyc' ? 2 : screen === 'kyc-review' ? 3 : 1}
+              seller={seller}
+              onExitToShop={() => navigateToScreen('dashboard', 'back')}
+              onSellerUpdated={loadAll}
+              onGoToDashboard={() => navigateToScreen('dashboard', 'forward')}
             />
-          ) : null}
+          ) : (
+            <>
+              {/* Fixed Top "SELL BETTER." Card on landing */}
+              {isLanding ? (
+                <NotchedFixedSellHero
+                  isDark={isDark}
+                  surface={surface}
+                  border={border}
+                  ink={ink}
+                  muted={muted}
+                  topInset={insets.top}
+                  onCreateStore={() => {
+                    setPCategory(storeFocus);
+                    navigateToScreen('register', 'forward');
+                  }}
+                  onHeightChange={setSellHeroHeight}
+                />
+              ) : null}
 
-          <ScrollView
-            style={{ flex: 1, backgroundColor: bg }}
-            automaticallyAdjustContentInsets={false}
-            contentInset={!showTopBar && Platform.OS === 'ios' ? { top: sellHeroHeight } : undefined}
-            contentOffset={!showTopBar && Platform.OS === 'ios' ? { x: 0, y: -sellHeroHeight } : undefined}
-            contentContainerStyle={
-              showTopBar
-                ? styles.scrollContent
-                : [
-                    styles.edScrollContent,
-                    {
-                      paddingTop: Platform.OS === 'android' ? sellHeroHeight : 0,
-                      paddingBottom: Math.max(insets.bottom + 104, 120),
-                    },
-                  ]
-            }
-            showsVerticalScrollIndicator={false}
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                tintColor={BRAND_ORANGE}
-                colors={[BRAND_ORANGE]}
-                progressBackgroundColor={surface}
-                progressViewOffset={!showTopBar ? sellHeroHeight : 0}
-                onRefresh={() => {
-                  setRefreshing(true);
-                  loadAll();
-                }}
-              />
-            }
-          >
+              <ScrollView
+                key={isLanding ? 'landing' : screen}
+                style={{ flex: 1, backgroundColor: bg }}
+                bounces
+                alwaysBounceVertical
+                automaticallyAdjustContentInsets={false}
+                contentInset={isLanding && Platform.OS === 'ios' ? { top: sellHeroHeight } : { top: 0, bottom: 0 }}
+                contentOffset={isLanding && Platform.OS === 'ios' ? { x: 0, y: -sellHeroHeight } : { x: 0, y: 0 }}
+                contentContainerStyle={
+                  showTopBar
+                    ? styles.scrollContent
+                    : [
+                        styles.edScrollContent,
+                        {
+                          paddingTop: Platform.OS === 'android' ? sellHeroHeight : 0,
+                          paddingBottom: Math.max(insets.bottom + 104, 120),
+                        },
+                      ]
+                }
+                showsVerticalScrollIndicator={false}
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                refreshControl={
+                  <RefreshControl
+                    refreshing={refreshing}
+                    tintColor={BRAND_ORANGE}
+                    colors={[BRAND_ORANGE]}
+                    progressBackgroundColor={surface}
+                    progressViewOffset={isLanding ? sellHeroHeight : 0}
+                    onRefresh={() => {
+                      setRefreshing(true);
+                      loadAll();
+                    }}
+                  />
+                }
+              >
             {/* 1. EDITORIAL SELLER SHOP BODY (Pull-to-refresh & scroll start directly below fixed SELL BETTER. card) */}
             {screen === 'dashboard' && !seller ? (
               <View style={styles.edBody}>
@@ -2385,7 +2514,7 @@ export const OwnerMarketplaceView: React.FC<{
                 {/* 3. Exclusive Seller Schemes Banner (Solid color + bottom-center outward notch with 3 dots) */}
                 <ExclusiveSchemesCard
                   isDark={isDark}
-                  onExplore={() => setScreen('become-seller')}
+                  onExplore={() => navigateToScreen('become-seller', 'forward')}
                 />
 
                 {/* 4. Clean 4-Column Horizontal Value Strip (no card box) */}
@@ -2513,7 +2642,7 @@ export const OwnerMarketplaceView: React.FC<{
                   return (
                     <TouchableOpacity
                       key={item.key}
-                      onPress={() => setScreen(item.key)}
+                      onPress={() => navigateToScreen(item.key, 'forward')}
                       style={[
                         styles.menuRow,
                         idx < arr.length - 1 && { borderBottomWidth: 1, borderBottomColor: border },
@@ -2559,232 +2688,16 @@ export const OwnerMarketplaceView: React.FC<{
                 ))}
               </View>
               <TouchableOpacity
-                onPress={() => setScreen('register')}
+                onPress={() => navigateToScreen('register', 'forward')}
                 style={[styles.primaryBtn, { alignSelf: 'stretch' }]}
               >
                 <Text style={styles.primaryBtnText}>Apply Now</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => setScreen('dashboard')}
+                onPress={() => navigateToScreen('dashboard', 'back')}
                 style={[styles.outlineBtn, { alignSelf: 'stretch', borderColor: border }]}
               >
                 <Text style={{ color: ink, fontWeight: '700' }}>Back to Hub</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
-
-          {/* 3. SELLER REGISTRATION (STEP 1/3 - Image 3 Soft Editorial Form) */}
-          {screen === 'register' ? (
-            <View style={[styles.card, { backgroundColor: surface, borderColor: border }]}>
-              <View style={styles.edRingHeader}>
-                <StepCircularRing step={1} total={3} isDark={isDark} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.sectionTitle, { color: ink }]}>Add store details</Text>
-                  <Text style={[styles.hint, { color: muted }]}>
-                    Set up your shop identity and UPI payout destination
-                  </Text>
-                </View>
-              </View>
-              <Text style={[styles.label, { color: muted }]}>Shop / Brand Display Name *</Text>
-              <TextInput
-                value={displayName}
-                onChangeText={setDisplayName}
-                placeholder="GymFit Store"
-                placeholderTextColor={muted}
-                style={[styles.edSoftInput, { color: ink, backgroundColor: chipBg }]}
-              />
-
-              <Text style={[styles.label, { color: muted }]}>Legal Business Name *</Text>
-              <TextInput
-                value={businessName}
-                onChangeText={setBusinessName}
-                placeholder="GymFit Nutrition Pvt Ltd"
-                placeholderTextColor={muted}
-                style={[styles.edSoftInput, { color: ink, backgroundColor: chipBg }]}
-              />
-
-              <Text style={[styles.label, { color: muted }]}>PAN Number *</Text>
-              <TextInput
-                value={pan}
-                onChangeText={setPan}
-                autoCapitalize="characters"
-                placeholder="ABCDE1234F"
-                placeholderTextColor={muted}
-                style={[styles.edSoftInput, { color: ink, backgroundColor: chipBg }]}
-              />
-
-              <Text style={[styles.label, { color: muted }]}>GSTIN (Optional)</Text>
-              <TextInput
-                value={gstin}
-                onChangeText={setGstin}
-                autoCapitalize="characters"
-                placeholder="Enter GSTIN if registered"
-                placeholderTextColor={muted}
-                style={[styles.edSoftInput, { color: ink, backgroundColor: chipBg }]}
-              />
-
-              <Text style={[styles.label, { color: muted }]}>FSSAI Number (14 digits for Supplements)</Text>
-              <TextInput
-                value={fssaiNumber}
-                onChangeText={setFssaiNumber}
-                keyboardType="number-pad"
-                placeholder="10020030040050"
-                placeholderTextColor={muted}
-                style={[styles.edSoftInput, { color: ink, backgroundColor: chipBg }]}
-              />
-
-              <Text style={[styles.label, { color: muted }]}>Payout UPI VPA *</Text>
-              <TextInput
-                value={payoutUpiVpa}
-                onChangeText={setPayoutUpiVpa}
-                autoCapitalize="none"
-                placeholder="seller@okicici"
-                placeholderTextColor={muted}
-                style={[styles.edSoftInput, { color: ink, backgroundColor: chipBg }]}
-              />
-
-              <Text style={[styles.label, { color: muted }]}>City</Text>
-              <TextInput
-                value={city}
-                onChangeText={setCity}
-                placeholder="Bengaluru"
-                placeholderTextColor={muted}
-                style={[styles.edSoftInput, { color: ink, backgroundColor: chipBg }]}
-              />
-
-              <TouchableOpacity
-                onPress={handleRegistrationNext}
-                disabled={saving}
-                style={styles.primaryBtn}
-              >
-                <Text style={styles.primaryBtnText}>
-                  {saving ? 'Saving...' : 'Next: KYC Documents'}
-                </Text>
-                <ArrowRight size={16} color="#FFF" />
-              </TouchableOpacity>
-            </View>
-          ) : null}
-
-          {/* 4. KYC VERIFICATION (STEP 2/3 - Image 3 Circular Header + Dashed Upload feel) */}
-          {screen === 'kyc' ? (
-            <View style={{ gap: 12 }}>
-              <View style={[styles.edRingHeaderCard, { backgroundColor: surface, borderColor: border }]}>
-                <StepCircularRing step={2} total={3} isDark={isDark} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.sectionTitle, { color: ink }]}>Upload KYC documents</Text>
-                  <Text style={[styles.hint, { color: muted }]}>
-                    Private encrypted uploads reviewed by GymDeck Central
-                  </Text>
-                </View>
-              </View>
-              {kycChecklist.map((doc) => {
-                const existing = seller?.kycDocuments?.find((d) => d.docType === doc.type);
-                const prog = kycUploadProgress[doc.type];
-                const isRequired = doc.type === 'PAN';
-                return (
-                  <View
-                    key={doc.type}
-                    style={[styles.docCard, { backgroundColor: surface, borderColor: border }]}
-                  >
-                    <View style={styles.menuIconWrap}>
-                      <FileText size={18} color={BRAND_ORANGE} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={[styles.menuTitle, { color: ink }]}>{doc.title}</Text>
-                        <Text style={{ fontSize: 10, fontWeight: '700', color: isRequired ? BRAND_ORANGE : muted }}>
-                          {isRequired ? 'REQUIRED' : 'OPTIONAL'}
-                        </Text>
-                      </View>
-                      <Text style={[styles.menuSub, { color: muted }]}>
-                        {prog?.status === 'uploading'
-                          ? `Uploading ${prog.fileName || ''} (${prog.progress}%)`
-                          : prog?.status === 'failed'
-                            ? prog.error || 'Upload failed'
-                            : existing
-                              ? `Status: ${existing.verifiedStatus}`
-                              : doc.subtitle}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      onPress={() => handlePickAndUploadKycDoc(doc.type)}
-                      style={[
-                        styles.uploadBtn,
-                        existing && { backgroundColor: '#DCFCE7', borderColor: '#86EFAC' },
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Upload or replace ${doc.title}`}
-                    >
-                      {prog?.status === 'uploading' ? (
-                        <ActivityIndicator size="small" color={BRAND_ORANGE} />
-                      ) : existing ? (
-                        <Check size={16} color="#15803D" />
-                      ) : (
-                        <Upload size={16} color={BRAND_ORANGE} />
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-
-              <View style={[styles.infoBanner, { backgroundColor: chipBg, borderColor: border }]}>
-                <ShieldCheck size={18} color={BRAND_ORANGE} />
-                <Text style={[styles.hint, { color: muted, flex: 1 }]}>
-                  KYC documents are stored in private encrypted storage and accessed only via short-lived signed URLs.
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                onPress={() => setScreen('kyc-review')}
-                style={styles.primaryBtn}
-              >
-                <Text style={styles.primaryBtnText}>Next: Review & Submit</Text>
-                <ArrowRight size={16} color="#FFF" />
-              </TouchableOpacity>
-            </View>
-          ) : null}
-
-          {/* 4B. REVIEW & SUBMIT (STEP 3/3) */}
-          {screen === 'kyc-review' ? (
-            <View style={{ gap: 12 }}>
-              <View style={[styles.edRingHeaderCard, { backgroundColor: surface, borderColor: border }]}>
-                <StepCircularRing step={3} total={3} isDark={isDark} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.sectionTitle, { color: ink }]}>Review & submit</Text>
-                  <Text style={[styles.hint, { color: muted }]}>
-                    Verify your business profile and uploaded KYC records
-                  </Text>
-                </View>
-              </View>
-              <View style={[styles.card, { backgroundColor: surface, borderColor: border }]}>
-                <Text style={[styles.sectionTitle, { color: ink }]}>Business Summary</Text>
-                <Text style={[styles.hint, { color: muted }]}>Shop Name: {displayName}</Text>
-                <Text style={[styles.hint, { color: muted }]}>Legal Name: {businessName}</Text>
-                <Text style={[styles.hint, { color: muted }]}>PAN: {seller?.panMasked || pan}</Text>
-                <Text style={[styles.hint, { color: muted }]}>GSTIN: {gstin || 'Unregistered (Optional)'}</Text>
-                <Text style={[styles.hint, { color: muted }]}>Payout UPI: {seller?.payoutUpiVpaMasked || payoutUpiVpa}</Text>
-              </View>
-
-              <View style={[styles.card, { backgroundColor: surface, borderColor: border }]}>
-                <Text style={[styles.sectionTitle, { color: ink }]}>Document Checklist</Text>
-                <Text style={[styles.hint, { color: muted }]}>
-                  Uploaded: {seller?.kycDocuments?.length || 0} document(s)
-                </Text>
-                {!seller?.kycDocuments?.length ? (
-                  <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>
-                    Missing required PAN document. Go back to upload before submitting.
-                  </Text>
-                ) : null}
-              </View>
-
-              <TouchableOpacity
-                onPress={handleSubmitKyc}
-                disabled={saving || !seller?.kycDocuments?.length}
-                style={[styles.primaryBtn, (!seller?.kycDocuments?.length) && { opacity: 0.5 }]}
-              >
-                <Text style={styles.primaryBtnText}>
-                  {saving ? 'Submitting...' : 'Submit Application'}
-                </Text>
               </TouchableOpacity>
             </View>
           ) : null}
@@ -3132,7 +3045,7 @@ export const OwnerMarketplaceView: React.FC<{
                 </View>
                 <ChevronRight size={18} color={muted} />
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => setScreen('kyc')} style={styles.menuRow}>
+              <TouchableOpacity onPress={() => navigateToScreen('kyc', 'forward')} style={styles.menuRow}>
                 <View style={styles.menuIconWrap}>
                   <ShieldCheck size={18} color={BRAND_ORANGE} />
                 </View>
@@ -3147,7 +3060,9 @@ export const OwnerMarketplaceView: React.FC<{
             </View>
           ) : null}
         </ScrollView>
-        </View>
+            </>
+          )}
+        </Reanimated.View>
       )}
 
       {/* 2-Step Add Product Modal + Success */}

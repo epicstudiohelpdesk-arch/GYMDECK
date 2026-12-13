@@ -54,3 +54,6 @@ auto.key
 *.crt
 *.key
 apps/cctv-edge-gateway/bin/mediamtx
+
+# Local runtime storage (uploaded KYC/media vault files)
+backend/.storage/

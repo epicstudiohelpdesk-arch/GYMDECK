@@ -39,6 +39,28 @@ export interface ApplySellerInput {
   city?: string | null;
   state?: string | null;
   pincode?: string | null;
+  businessType?: string | null;
+  ownerName?: string | null;
+  businessEmail?: string | null;
+  registeredMobile?: string | null;
+  categories?: string[];
+  storeLogoUrl?: string | null;
+  storeBannerUrl?: string | null;
+  storeDescription?: string | null;
+  storeContactNumber?: string | null;
+  supportEmail?: string | null;
+  operatingHours?: string | null;
+  country?: string | null;
+  addressLine?: string | null;
+  landmark?: string | null;
+  fulfilmentPrefs?: Record<string, unknown>;
+  signature?: {
+    mode: 'draw' | 'create';
+    typedName?: string;
+    paths?: string[];
+    signedAt?: string;
+  } | null;
+  agreementsAccepted?: boolean;
 }
 
 const ALLOWED_KYC_DOC_TYPES = [
@@ -76,6 +98,23 @@ export function toSellerDto(
     city: row.city,
     state: row.state,
     pincode: row.pincode,
+    businessType: row.businessType,
+    ownerName: row.ownerName,
+    businessEmail: row.businessEmail,
+    registeredMobile: row.registeredMobile,
+    categories: Array.isArray(row.categoriesJson) ? row.categoriesJson : [],
+    storeLogoUrl: row.storeLogoUrl,
+    storeBannerUrl: row.storeBannerUrl,
+    storeDescription: row.storeDescription,
+    storeContactNumber: row.storeContactNumber,
+    supportEmail: row.supportEmail,
+    operatingHours: row.operatingHours,
+    country: row.country,
+    addressLine: row.addressLine,
+    landmark: row.landmark,
+    fulfilmentPrefs: row.fulfilmentPrefsJson || {},
+    signature: row.signatureJson || null,
+    agreementsAcceptedAt: row.agreementsAcceptedAt,
     kycDocuments: kycDocs.map((d) => ({
       id: d.id,
       docType: d.docType,
@@ -108,6 +147,40 @@ export class MarketplaceSellerService {
       .where(eq(marketplaceSellerKyc.sellerId, seller.id))
       .orderBy(desc(marketplaceSellerKyc.createdAt));
     return toSellerDto(seller, docs);
+  }
+
+  /**
+   * Ensure a seller onboarding row exists for this gym so Store Logo / Banner / KYC media
+   * can be uploaded during Step 1 before the full onboarding form is submitted.
+   */
+  async getOrCreateDraftSellerForGym(gymId: string, ownerUserId?: string | null): Promise<string> {
+    const [existing] = await db
+      .select({ id: marketplaceSellers.id })
+      .from(marketplaceSellers)
+      .where(and(eq(marketplaceSellers.gymId, gymId), eq(marketplaceSellers.sellerType, 'GYM_OWNER')))
+      .limit(1);
+    if (existing) return existing.id;
+
+    const [gym] = await db
+      .select({ name: gyms.name })
+      .from(gyms)
+      .where(eq(gyms.id, gymId))
+      .limit(1);
+
+    const fallbackName = gym?.name?.trim() || 'GymDeck Store';
+    const [created] = await db
+      .insert(marketplaceSellers)
+      .values({
+        sellerType: 'GYM_OWNER',
+        gymId,
+        ownerUserId: ownerUserId ?? null,
+        businessName: fallbackName,
+        displayName: fallbackName,
+        status: 'APPLIED',
+        verifiedBadge: true,
+      })
+      .returning({ id: marketplaceSellers.id });
+    return created!.id;
   }
 
   async getSellerById(sellerId: string) {
@@ -179,11 +252,6 @@ export class MarketplaceSellerService {
     if (bankAcc && (!bankIfsc || !IFSC_RE.test(bankIfsc))) {
       throw AppError.validation('Valid 11-character IFSC code is required with bank account.');
     }
-    if (!upiVpa && !bankAcc) {
-      throw AppError.validation(
-        'Provide at least a Seller UPI VPA or Bank Account & IFSC for payouts.'
-      );
-    }
 
     let existing: typeof marketplaceSellers.$inferSelect | undefined;
     if (sellerType === 'GYM_OWNER' && input.gymId) {
@@ -200,6 +268,13 @@ export class MarketplaceSellerService {
       existing = rows[0];
     }
 
+    const hasPayoutDestination = Boolean(
+      upiVpa ||
+        bankAcc ||
+        existing?.payoutUpiVpaEnc ||
+        existing?.payoutBankAccountEnc
+    );
+
     const values = {
       sellerType,
       gymId: input.gymId ?? null,
@@ -208,17 +283,85 @@ export class MarketplaceSellerService {
       displayName: input.displayName.trim(),
       panEnc: encryptField(pan),
       panLast4: last4(pan),
-      gstin,
-      fssaiNumber: fssai,
-      payoutUpiVpaEnc: upiVpa ? encryptField(upiVpa) : null,
-      payoutUpiVpaMasked: upiVpa ? maskUpiVpa(upiVpa) : null,
-      payoutBankAccountEnc: bankAcc ? encryptField(bankAcc) : null,
-      payoutBankAccountLast4: bankAcc ? last4(bankAcc) : null,
-      payoutBankIfsc: bankIfsc,
-      payoutBankBeneficiary: input.payoutBankBeneficiary?.trim() || input.businessName.trim(),
-      city: input.city?.trim() || null,
-      state: input.state?.trim() || null,
-      pincode: input.pincode?.trim() || null,
+      gstin: gstin !== null ? gstin : existing?.gstin ?? null,
+      fssaiNumber: fssai !== null ? fssai : existing?.fssaiNumber ?? null,
+      payoutUpiVpaEnc: upiVpa ? encryptField(upiVpa) : existing?.payoutUpiVpaEnc ?? null,
+      payoutUpiVpaMasked: upiVpa ? maskUpiVpa(upiVpa) : existing?.payoutUpiVpaMasked ?? null,
+      payoutBankAccountEnc: bankAcc ? encryptField(bankAcc) : existing?.payoutBankAccountEnc ?? null,
+      payoutBankAccountLast4: bankAcc ? last4(bankAcc) : existing?.payoutBankAccountLast4 ?? null,
+      payoutBankIfsc: bankIfsc || existing?.payoutBankIfsc || null,
+      payoutBankBeneficiary:
+        input.payoutBankBeneficiary?.trim() ||
+        existing?.payoutBankBeneficiary ||
+        input.businessName.trim(),
+      city: input.city !== undefined ? input.city?.trim() || null : existing?.city ?? null,
+      state: input.state !== undefined ? input.state?.trim() || null : existing?.state ?? null,
+      pincode: input.pincode !== undefined ? input.pincode?.trim() || null : existing?.pincode ?? null,
+      businessType:
+        input.businessType !== undefined
+          ? input.businessType?.trim() || null
+          : existing?.businessType ?? null,
+      ownerName:
+        input.ownerName !== undefined
+          ? input.ownerName?.trim() || null
+          : existing?.ownerName ?? null,
+      businessEmail:
+        input.businessEmail !== undefined
+          ? input.businessEmail?.trim() || null
+          : existing?.businessEmail ?? null,
+      registeredMobile:
+        input.registeredMobile !== undefined
+          ? input.registeredMobile?.trim() || null
+          : existing?.registeredMobile ?? null,
+      categoriesJson:
+        input.categories !== undefined ? input.categories : existing?.categoriesJson ?? [],
+      storeLogoUrl:
+        input.storeLogoUrl !== undefined
+          ? input.storeLogoUrl || null
+          : existing?.storeLogoUrl ?? null,
+      storeBannerUrl:
+        input.storeBannerUrl !== undefined
+          ? input.storeBannerUrl || null
+          : existing?.storeBannerUrl ?? null,
+      storeDescription:
+        input.storeDescription !== undefined
+          ? input.storeDescription?.trim() || null
+          : existing?.storeDescription ?? null,
+      storeContactNumber:
+        input.storeContactNumber !== undefined
+          ? input.storeContactNumber?.trim() || null
+          : existing?.storeContactNumber ?? null,
+      supportEmail:
+        input.supportEmail !== undefined
+          ? input.supportEmail?.trim() || null
+          : existing?.supportEmail ?? null,
+      operatingHours:
+        input.operatingHours !== undefined
+          ? input.operatingHours?.trim() || null
+          : existing?.operatingHours ?? null,
+      country:
+        input.country !== undefined
+          ? input.country?.trim() || 'India'
+          : existing?.country || 'India',
+      addressLine:
+        input.addressLine !== undefined
+          ? input.addressLine?.trim() || null
+          : existing?.addressLine ?? null,
+      landmark:
+        input.landmark !== undefined
+          ? input.landmark?.trim() || null
+          : existing?.landmark ?? null,
+      fulfilmentPrefsJson:
+        input.fulfilmentPrefs !== undefined
+          ? input.fulfilmentPrefs
+          : existing?.fulfilmentPrefsJson ?? {},
+      signatureJson:
+        input.signature !== undefined
+          ? input.signature
+          : existing?.signatureJson ?? null,
+      agreementsAcceptedAt: input.agreementsAccepted
+        ? new Date()
+        : existing?.agreementsAcceptedAt ?? null,
       updatedAt: new Date(),
     };
 
@@ -226,7 +369,10 @@ export class MarketplaceSellerService {
       if (existing.status === 'SUSPENDED') {
         throw AppError.forbidden('Suspended seller accounts cannot self-modify until restored by Central Admin.');
       }
-      const nextStatus = existing.status === 'REJECTED' ? 'KYC_PENDING' : existing.status;
+      const nextStatus =
+        existing.status === 'REJECTED' || (existing.status === 'APPLIED' && hasPayoutDestination)
+          ? 'KYC_PENDING'
+          : existing.status;
       const [updated] = await db
         .update(marketplaceSellers)
         .set({ ...values, status: nextStatus, rejectionReason: null })
@@ -239,7 +385,7 @@ export class MarketplaceSellerService {
       .insert(marketplaceSellers)
       .values({
         ...values,
-        status: 'KYC_PENDING',
+        status: hasPayoutDestination ? 'KYC_PENDING' : 'APPLIED',
         verifiedBadge: sellerType === 'GYM_OWNER',
       })
       .returning();
@@ -302,6 +448,9 @@ export class MarketplaceSellerService {
     if (!seller) throw AppError.notFound('Seller profile not found.');
     if (!['APPLIED', 'KYC_PENDING', 'REJECTED'].includes(seller.status)) {
       throw AppError.conflict(`Seller in status '${seller.status}' cannot be submitted for review.`);
+    }
+    if (!seller.payoutUpiVpaEnc && !seller.payoutBankAccountEnc) {
+      throw AppError.validation('Save your GymDeck Vault settlement details before submitting.');
     }
 
     const docs = await db

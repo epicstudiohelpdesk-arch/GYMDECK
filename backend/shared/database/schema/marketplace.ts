@@ -54,6 +54,28 @@ export const marketplaceSellers = pgTable(
     city: varchar('city', { length: 100 }),
     state: varchar('state', { length: 100 }),
     pincode: varchar('pincode', { length: 10 }),
+    businessType: varchar('business_type', { length: 80 }),
+    ownerName: varchar('owner_name', { length: 150 }),
+    businessEmail: varchar('business_email', { length: 255 }),
+    registeredMobile: varchar('registered_mobile', { length: 32 }),
+    categoriesJson: jsonb('categories_json').$type<string[]>().notNull().default([]),
+    storeLogoUrl: text('store_logo_url'),
+    storeBannerUrl: text('store_banner_url'),
+    storeDescription: text('store_description'),
+    storeContactNumber: varchar('store_contact_number', { length: 32 }),
+    supportEmail: varchar('support_email', { length: 255 }),
+    operatingHours: varchar('operating_hours', { length: 150 }),
+    country: varchar('country', { length: 80 }).notNull().default('India'),
+    addressLine: text('address_line'),
+    landmark: varchar('landmark', { length: 255 }),
+    fulfilmentPrefsJson: jsonb('fulfilment_prefs_json').$type<Record<string, unknown>>().notNull().default({}),
+    signatureJson: jsonb('signature_json').$type<{
+      mode: 'draw' | 'create';
+      typedName?: string;
+      paths?: string[];
+      signedAt?: string;
+    } | null>(),
+    agreementsAcceptedAt: timestamp('agreements_accepted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },

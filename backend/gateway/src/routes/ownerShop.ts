@@ -52,6 +52,31 @@ const ApplySellerSchema = z.object({
   city: z.string().max(100).optional().nullable(),
   state: z.string().max(100).optional().nullable(),
   pincode: z.string().max(10).optional().nullable(),
+  businessType: z.string().max(80).optional().nullable(),
+  ownerName: z.string().max(150).optional().nullable(),
+  businessEmail: z.string().max(255).optional().nullable(),
+  registeredMobile: z.string().max(32).optional().nullable(),
+  categories: z.array(z.string().max(100)).max(20).optional(),
+  storeLogoUrl: z.string().max(2048).optional().nullable(),
+  storeBannerUrl: z.string().max(2048).optional().nullable(),
+  storeDescription: z.string().max(2000).optional().nullable(),
+  storeContactNumber: z.string().max(32).optional().nullable(),
+  supportEmail: z.string().max(255).optional().nullable(),
+  operatingHours: z.string().max(150).optional().nullable(),
+  country: z.string().max(80).optional().nullable(),
+  addressLine: z.string().max(1000).optional().nullable(),
+  landmark: z.string().max(255).optional().nullable(),
+  fulfilmentPrefs: z.record(z.unknown()).optional(),
+  signature: z
+    .object({
+      mode: z.enum(['draw', 'create']),
+      typedName: z.string().max(120).optional(),
+      paths: z.array(z.string().max(12000)).max(80).optional(),
+      signedAt: z.string().max(64).optional(),
+    })
+    .optional()
+    .nullable(),
+  agreementsAccepted: z.boolean().optional(),
 });
 
 const KycDocSchema = z.object({
@@ -433,8 +458,8 @@ router.post(
   ),
   async (req, res, next) => {
     try {
-      const { gymId } = ownerCtx(req);
-      const sellerId = await resolveApprovedOrExistingSellerId(gymId);
+      const { gymId, userId } = ownerCtx(req);
+      const sellerId = await marketplaceSellerService.getOrCreateDraftSellerForGym(gymId, userId);
       const data = await marketplaceMediaService.initUpload({
         sellerId,
         ...req.body,
@@ -452,8 +477,8 @@ router.put(
   express.raw({ type: '*/*', limit: '12mb' }),
   async (req, res, next) => {
     try {
-      const { gymId } = ownerCtx(req);
-      const sellerId = await resolveApprovedOrExistingSellerId(gymId);
+      const { gymId, userId } = ownerCtx(req);
+      const sellerId = await marketplaceSellerService.getOrCreateDraftSellerForGym(gymId, userId);
       const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body || '');
       const data = await marketplaceMediaService.uploadBinary({
         sellerId,

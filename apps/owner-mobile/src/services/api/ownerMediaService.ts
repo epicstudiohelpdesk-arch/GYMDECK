@@ -9,6 +9,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
+import { Platform } from 'react-native';
 import { Config } from '../../config';
 import { SecureTokenStorage } from '../storage/SecureTokenStorage';
 import { apiClient } from './client';
@@ -161,11 +162,25 @@ export class OwnerMediaService {
     category: 'PRODUCT_IMAGE' | 'KYC_DOCUMENT',
     onProgress?: (pct: number) => void
   ): Promise<{ assetId: string; publicUrl: string | null; privateRef: string | null }> {
-    const info = await FileSystem.getInfoAsync(item.uri);
-    const resolvedSize =
-      item.fileSizeBytes > 0
-        ? item.fileSizeBytes
-        : (info.exists && 'size' in info && typeof info.size === 'number' ? info.size : 1024);
+    let resolvedSize = item.fileSizeBytes > 0 ? item.fileSizeBytes : 1024;
+    let webBlob: Blob | null = null;
+
+    if (Platform.OS === 'web') {
+      const localResp = await fetch(item.uri);
+      webBlob = await localResp.blob();
+      if (webBlob.size > 0) {
+        resolvedSize = webBlob.size;
+      }
+    } else if (item.fileSizeBytes <= 0) {
+      try {
+        const info = await FileSystem.getInfoAsync(item.uri);
+        if (info.exists && 'size' in info && typeof info.size === 'number') {
+          resolvedSize = info.size;
+        }
+      } catch {
+        // fallback to 1024 if file size check fails on content:// URI
+      }
+    }
 
     if (onProgress) onProgress(15);
 
@@ -185,15 +200,42 @@ export class OwnerMediaService {
     const accessToken = await SecureTokenStorage.getAccessToken();
     const deviceSecret = await SecureTokenStorage.getDeviceSecret();
     const fullUrl = `${Config.api.baseUrl}${uploadUrl}`;
+    const headers: Record<string, string> = {
+      'Content-Type': item.mimeType,
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(deviceSecret ? { 'X-Device-Id': deviceSecret } : {}),
+    };
+
+    if (Platform.OS === 'web') {
+      const putRes = await fetch(fullUrl, {
+        method: 'PUT',
+        headers,
+        body: webBlob!,
+      });
+      const bodyText = await putRes.text();
+      if (!putRes.ok) {
+        let msg = `Upload failed (${putRes.status})`;
+        try {
+          const parsed = JSON.parse(bodyText);
+          if (parsed?.error?.message) msg = parsed.error.message;
+        } catch {
+          // ignore
+        }
+        throw new Error(msg);
+      }
+      if (onProgress) onProgress(100);
+      const parsed = JSON.parse(bodyText);
+      return {
+        assetId: parsed.data.assetId || assetId,
+        publicUrl: parsed.data.publicUrl || null,
+        privateRef: parsed.data.privateRef || null,
+      };
+    }
 
     const uploadResult = await FileSystem.uploadAsync(fullUrl, item.uri, {
       httpMethod: 'PUT',
       uploadType: (FileSystem as any).FileSystemUploadType?.BINARY_CONTENT ?? 0,
-      headers: {
-        'Content-Type': item.mimeType,
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-        ...(deviceSecret ? { 'X-Device-Id': deviceSecret } : {}),
-      },
+      headers,
     });
 
     if (uploadResult.status < 200 || uploadResult.status >= 300) {

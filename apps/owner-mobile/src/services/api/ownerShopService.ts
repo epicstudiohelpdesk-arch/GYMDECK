@@ -25,6 +25,28 @@ export interface MarketplaceSellerDto {
   city: string | null;
   state: string | null;
   pincode: string | null;
+  businessType?: string | null;
+  ownerName?: string | null;
+  businessEmail?: string | null;
+  registeredMobile?: string | null;
+  categories?: string[];
+  storeLogoUrl?: string | null;
+  storeBannerUrl?: string | null;
+  storeDescription?: string | null;
+  storeContactNumber?: string | null;
+  supportEmail?: string | null;
+  operatingHours?: string | null;
+  country?: string | null;
+  addressLine?: string | null;
+  landmark?: string | null;
+  fulfilmentPrefs?: Record<string, unknown>;
+  signature?: {
+    mode: 'draw' | 'create';
+    typedName?: string;
+    paths?: string[];
+    signedAt?: string;
+  } | null;
+  agreementsAcceptedAt?: string | null;
   kycDocuments: Array<{
     id: string;
     docType: string;
@@ -114,6 +136,28 @@ export class OwnerShopService {
     city?: string | null;
     state?: string | null;
     pincode?: string | null;
+    businessType?: string | null;
+    ownerName?: string | null;
+    businessEmail?: string | null;
+    registeredMobile?: string | null;
+    categories?: string[];
+    storeLogoUrl?: string | null;
+    storeBannerUrl?: string | null;
+    storeDescription?: string | null;
+    storeContactNumber?: string | null;
+    supportEmail?: string | null;
+    operatingHours?: string | null;
+    country?: string | null;
+    addressLine?: string | null;
+    landmark?: string | null;
+    fulfilmentPrefs?: Record<string, unknown>;
+    signature?: {
+      mode: 'draw' | 'create';
+      typedName?: string;
+      paths?: string[];
+      signedAt?: string;
+    } | null;
+    agreementsAccepted?: boolean;
   }): Promise<MarketplaceSellerDto> {
     const res = await apiClient.post<ApiResponse<{ seller: MarketplaceSellerDto }>>(
       '/owner/shop/seller/apply',

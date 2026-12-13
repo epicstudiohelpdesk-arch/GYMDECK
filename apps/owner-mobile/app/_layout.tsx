@@ -46,6 +46,7 @@ export const unstable_settings = {
 function RootNavigation() {
   const [fontsLoaded] = useFonts({
     'Ethnocentric-Regular': require('../assets/fonts/Ethnocentric-Regular.otf'),
+    Autography: require('../assets/fonts/Autography-DOLnW.otf'),
   });
 
   const { status, bootstrapSession } = useAuthStore();
