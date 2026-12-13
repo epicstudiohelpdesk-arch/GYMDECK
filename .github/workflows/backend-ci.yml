@@ -89,11 +89,39 @@ jobs:
           psql postgresql://gymdeck_user:gymdeck_password@localhost:5432/gymdeck_cloud -Atc \
             "SELECT 1 FROM pg_indexes WHERE indexname = 'uq_scoped_provider_event_id'" | grep -q 1
 
+      - name: Provision Central Database (fail closed)
+        run: |
+          psql postgresql://gymdeck_user:gymdeck_password@localhost:5432/gymdeck_cloud -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gymdeck_central_user') THEN
+              CREATE ROLE gymdeck_central_user LOGIN PASSWORD 'gymdeck_central_dev_password';
+            END IF;
+          END $$;
+          SQL
+          psql postgresql://gymdeck_user:gymdeck_password@localhost:5432/gymdeck_cloud -Atc \
+            "SELECT 1 FROM pg_database WHERE datname = 'gymdeck_central'" | grep -q 1 || \
+            psql postgresql://gymdeck_user:gymdeck_password@localhost:5432/gymdeck_cloud -v ON_ERROR_STOP=1 \
+              -c "CREATE DATABASE gymdeck_central OWNER gymdeck_central_user"
+
+      - name: Apply Central Migrations Against CI PostgreSQL (fail closed)
+        working-directory: backend
+        env:
+          NODE_ENV: test
+          CENTRAL_DATABASE_URL: postgresql://gymdeck_central_user:gymdeck_central_dev_password@localhost:5432/gymdeck_central
+        run: |
+          npx tsx shared/central-database/migrate.ts
+          npx tsx shared/central-database/migrate.ts --status | grep -q 'Pending (0)'
+
       - name: Run Full Backend Test Regression Matrix
         working-directory: backend
         env:
           NODE_ENV: test
           DATABASE_URL: postgresql://gymdeck_user:gymdeck_password@localhost:5432/gymdeck_cloud?schema=public
+          # Deliberately unset: the four central suites self-skip without it and
+          # bootstrap a one-time SUPER_ADMIN, so they cannot share one database.
+          # The marketplace E2E suite needs the central DB and resolves it from
+          # the default local URL provisioned above.
           JWT_SECRET: gymdeck_default_dev_jwt_secret_must_be_overridden_in_prod
           POSTAL_DELIVERY_MODE: mock
         run: |
