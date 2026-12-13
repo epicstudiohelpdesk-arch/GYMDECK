@@ -42,6 +42,58 @@ function ensureDir(dirPath: string): void {
   }
 }
 
+export const IMAGE_OPTIMIZATION = {
+  maxDimension: 1600,
+  jpegQuality: 82,
+  webpQuality: 82,
+} as const;
+
+function loadSharp(): any | null {
+  try {
+    // Optional at runtime: falls back to raw bytes if the native binary is absent.
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    return require('sharp');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Downscale + re-encode raster images before they are persisted, so storage and
+ * bandwidth stay predictable. Alpha (logos, cut-outs) is kept via WebP; opaque
+ * photos become JPEG. PDFs, non-images, and any optimizer failure pass through
+ * unchanged — optimization must never block a valid upload.
+ */
+export async function optimizeImageBuffer(
+  buffer: Buffer,
+  declaredMime: string
+): Promise<{ buffer: Buffer; mimeType: string }> {
+  const sharp = loadSharp();
+  if (!sharp || !declaredMime.startsWith('image/')) {
+    return { buffer, mimeType: declaredMime };
+  }
+  try {
+    const probe = sharp(buffer, { failOn: 'none' }).rotate();
+    const meta = await probe.metadata();
+    const resized = probe.resize({
+      width: IMAGE_OPTIMIZATION.maxDimension,
+      height: IMAGE_OPTIMIZATION.maxDimension,
+      fit: 'inside',
+      withoutEnlargement: true,
+    });
+    const hasAlpha = Boolean(meta.hasAlpha);
+    const encoded: Buffer = hasAlpha
+      ? await resized.webp({ quality: IMAGE_OPTIMIZATION.webpQuality }).toBuffer()
+      : await resized.jpeg({ quality: IMAGE_OPTIMIZATION.jpegQuality, mozjpeg: true }).toBuffer();
+    if (encoded.length === 0 || encoded.length >= buffer.length) {
+      return { buffer, mimeType: declaredMime };
+    }
+    return { buffer: encoded, mimeType: hasAlpha ? 'image/webp' : 'image/jpeg' };
+  } catch {
+    return { buffer, mimeType: declaredMime };
+  }
+}
+
 function extForMime(mimeType: string): string {
   switch (mimeType) {
     case 'image/jpeg':
@@ -226,16 +278,28 @@ export class MarketplaceMediaService {
       );
     }
 
-    const sha256 = crypto.createHash('sha256').update(params.buffer).digest('hex');
-    const diskPath = path.join(STORAGE_ROOT, asset.storageKey);
+    // KYC documents keep their original bytes for evidentiary fidelity.
+    const optimized =
+      asset.category === 'PRODUCT_IMAGE'
+        ? await optimizeImageBuffer(params.buffer, asset.mimeType)
+        : { buffer: params.buffer, mimeType: asset.mimeType };
+    const finalMime = optimized.mimeType;
+    const sha256 = crypto.createHash('sha256').update(optimized.buffer).digest('hex');
+    const storageKey =
+      finalMime === asset.mimeType
+        ? asset.storageKey
+        : `${path.posix.dirname(asset.storageKey)}/${asset.id}.${extForMime(finalMime)}`;
+    const diskPath = path.join(STORAGE_ROOT, storageKey);
     ensureDir(path.dirname(diskPath));
-    fs.writeFileSync(diskPath, params.buffer);
+    fs.writeFileSync(diskPath, optimized.buffer);
 
     await db
       .update(marketplaceMediaAssets)
       .set({
         status: 'UPLOADED',
-        fileSizeBytes: params.buffer.length,
+        mimeType: finalMime,
+        storageKey,
+        fileSizeBytes: optimized.buffer.length,
         sha256,
         completedAt: new Date(),
       })
@@ -244,8 +308,8 @@ export class MarketplaceMediaService {
     return {
       assetId: asset.id,
       category: asset.category,
-      mimeType: asset.mimeType,
-      fileSizeBytes: params.buffer.length,
+      mimeType: finalMime,
+      fileSizeBytes: optimized.buffer.length,
       sha256,
       status: 'UPLOADED',
       // Public URL only for PRODUCT_IMAGE; KYC remains strictly private (asset:// reference)
