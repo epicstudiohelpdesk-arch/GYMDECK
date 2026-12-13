@@ -8,7 +8,10 @@
 
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
+// The legacy module still provides uploadAsync/getInfoAsync/readAsStringAsync;
+// the root module in SDK 54+ only exposes the new File/Directory API and throws
+// on the deprecated calls.
+import * as FileSystem from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import { Config } from '../../config';
 import { SecureTokenStorage } from '../storage/SecureTokenStorage';
