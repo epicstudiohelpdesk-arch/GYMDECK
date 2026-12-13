@@ -117,6 +117,30 @@ async function main(): Promise<void> {
           )
         `);
       }
+      // Historical prerequisite: the auth tables (`users` and its dependants)
+      // were introduced by bootstrap.ts inline DDL and never captured as a
+      // migration, while 0013 references users(id). Create `users` additively
+      // so a database built from migrations alone can apply 0013 onward.
+      if (version === '0013') {
+        await pool.query(`
+          CREATE TABLE IF NOT EXISTS users (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            gym_id UUID NOT NULL REFERENCES gyms(id) ON DELETE CASCADE,
+            email VARCHAR(255) NOT NULL,
+            full_name VARCHAR(255) NOT NULL,
+            phone_number VARCHAR(32),
+            password_hash TEXT NOT NULL,
+            role VARCHAR(32) NOT NULL DEFAULT 'OWNER',
+            permissions TEXT[],
+            account_status VARCHAR(32) NOT NULL DEFAULT 'ACTIVE',
+            last_login_at TIMESTAMPTZ,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          )
+        `);
+        await pool.query(`CREATE INDEX IF NOT EXISTS idx_users_gym_email ON users(gym_id, email)`);
+        await pool.query(`CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)`);
+      }
       const sql = fs.readFileSync(path.join(dir, file), 'utf8');
       const checksum = require('node:crypto').createHash('sha256').update(sql).digest('hex');
       const client = await pool.connect();
