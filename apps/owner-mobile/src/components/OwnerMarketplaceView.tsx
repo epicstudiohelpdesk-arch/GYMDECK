@@ -17,6 +17,7 @@ import {
   Alert,
   Animated,
   Image,
+  ImageBackground,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -33,15 +34,31 @@ import {
 } from 'react-native';
 import Svg, {
   Circle,
+  ClipPath,
   Defs,
+  Ellipse,
+  G,
+  Line,
   LinearGradient as SvgLinearGradient,
   Path,
+  RadialGradient as SvgRadialGradient,
   Rect,
   Stop,
 } from 'react-native-svg';
+import Reanimated, {
+  Easing,
+  interpolate,
+  interpolateColor,
+  SharedValue,
+  useAnimatedProps,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BlurView } from 'expo-blur';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
 import {
   AlertCircle,
@@ -104,6 +121,8 @@ type CourierChoice = 'SELLER_OWN' | 'SHIPROCKET' | 'DELHIVERY';
 type KycDocType = 'PAN' | 'GST_CERT' | 'FSSAI_LICENSE' | 'CANCELLED_CHEQUE' | 'ADDRESS_PROOF';
 
 const BRAND_ORANGE = '#F4511E';
+const HERO_SUPPLEMENTS_IMG = require('../../assets/seller-hero-supplements.png');
+const HERO_BRUSH_IMG = require('../../assets/brush-stroke-cream.png');
 
 function formatInr(minor: number | undefined | null): string {
   const n = Number(minor || 0) / 100;
@@ -111,49 +130,8 @@ function formatInr(minor: number | undefined | null): string {
 }
 
 /**
- * Editorial Split Hero Vector Graphic (organic brush accent + thin-stroke storefront & tub line art).
- */
-function SellerEditorialHeroGraphic({ isDark }: { isDark: boolean }) {
-  const stroke = isDark ? '#F8FAFC' : '#18181B';
-  const fillCard = isDark ? '#181B22' : '#FFFFFF';
-  return (
-    <Svg width={126} height={116} viewBox="0 0 132 120" fill="none">
-      {/* Organic paint/brush stroke backdrop (inspired by editorial commerce hero) */}
-      <Path
-        d="M36 28C54 14 96 12 112 34C124 50 116 86 92 98C66 111 26 104 20 82C15 62 20 40 36 28Z"
-        fill="#F4511E"
-        opacity={0.14}
-      />
-      <Path
-        d="M52 24C74 16 106 24 114 48C121 70 98 98 70 98C44 98 30 78 34 56C38 38 40 29 52 24Z"
-        fill="#F4511E"
-        opacity={0.22}
-      />
-      {/* Back Parcel Box */}
-      <Rect x="22" y="42" width="52" height="52" rx="11" fill={fillCard} stroke={stroke} strokeWidth="2" />
-      <Path d="M22 57H74" stroke={stroke} strokeWidth="1.8" />
-      <Path d="M44 42V57M52 42V57" stroke="#F4511E" strokeWidth="2" />
-      <Rect x="31" y="68" width="22" height="4" rx="2" fill={stroke} opacity={0.25} />
-      <Rect x="31" y="77" width="14" height="4" rx="2" fill={stroke} opacity={0.25} />
-
-      {/* Front Protein / Nutrition Jar */}
-      <Rect x="64" y="28" width="46" height="68" rx="10" fill={fillCard} stroke={stroke} strokeWidth="2" />
-      <Rect x="68" y="21" width="38" height="9" rx="3.5" fill="#F4511E" stroke={stroke} strokeWidth="1.8" />
-      <Rect x="71" y="42" width="32" height="34" rx="6" fill="#F4511E" opacity={0.14} />
-      <Path
-        d="M89 48L82 59H88L85 69L94 57H88L89 48Z"
-        fill="#F4511E"
-      />
-      {/* Verified Check Seal */}
-      <Circle cx="106" cy="24" r="11" fill="#18181B" />
-      <Path d="M101.5 24L104.5 27L110.5 21" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-/**
- * High-quality 2.5D shaded vector graphics for "What will you sell?" tiles,
- * designed to slightly extend above the top card edge for a 3D-in-2D pop-out look.
+ * Realistic 3D-shaded vector graphics for "What will you sell?" tiles,
+ * using volumetric gradients, specular highlights, and grounded shadows.
  */
 function StoreCategoryLineIcon({
   category,
@@ -164,76 +142,172 @@ function StoreCategoryLineIcon({
   active: boolean;
   isDark: boolean;
 }) {
-  const rim = active ? '#18181B' : isDark ? '#F4F4F5' : '#18181B';
-  const body = active ? '#FFFFFF' : isDark ? '#27272A' : '#F4F4F5';
-  const accent = active ? '#18181B' : '#F4511E';
+  const shadowCore = active ? '0.34' : isDark ? '0.48' : '0.22';
+  const shadowMid = active ? '0.14' : isDark ? '0.20' : '0.09';
 
   if (category === 'SUPPLEMENTS') {
     return (
-      <Svg width={44} height={44} viewBox="0 0 44 44" fill="none">
-        <Rect x="10" y="38" width="24" height="3.5" rx="1.75" fill="#000000" opacity={active ? 0.24 : 0.14} />
-        <Rect x="10" y="12" width="24" height="27" rx="5.5" fill={body} stroke={rim} strokeWidth="1.9" />
-        <Rect x="12" y="5.5" width="20" height="7" rx="2.5" fill={accent} stroke={rim} strokeWidth="1.6" />
-        <Path d="M16 5.5V12.5M22 5.5V12.5M28 5.5V12.5" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth="1.1" />
-        <Rect x="13" y="18" width="18" height="14" rx="3" fill={active ? '#FFEDD5' : '#FFF7ED'} />
-        <Path d="M23 20.5L18.5 26H22L20.5 30.5L25.5 24.8H22L23 20.5Z" fill="#F4511E" />
+      <Svg width={48} height={48} viewBox="0 0 48 48" fill="none">
+        <Defs>
+          <SvgRadialGradient id="catSuppShadow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor="#09090B" stopOpacity={shadowCore} />
+            <Stop offset="55%" stopColor="#09090B" stopOpacity={shadowMid} />
+            <Stop offset="100%" stopColor="#09090B" stopOpacity="0" />
+          </SvgRadialGradient>
+          <SvgLinearGradient id="catSuppBody" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0%" stopColor={active ? '#E2E8F0' : isDark ? '#3F3F46' : '#CBD5E1'} />
+            <Stop offset="28%" stopColor={active ? '#FFFFFF' : isDark ? '#52525B' : '#FFFFFF'} />
+            <Stop offset="75%" stopColor={active ? '#F1F5F9' : isDark ? '#27272A' : '#E2E8F0'} />
+            <Stop offset="100%" stopColor={active ? '#CBD5E1' : isDark ? '#18181B' : '#94A3B8'} />
+          </SvgLinearGradient>
+          <SvgLinearGradient id="catSuppLid" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0%" stopColor="#27272A" />
+            <Stop offset="35%" stopColor="#52525B" />
+            <Stop offset="100%" stopColor="#09090B" />
+          </SvgLinearGradient>
+          <SvgLinearGradient id="catSuppLabel" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0%" stopColor={active ? '#18181B' : '#FB923C'} />
+            <Stop offset="100%" stopColor={active ? '#09090B' : '#EA580C'} />
+          </SvgLinearGradient>
+        </Defs>
+        {/* Soft feathered elliptical base shadow */}
+        <Ellipse cx="24" cy="43.5" rx="16.5" ry="3.4" fill="url(#catSuppShadow)" />
+        {/* 3D Cylindrical Tub */}
+        <Rect x="10" y="12.5" width="28" height="29.5" rx="6.5" fill="url(#catSuppBody)" />
+        {/* Shoulder bevel highlight */}
+        <Path d="M13 15H35" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity={0.65} />
+        {/* Ribbed Screw Lid */}
+        <Rect x="12.5" y="5" width="23" height="8" rx="3" fill="url(#catSuppLid)" />
+        <Path d="M16 6V12M20 6V12M24 6V12M28 6V12M32 6V12" stroke="#FFFFFF" strokeOpacity={0.22} strokeWidth="1" />
+        {/* Wrapped Label */}
+        <Rect x="10" y="19.5" width="28" height="14.5" fill="url(#catSuppLabel)" />
+        <Path d="M25.5 22L21 27.5H24.2L22.5 32L27.5 26.3H24.3L25.5 22Z" fill="#FFFFFF" />
+        {/* Vertical specular sheen */}
+        <Rect x="14.5" y="13.5" width="3.5" height="26.5" rx="1.75" fill="#FFFFFF" opacity={0.26} />
       </Svg>
     );
   }
   if (category === 'APPAREL') {
     return (
-      <Svg width={44} height={44} viewBox="0 0 44 44" fill="none">
-        <Rect x="11" y="38" width="22" height="3.5" rx="1.75" fill="#000000" opacity={active ? 0.24 : 0.14} />
+      <Svg width={48} height={48} viewBox="0 0 48 48" fill="none">
+        <Defs>
+          <SvgRadialGradient id="catTeeShadow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor="#09090B" stopOpacity={shadowCore} />
+            <Stop offset="55%" stopColor="#09090B" stopOpacity={shadowMid} />
+            <Stop offset="100%" stopColor="#09090B" stopOpacity="0" />
+          </SvgRadialGradient>
+          <SvgLinearGradient id="catTeeBody" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0%" stopColor={active ? '#FFFFFF' : isDark ? '#3F3F46' : '#FFFFFF'} />
+            <Stop offset="60%" stopColor={active ? '#F1F5F9' : isDark ? '#27272A' : '#E2E8F0'} />
+            <Stop offset="100%" stopColor={active ? '#CBD5E1' : isDark ? '#18181B' : '#CBD5E1'} />
+          </SvgLinearGradient>
+          <SvgLinearGradient id="catTeeStripe" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0%" stopColor={active ? '#18181B' : '#FB923C'} />
+            <Stop offset="100%" stopColor={active ? '#27272A' : '#EA580C'} />
+          </SvgLinearGradient>
+        </Defs>
+        {/* Soft feathered elliptical base shadow */}
+        <Ellipse cx="24" cy="43.5" rx="14" ry="3.2" fill="url(#catTeeShadow)" />
+        {/* Inner collar shadow */}
+        <Path d="M18.5 8C20 10.5 22 11.5 24 11.5C26 11.5 28 10.5 29.5 8L24 14L18.5 8Z" fill="#0F172A" opacity={0.28} />
+        {/* 3D Compression Tee */}
         <Path
-          d="M15 7.5C16.8 9.8 19.2 11 22 11C24.8 11 27.2 9.8 29 7.5L38 13L34 21L30 19V38H14V19L10 21L6 13L15 7.5Z"
-          fill={body}
-          stroke={rim}
-          strokeWidth="1.9"
-          strokeLinejoin="round"
+          d="M17 8C18.8 10.7 21.2 12 24 12C26.8 12 29.2 10.7 31 8L41.5 14L37 23L32.5 20.5V41.5H15.5V20.5L11 23L6.5 14L17 8Z"
+          fill="url(#catTeeBody)"
         />
-        <Path d="M14 23H30" stroke={accent} strokeWidth="3.2" />
-        <Path d="M17.5 11C18.8 13 20.3 14 22 14C23.7 14 25.2 13 26.5 11" stroke={rim} strokeWidth="1.4" />
+        {/* Sleeve shading */}
+        <Path d="M32.5 20.5L37 23L41.5 14L34 15Z" fill="#000000" opacity={0.08} />
+        <Path d="M15.5 20.5L11 23L6.5 14L14 15Z" fill="#FFFFFF" opacity={0.25} />
+        {/* Chest Athletic Band */}
+        <Rect x="15.5" y="23.5" width="17" height="4.2" fill="url(#catTeeStripe)" />
+        {/* Collar Rim */}
+        <Path d="M17.5 8.3C19.2 11.3 21.4 12.7 24 12.7C26.6 12.7 28.8 11.3 30.5 8.3" stroke={active ? '#09090B' : '#94A3B8'} strokeWidth="1.4" strokeLinecap="round" />
       </Svg>
     );
   }
   if (category === 'EQUIPMENT') {
     return (
-      <Svg width={44} height={44} viewBox="0 0 44 44" fill="none">
-        <Rect x="10" y="38" width="24" height="3.5" rx="1.75" fill="#000000" opacity={active ? 0.24 : 0.14} />
-        <Path
-          d="M16.5 16V12.5C16.5 9.2 19 6.5 22 6.5C25 6.5 27.5 9.2 27.5 12.5V16"
-          stroke={rim}
-          strokeWidth="3.8"
-          strokeLinecap="round"
-        />
-        <Path
-          d="M11.5 23C11.5 17.5 15.2 15 22 15C28.8 15 32.5 17.5 32.5 23V31.5C32.5 36 28.5 38.5 22 38.5C15.5 38.5 11.5 36 11.5 31.5V23Z"
-          fill={body}
-          stroke={rim}
-          strokeWidth="1.9"
-        />
-        <Circle cx="22" cy="27" r="5.5" fill={accent} />
-        <Circle cx="22" cy="27" r="2.2" fill="#FFFFFF" />
+      <Svg width={48} height={48} viewBox="0 0 48 48" fill="none">
+        <Defs>
+          <SvgRadialGradient id="catDumbbellShadow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor="#09090B" stopOpacity={shadowCore} />
+            <Stop offset="55%" stopColor="#09090B" stopOpacity={shadowMid} />
+            <Stop offset="100%" stopColor="#09090B" stopOpacity="0" />
+          </SvgRadialGradient>
+          <SvgLinearGradient id="catChromeBar" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0%" stopColor="#F8FAFC" />
+            <Stop offset="45%" stopColor="#CBD5E1" />
+            <Stop offset="100%" stopColor="#64748B" />
+          </SvgLinearGradient>
+          <SvgLinearGradient id="catPlateDark" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0%" stopColor={active ? '#FFFFFF' : '#52525B'} />
+            <Stop offset="50%" stopColor={active ? '#E2E8F0' : '#27272A'} />
+            <Stop offset="100%" stopColor={active ? '#94A3B8' : '#09090B'} />
+          </SvgLinearGradient>
+          <SvgLinearGradient id="catPlateInner" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0%" stopColor={active ? '#F8FAFC' : '#3F3F46'} />
+            <Stop offset="100%" stopColor={active ? '#CBD5E1' : '#18181B'} />
+          </SvgLinearGradient>
+        </Defs>
+        {/* Soft feathered elliptical base shadow */}
+        <Ellipse cx="24" cy="43.5" rx="18" ry="3.2" fill="url(#catDumbbellShadow)" />
+        {/* 3D Pro Gym Dumbbell angled slightly */}
+        <G transform="rotate(-20 24 25)">
+          {/* Brushed Chrome Knurled Bar */}
+          <Rect x="13" y="22.3" width="22" height="5.4" rx="2.7" fill="url(#catChromeBar)" />
+          <Path d="M19 23.2V26.8M21.5 23.2V26.8M24 23.2V26.8M26.5 23.2V26.8M29 23.2V26.8" stroke="#475569" strokeWidth="0.9" opacity={0.45} />
+          {/* Left Weight Plates (3D stacked) */}
+          <Rect x="13" y="15.5" width="4.5" height="19" rx="2" fill="url(#catPlateInner)" />
+          <Rect x="7.5" y="13" width="5.8" height="24" rx="2.6" fill="url(#catPlateDark)" />
+          <Rect x="5" y="18.5" width="2.8" height="13" rx="1.4" fill={active ? '#18181B' : '#F4511E'} />
+          <Path d="M9.5 15V22" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity={0.38} />
+          {/* Right Weight Plates (3D stacked) */}
+          <Rect x="30.5" y="15.5" width="4.5" height="19" rx="2" fill="url(#catPlateInner)" />
+          <Rect x="34.7" y="13" width="5.8" height="24" rx="2.6" fill="url(#catPlateDark)" />
+          <Rect x="40.2" y="18.5" width="2.8" height="13" rx="1.4" fill={active ? '#18181B' : '#F4511E'} />
+          <Path d="M36.7 15V22" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" opacity={0.38} />
+        </G>
       </Svg>
     );
   }
   return (
-    <Svg width={44} height={44} viewBox="0 0 44 44" fill="none">
-      <Rect x="12" y="38" width="20" height="3.5" rx="1.75" fill="#000000" opacity={active ? 0.24 : 0.14} />
-      <Rect x="16" y="4.5" width="12" height="5" rx="2" fill={accent} stroke={rim} strokeWidth="1.6" />
-      <Rect x="25" y="2.5" width="4" height="3" rx="1" fill={rim} />
+    <Svg width={48} height={48} viewBox="0 0 48 48" fill="none">
+      <Defs>
+        <SvgRadialGradient id="catShakerShadow" cx="50%" cy="50%" r="50%">
+          <Stop offset="0%" stopColor="#09090B" stopOpacity={shadowCore} />
+          <Stop offset="55%" stopColor="#09090B" stopOpacity={shadowMid} />
+          <Stop offset="100%" stopColor="#09090B" stopOpacity="0" />
+        </SvgRadialGradient>
+        <SvgLinearGradient id="catShakerGlass" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0%" stopColor={active ? '#CBD5E1' : isDark ? '#334155' : '#E2E8F0'} />
+          <Stop offset="30%" stopColor="#FFFFFF" />
+          <Stop offset="80%" stopColor={active ? '#F1F5F9' : isDark ? '#1E293B' : '#F8FAFC'} />
+          <Stop offset="100%" stopColor={active ? '#94A3B8' : isDark ? '#0F172A' : '#CBD5E1'} />
+        </SvgLinearGradient>
+        <SvgLinearGradient id="catShakerLiquid" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0%" stopColor={active ? '#FB923C' : '#FDBA74'} />
+          <Stop offset="100%" stopColor="#EA580C" />
+        </SvgLinearGradient>
+      </Defs>
+      {/* Soft feathered elliptical base shadow */}
+      <Ellipse cx="24" cy="43.5" rx="13.5" ry="3.2" fill="url(#catShakerShadow)" />
+      {/* Flip Spout + Cap */}
+      <Rect x="27" y="3" width="4.5" height="4" rx="1.2" fill={active ? '#18181B' : '#334155'} />
+      <Rect x="16" y="5.5" width="16" height="5.5" rx="2.2" fill={active ? '#18181B' : '#F4511E'} />
+      {/* 3D Tapered Shaker Body */}
       <Path
-        d="M14 9.5H30L31.5 15.5V34.5C31.5 36.8 29.7 38.5 27.5 38.5H16.5C14.3 38.5 12.5 36.8 12.5 34.5V15.5L14 9.5Z"
-        fill={body}
-        stroke={rim}
-        strokeWidth="1.9"
-        strokeLinejoin="round"
+        d="M14 11H34L35.5 17.5V36.8C35.5 39.6 33.3 41.8 30.5 41.8H17.5C14.7 41.8 12.5 39.6 12.5 36.8V17.5L14 11Z"
+        fill="url(#catShakerGlass)"
       />
+      {/* Dynamic Shake Wave Inside */}
       <Path
-        d="M13.5 24C16.5 22.5 19.5 25.5 22 24C24.5 22.5 27.5 25.5 30.5 24V34.5C30.5 36.2 29.1 37.5 27.5 37.5H16.5C14.9 37.5 13.5 36.2 13.5 34.5V24Z"
-        fill={active ? '#FDBA74' : '#F4511E'}
+        d="M13.5 25C17 23.3 20.5 26.7 24 25C27.5 23.3 31 26.7 34.5 25V36.8C34.5 39 32.7 40.8 30.5 40.8H17.5C15.3 40.8 13.5 39 13.5 36.8V25Z"
+        fill="url(#catShakerLiquid)"
       />
-      <Path d="M16 17.5H20M16 20.5H18.5" stroke={rim} strokeWidth="1.5" strokeLinecap="round" />
+      {/* Measurement Ticks */}
+      <Path d="M16 17.5H20.5M16 20.5H19" stroke={active ? '#18181B' : '#64748B'} strokeWidth="1.4" strokeLinecap="round" />
+      {/* Vertical Glass Specular Reflection */}
+      <Rect x="28" y="13" width="3" height="25.5" rx="1.5" fill="#FFFFFF" opacity={0.45} />
     </Svg>
   );
 }
@@ -292,9 +366,62 @@ function StepCircularRing({
   );
 }
 
+const AnimatedSvgPath = Reanimated.createAnimatedComponent(Path);
+
+function SchemePaginationDot({
+  index,
+  cardWidth,
+  scrollX,
+  onPress,
+}: {
+  index: number;
+  cardWidth: number;
+  scrollX: SharedValue<number>;
+  onPress: () => void;
+}) {
+  const animStyle = useAnimatedStyle(() => {
+    const w = Math.max(cardWidth, 1);
+    const center = index * w;
+    const dotWidth = interpolate(
+      scrollX.value,
+      [center - w, center, center + w],
+      [6, 18, 6],
+      'clamp'
+    );
+    const dotOpacity = interpolate(
+      scrollX.value,
+      [center - w, center, center + w],
+      [0.45, 1, 0.45],
+      'clamp'
+    );
+    return {
+      width: dotWidth,
+      opacity: dotOpacity,
+    };
+  });
+
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+    >
+      <Reanimated.View
+        style={[
+          {
+            height: 4.5,
+            borderRadius: 3,
+            backgroundColor: '#FFFFFF',
+          },
+          animStyle,
+        ]}
+      />
+    </TouchableOpacity>
+  );
+}
+
 /**
  * Bold solid-colored horizontally scrollable & auto-looping Seller Schemes Carousel
- * with outward bottom-center notch housing animated pagination dots.
+ * with outward bottom-center notch whose color & dots track scroll offset on UI thread (0ms delay).
  */
 function ExclusiveSchemesCard({
   isDark,
@@ -309,6 +436,7 @@ function ExclusiveSchemesCard({
   const [activeSlide, setActiveSlide] = useState(0);
   const carouselRef = useRef<any>(null);
   const isUserDraggingRef = useRef(false);
+  const scrollX = useSharedValue(0);
 
   const slides = useMemo(
     () => [
@@ -344,19 +472,6 @@ function ExclusiveSchemesCard({
     []
   );
 
-  // Smooth animated widths for the 4 dots inside the outward notch
-  const dotAnims = useRef(slides.map((_, i) => new Animated.Value(i === 0 ? 1 : 0))).current;
-
-  useEffect(() => {
-    dotAnims.forEach((anim, idx) => {
-      Animated.timing(anim, {
-        toValue: idx === activeSlide ? 1 : 0,
-        duration: 280,
-        useNativeDriver: false,
-      }).start();
-    });
-  }, [activeSlide, dotAnims]);
-
   // Circular auto-scroll every 3.5 seconds
   useEffect(() => {
     const timer = setInterval(() => {
@@ -382,7 +497,18 @@ function ExclusiveSchemesCard({
   const nR = cx + notchHalf;
   const yOut = height;
 
-  const activeBg = slides[activeSlide]?.bg || '#EA580C';
+  const inputRange = useMemo(() => slides.map((_, i) => i * width), [slides, width]);
+  const outputColors = useMemo(() => slides.map((s) => s.bg), [slides]);
+
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (e) => {
+      scrollX.value = e.contentOffset.x;
+    },
+  });
+
+  const animatedPathProps = useAnimatedProps(() => ({
+    fill: interpolateColor(scrollX.value, inputRange, outputColors),
+  }));
 
   // Outward-extending bottom-center notch silhouette
   const cardPath = [
@@ -465,22 +591,23 @@ function ExclusiveSchemesCard({
       }}
       style={{ position: 'relative', paddingBottom: extH }}
     >
-      {/* Solid Card + Outward Bottom-Center Notch Silhouette */}
+      {/* Solid Card + Outward Bottom-Center Notch Silhouette (0ms UI-thread color sync) */}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 0 }]}>
         <Svg width={width} height={height}>
-          <Path d={cardPath} fill={activeBg} />
+          <AnimatedSvgPath d={cardPath} animatedProps={animatedPathProps} />
         </Svg>
       </View>
 
       {/* Horizontally Scrollable Circular Carousel */}
       <View style={{ overflow: 'hidden', borderRadius: 18, zIndex: 2 }}>
-        <ScrollView
+        <Reanimated.ScrollView
           ref={carouselRef}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={16}
+          onScroll={onScroll}
           onScrollBeginDrag={() => {
             isUserDraggingRef.current = true;
           }}
@@ -551,7 +678,7 @@ function ExclusiveSchemesCard({
               </View>
             </View>
           ))}
-        </ScrollView>
+        </Reanimated.ScrollView>
       </View>
 
       {/* Animated Dots nested inside the outward-extending bottom-center notch */}
@@ -569,75 +696,212 @@ function ExclusiveSchemesCard({
           zIndex: 3,
         }}
       >
-        {slides.map((_, idx) => {
-          const anim = dotAnims[idx];
-          const dotWidth = anim.interpolate({ inputRange: [0, 1], outputRange: [6, 18] });
-          const dotOpacity = anim.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] });
-          return (
-            <TouchableOpacity
-              key={idx}
-              onPress={() => {
-                setActiveSlide(idx);
-                carouselRef.current?.scrollTo({ x: idx * width, animated: true });
-              }}
-              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-            >
-              <Animated.View
-                style={{
-                  width: dotWidth,
-                  height: 4.5,
-                  borderRadius: 3,
-                  backgroundColor: '#FFFFFF',
-                  opacity: dotOpacity,
-                }}
-              />
-            </TouchableOpacity>
-          );
-        })}
+        {slides.map((_, idx) => (
+          <SchemePaginationDot
+            key={idx}
+            index={idx}
+            cardWidth={width}
+            scrollX={scrollX}
+            onPress={() => {
+              setActiveSlide(idx);
+              carouselRef.current?.scrollTo({ x: idx * width, animated: true });
+            }}
+          />
+        ))}
       </View>
     </View>
   );
 }
 
 /**
- * Executive Payout Split card with transparent top-center cutout notch & 2.5D visual process graphics.
+ * Minimal, production-grade 2-point curved SVG connector from "Order Paid" -> "90% Yours"
+ * with UI-thread cubic-Bezier traveling pulse & synchronized arrowhead.
+ */
+function AnimatedPayoutFlowArrow({ isDark }: { isDark: boolean }) {
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = withRepeat(
+      withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      false
+    );
+  }, [progress]);
+
+  // Follow exact cubic Bezier P0=(4,14), P1=(24,2), P2=(48,26), P3=(68,14) on UI thread
+  const pulseStyle = useAnimatedStyle(() => {
+    const t = progress.value;
+    const u = 1 - t;
+    const bx =
+      u * u * u * 4 +
+      3 * u * u * t * 24 +
+      3 * u * t * t * 48 +
+      t * t * t * 68;
+    const by =
+      u * u * u * 14 +
+      3 * u * u * t * 2 +
+      3 * u * t * t * 26 +
+      t * t * t * 14;
+    const op = interpolate(t, [0, 0.12, 0.86, 1], [0, 1, 1, 0]);
+    return {
+      transform: [{ translateX: bx - 4 }, { translateY: by - 4 }],
+      opacity: op,
+    };
+  });
+
+  const pulse2Style = useAnimatedStyle(() => {
+    const t = (progress.value + 0.5) % 1;
+    const u = 1 - t;
+    const bx =
+      u * u * u * 4 +
+      3 * u * u * t * 24 +
+      3 * u * t * t * 48 +
+      t * t * t * 68;
+    const by =
+      u * u * u * 14 +
+      3 * u * u * t * 2 +
+      3 * u * t * t * 26 +
+      t * t * t * 14;
+    const op = interpolate(t, [0, 0.15, 0.85, 1], [0, 0.55, 0.55, 0]);
+    return {
+      transform: [{ translateX: bx - 3 }, { translateY: by - 3 }],
+      opacity: op,
+    };
+  });
+
+  const arrowHeadStyle = useAnimatedStyle(() => {
+    const scale = interpolate(progress.value, [0, 0.72, 0.88, 1], [1, 1, 1.22, 1]);
+    return { transform: [{ scale }] };
+  });
+
+  const trackColor = isDark ? '#334155' : '#CBD5E1';
+  const arrowColor = isDark ? '#34D399' : '#059669';
+
+  // Smooth 2-point curved S-path (cubic Bezier with 2 inflection control points)
+  const curvePath = 'M 4 14 C 24 2, 48 26, 68 14';
+
+  return (
+    <View style={{ width: 82, height: 28, position: 'relative', justifyContent: 'center' }}>
+      <Svg width={82} height={28} viewBox="0 0 82 28" fill="none">
+        <Path
+          d={curvePath}
+          stroke={trackColor}
+          strokeWidth={2}
+          strokeDasharray="4 4"
+          strokeLinecap="round"
+        />
+      </Svg>
+
+      {/* Secondary trailing pulse */}
+      <Reanimated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: isDark ? '#94A3B8' : '#64748B',
+          },
+          pulse2Style,
+        ]}
+      />
+
+      {/* Primary crisp traveling pulse */}
+      <Reanimated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: 8,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: arrowColor,
+          },
+          pulseStyle,
+        ]}
+      />
+
+      {/* Synchronized minimal arrowhead */}
+      <Reanimated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: 'absolute',
+            left: 61,
+            top: 6,
+            width: 16,
+            height: 16,
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+          arrowHeadStyle,
+        ]}
+      >
+        <Svg width={16} height={16} viewBox="0 0 16 16" fill="none">
+          <Path
+            d="M 4.5 3.5 L 10.5 8 L 4.5 12.5"
+            stroke={arrowColor}
+            strokeWidth={2.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      </Reanimated.View>
+    </View>
+  );
+}
+
+/**
+ * Outline-framed Payout Split section modeled after the Home Page's Outreach Channels container:
+ * fading perimeter SVG stroke with a wide curved top-center notch housing "PAYOUT SPLIT".
  */
 function NotchedPayoutInfoCard({ isDark }: { isDark: boolean }) {
   const { width: windowWidth } = useWindowDimensions();
   const fallbackW = Math.max(windowWidth - 32, 280);
-  const [boxSize, setBoxSize] = useState<{ w: number; h: number }>({ w: fallbackW, h: 158 });
+  const [boxSize, setBoxSize] = useState<{ w: number; h: number }>({ w: fallbackW, h: 168 });
 
   const width = Math.max(boxSize.w, 240);
   const height = Math.max(boxSize.h, 120);
-  const p = 0.7;
-  const x0 = p;
-  const y0 = p;
-  const x1 = width - p;
-  const y1 = height - p;
-  const r = 18;
+  const pad = 0.75;
+  const x0 = pad;
+  const y0 = pad;
+  const x1 = width - pad;
+  const y1 = height - pad;
+  const r = 23;
   const cx = width / 2;
-  const notchHalf = 58;
-  const dipY = 22;
-  const slopeW = 14;
-  const nL = cx - notchHalf;
-  const nR = cx + notchHalf;
+  const dipY = 19;
+
+  // Wide curved top-center notch matching Home Page's Outreach Channels frame
+  const notchLeft = cx - 78;
+  const notchRight = cx + 78;
+  const flatLeft = cx - 54;
+  const flatRight = cx + 54;
+  const cpLeft = cx - 65;
+  const cpRight = cx + 65;
 
   const framePath = [
-    `M ${x0 + r} ${y0}`,
-    `L ${nL - slopeW} ${y0}`,
-    `C ${nL - slopeW * 0.45} ${y0} ${nL - slopeW * 0.4} ${dipY} ${nL} ${dipY}`,
-    `L ${nR} ${dipY}`,
-    `C ${nR + slopeW * 0.4} ${dipY} ${nR + slopeW * 0.45} ${y0} ${nR + slopeW} ${y0}`,
-    `L ${x1 - r} ${y0}`,
-    `Q ${x1} ${y0} ${x1} ${y0 + r}`,
-    `L ${x1} ${y1 - r}`,
-    `Q ${x1} ${y1} ${x1 - r} ${y1}`,
-    `L ${x0 + r} ${y1}`,
-    `Q ${x0} ${y1} ${x0} ${y1 - r}`,
-    `L ${x0} ${y0 + r}`,
-    `Q ${x0} ${y0} ${x0 + r} ${y0}`,
+    `M ${x0},${y0 + r}`,
+    `A ${r},${r} 0 0 1 ${x0 + r},${y0}`,
+    `L ${notchLeft},${y0}`,
+    `C ${cpLeft},${y0} ${cpLeft},${dipY} ${flatLeft},${dipY}`,
+    `L ${flatRight},${dipY}`,
+    `C ${cpRight},${dipY} ${cpRight},${y0} ${notchRight},${y0}`,
+    `L ${x1 - r},${y0}`,
+    `A ${r},${r} 0 0 1 ${x1},${y0 + r}`,
+    `L ${x1},${y1 - r}`,
+    `A ${r},${r} 0 0 1 ${x1 - r},${y1}`,
+    `L ${x0 + r},${y1}`,
+    `A ${r},${r} 0 0 1 ${x0},${y1 - r}`,
     'Z',
   ].join(' ');
+
+  const titleInk = isDark ? '#F8FAFC' : '#0F172A';
+  const subInk = isDark ? '#94A3B8' : '#64748B';
 
   return (
     <View
@@ -654,15 +918,47 @@ function NotchedPayoutInfoCard({ isDark }: { isDark: boolean }) {
         paddingTop: dipY + 14,
         paddingBottom: 16,
         paddingHorizontal: 14,
-        gap: 12,
+        gap: 14,
       }}
     >
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 0 }]}>
+      {/* Crisp fading outline SVG border matching Outreach Channels */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 3 }]}>
         <Svg width={width} height={height}>
-          <Path d={framePath} fill="#0F172A" stroke="#1E293B" strokeWidth={1.3} />
+          <Defs>
+            <SvgLinearGradient id="payoutFrameBorderGrad" x1="0" y1="0" x2="0" y2="1">
+              <Stop
+                offset="0%"
+                stopColor={isDark ? '#60A5FA' : '#94A3B8'}
+                stopOpacity="0.95"
+              />
+              <Stop
+                offset="40%"
+                stopColor={isDark ? '#334155' : '#CBD5E1'}
+                stopOpacity="0.72"
+              />
+              <Stop
+                offset="78%"
+                stopColor={isDark ? '#334155' : '#CBD5E1'}
+                stopOpacity="0.20"
+              />
+              <Stop
+                offset="100%"
+                stopColor={isDark ? '#334155' : '#CBD5E1'}
+                stopOpacity="0"
+              />
+            </SvgLinearGradient>
+          </Defs>
+          <Path
+            d={framePath}
+            stroke="url(#payoutFrameBorderGrad)"
+            strokeWidth={1.3}
+            strokeLinejoin="round"
+            fill="none"
+          />
         </Svg>
       </View>
 
+      {/* Centered "PAYOUT SPLIT" label inside the top notch */}
       <View
         pointerEvents="none"
         style={{
@@ -673,63 +969,113 @@ function NotchedPayoutInfoCard({ isDark }: { isDark: boolean }) {
           height: dipY,
           alignItems: 'center',
           justifyContent: 'center',
-          zIndex: 3,
+          zIndex: 4,
         }}
       >
-        <Text style={{ fontSize: 9.5, fontWeight: '800', letterSpacing: 1.1, color: BRAND_ORANGE }}>
+        <Text
+          style={{
+            fontSize: 9.5,
+            fontWeight: '800',
+            letterSpacing: 1.0,
+            color: isDark ? '#93C5FD' : '#334155',
+          }}
+          numberOfLines={1}
+        >
           PAYOUT SPLIT
         </Text>
       </View>
 
-      {/* 3-Stage 2.5D Visual Flow */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 }}>
-        {/* Step 1: Member Pays */}
-        <View style={{ flex: 1, alignItems: 'center', gap: 5 }}>
-          <Svg width={44} height={44} viewBox="0 0 44 44" fill="none">
-            <Rect x="9" y="38" width="26" height="3.5" rx="1.75" fill="#000000" opacity={0.28} />
-            <Path d="M16 14V11C16 7.7 18.7 5 22 5C25.3 5 28 7.7 28 11V14" stroke="#94A3B8" strokeWidth="2.4" strokeLinecap="round" />
-            <Rect x="10" y="13" width="24" height="25" rx="6" fill="#FFFFFF" />
-            <Circle cx="22" cy="25" r="6.5" fill="#F4511E" />
-            <Path d="M19.5 23H24.5M20.5 25.5H23.5M20.5 27.5L24 30" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" />
+      {/* 2-Stage Executive Visual Flow: Order Paid ---> 90% Yours */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 }}>
+        {/* Step 1: Order Paid (Volumetric 3D Payment Card + Verified Badge) */}
+        <View style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+          <Svg width={60} height={60} viewBox="0 0 60 60" fill="none">
+            <Defs>
+              <SvgLinearGradient id="orderPaidBg" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0%" stopColor="#334155" />
+                <Stop offset="100%" stopColor="#0F172A" />
+              </SvgLinearGradient>
+              <SvgLinearGradient id="orderPaidCard" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0%" stopColor="#FDBA74" />
+                <Stop offset="35%" stopColor="#F4511E" />
+                <Stop offset="100%" stopColor="#C2410C" />
+              </SvgLinearGradient>
+              <SvgLinearGradient id="orderPaidChip" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0%" stopColor="#FEF3C7" />
+                <Stop offset="100%" stopColor="#F59E0B" />
+              </SvgLinearGradient>
+            </Defs>
+            <Circle cx="30" cy="31" r="24" fill="#F4511E" opacity={0.10} />
+            <Rect x="11" y="51" width="38" height="4.5" rx="2.25" fill="#000000" opacity={isDark ? 0.38 : 0.14} />
+            {/* Rear dark-titanium card */}
+            <Rect x="9" y="14" width="38" height="33" rx="9.5" fill="url(#orderPaidBg)" stroke="#475569" strokeWidth="1.1" />
+            {/* Front 3D glossy orange payment card */}
+            <Rect x="13" y="19" width="31" height="22" rx="6" fill="url(#orderPaidCard)" />
+            <Path d="M16 21.5H39" stroke="#FED7AA" strokeWidth="1.1" strokeLinecap="round" opacity={0.65} />
+            {/* Metallic EMV chip */}
+            <Rect x="16.5" y="24" width="9" height="6.5" rx="1.8" fill="url(#orderPaidChip)" />
+            <Path d="M19.5 24V30.5M16.5 27.2H25.5" stroke="#92400E" strokeWidth="0.8" opacity={0.6} />
+            {/* Crisp Rupee glyph */}
+            <Path
+              d="M31 24H39M31 27.2H39M32.2 27.2C34.5 27.2 35.8 28.6 35.8 30.2C35.8 31.8 34.3 33 32 33L37 37.2"
+              stroke="#FFFFFF"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            {/* Verified check seal */}
+            <Circle cx="45" cy="15" r="8.5" fill="#10B981" stroke={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth="2.2" />
+            <Path d="M41.5 15L44 17.4L48.6 12.6" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
-          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>Order Paid</Text>
-          <Text style={{ fontSize: 10, color: '#94A3B8' }}>Verified UPI</Text>
+          <Text style={{ fontSize: 12.5, fontWeight: '800', color: titleInk, letterSpacing: -0.2 }}>
+            Order Paid
+          </Text>
+          <Text style={{ fontSize: 10, fontWeight: '600', color: subInk }}>
+            Verified UPI
+          </Text>
         </View>
 
-        <ArrowRight size={15} color="#F4511E" strokeWidth={2.4} />
+        {/* Animated Flow Connector */}
+        <AnimatedPayoutFlowArrow isDark={isDark} />
 
-        {/* Step 2: 7-Day Hold */}
-        <View style={{ flex: 1, alignItems: 'center', gap: 5 }}>
-          <Svg width={44} height={44} viewBox="0 0 44 44" fill="none">
-            <Rect x="10" y="38" width="24" height="3.5" rx="1.75" fill="#000000" opacity={0.28} />
-            <Path d="M22 6L34 11V21C34 29 28.8 35.6 22 38C15.2 35.6 10 29 10 21V11L22 6Z" fill="#1E293B" stroke="#38BDF8" strokeWidth="1.8" />
-            <Circle cx="22" cy="22" r="7" fill="#38BDF8" opacity={0.22} />
-            <Path d="M22 17.5V22.5L25 24.5" stroke="#38BDF8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        {/* Step 2: 90% Yours (Volumetric 3D Emerald Vault Wallet + Gold Settlement Coin) */}
+        <View style={{ flex: 1, alignItems: 'center', gap: 6 }}>
+          <Svg width={60} height={60} viewBox="0 0 60 60" fill="none">
+            <Defs>
+              <SvgLinearGradient id="payoutWalletGrad" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0%" stopColor="#6EE7B7" />
+                <Stop offset="45%" stopColor="#10B981" />
+                <Stop offset="100%" stopColor="#047857" />
+              </SvgLinearGradient>
+              <SvgLinearGradient id="payoutGoldCoin" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0%" stopColor="#FEF08A" />
+                <Stop offset="50%" stopColor="#FBBF24" />
+                <Stop offset="100%" stopColor="#D97706" />
+              </SvgLinearGradient>
+            </Defs>
+            <Circle cx="30" cy="31" r="24" fill="#10B981" opacity={0.12} />
+            <Rect x="11" y="51" width="38" height="4.5" rx="2.25" fill="#000000" opacity={isDark ? 0.38 : 0.14} />
+            {/* Rear dark slate bank card peeking out */}
+            <Rect x="14" y="12" width="33" height="19" rx="5.5" fill="#1E293B" stroke="#34D399" strokeWidth="1.2" />
+            <Path d="M18 16.5H30" stroke="#64748B" strokeWidth="1.5" strokeLinecap="round" />
+            {/* Front 3D emerald leather wallet */}
+            <Rect x="10" y="20" width="38" height="28" rx="8.5" fill="url(#payoutWalletGrad)" />
+            <Path d="M14 23H38" stroke="#D1FAE5" strokeWidth="1.3" strokeLinecap="round" opacity={0.65} />
+            {/* Magnetic clasp */}
+            <Rect x="32" y="29" width="17" height="10.5" rx="4.5" fill="#064E3B" stroke="#6EE7B7" strokeWidth="1.1" />
+            <Circle cx="37.5" cy="34.2" r="2.1" fill="#FFFFFF" />
+            {/* Gold settlement coin */}
+            <Circle cx="44" cy="15" r="8.5" fill="url(#payoutGoldCoin)" stroke={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth="2.2" />
+            <Path d="M41.3 15H46.7M44 12.3V17.7" stroke="#451A03" strokeWidth="2" strokeLinecap="round" />
           </Svg>
-          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' }}>7-Day Hold</Text>
-          <Text style={{ fontSize: 10, color: '#94A3B8' }}>Return Window</Text>
-        </View>
-
-        <ArrowRight size={15} color="#10B981" strokeWidth={2.4} />
-
-        {/* Step 3: 90% Seller Payout */}
-        <View style={{ flex: 1, alignItems: 'center', gap: 5 }}>
-          <Svg width={44} height={44} viewBox="0 0 44 44" fill="none">
-            <Rect x="9" y="38" width="26" height="3.5" rx="1.75" fill="#000000" opacity={0.28} />
-            <Rect x="8" y="13" width="28" height="23" rx="6" fill="#10B981" />
-            <Rect x="24" y="21" width="13" height="8" rx="3" fill="#064E3B" />
-            <Circle cx="28" cy="25" r="1.6" fill="#FFFFFF" />
-            <Circle cx="31" cy="11" r="6" fill="#FDBA74" stroke="#0F172A" strokeWidth="1.5" />
-            <Path d="M28.5 11H33.5M31 8.5V13.5" stroke="#0F172A" strokeWidth="1.5" strokeLinecap="round" />
-          </Svg>
-          <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#34D399' }}>90% Yours</Text>
-          <Text style={{ fontSize: 10, color: '#94A3B8' }}>Direct Bank</Text>
+          <Text style={{ fontSize: 12.5, fontWeight: '800', color: isDark ? '#34D399' : '#059669', letterSpacing: -0.2 }}>
+            90% Yours
+          </Text>
+          <Text style={{ fontSize: 10, fontWeight: '600', color: subInk }}>
+            Direct Bank
+          </Text>
         </View>
       </View>
-
-      <Text style={{ fontSize: 11, color: isDark ? '#94A3B8' : '#CBD5E1', textAlign: 'center', fontWeight: '600' }}>
-        10% flat platform commission · ₹0 listing fee
-      </Text>
     </View>
   );
 }
@@ -762,6 +1108,11 @@ function SellerFaqCard({
       a: '90% of each delivered order value is credited directly to your registered UPI VPA or bank account once the 7-day return window closes.',
     },
     {
+      id: 'payout-hold',
+      q: 'Why is there a holding period before payout?',
+      a: 'Every order includes a 7-day return window for buyer protection. If the product is not returned within 7 days of purchase, your full payable amount is automatically credited to your account.',
+    },
+    {
       id: 'gst',
       q: 'Is GSTIN mandatory to register a store?',
       a: 'No. GSTIN is optional. You can onboard with your PAN and bank proof, and add GSTIN later if needed.',
@@ -776,29 +1127,56 @@ function SellerFaqCard({
       q: 'How are my KYC documents stored?',
       a: 'PAN, bank proof, and FSSAI files are stored in private encrypted storage and accessed only via short-lived signed URLs.',
     },
+    {
+      id: 'first-order',
+      q: 'Is commission charged on my first sold product?',
+      a: 'No. For your first order sold on GymDeck Marketplace, zero commission is charged—you keep the full payout.',
+    },
+    {
+      id: 'own-gym-member',
+      q: 'Is the 10% commission charged for my own gym members?',
+      a: 'No. If a product is sold to a member of your own gym, the 10% platform commission is waived and 0% commission is charged.',
+    },
   ];
 
   return (
     <View
       style={{
         borderRadius: 18,
-        borderWidth: 1,
-        borderColor: border,
         overflow: 'hidden',
-        padding: 16,
+        paddingTop: 16,
+        paddingHorizontal: 16,
+        paddingBottom: 24,
         position: 'relative',
       }}
     >
+      {/* Smooth gradient backdrop that fades & blends seamlessly into page bg at the bottom */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Svg width="100%" height="100%" preserveAspectRatio="none">
           <Defs>
             <SvgLinearGradient id="sellerFaqGrad" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0%" stopColor={surface} stopOpacity="1" />
-              <Stop offset="70%" stopColor={surface} stopOpacity="0.96" />
-              <Stop offset="100%" stopColor={bg} stopOpacity="0.9" />
+              <Stop offset="45%" stopColor={surface} stopOpacity="0.96" />
+              <Stop offset="78%" stopColor={bg} stopOpacity="0.55" />
+              <Stop offset="100%" stopColor={bg} stopOpacity="0" />
+            </SvgLinearGradient>
+            <SvgLinearGradient id="sellerFaqBorder" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0%" stopColor={border} stopOpacity="1" />
+              <Stop offset="55%" stopColor={border} stopOpacity="0.6" />
+              <Stop offset="90%" stopColor={border} stopOpacity="0" />
             </SvgLinearGradient>
           </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#sellerFaqGrad)" />
+          <Rect x="0" y="0" width="100%" height="100%" rx="18" fill="url(#sellerFaqGrad)" />
+          <Rect
+            x="0.5"
+            y="0.5"
+            width="99.6%"
+            height="99.6%"
+            rx="18"
+            fill="none"
+            stroke="url(#sellerFaqBorder)"
+            strokeWidth={1}
+          />
         </Svg>
       </View>
 
@@ -843,7 +1221,9 @@ function SellerFaqCard({
               onPress={() => setExpandedId(open ? null : item.id)}
               activeOpacity={0.78}
               style={{
-                backgroundColor: chipBg,
+                backgroundColor: isDark ? '#1A1F2B' : '#F8FAFC',
+                borderWidth: 1,
+                borderColor: isDark ? '#2A3142' : '#E2E8F0',
                 borderRadius: 12,
                 paddingVertical: 11,
                 paddingHorizontal: 12,
@@ -873,8 +1253,255 @@ function SellerFaqCard({
 }
 
 /**
- * Fixed top "SELL BETTER." hero card with smooth circular bottom-left cutout notch
- * featuring frosted blur behind the less-rounded Create Store button (no shadow).
+ * Bold, visualizable 3-step Seller Launch card with custom vector graphics per step.
+ */
+function LaunchStepsCard({
+  isDark,
+  surface,
+  border,
+  chipBg,
+  ink,
+  muted,
+}: {
+  isDark: boolean;
+  surface: string;
+  border: string;
+  chipBg: string;
+  ink: string;
+  muted: string;
+}) {
+  const steps = [
+    {
+      num: '01',
+      title: 'Add store & tax details',
+      sub: 'Shop display name, PAN number & optional GSTIN',
+      accent: BRAND_ORANGE,
+      graphic: (
+        <Svg width={56} height={56} viewBox="0 0 56 56" fill="none">
+          <Defs>
+            <SvgLinearGradient id="step1TileBg" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0%" stopColor={isDark ? '#331E14' : '#FFF7ED'} />
+              <Stop offset="100%" stopColor={isDark ? '#1F140E' : '#FFEDD5'} />
+            </SvgLinearGradient>
+            <SvgLinearGradient id="step1Card" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0%" stopColor="#FB923C" />
+              <Stop offset="100%" stopColor="#EA580C" />
+            </SvgLinearGradient>
+          </Defs>
+          <Rect x="4" y="4" width="48" height="48" rx="14" fill="url(#step1TileBg)" />
+          <Rect x="13" y="42" width="30" height="3.5" rx="1.75" fill="#000000" opacity={isDark ? 0.35 : 0.12} />
+          {/* Storefront card */}
+          <Rect x="12" y="21" width="32" height="22" rx="5" fill={isDark ? '#18181B' : '#FFFFFF'} stroke="#FDBA74" strokeWidth="1.1" />
+          {/* 3D Store awning */}
+          <Path d="M10 18.5C10 16.5 11.5 15 13.5 15H42.5C44.5 15 46 16.5 46 18.5L47 22.5H9L10 18.5Z" fill="url(#step1Card)" />
+          <Path d="M18.5 15V22.5M28 15V22.5M37.5 15V22.5" stroke="#FFF7ED" strokeWidth="1.5" opacity={0.55} />
+          {/* PAN/Tax lines */}
+          <Rect x="16.5" y="26.5" width="13" height="3.2" rx="1.6" fill="#F4511E" />
+          <Rect x="16.5" y="32" width="20" height="2.4" rx="1.2" fill={isDark ? '#52525B' : '#CBD5E1'} />
+          <Rect x="16.5" y="36.5" width="14" height="2.4" rx="1.2" fill={isDark ? '#3F3F46' : '#E2E8F0'} />
+          {/* Verified badge */}
+          <Circle cx="41" cy="37" r="5.5" fill="#10B981" stroke={isDark ? '#18181B' : '#FFFFFF'} strokeWidth="1.5" />
+          <Path d="M38.5 37L40.2 38.7L43.6 35.3" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      ),
+    },
+    {
+      num: '02',
+      title: 'Verify KYC documents',
+      sub: 'Private encrypted upload for PAN, bank proof & FSSAI',
+      accent: '#0EA5E9',
+      graphic: (
+        <Svg width={56} height={56} viewBox="0 0 56 56" fill="none">
+          <Defs>
+            <SvgLinearGradient id="step2TileBg" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0%" stopColor={isDark ? '#112536' : '#F0F9FF'} />
+              <Stop offset="100%" stopColor={isDark ? '#0B1824' : '#E0F2FE'} />
+            </SvgLinearGradient>
+            <SvgLinearGradient id="step2Shield" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0%" stopColor="#7DD3FC" />
+              <Stop offset="45%" stopColor="#0EA5E9" />
+              <Stop offset="100%" stopColor="#0369A1" />
+            </SvgLinearGradient>
+          </Defs>
+          <Rect x="4" y="4" width="48" height="48" rx="14" fill="url(#step2TileBg)" />
+          <Rect x="13" y="42" width="26" height="3.5" rx="1.75" fill="#000000" opacity={isDark ? 0.35 : 0.12} />
+          {/* Document sheet */}
+          <Rect x="13" y="12" width="24" height="30" rx="4.5" fill={isDark ? '#18181B' : '#FFFFFF'} stroke="#BAE6FD" strokeWidth="1.1" />
+          <Rect x="17.5" y="17.5" width="12" height="2.8" rx="1.4" fill="#0EA5E9" />
+          <Rect x="17.5" y="23" width="15" height="2.2" rx="1.1" fill={isDark ? '#52525B' : '#CBD5E1'} />
+          <Rect x="17.5" y="27.5" width="11" height="2.2" rx="1.1" fill={isDark ? '#3F3F46' : '#E2E8F0'} />
+          {/* 3D Security Shield */}
+          <Path
+            d="M36.5 22L46 26V33.2C46 39 42 43.8 36.5 45.8C31 43.8 27 39 27 33.2V26L36.5 22Z"
+            fill="url(#step2Shield)"
+            stroke={isDark ? '#0F172A' : '#FFFFFF'}
+            strokeWidth="1.6"
+          />
+          <Path d="M33.2 33.8L35.6 36.2L40.2 31.4" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      ),
+    },
+    {
+      num: '03',
+      title: 'Publish your first product',
+      sub: 'Capture photos, set variants & enable pickup or courier',
+      accent: '#10B981',
+      graphic: (
+        <Svg width={56} height={56} viewBox="0 0 56 56" fill="none">
+          <Defs>
+            <SvgLinearGradient id="step3TileBg" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0%" stopColor={isDark ? '#0F2A21' : '#ECFDF5'} />
+              <Stop offset="100%" stopColor={isDark ? '#091A14' : '#D1FAE5'} />
+            </SvgLinearGradient>
+            <SvgLinearGradient id="step3Box" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0%" stopColor="#6EE7B7" />
+              <Stop offset="45%" stopColor="#10B981" />
+              <Stop offset="100%" stopColor="#047857" />
+            </SvgLinearGradient>
+          </Defs>
+          <Rect x="4" y="4" width="48" height="48" rx="14" fill="url(#step3TileBg)" />
+          <Rect x="13" y="42" width="26" height="3.5" rx="1.75" fill="#000000" opacity={isDark ? 0.35 : 0.12} />
+          {/* 3D Product Tub */}
+          <Rect x="13.5" y="20" width="25" height="23" rx="5.5" fill="url(#step3Box)" />
+          <Rect x="16" y="14" width="20" height="6.5" rx="2.5" fill="#064E3B" />
+          <Path d="M16.5 22.5H34.5" stroke="#D1FAE5" strokeWidth="1.2" strokeLinecap="round" opacity={0.6} />
+          <Rect x="17.5" y="26.5" width="17" height="9" rx="2.5" fill="#FFFFFF" opacity={0.94} />
+          <Rect x="20.5" y="29.8" width="11" height="2.5" rx="1.25" fill="#059669" />
+          {/* Live Launch Star / Plus Badge */}
+          <Circle cx="41" cy="17" r="7.5" fill="#F4511E" stroke={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth="1.8" />
+          <Path d="M41 13.5V20.5M37.5 17H44.5" stroke="#FFFFFF" strokeWidth="1.9" strokeLinecap="round" />
+        </Svg>
+      ),
+    },
+  ];
+
+  const { width: windowWidth } = useWindowDimensions();
+  const fallbackW = Math.max(windowWidth - 32, 280);
+  const [boxSize, setBoxSize] = useState<{ w: number; h: number }>({ w: fallbackW, h: 312 });
+
+  const width = Math.max(boxSize.w, 240);
+  const height = Math.max(boxSize.h, 200);
+  const p = 0.6;
+  const x0 = p;
+  const y0 = p;
+  const x1 = width - p;
+  const y1 = height - p;
+  const r = 20;
+  const notchW = 112;
+  const notchH = 30;
+  const shoulder = 24;
+  const innerR = 14;
+  const notchLeft = x1 - notchW;
+
+  const cardPath = [
+    `M ${x0 + r} ${y0}`,
+    `L ${notchLeft - shoulder} ${y0}`,
+    `C ${notchLeft - shoulder * 0.38} ${y0} ${notchLeft - shoulder * 0.35} ${y0 + notchH} ${notchLeft + 4} ${y0 + notchH}`,
+    `L ${x1 - innerR} ${y0 + notchH}`,
+    `Q ${x1} ${y0 + notchH} ${x1} ${y0 + notchH + innerR}`,
+    `L ${x1} ${y1 - r}`,
+    `Q ${x1} ${y1} ${x1 - r} ${y1}`,
+    `L ${x0 + r} ${y1}`,
+    `Q ${x0} ${y1} ${x0} ${y1 - r}`,
+    `L ${x0} ${y0 + r}`,
+    `Q ${x0} ${y0} ${x0 + r} ${y0}`,
+    'Z',
+  ].join(' ');
+
+  return (
+    <View
+      onLayout={(e) => {
+        const nextW = Math.round(e.nativeEvent.layout.width);
+        const nextH = Math.round(e.nativeEvent.layout.height);
+        if (nextW > 120 && nextH > 100 && (Math.abs(nextW - boxSize.w) > 1 || Math.abs(nextH - boxSize.h) > 1)) {
+          setBoxSize({ w: nextW, h: nextH });
+        }
+      }}
+      style={{
+        position: 'relative',
+        backgroundColor: 'transparent',
+        padding: 16,
+        gap: 14,
+      }}
+    >
+      {/* Card silhouette with clean top-right cutout notch */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 0 }]}>
+        <Svg width={width} height={height}>
+          <Path d={cardPath} fill={surface} stroke={border} strokeWidth={1.1} />
+        </Svg>
+      </View>
+
+      {/* "~5 min setup" nestled cleanly inside the top-right cutout notch */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          width: notchW - 2,
+          height: notchH,
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 2,
+        }}
+      >
+        <Text style={{ fontSize: 11.5, fontWeight: '700', color: muted }} numberOfLines={1}>
+          ~5 min setup
+        </Text>
+      </View>
+
+      {/* Bold Header */}
+      <View style={{ paddingRight: notchW + 6, zIndex: 1 }}>
+        <Text style={{ fontSize: 20, fontWeight: '900', letterSpacing: -0.5, color: ink }}>
+          Launch in 3 steps
+        </Text>
+      </View>
+
+      {/* Visual Step Rows with Vector Graphics */}
+      <View style={{ gap: 10, zIndex: 1 }}>
+        {steps.map((s) => (
+          <View
+            key={s.num}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              backgroundColor: chipBg,
+              borderRadius: 16,
+              padding: 10,
+            }}
+          >
+            {s.graphic}
+            <View style={{ flex: 1, gap: 3 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View
+                  style={{
+                    backgroundColor: s.accent,
+                    paddingHorizontal: 6,
+                    paddingVertical: 1.5,
+                    borderRadius: 5,
+                  }}
+                >
+                  <Text style={{ fontSize: 9.5, fontWeight: '900', color: '#FFFFFF' }}>{s.num}</Text>
+                </View>
+                <Text style={{ fontSize: 13.5, fontWeight: '800', color: ink, flex: 1 }} numberOfLines={1}>
+                  {s.title}
+                </Text>
+              </View>
+              <Text style={{ fontSize: 11.5, lineHeight: 16, color: muted }}>
+                {s.sub}
+              </Text>
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Fixed top "SELL BETTER." hero card in solid vibrant GymDeck Orange with studio textures,
+ * bold punchy copy, studio-cutout supplement containers, and clean bottom-left cutout notch.
  */
 function NotchedFixedSellHero({
   isDark,
@@ -898,11 +1525,11 @@ function NotchedFixedSellHero({
   const { width: windowWidth } = useWindowDimensions();
   const [heroSize, setHeroSize] = useState<{ w: number; h: number }>({
     w: Math.max(windowWidth, 320),
-    h: 176 + topInset,
+    h: 224 + topInset,
   });
 
   const w = Math.max(heroSize.w, 300);
-  const h = Math.max(heroSize.h, 150);
+  const h = Math.max(heroSize.h, 180);
   const r = 24;
   const notchW = 166;
   const notchH = 44;
@@ -932,6 +1559,16 @@ function NotchedFixedSellHero({
     `Q ${w} ${b} ${w} ${b - r}`,
   ].join(' ');
 
+  const dotCoords = useMemo(() => {
+    const pts: Array<{ cx: number; cy: number }> = [];
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 5; col++) {
+        pts.push({ cx: 22 + col * 14, cy: topInset + 16 + row * 14 });
+      }
+    }
+    return pts;
+  }, [topInset]);
+
   return (
     <View
       onLayout={(e) => {
@@ -951,54 +1588,155 @@ function NotchedFixedSellHero({
       }}
       pointerEvents="box-none"
     >
-      {/* Translucent Frosted Blur behind the smooth bottom-left cutout notch */}
-      <View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          left: 0,
-          bottom: 0,
-          width: notchW + rightShoulder,
-          height: notchH + leftCornerR,
-          overflow: 'hidden',
-          zIndex: 0,
-        }}
-      >
-        <BlurView
-          intensity={32}
-          tint={isDark ? 'dark' : 'light'}
-          style={StyleSheet.absoluteFill}
-        />
-      </View>
-
-      {/* Solid hero card silhouette (leaves bottom-left notch transparent over the blur) */}
+      {/* Solid vibrant orange hero card with architectural graphic textures (leaves bottom-left cutout clean) */}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 1 }]}>
         <Svg width={w} height={h}>
-          <Path d={heroPath} fill={surface} />
-          <Path d={strokePath} stroke={border} strokeWidth={1.2} fill="none" />
+          <Defs>
+            <ClipPath id="sellHeroClip">
+              <Path d={heroPath} />
+            </ClipPath>
+            <SvgRadialGradient id="sellHeroSpot" cx="76%" cy="56%" r="48%">
+              <Stop offset="0%" stopColor="#FB923C" stopOpacity="0.65" />
+              <Stop offset="55%" stopColor="#EA580C" stopOpacity="0.2" />
+              <Stop offset="100%" stopColor="#EA580C" stopOpacity="0" />
+            </SvgRadialGradient>
+          </Defs>
+
+          {/* Solid Orange Base */}
+          <Path d={heroPath} fill="#EA580C" />
+
+          <G clipPath="url(#sellHeroClip)">
+            {/* Studio spotlight behind supplement tubs */}
+            <Rect x={0} y={0} width={w} height={h} fill="url(#sellHeroSpot)" />
+
+            {/* Subtle diagonal architectural slash bands */}
+            <Path
+              d={`M ${w * 0.44} 0 L ${w * 0.62} 0 L ${w * 0.40} ${h} L ${w * 0.22} ${h} Z`}
+              fill="#C2410C"
+              opacity={0.28}
+            />
+            <Path
+              d={`M ${w * 0.68} 0 L ${w * 0.78} 0 L ${w * 0.56} ${h} L ${w * 0.46} ${h} Z`}
+              fill="#C2410C"
+              opacity={0.18}
+            />
+
+            {/* Subtle graphic ring behind product shoot */}
+            <Circle cx={w - 86} cy={h * 0.58} r={74} stroke="#FED7AA" strokeWidth={1.2} opacity={0.22} />
+            <Circle cx={w - 86} cy={h * 0.58} r={96} stroke="#FFFFFF" strokeWidth={1} opacity={0.10} />
+
+            {/* Subtle halftone micro-grid texture top-left */}
+            {dotCoords.map((pt, i) => (
+              <Circle key={i} cx={pt.cx} cy={pt.cy} r={1.4} fill="#FFFFFF" opacity={0.16} />
+            ))}
+          </G>
+
+          <Path
+            d={strokePath}
+            stroke="rgba(255,255,255,0.22)"
+            strokeWidth={1.1}
+            fill="none"
+          />
         </Svg>
       </View>
 
       <View
         style={{
           flexDirection: 'row',
-          alignItems: 'center',
-          paddingTop: topInset + 10,
-          paddingHorizontal: 18,
-          paddingBottom: 12,
-          gap: 8,
+          alignItems: 'flex-end',
+          justifyContent: 'space-between',
+          paddingTop: topInset + 16,
+          paddingLeft: 18,
+          paddingRight: 2,
+          paddingBottom: 14,
+          gap: 2,
           zIndex: 2,
         }}
       >
-        <View style={{ flex: 1.25, paddingBottom: notchH - 6 }}>
-          <Text style={[styles.edHeroDisplayBlack, { color: ink }]}>SELL</Text>
-          <Text style={styles.edHeroDisplayOrange}>BETTER.</Text>
-          <Text style={[styles.edHeroCaption, { color: muted }]}>
-            Reach your gym members and nearby athletes with verified commerce.
+        <View style={{ flex: 1, paddingBottom: notchH + 6, gap: 2 }}>
+          <Text
+            style={{
+              fontSize: 32,
+              lineHeight: 33,
+              fontWeight: '900',
+              letterSpacing: -1.0,
+              color: '#FFFFFF',
+            }}
+          >
+            SELL
           </Text>
+          <Text
+            style={{
+              fontSize: 32,
+              lineHeight: 33,
+              fontWeight: '900',
+              letterSpacing: -1.0,
+              color: '#18181B',
+            }}
+          >
+            BETTER.
+          </Text>
+
+          <Text
+            style={{
+              fontSize: 13,
+              lineHeight: 16,
+              fontWeight: '800',
+              letterSpacing: -0.2,
+              color: '#FFF7ED',
+              marginTop: 4,
+            }}
+            numberOfLines={1}
+          >
+            Your Gym. Your Store.
+          </Text>
+
+          {/* Highlighted ₹0 Listing Fee on Slightly Tilted Grained Brush Stroke */}
+          <ImageBackground
+            source={HERO_BRUSH_IMG}
+            resizeMode="stretch"
+            style={{
+              alignSelf: 'flex-start',
+              marginTop: 6,
+              transform: [{ rotate: '-2.5deg' }],
+              paddingHorizontal: 20,
+              paddingVertical: 8,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 11.5,
+                lineHeight: 14,
+                fontWeight: '900',
+                letterSpacing: 0.35,
+                color: '#18181B',
+                textTransform: 'uppercase',
+                textAlign: 'center',
+              }}
+              numberOfLines={1}
+            >
+              ₹0 Listing Fee
+            </Text>
+          </ImageBackground>
         </View>
-        <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-          <SellerEditorialHeroGraphic isDark={isDark} />
+
+        <View
+          style={{
+            width: 214,
+            height: 158,
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            marginRight: -4,
+            marginBottom: -4,
+          }}
+        >
+          <Image
+            source={HERO_SUPPLEMENTS_IMG}
+            style={{ width: 214, height: 156 }}
+            resizeMode="contain"
+          />
         </View>
       </View>
 
@@ -1061,7 +1799,7 @@ export const OwnerMarketplaceView: React.FC<{
 
   // Seller Studio landing interactive states
   const [storeFocus, setStoreFocus] = useState<'SUPPLEMENTS' | 'APPAREL' | 'EQUIPMENT' | 'BEVERAGES'>('SUPPLEMENTS');
-  const [sellHeroHeight, setSellHeroHeight] = useState(176 + insets.top);
+  const [sellHeroHeight, setSellHeroHeight] = useState(224 + insets.top);
 
   // Registration Step 1
   const [displayName, setDisplayName] = useState('');
@@ -1474,7 +2212,7 @@ export const OwnerMarketplaceView: React.FC<{
       style={[styles.container, { backgroundColor: bg }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
+      <StatusBar barStyle={!showTopBar || isDark ? 'light-content' : 'dark-content'} />
 
       {/* Top Bar (hidden on un-onboarded Seller Shop landing so hero attaches to top) */}
       {showTopBar ? (
@@ -1628,6 +2366,20 @@ export const OwnerMarketplaceView: React.FC<{
                       {CATEGORY_INSIGHTS[storeFocus].insight}
                     </Text>
                   </View>
+
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      paddingHorizontal: 4,
+                    }}
+                  >
+                    <AlertCircle size={12} color={muted} strokeWidth={2.1} />
+                    <Text style={{ flex: 1, fontSize: 11, lineHeight: 15, fontWeight: '500', color: muted }}>
+                      Products are not limited to these 4 categories—you can list any gym, nutrition, or wellness product.
+                    </Text>
+                  </View>
                 </View>
 
                 {/* 3. Exclusive Seller Schemes Banner (Solid color + bottom-center outward notch with 3 dots) */}
@@ -1668,45 +2420,15 @@ export const OwnerMarketplaceView: React.FC<{
                 {/* 5. Cutout-Notch Informational Payout Split Card */}
                 <NotchedPayoutInfoCard isDark={isDark} />
 
-                {/* 6. Circular Progress Launch Flow Preview */}
-                <View style={[styles.edStepsCard, { backgroundColor: surface, borderColor: border }]}>
-                  <View style={styles.edSectionHead}>
-                    <Text style={[styles.edSectionTitle, { color: ink }]}>Launch in 3 steps</Text>
-                    <Text style={[styles.edStepHint, { color: muted }]}>~5 min setup</Text>
-                  </View>
-
-                  {[
-                    {
-                      step: 1,
-                      title: 'Add store & tax details',
-                      sub: 'Shop display name, PAN number & optional GSTIN',
-                    },
-                    {
-                      step: 2,
-                      title: 'Verify KYC documents',
-                      sub: 'Private encrypted upload for PAN, bank proof & FSSAI',
-                    },
-                    {
-                      step: 3,
-                      title: 'Publish your first product',
-                      sub: 'Capture photos, set variants & enable pickup or courier',
-                    },
-                  ].map((s, idx) => (
-                    <View
-                      key={s.step}
-                      style={[
-                        styles.edStepRow,
-                        idx > 0 ? { borderTopWidth: 1, borderTopColor: border } : null,
-                      ]}
-                    >
-                      <StepCircularRing step={s.step} total={3} isDark={isDark} />
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={[styles.edStepTitle, { color: ink }]}>{s.title}</Text>
-                        <Text style={[styles.edStepSub, { color: muted }]}>{s.sub}</Text>
-                      </View>
-                    </View>
-                  ))}
-                </View>
+                {/* 6. Bold Visual 3-Step Launch Flow */}
+                <LaunchStepsCard
+                  isDark={isDark}
+                  surface={surface}
+                  border={border}
+                  chipBg={chipBg}
+                  ink={ink}
+                  muted={muted}
+                />
 
                 {/* 7. Banking-style Expandable Seller FAQ Card */}
                 <SellerFaqCard
