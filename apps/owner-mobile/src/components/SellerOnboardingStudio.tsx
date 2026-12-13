@@ -178,6 +178,23 @@ const BUSINESS_CATEGORY_OPTIONS = [
   },
 ] as const;
 
+/** Visual order of Store Details fields, used to focus the first invalid one. */
+const STEP1_FIELD_ORDER = [
+  'businessName',
+  'displayName',
+  'ownerName',
+  'businessEmail',
+  'registeredMobile',
+  'pan',
+  'gstin',
+  'categories',
+  'fssaiNumber',
+  'stateName',
+  'city',
+  'pincode',
+  'completeAddress',
+] as const;
+
 const INGESTIBLE_CATEGORY_SET = new Set<string>(
   BUSINESS_CATEGORY_OPTIONS.filter((c) => c.ingestible).map((c) => c.label)
 );
@@ -291,8 +308,10 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
   const muted = isDark ? '#94A3B8' : '#64748B';
 
   const scrollRef = useRef<any>(null);
+  const contentRef = useRef<any>(null);
+  const fieldRefs = useRef<Record<string, any>>({});
   const [step, setStep] = useState<OnboardingStep>(initialStep);
-  const [headerHeight, setHeaderHeight] = useState(136 + insets.top);
+  const [headerHeight, setHeaderHeight] = useState(154 + insets.top);
   const [headerWidth, setHeaderWidth] = useState(Math.max(windowWidth, 320));
   const [stepperHeight, setStepperHeight] = useState(48);
   const [stepperWidth, setStepperWidth] = useState(Math.max(windowWidth - 32, 280));
@@ -642,7 +661,8 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
   const triggerFieldErrors = useCallback(
     (errors: Record<string, string>, bannerMsg?: string) => {
       setFieldErrors(errors);
-      setValidationBanner(bannerMsg || 'Please review the highlighted fields before continuing.');
+      setValidationBanner(null);
+      void bannerMsg;
       shakeAnim.setValue(0);
       Animated.sequence([
         Animated.timing(shakeAnim, { toValue: -3.5, duration: 45, useNativeDriver: true }),
@@ -660,6 +680,34 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
     },
     [shakeAnim]
   );
+
+  /**
+   * Smoothly bring the first invalid Store Details field into view, measured
+   * against the scroll content so it lands just under the fixed header.
+   */
+  const scrollToFirstInvalidField = useCallback((errors: Record<string, string>) => {
+    const firstKey =
+      STEP1_FIELD_ORDER.find((key) => Boolean(errors[key])) || Object.keys(errors)[0];
+    const jumpToTop = () => scrollRef.current?.scrollTo({ y: 0, animated: true });
+    if (!firstKey) return jumpToTop();
+    // Allow the inline error text to render before measuring.
+    setTimeout(() => {
+      const node = fieldRefs.current[firstKey];
+      const container = contentRef.current;
+      if (!node || !container) return jumpToTop();
+      try {
+        node.measureLayout(
+          container,
+          (_x: number, y: number) => {
+            scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+          },
+          jumpToTop
+        );
+      } catch {
+        jumpToTop();
+      }
+    }, 80);
+  }, []);
 
   const clearFieldError = (key: string) => {
     if (fieldErrors[key]) {
@@ -873,7 +921,8 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
     if (completeAddress.trim().length < 6) errs.completeAddress = 'Enter complete business address.';
 
     if (Object.keys(errs).length > 0) {
-      triggerFieldErrors(errs, 'Please complete the required Store Details fields highlighted below.');
+      triggerFieldErrors(errs);
+      scrollToFirstInvalidField(errs);
       return;
     }
 
@@ -1240,6 +1289,12 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
   }) => {
     const errMsg = errorKey ? fieldErrors[errorKey] : undefined;
     return (
+      <View
+        ref={(node) => {
+          if (errorKey) fieldRefs.current[errorKey] = node;
+        }}
+        collapsable={false}
+      >
       <Animated.View
         style={[
           styles.fieldWrap,
@@ -1302,6 +1357,7 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
           <Text style={[styles.fieldHint, { color: muted }]}>{hint}</Text>
         ) : null}
       </Animated.View>
+      </View>
     );
   };
 
@@ -1372,9 +1428,10 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
 
         <View
           style={{
-            paddingTop: insets.top + 10,
+            paddingTop: insets.top + 12,
             paddingHorizontal: 16,
-            paddingBottom: 14,
+            minHeight: 142 + insets.top,
+            paddingBottom: 22,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -1589,22 +1646,13 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
           alignItems: 'center',
         }}
       >
-        <View style={styles.contentColumn}>
+        <View ref={contentRef} collapsable={false} style={styles.contentColumn}>
 
           {draftSavedBanner ? (
             <View style={[styles.alertStrip, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
               <CheckCircle2 size={15} color="#059669" />
               <Text style={{ fontSize: 12, fontWeight: '600', color: '#065F46', flex: 1 }}>
                 {draftSavedBanner}
-              </Text>
-            </View>
-          ) : null}
-
-          {validationBanner ? (
-            <View style={[styles.alertStrip, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
-              <AlertCircle size={15} color="#DC2626" />
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#991B1B', flex: 1 }}>
-                {validationBanner}
               </Text>
             </View>
           ) : null}
@@ -1875,18 +1923,20 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
                                 ? 'Uploaded'
                                 : logoMedia.error || 'Failed'}
                           </Text>
-                          <View style={{ flexDirection: 'row', gap: 10, marginTop: 2 }}>
-                            <TouchableOpacity onPress={() => handleUploadStoreImage('logo')}>
-                              <Text style={{ fontSize: 11.5, fontWeight: '700', color: BRAND_ORANGE }}>
-                                Replace
-                              </Text>
+                          <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                            <TouchableOpacity
+                              onPress={() => handleUploadStoreImage('logo')}
+                              activeOpacity={0.85}
+                              style={[styles.pillBtn, { backgroundColor: BRAND_ORANGE }]}
+                            >
+                              <Text style={styles.pillBtnText}>Replace</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                               onPress={() => setLogoMedia({ status: 'idle', progress: 0 })}
+                              activeOpacity={0.85}
+                              style={[styles.pillBtn, { backgroundColor: '#DC2626' }]}
                             >
-                              <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#EF4444' }}>
-                                Remove
-                              </Text>
+                              <Text style={styles.pillBtnText}>Remove</Text>
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -1936,18 +1986,20 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
                                 ? 'Uploaded'
                                 : bannerMedia.error || 'Failed'}
                           </Text>
-                          <View style={{ flexDirection: 'row', gap: 10, marginTop: 2 }}>
-                            <TouchableOpacity onPress={() => handleUploadStoreImage('banner')}>
-                              <Text style={{ fontSize: 11.5, fontWeight: '700', color: BRAND_ORANGE }}>
-                                Replace
-                              </Text>
+                          <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                            <TouchableOpacity
+                              onPress={() => handleUploadStoreImage('banner')}
+                              activeOpacity={0.85}
+                              style={[styles.pillBtn, { backgroundColor: BRAND_ORANGE }]}
+                            >
+                              <Text style={styles.pillBtnText}>Replace</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                               onPress={() => setBannerMedia({ status: 'idle', progress: 0 })}
+                              activeOpacity={0.85}
+                              style={[styles.pillBtn, { backgroundColor: '#DC2626' }]}
                             >
-                              <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#EF4444' }}>
-                                Remove
-                              </Text>
+                              <Text style={styles.pillBtnText}>Remove</Text>
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -3238,6 +3290,21 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
         </View>
       </ScrollView>
 
+      {/* Opaque band masking the header/stepper gutter so scrolled content
+          never bleeds through the seam between the banner and the stepper. */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: headerHeight + (step < 4 ? stepperHeight + 24 : 12),
+          backgroundColor: bg,
+          zIndex: 16,
+        }}
+      />
+
       {/* Custom Business Type Bottom Sheet (Filter & Sort Visits Visual Design) */}
       {showBusinessTypeModal && (
         <Modal
@@ -3786,12 +3853,14 @@ const styles = StyleSheet.create({
   stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    gap: 4,
   },
   stepNode: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
+    flexShrink: 0,
   },
   stepCircle: {
     width: 22,
@@ -3802,12 +3871,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepNodeLabel: {
-    fontSize: 11.5,
+    fontSize: 10.5,
+    letterSpacing: 0.1,
   },
   stepLine: {
     flex: 1,
+    minWidth: 6,
     height: 1.5,
     borderRadius: 1,
+  },
+  pillBtn: {
+    minWidth: 76,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillBtnText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+    color: '#FFFFFF',
   },
   contentColumn: {
     width: '100%',

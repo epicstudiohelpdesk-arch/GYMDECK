@@ -40,6 +40,42 @@ export interface LocalMediaItem {
   idempotencyKey: string;
 }
 
+/**
+ * Detect the real image type from its leading bytes. Mobile pickers frequently
+ * report a MIME that does not match the payload (HEIC renamed .jpg, missing
+ * mimeType on Android), which the backend correctly rejects with 422. Sniffing
+ * here keeps the declared type and the byte content in agreement.
+ */
+export function sniffMimeFromBytes(bytes: Uint8Array): string | null {
+  if (bytes.length < 12) return null;
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+    bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  const riff = String.fromCharCode(...bytes.subarray(0, 4));
+  const webp = String.fromCharCode(...bytes.subarray(8, 12));
+  if (riff === 'RIFF' && webp === 'WEBP') return 'image/webp';
+  if (String.fromCharCode(...bytes.subarray(0, 5)) === '%PDF-') return 'application/pdf';
+  return null;
+}
+
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'application/pdf': 'pdf',
+};
+
+function withMimeExtension(fileName: string, mimeType: string): string {
+  const ext = MIME_TO_EXT[mimeType];
+  if (!ext) return fileName;
+  const base = fileName.replace(/\.[^.]+$/, '') || `upload-${Date.now()}`;
+  return `${base}.${ext}`;
+}
+
 function normalizeMime(rawMime?: string | null, fileName?: string): string {
   const m = (rawMime || '').toLowerCase();
   if (m === 'image/jpg') return 'image/jpeg';
@@ -49,6 +85,28 @@ function normalizeMime(rawMime?: string | null, fileName?: string): string {
   if (lower.endsWith('.webp')) return 'image/webp';
   if (lower.endsWith('.pdf')) return 'application/pdf';
   return 'image/jpeg';
+}
+
+async function readHeadBytes(
+  uri: string,
+  byteLength = 24,
+  webBlob?: Blob | null
+): Promise<Uint8Array | null> {
+  try {
+    if (Platform.OS === 'web') {
+      const blob = webBlob ?? (await (await fetch(uri)).blob());
+      return new Uint8Array(await blob.slice(0, byteLength).arrayBuffer());
+    }
+    const base64 = await FileSystem.readAsStringAsync(uri, {
+      encoding: (FileSystem as any).EncodingType?.Base64 ?? 'base64',
+      position: 0,
+      length: byteLength,
+    });
+    if (!base64) return null;
+    return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
 }
 
 export class OwnerMediaService {
@@ -64,8 +122,12 @@ export class OwnerMediaService {
       mediaTypes: ['images'],
       allowsMultipleSelection: true,
       selectionLimit: Math.max(1, maxRemaining),
-      quality: 0.8,
-    });
+      quality: 0.75,
+      // iOS: transcode HEIC/HEIF to a compatible format so the bytes and the
+      // declared MIME always agree (the picker otherwise reports image/jpeg
+      // for HEIC payloads, which the backend rejects).
+      preferredAssetRepresentationMode: 'compatible',
+    } as any);
 
     if (res.canceled || !res.assets?.length) return [];
 
@@ -95,8 +157,9 @@ export class OwnerMediaService {
 
     const res = await ImagePicker.launchCameraAsync({
       mediaTypes: ['images'],
-      quality: 0.8,
-    });
+      quality: 0.75,
+      preferredAssetRepresentationMode: 'compatible',
+    } as any);
 
     if (res.canceled || !res.assets?.[0]) return null;
     const a = res.assets[0];
@@ -149,7 +212,8 @@ export class OwnerMediaService {
   }
 
   private static validateProductImage(mimeType: string, size: number) {
-    if (!(OWNER_MEDIA_LIMITS.ALLOWED_IMAGE_MIMES as readonly string[]).includes(mimeType)) {
+    const accepted = [...OWNER_MEDIA_LIMITS.ALLOWED_IMAGE_MIMES, 'image/heic', 'image/heif'];
+    if (!accepted.includes(mimeType)) {
       throw new Error('Only JPG, PNG, or WebP images are supported for products.');
     }
     if (size > OWNER_MEDIA_LIMITS.MAX_PRODUCT_IMAGE_BYTES) {
@@ -180,6 +244,13 @@ export class OwnerMediaService {
       } catch {
         // fallback to 1024 if file size check fails on content:// URI
       }
+    }
+
+    // Align the declared MIME/filename with the real payload bytes before init.
+    const head = await readHeadBytes(item.uri, 24, webBlob);
+    const sniffedMime = head ? sniffMimeFromBytes(head) : null;
+    if (sniffedMime && sniffedMime !== item.mimeType) {
+      item = { ...item, mimeType: sniffedMime, fileName: withMimeExtension(item.fileName, sniffedMime) };
     }
 
     if (onProgress) onProgress(15);
