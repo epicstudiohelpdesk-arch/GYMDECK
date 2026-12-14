@@ -176,6 +176,16 @@ router.post('/seller/submit', requirePermission('settings.write'), async (req, r
   }
 });
 
+router.delete('/seller', requirePermission('settings.write'), async (req, res, next) => {
+  try {
+    const { gymId } = ownerCtx(req);
+    const result = await marketplaceSellerService.deleteSellerForGym(gymId);
+    res.status(200).json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // 2. Seller Catalog & Variants
 router.get('/products', requirePermission('settings.read'), async (req, res, next) => {
   try {

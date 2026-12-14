@@ -16,6 +16,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  AppState,
   Image,
   ImageBackground,
   Keyboard,
@@ -30,6 +31,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -42,6 +44,7 @@ import Svg, {
   Line,
   LinearGradient as SvgLinearGradient,
   Path,
+  Polygon,
   RadialGradient as SvgRadialGradient,
   Rect,
   Stop,
@@ -61,10 +64,16 @@ import Reanimated, {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandSignatureFooter } from './BrandSignatureFooter';
-import { SellerOnboardingStudio } from './SellerOnboardingStudio';
+import {
+  clearSellerOnboardingDraft,
+  SellerOnboardingStudio,
+} from './SellerOnboardingStudio';
+import { Config } from '../config';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
+  ArrowUpRight,
   BarChart3,
   Building2,
   Camera,
@@ -74,14 +83,18 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Clock,
   CreditCard,
   ExternalLink,
   FileText,
   Image as ImageIcon,
+  Landmark,
   Lock,
+  Mail,
   MapPin,
   Minus,
   Package,
+  Phone,
   Plus,
   RefreshCw,
   Settings,
@@ -1786,6 +1799,689 @@ function NotchedFixedSellHero({
   );
 }
 
+function resolveShopMediaUrl(url?: string | null): string | null {
+  if (!url) return null;
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  if (url.startsWith('/')) return `${Config.api.baseUrl}${url}`;
+  return null;
+}
+
+function getSellerStatusMeta(status: MarketplaceSellerDto['status'], isDark: boolean) {
+  switch (status) {
+    case 'APPROVED':
+      return {
+        label: 'Approved',
+        dotColor: '#10B981',
+        badgeBg: isDark ? 'rgba(16, 185, 129, 0.16)' : '#ECFDF5',
+        badgeBorder: isDark ? 'rgba(16, 185, 129, 0.35)' : '#A7F3D0',
+        badgeText: isDark ? '#34D399' : '#047857',
+      };
+    case 'UNDER_REVIEW':
+      return {
+        label: 'Under Review',
+        dotColor: '#F59E0B',
+        badgeBg: isDark ? 'rgba(245, 158, 11, 0.16)' : '#FFFBEB',
+        badgeBorder: isDark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+        badgeText: isDark ? '#FBBF24' : '#B45309',
+      };
+    case 'KYC_PENDING':
+    case 'APPLIED':
+      return {
+        label: status === 'KYC_PENDING' ? 'KYC Pending' : 'Draft Applied',
+        dotColor: BRAND_ORANGE,
+        badgeBg: isDark ? 'rgba(244, 81, 30, 0.16)' : '#FFF7ED',
+        badgeBorder: isDark ? 'rgba(244, 81, 30, 0.35)' : '#FED7AA',
+        badgeText: isDark ? '#FB923C' : '#C2410C',
+      };
+    case 'REJECTED':
+      return {
+        label: 'Action Needed',
+        dotColor: '#EF4444',
+        badgeBg: isDark ? 'rgba(239, 68, 68, 0.16)' : '#FEF2F2',
+        badgeBorder: isDark ? 'rgba(239, 68, 68, 0.35)' : '#FECACA',
+        badgeText: isDark ? '#F87171' : '#B91C1C',
+      };
+    case 'SUSPENDED':
+    default:
+      return {
+        label: 'Suspended',
+        dotColor: '#EF4444',
+        badgeBg: isDark ? 'rgba(239, 68, 68, 0.16)' : '#FEF2F2',
+        badgeBorder: isDark ? 'rgba(239, 68, 68, 0.35)' : '#FECACA',
+        badgeText: isDark ? '#F87171' : '#B91C1C',
+      };
+  }
+}
+
+interface ShopSettingTileProps {
+  icon: React.ComponentType<any>;
+  title: string;
+  subtitle: string;
+  badge?: string;
+  badgeType?: 'default' | 'accent' | 'warning' | 'danger';
+  onPress: () => void;
+  isLast?: boolean;
+  isDark: boolean;
+}
+
+const ShopSettingTile: React.FC<ShopSettingTileProps> = ({
+  icon: Icon,
+  title,
+  subtitle,
+  badge,
+  badgeType = 'default',
+  onPress,
+  isLast = false,
+  isDark,
+}) => {
+  const badgeStyle = (() => {
+    switch (badgeType) {
+      case 'danger':
+        return {
+          bg: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2',
+          text: isDark ? '#F87171' : '#DC2626',
+          border: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FECACA',
+        };
+      case 'warning':
+        return {
+          bg: isDark ? 'rgba(244, 81, 30, 0.16)' : '#FFF7ED',
+          text: isDark ? '#FB923C' : '#C2410C',
+          border: isDark ? 'rgba(244, 81, 30, 0.32)' : '#FED7AA',
+        };
+      case 'accent':
+        return {
+          bg: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
+          text: isDark ? '#34D399' : '#059669',
+          border: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+        };
+      case 'default':
+      default:
+        return {
+          bg: isDark ? 'rgba(148, 163, 184, 0.1)' : '#F1F5F9',
+          text: isDark ? '#94A3B8' : '#475569',
+          border: isDark ? 'rgba(148, 163, 184, 0.2)' : '#E2E8F0',
+        };
+    }
+  })();
+
+  return (
+    <TouchableOpacity
+      style={[
+        styles.shopTileRow,
+        !isLast && [styles.shopTileDivider, { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' }],
+      ]}
+      onPress={onPress}
+      delayPressIn={0}
+      activeOpacity={0.72}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${subtitle}`}
+    >
+      <View
+        style={[
+          styles.shopTileIconWrap,
+          {
+            backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+            borderColor: isDark ? '#334155' : '#E2E8F0',
+          },
+        ]}
+      >
+        <Icon size={17} color={isDark ? '#F1F5F9' : '#1E293B'} strokeWidth={2} />
+      </View>
+
+      <View style={styles.shopTileTextCol}>
+        <View style={styles.shopTileTitleRow}>
+          <Text style={[styles.shopTileTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]} numberOfLines={1}>
+            {title}
+          </Text>
+          {badge ? (
+            <View
+              style={[
+                styles.shopTileBadgePill,
+                { backgroundColor: badgeStyle.bg, borderColor: badgeStyle.border },
+              ]}
+            >
+              <Text style={[styles.shopTileBadgeText, { color: badgeStyle.text }]} numberOfLines={1}>
+                {badge}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+        <Text
+          style={[styles.shopTileSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}
+          numberOfLines={1}
+        >
+          {subtitle}
+        </Text>
+      </View>
+
+      <View style={[styles.shopTileArrowCircle, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC' }]}>
+        <ChevronRight size={14} color={isDark ? '#94A3B8' : '#64748B'} strokeWidth={2.4} />
+      </View>
+    </TouchableOpacity>
+  );
+};
+
+const SellerUnderReviewScreen: React.FC<{
+  seller: MarketplaceSellerDto;
+  isDark: boolean;
+  topInset: number;
+  bottomInset: number;
+  onBack: () => void;
+  onPollStatus: () => Promise<void>;
+}> = ({ seller, isDark, topInset, bottomInset, onBack, onPollStatus }) => {
+  const { width: winWidth } = useWindowDimensions();
+  const sceneW = Math.max(320, winWidth);
+  const sceneH = 166;
+
+  const truckDrive = useSharedValue(0);
+  const truckBounce = useSharedValue(0);
+  const wheelSpin = useSharedValue(0);
+  const haloPulse = useSharedValue(0);
+  const roadGlow = useSharedValue(0);
+
+  useEffect(() => {
+    truckDrive.value = withRepeat(
+      withTiming(1, { duration: 5400, easing: Easing.linear }),
+      -1,
+      false
+    );
+    truckBounce.value = withRepeat(
+      withTiming(1, { duration: 480, easing: Easing.inOut(Easing.sin) }),
+      -1,
+      true
+    );
+    wheelSpin.value = withRepeat(
+      withTiming(1, { duration: 440, easing: Easing.linear }),
+      -1,
+      false
+    );
+    haloPulse.value = withRepeat(
+      withTiming(1, { duration: 2400, easing: Easing.out(Easing.cubic) }),
+      -1,
+      false
+    );
+    roadGlow.value = withRepeat(
+      withTiming(1, { duration: 2200, easing: Easing.linear }),
+      -1,
+      false
+    );
+  }, [haloPulse, roadGlow, truckBounce, truckDrive, wheelSpin]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      void onPollStatus();
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [onPollStatus]);
+
+  // Build full-bleed 3-curve sleek highway path attached flush left & right (0 -> sceneW)
+  const {
+    horizonPath,
+    roadSurfacePath,
+    roadTopCurbPath,
+    roadBottomCurbPath,
+    dashSegments,
+  } = useMemo(() => {
+    const sampleY = (u: number) => 128 - 8 * Math.sin(u * Math.PI * 3 - 0.35);
+    const steps = 48;
+    const topPts: Array<{ x: number; y: number }> = [];
+    const botPts: Array<{ x: number; y: number }> = [];
+
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const x = -4 + u * (sceneW + 8);
+      const cy = sampleY(u);
+      topPts.push({ x, y: cy - 9.5 });
+      botPts.push({ x, y: cy + 9.5 });
+    }
+
+    const toPath = (pts: Array<{ x: number; y: number }>, firstCmd = 'M') =>
+      pts
+        .map((p, idx) => `${idx === 0 ? firstCmd : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+        .join(' ');
+
+    const revBot = [...botPts].reverse();
+    const horizon = `M-4,108 Q${(sceneW * 0.24).toFixed(1)},98 ${(sceneW * 0.54).toFixed(1)},114 T${(sceneW + 4).toFixed(1)},108 L${(sceneW + 4).toFixed(1)},${sceneH} L-4,${sceneH} Z`;
+    const roadSurface = `${toPath(topPts)} ${toPath(revBot, 'L')} Z`;
+    const roadTopCurb = toPath(topPts);
+    const roadBottomCurb = toPath(botPts);
+
+    const dashes: string[] = [];
+    const dashCount = 12;
+    for (let d = 0; d < dashCount; d++) {
+      const u0 = (d + 0.18) / dashCount;
+      const u1 = (d + 0.6) / dashCount;
+      const x0 = -2 + u0 * (sceneW + 4);
+      const x1 = -2 + u1 * (sceneW + 4);
+      const xm = (x0 + x1) * 0.5;
+      const y0 = sampleY(u0);
+      const ym = sampleY((u0 + u1) * 0.5);
+      const y1 = sampleY(u1);
+      dashes.push(
+        `M${x0.toFixed(1)},${y0.toFixed(1)} Q${xm.toFixed(1)},${ym.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`
+      );
+    }
+
+    return {
+      horizonPath: horizon,
+      roadSurfacePath: roadSurface,
+      roadTopCurbPath: roadTopCurb,
+      roadBottomCurbPath: roadBottomCurb,
+      dashSegments: dashes,
+    };
+  }, [sceneW, sceneH]);
+
+  const truckContainerStyle = useAnimatedStyle(() => {
+    const x = interpolate(truckDrive.value, [0, 1], [-104, sceneW + 16]);
+    const centerU = Math.max(0, Math.min(1, (x + 42) / sceneW));
+    const phase = centerU * Math.PI * 3 - 0.35;
+    const roadY = 128 - 8 * Math.sin(phase);
+    const dy = -8 * 3 * Math.PI * Math.cos(phase);
+    const curveDeg = (Math.atan2(dy, sceneW) * 180) / Math.PI;
+    const bob = interpolate(truckBounce.value, [0, 1], [0.4, -0.7]);
+    const op = interpolate(truckDrive.value, [0, 0.06, 0.92, 1], [0, 1, 1, 0]);
+    return {
+      transform: [
+        { translateX: x },
+        { translateY: roadY - 38 + bob },
+        { rotate: `${curveDeg}deg` },
+      ],
+      opacity: op,
+    };
+  }, [sceneW]);
+
+  const wheelRotateStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${wheelSpin.value * 360}deg` }],
+  }));
+
+  const haloRingStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(haloPulse.value, [0, 1], [0.95, 1.48]) }],
+    opacity: interpolate(haloPulse.value, [0, 0.65, 1], [0.42, 0.14, 0]),
+  }));
+
+  const roadPulseStyle = useAnimatedStyle(() => {
+    const x = interpolate(roadGlow.value, [0, 1], [-40, sceneW + 24]);
+    const u = Math.max(0, Math.min(1, x / sceneW));
+    const phase = u * Math.PI * 3 - 0.35;
+    const roadY = 128 - 8 * Math.sin(phase);
+    const dy = -8 * 3 * Math.PI * Math.cos(phase);
+    const curveDeg = (Math.atan2(dy, sceneW) * 180) / Math.PI;
+    const op = interpolate(roadGlow.value, [0, 0.12, 0.88, 1], [0, 0.8, 0.8, 0]);
+    return {
+      transform: [{ translateX: x }, { translateY: roadY - 2 }, { rotate: `${curveDeg}deg` }],
+      opacity: op,
+    };
+  }, [sceneW]);
+
+  const railSparkStyle = useAnimatedStyle(() => {
+    const railSpan = Math.min(sceneW - 48, 336) * 0.5 - 52;
+    const x = interpolate(roadGlow.value, [0, 1], [0, Math.max(40, railSpan)]);
+    const op = interpolate(roadGlow.value, [0, 0.15, 0.8, 1], [0, 0.9, 0.9, 0]);
+    return {
+      transform: [{ translateX: x }],
+      opacity: op,
+    };
+  }, [sceneW]);
+
+  const pageBg = isDark ? '#0F1115' : '#F8FAFC';
+  const textMain = isDark ? '#F8FAFC' : '#0F172A';
+  const textMuted = isDark ? '#94A3B8' : '#64748B';
+  const railMuted = isDark ? '#232936' : '#E2E8F0';
+  const upcomingCircleBg = isDark ? '#151922' : '#FFFFFF';
+  const upcomingBorder = isDark ? '#2B3344' : '#CBD5E1';
+  const dotMatrixColor = isDark ? 'rgba(52, 211, 153, 0.16)' : 'rgba(15, 23, 42, 0.08)';
+
+  const shopLeft = Math.round(sceneW * 0.08);
+  const dotCols = [42, 92, 142, 192, 242, 292, 342];
+  const dotRows = [44, 92, 140, 188, 236, 284];
+
+  return (
+    <View style={[styles.urRoot, { backgroundColor: pageBg }]}>
+      {/* FIXED TOP SATIN EMERALD HERO (non-pullable, anchored cleanly behind status bar) */}
+      <View style={[styles.urHeroStage, { paddingTop: topInset + 10 }]}>
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Svg width="100%" height="100%" viewBox="0 0 380 390" preserveAspectRatio="none" fill="none">
+            <Defs>
+              <SvgLinearGradient id="urGreenSky" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0%" stopColor="#021D16" />
+                <Stop offset="55%" stopColor="#04372B" />
+                <Stop offset="100%" stopColor="#06503D" />
+              </SvgLinearGradient>
+              <SvgRadialGradient id="urSkyAura" cx="28%" cy="44%" r="48%">
+                <Stop offset="0%" stopColor="#10B981" stopOpacity="0.22" />
+                <Stop offset="100%" stopColor="#021D16" stopOpacity="0" />
+              </SvgRadialGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#urGreenSky)" />
+            <Rect width="100%" height="100%" fill="url(#urSkyAura)" />
+          </Svg>
+        </View>
+
+        {/* Minimal Top-Left Back Control (< only) */}
+        <View style={styles.urTopRow}>
+          <TouchableOpacity
+            onPress={onBack}
+            activeOpacity={0.78}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            style={styles.urTopBtn}
+          >
+            <ChevronLeft size={20} color="#FFFFFF" strokeWidth={2.4} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Sleek Architectural Panoramic Stage (Full Width Left-to-Right) */}
+        <View style={[styles.urSceneWrap, { width: sceneW, height: sceneH }]} pointerEvents="none">
+          {/* Layer 1: Subtle Horizon Terrain & Edge-to-Edge 3-Curve Navigation Road */}
+          <Svg width={sceneW} height={sceneH} viewBox={`0 0 ${sceneW} ${sceneH}`} fill="none">
+            <Defs>
+              <SvgLinearGradient id="urHorizonGrad" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0%" stopColor="#10B981" stopOpacity="0.16" />
+                <Stop offset="100%" stopColor="#021D16" stopOpacity="0.55" />
+              </SvgLinearGradient>
+              <SvgLinearGradient id="urRoadDeck" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0%" stopColor="#03261E" />
+                <Stop offset="100%" stopColor="#01130E" />
+              </SvgLinearGradient>
+            </Defs>
+
+            <Path d={horizonPath} fill="url(#urHorizonGrad)" />
+            <Path d={roadSurfacePath} fill="url(#urRoadDeck)" />
+            <Path
+              d={roadTopCurbPath}
+              stroke="#34D399"
+              strokeOpacity="0.44"
+              strokeWidth="1.2"
+              fill="none"
+            />
+            <Path
+              d={roadBottomCurbPath}
+              stroke="#10B981"
+              strokeOpacity="0.22"
+              strokeWidth="1"
+              fill="none"
+            />
+
+            {dashSegments.map((dPath, idx) => (
+              <Path
+                key={idx}
+                d={dPath}
+                stroke="#A7F3D0"
+                strokeOpacity="0.35"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                fill="none"
+              />
+            ))}
+          </Svg>
+
+          {/* Subtle Animated Route Light Pulse Along Curve */}
+          <Reanimated.View style={[styles.urRoadEnergyPulse, roadPulseStyle]}>
+            <Svg width={48} height={4} viewBox="0 0 48 4" fill="none">
+              <Defs>
+                <SvgLinearGradient id="urLanePulse" x1="0" y1="0" x2="1" y2="0">
+                  <Stop offset="0%" stopColor="#34D399" stopOpacity="0" />
+                  <Stop offset="80%" stopColor="#6EE7B7" stopOpacity="0.75" />
+                  <Stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.9" />
+                </SvgLinearGradient>
+              </Defs>
+              <Rect x="0" y="0.5" width="48" height="2.5" rx="1.25" fill="url(#urLanePulse)" />
+            </Svg>
+          </Reanimated.View>
+
+          {/* Layer 2: Sleek Minimalist Architectural Glass Storefront Pavilion */}
+          <View style={[styles.urShopLayer, { left: shopLeft }]}>
+            <Svg width={120} height={94} viewBox="0 0 120 94" fill="none">
+              <Defs>
+                <SvgLinearGradient id="urPavilionFront" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0%" stopColor="#FFFFFF" />
+                  <Stop offset="100%" stopColor="#E2E8F0" />
+                </SvgLinearGradient>
+                <SvgLinearGradient id="urPavilionSide" x1="0" y1="0" x2="1" y2="1">
+                  <Stop offset="0%" stopColor="#94A3B8" />
+                  <Stop offset="100%" stopColor="#475569" />
+                </SvgLinearGradient>
+                <SvgLinearGradient id="urGlassSheen" x1="0" y1="0" x2="1" y2="1">
+                  <Stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.22" />
+                  <Stop offset="100%" stopColor="#34D399" stopOpacity="0.02" />
+                </SvgLinearGradient>
+              </Defs>
+
+              {/* Soft Architectural Cast Ground Shadow */}
+              <Ellipse cx="62" cy="88" rx="50" ry="4.5" fill="#01120E" fillOpacity="0.48" />
+
+              {/* 3D Side Extrusion Wall */}
+              <Polygon points="92,20 112,28 112,86 92,86" fill="url(#urPavilionSide)" />
+              <Polygon points="98,42 107,46 107,68 98,65" fill="#064E3B" fillOpacity="0.5" />
+
+              {/* Main Matte White Architectural Facade */}
+              <Rect x="10" y="20" width="82" height="66" rx="3" fill="url(#urPavilionFront)" />
+
+              {/* Dark Matte Architectural Canopy Fascia + Subtle Emerald Accent Bar */}
+              <Polygon points="92,16 112,24 112,32 92,25" fill="#020617" />
+              <Rect x="6" y="16" width="86" height="10" rx="2" fill="#0F172A" />
+              <Rect x="14" y="20" width="28" height="2.2" rx="1.1" fill="#34D399" />
+
+              {/* Recessed Tinted Glass Showcase Window */}
+              <Rect x="17" y="34" width="42" height="36" rx="2.5" fill="#022C22" />
+              {/* Minimal Interior Illuminated Shelf Lines */}
+              <Line x1="23" y1="47" x2="53" y2="47" stroke="#34D399" strokeOpacity="0.35" strokeWidth="1.2" />
+              <Line x1="23" y1="58" x2="53" y2="58" stroke="#34D399" strokeOpacity="0.25" strokeWidth="1.2" />
+              <Polygon points="18,34 33,34 22,70 17,70" fill="url(#urGlassSheen)" />
+
+              {/* Clean Architectural Glass Entry Door */}
+              <Rect x="64" y="34" width="21" height="52" rx="2" fill="#047857" />
+              <Rect x="67" y="38" width="15" height="26" rx="1.5" fill="#022C22" />
+              <Polygon points="67,38 76,38 69,64 67,64" fill="#FFFFFF" fillOpacity="0.18" />
+              <Line x1="69" y1="53" x2="69" y2="60" stroke="#E2E8F0" strokeWidth="1.4" strokeLinecap="round" />
+
+              {/* Crisp Minimal Emerald Verified Seal on Upper Right Corner */}
+              <Circle cx="94" cy="14" r="9" fill="#10B981" />
+              <Circle cx="94" cy="14" r="9" stroke="#FFFFFF" strokeWidth="1.4" />
+              <Path
+                d="M90 14 L92.8 16.8 L98.2 11.2"
+                stroke="#FFFFFF"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          </View>
+
+          {/* Layer 3: Sleek Modern Electric Courier Van Gliding Smoothly Along the 3 Curves */}
+          <Reanimated.View style={[styles.urTruckCruiseLayer, truckContainerStyle]}>
+            <View style={{ position: 'relative', width: 96, height: 46 }}>
+              <Svg width={96} height={46} viewBox="0 0 96 46" fill="none">
+                <Defs>
+                  <SvgLinearGradient id="urVanBody" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0%" stopColor="#FFFFFF" />
+                    <Stop offset="100%" stopColor="#CBD5E1" />
+                  </SvgLinearGradient>
+                  <SvgRadialGradient id="urAmbientHeadlight" cx="15%" cy="50%" r="85%">
+                    <Stop offset="0%" stopColor="#ECFDF5" stopOpacity="0.52" />
+                    <Stop offset="100%" stopColor="#A7F3D0" stopOpacity="0" />
+                  </SvgRadialGradient>
+                </Defs>
+
+                {/* Soft Natural Road Ground Shadow */}
+                <Ellipse cx="40" cy="41.5" rx="34" ry="3" fill="#01120E" fillOpacity="0.62" />
+
+                {/* Diffused Ambient Headlight Illumination Ahead of Van */}
+                <Ellipse cx="81" cy="31" rx="15" ry="7" fill="url(#urAmbientHeadlight)" />
+
+                {/* Sleek 3D Aerodynamic Van Roof + Cargo Side */}
+                <Polygon points="12,8 56,8 53,12 9,12" fill="#FFFFFF" />
+                <Path
+                  d="M9 12 H55 C59 12 62 14 64.5 17.5 L70 26.5 C71.2 28.4 71.5 30 71.5 32.5 V35.5 H9 V12 Z"
+                  fill="url(#urVanBody)"
+                />
+                {/* Minimal Emerald Trim Accent */}
+                <Rect x="13" y="25" width="38" height="2.4" rx="1.2" fill="#10B981" />
+
+                {/* Panoramic Tinted Windshield + Glass Specular Reflection */}
+                <Path
+                  d="M52 15.5 H59.5 C61.2 15.5 62.5 16.4 63.3 18 L66.8 24.5 H52 V15.5 Z"
+                  fill="#064E3B"
+                />
+                <Polygon points="52,15.5 57.5,15.5 53.5,24.5 52,24.5" fill="#A7F3D0" fillOpacity="0.32" />
+
+                {/* Crisp LED Headlight & Taillight */}
+                <Rect x="68.8" y="29" width="2.8" height="2.6" rx="1" fill="#ECFDF5" />
+                <Rect x="8.5" y="29" width="2" height="4" rx="1" fill="#34D399" />
+
+                {/* Tires */}
+                <Circle cx="22" cy="37" r="5.8" fill="#0F172A" />
+                <Circle cx="22" cy="37" r="3.6" fill="#334155" />
+                <Circle cx="58" cy="37" r="5.8" fill="#0F172A" />
+                <Circle cx="58" cy="37" r="3.6" fill="#334155" />
+              </Svg>
+
+              {/* Rotating Fine Alloy Hubs */}
+              <Reanimated.View style={[styles.urWheelHubRear, wheelRotateStyle]}>
+                <Svg width={8} height={8} viewBox="0 0 8 8" fill="none">
+                  <Circle cx="4" cy="4" r="3" fill="#E2E8F0" />
+                  <Line x1="4" y1="1.2" x2="4" y2="6.8" stroke="#0F172A" strokeWidth="1" />
+                  <Line x1="1.2" y1="4" x2="6.8" y2="4" stroke="#0F172A" strokeWidth="1" />
+                </Svg>
+              </Reanimated.View>
+              <Reanimated.View style={[styles.urWheelHubFront, wheelRotateStyle]}>
+                <Svg width={8} height={8} viewBox="0 0 8 8" fill="none">
+                  <Circle cx="4" cy="4" r="3" fill="#E2E8F0" />
+                  <Line x1="4" y1="1.2" x2="4" y2="6.8" stroke="#0F172A" strokeWidth="1" />
+                  <Line x1="1.2" y1="4" x2="6.8" y2="4" stroke="#0F172A" strokeWidth="1" />
+                </Svg>
+              </Reanimated.View>
+            </View>
+          </Reanimated.View>
+        </View>
+
+        {/* Crisp Editorial Typography */}
+        <View style={styles.urHeroTextWrap}>
+          <Text style={styles.urHeroTitle}>Application Received</Text>
+          <Text style={styles.urHeroDesc}>
+            Verifying{' '}
+            <Text style={{ fontWeight: '700', color: '#FFFFFF' }}>{seller.displayName}</Text> · Unlocks
+            within <Text style={{ fontWeight: '700', color: '#A7F3D0' }}>24 hours</Text>
+          </Text>
+        </View>
+      </View>
+
+      {/* LOWER PRECISION STAGE (Borderless, Swiss Dot Texture, No Pull-to-Refresh) */}
+      <View
+        style={[
+          styles.urLowerCleanArea,
+          { paddingBottom: Math.max(bottomInset + 24, 36) },
+        ]}
+      >
+        {/* Whisper-Clean Architectural Dot Matrix & Ambient Emerald Glow */}
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Svg width="100%" height="100%" viewBox="0 0 384 320" preserveAspectRatio="xMidYMid slice" fill="none">
+            <Defs>
+              <SvgRadialGradient id="urLowerGlow" cx="50%" cy="46%" r="52%">
+                <Stop offset="0%" stopColor="#10B981" stopOpacity={isDark ? '0.12' : '0.09'} />
+                <Stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+              </SvgRadialGradient>
+              <SvgLinearGradient id="urBottomMist" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0%" stopColor="#10B981" stopOpacity="0" />
+                <Stop offset="100%" stopColor="#10B981" stopOpacity={isDark ? '0.08' : '0.06'} />
+              </SvgLinearGradient>
+            </Defs>
+            <Rect width="384" height="320" fill="url(#urLowerGlow)" />
+            <Rect y="200" width="384" height="120" fill="url(#urBottomMist)" />
+            {dotRows.map((cy) =>
+              dotCols.map((cx) => (
+                <Circle
+                  key={`${cx}-${cy}`}
+                  cx={cx}
+                  cy={cy}
+                  r="1.35"
+                  fill={dotMatrixColor}
+                />
+              ))
+            )}
+          </Svg>
+        </View>
+
+        <View style={styles.urStepperWrap}>
+          {/* Hairline Completed Rail (Submitted -> 24h Check) */}
+          <View style={styles.urStepperRailActiveWrap}>
+            <View style={styles.urStepperRailActiveLine} />
+            <Reanimated.View style={[styles.urRailSpark, railSparkStyle]} />
+          </View>
+
+          {/* Hairline Upcoming Rail (24h Check -> My Shop) */}
+          <View style={[styles.urStepperRailUpcoming, { backgroundColor: railMuted }]} />
+
+          {/* 3 Precision Milestone Nodes */}
+          {[
+            { label: 'Submitted', state: 'done' as const },
+            { label: '24h Check', state: 'active' as const },
+            { label: 'My Shop', state: 'upcoming' as const },
+          ].map((step) => (
+            <View key={step.label} style={styles.urStepperItem}>
+              <View style={styles.urNodeSlot}>
+                {step.state === 'active' ? (
+                  <Reanimated.View style={[styles.urActiveHaloOuter, haloRingStyle]} />
+                ) : null}
+                <View
+                  style={[
+                    styles.urNodeCircle,
+                    step.state === 'done'
+                      ? styles.urNodeDone
+                      : step.state === 'active'
+                        ? [
+                            styles.urNodeActive,
+                            {
+                              backgroundColor: isDark ? '#064E3B' : '#FFFFFF',
+                              borderColor: '#10B981',
+                            },
+                          ]
+                        : [
+                            styles.urNodeUpcoming,
+                            {
+                              backgroundColor: upcomingCircleBg,
+                              borderColor: upcomingBorder,
+                            },
+                          ],
+                  ]}
+                >
+                  {step.state === 'done' ? (
+                    <Check size={15} color="#FFFFFF" strokeWidth={2.7} />
+                  ) : step.state === 'active' ? (
+                    <Clock size={17} color={isDark ? '#34D399' : '#059669'} strokeWidth={2.4} />
+                  ) : (
+                    <Store size={15} color={textMuted} strokeWidth={2} />
+                  )}
+                </View>
+              </View>
+              <Text
+                style={[
+                  styles.urNodeLabel,
+                  step.state === 'active' && styles.urNodeLabelActive,
+                  {
+                    color:
+                      step.state === 'upcoming'
+                        ? textMuted
+                        : step.state === 'active'
+                          ? isDark
+                            ? '#34D399'
+                            : '#059669'
+                          : textMain,
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {step.label}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+};
+
 export const OwnerMarketplaceView: React.FC<{
   isDark: boolean;
   initialScreen?: SellerScreen;
@@ -1927,6 +2623,93 @@ export const OwnerMarketplaceView: React.FC<{
   const [otpOrder, setOtpOrder] = useState<SellerOrderDto | null>(null);
   const [otpInput, setOtpInput] = useState('');
 
+  // Track where onboarding screens were entered from so Back returns naturally
+  const onboardingOriginRef = useRef<'dashboard' | 'settings'>('dashboard');
+  const [checkingApproval, setCheckingApproval] = useState(false);
+  const [approvalCheckNotice, setApprovalCheckNotice] = useState<string | null>(null);
+
+  // Delete Seller Account Bottom Sheet Confirmation Modal (matches More -> Sign Out modal physics)
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [deletingSeller, setDeletingSeller] = useState(false);
+  const [deleteSellerError, setDeleteSellerError] = useState<string | null>(null);
+  const deleteBackdropAnim = useRef(new Animated.Value(0)).current;
+  const deleteSheetTranslateY = useRef(new Animated.Value(450)).current;
+
+  useEffect(() => {
+    if (deleteModalVisible) {
+      setDeleteSellerError(null);
+      deleteSheetTranslateY.setValue(450);
+      Animated.parallel([
+        Animated.timing(deleteBackdropAnim, {
+          toValue: 1,
+          duration: 260,
+          useNativeDriver: true,
+        }),
+        Animated.spring(deleteSheetTranslateY, {
+          toValue: 0,
+          friction: 9,
+          tension: 70,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.timing(deleteBackdropAnim, {
+          toValue: 0,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+        Animated.timing(deleteSheetTranslateY, {
+          toValue: 450,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [deleteModalVisible, deleteBackdropAnim, deleteSheetTranslateY]);
+
+  const closeDeleteModal = () => {
+    if (deletingSeller) return;
+    Animated.parallel([
+      Animated.timing(deleteBackdropAnim, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.timing(deleteSheetTranslateY, {
+        toValue: 450,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setDeleteModalVisible(false);
+      setDeleteSellerError(null);
+    });
+  };
+
+  const handleConfirmDeleteSeller = async () => {
+    setDeletingSeller(true);
+    setDeleteSellerError(null);
+    try {
+      await OwnerShopService.deleteSeller();
+      clearSellerOnboardingDraft();
+      setDeleteModalVisible(false);
+      setSeller(null);
+      setProducts([]);
+      setOrders([]);
+      setPayoutData(null);
+      onboardingOriginRef.current = 'dashboard';
+      await loadAll();
+      navigateToScreen('dashboard', 'back');
+    } catch (err: any) {
+      setDeleteSellerError(
+        err?.message || 'Unable to delete seller account right now. Please try again.'
+      );
+    } finally {
+      setDeletingSeller(false);
+    }
+  };
+
   const bg = isDark ? '#0F1115' : '#FAF9F7';
   const surface = isDark ? '#181B22' : '#FFFFFF';
   const border = isDark ? '#272A34' : '#EAE7E1';
@@ -1968,8 +2751,76 @@ export const OwnerMarketplaceView: React.FC<{
     loadAll();
   }, [loadAll]);
 
+  const syncSellerStatusIfChanged = useCallback(async () => {
+    try {
+      const latest = await OwnerShopService.getSeller();
+      if (latest && latest.status !== seller?.status) {
+        await loadAll();
+        if (
+          latest.status === 'APPROVED' &&
+          (screen === 'register' || screen === 'kyc' || screen === 'kyc-review')
+        ) {
+          navigateToScreen('dashboard', 'forward');
+        }
+      }
+    } catch {
+      // Ignore transient network errors during background activation check.
+    }
+  }, [loadAll, navigateToScreen, screen, seller?.status]);
+
+  // Immediately re-check seller approval status when owner returns to app
+  useEffect(() => {
+    if (!seller || seller.status === 'APPROVED') return;
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void syncSellerStatusIfChanged();
+      }
+    });
+    return () => sub.remove();
+  }, [seller, syncSellerStatusIfChanged]);
+
+  const isSellerApproved = seller?.status === 'APPROVED';
+
+  useEffect(() => {
+    if (
+      seller &&
+      seller.status === 'APPROVED' &&
+      (screen === 'register' || screen === 'kyc' || screen === 'kyc-review')
+    ) {
+      setScreen('dashboard');
+    } else if (
+      seller &&
+      seller.status !== 'APPROVED' &&
+      (screen === 'catalog' || screen === 'orders' || screen === 'payouts' || screen === 'analytics')
+    ) {
+      setScreen('dashboard');
+    }
+  }, [seller, screen]);
+
+  const handleCheckApprovalStatus = async () => {
+    if (checkingApproval) return;
+    setCheckingApproval(true);
+    setApprovalCheckNotice(null);
+    try {
+      await loadAll();
+      setApprovalCheckNotice(
+        `Status checked at ${new Date().toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })} — Central Admin review is in progress (within 24 hrs).`
+      );
+    } finally {
+      setCheckingApproval(false);
+    }
+  };
+
   const metrics = useMemo(() => {
     const paidOrders = orders.filter((o) => !['PLACED', 'CANCELLED'].includes(o.status));
+    const pendingOrdersCount = orders.filter((o) =>
+      ['PLACED', 'PAYMENT_UNDER_REVIEW', 'PAID', 'SELLER_ACCEPTED', 'PACKED', 'READY_FOR_PICKUP'].includes(
+        o.status
+      )
+    ).length;
     const gmvMinor = paidOrders.reduce((sum, o) => sum + o.totalMinor, 0);
     const netEarningsMinor = paidOrders.reduce((sum, o) => sum + o.netSellerPayableMinor, 0);
     const liveCount = products.filter((p) => p.status === 'LIVE').length;
@@ -1977,6 +2828,7 @@ export const OwnerMarketplaceView: React.FC<{
     return {
       totalOrders: orders.length,
       paidCount: paidOrders.length,
+      pendingOrdersCount,
       deliveredCount,
       gmvMinor,
       netEarningsMinor,
@@ -2297,8 +3149,26 @@ export const OwnerMarketplaceView: React.FC<{
   ];
 
   const isLanding = screen === 'dashboard' && !seller;
-  const isOnboardingFlow = screen === 'register' || screen === 'kyc' || screen === 'kyc-review';
-  const showTopBar = !isLanding && !isOnboardingFlow;
+  const isOnboardingIncomplete = Boolean(
+    seller && (seller.status === 'APPLIED' || seller.status === 'KYC_PENDING')
+  );
+  const isOnboardingFlow =
+    screen === 'register' ||
+    screen === 'kyc' ||
+    screen === 'kyc-review' ||
+    (screen === 'dashboard' && isOnboardingIncomplete);
+  const isUnderReviewScreen =
+    screen === 'dashboard' && Boolean(seller && seller.status === 'UNDER_REVIEW');
+  const showTopBar = !isLanding && !isOnboardingFlow && !isUnderReviewScreen;
+
+  const resumeOnboardingStep: 1 | 2 | 3 = !seller
+    ? 1
+    : !seller.panMasked || !seller.addressLine
+      ? 1
+      : !(seller.payoutUpiVpaMasked || seller.payoutBankAccountLast4) ||
+          !(seller.kycDocuments && seller.kycDocuments.length > 0)
+        ? 2
+        : 3;
 
   const CATEGORY_INSIGHTS: Record<
     'SUPPLEMENTS' | 'APPAREL' | 'EQUIPMENT' | 'BEVERAGES',
@@ -2327,42 +3197,71 @@ export const OwnerMarketplaceView: React.FC<{
       style={[styles.container, { backgroundColor: bg }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <StatusBar barStyle={isLanding || isOnboardingFlow || isDark ? 'light-content' : 'dark-content'} />
+      <StatusBar
+        barStyle={
+          isLanding || isOnboardingFlow || isUnderReviewScreen || isDark
+            ? 'light-content'
+            : 'dark-content'
+        }
+      />
 
       {/* Top Bar (hidden on landing & Create Store onboarding flow which use dedicated fixed branded headers) */}
       {showTopBar ? (
         <View
           style={[
             styles.topBar,
-            { backgroundColor: surface, borderBottomColor: border, paddingTop: insets.top + 12 },
+            { backgroundColor: surface, borderBottomColor: border, paddingTop: insets.top + 10 },
           ]}
         >
           <TouchableOpacity
             onPress={handleBackPress}
-            style={styles.iconBtn}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={[
+              styles.topActionBtn,
+              {
+                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                borderColor: isDark ? '#334155' : '#E2E8F0',
+              },
+            ]}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
             accessibilityLabel="Back"
           >
-            <ChevronLeft size={22} color={ink} />
+            <ChevronLeft size={20} color={ink} strokeWidth={2.3} />
           </TouchableOpacity>
-          <Text style={[styles.topTitle, { color: ink }]}>{renderHeaderTitle()}</Text>
-          {seller ? (
-            <View
+          <Text style={[styles.topTitle, { color: ink }]} numberOfLines={1}>
+            {renderHeaderTitle()}
+          </Text>
+          {seller && screen === 'dashboard' ? (
+            <TouchableOpacity
+              onPress={() => navigateToScreen('settings', 'forward')}
               style={[
-                styles.statusBadge,
-                { backgroundColor: seller.status === 'APPROVED' ? '#DCFCE7' : '#FFF7ED' },
+                styles.topActionBtn,
+                {
+                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                  borderColor: isDark ? '#334155' : '#E2E8F0',
+                },
               ]}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Shop Settings"
             >
-              <Text
-                style={[
-                  styles.statusBadgeText,
-                  { color: seller.status === 'APPROVED' ? '#15803D' : BRAND_ORANGE },
-                ]}
-              >
-                {seller.status}
-              </Text>
-            </View>
+              <Settings size={18} color={ink} strokeWidth={2.1} />
+            </TouchableOpacity>
+          ) : seller ? (
+            (() => {
+              const sm = getSellerStatusMeta(seller.status, isDark);
+              return (
+                <View
+                  style={[
+                    styles.statusBadge,
+                    { backgroundColor: sm.badgeBg, borderWidth: 1, borderColor: sm.badgeBorder },
+                  ]}
+                >
+                  <Text style={[styles.statusBadgeText, { color: sm.badgeText }]}>{sm.label}</Text>
+                </View>
+              );
+            })()
           ) : null}
         </View>
       ) : null}
@@ -2383,11 +3282,43 @@ export const OwnerMarketplaceView: React.FC<{
           {isOnboardingFlow ? (
             <SellerOnboardingStudio
               isDark={isDark}
-              initialStep={screen === 'kyc' ? 2 : screen === 'kyc-review' ? 3 : 1}
+              initialStep={
+                screen === 'kyc'
+                  ? 2
+                  : screen === 'kyc-review'
+                    ? 3
+                    : screen === 'register'
+                      ? 1
+                      : resumeOnboardingStep
+              }
               seller={seller}
-              onExitToShop={() => navigateToScreen('dashboard', 'back')}
+              onExitToShop={() => {
+                if (seller && onboardingOriginRef.current === 'settings') {
+                  onboardingOriginRef.current = 'dashboard';
+                  navigateToScreen('settings', 'back');
+                  return;
+                }
+                if (screen === 'dashboard' && isOnboardingIncomplete) {
+                  router.back();
+                  return;
+                }
+                onboardingOriginRef.current = 'dashboard';
+                navigateToScreen('dashboard', 'back');
+              }}
               onSellerUpdated={loadAll}
-              onGoToDashboard={() => navigateToScreen('dashboard', 'forward')}
+              onGoToDashboard={() => {
+                onboardingOriginRef.current = 'dashboard';
+                navigateToScreen('dashboard', 'forward');
+              }}
+            />
+          ) : isUnderReviewScreen && seller ? (
+            <SellerUnderReviewScreen
+              seller={seller}
+              isDark={isDark}
+              topInset={insets.top}
+              bottomInset={insets.bottom}
+              onBack={() => router.back()}
+              onPollStatus={syncSellerStatusIfChanged}
             />
           ) : (
             <>
@@ -2401,6 +3332,7 @@ export const OwnerMarketplaceView: React.FC<{
                   muted={muted}
                   topInset={insets.top}
                   onCreateStore={() => {
+                    onboardingOriginRef.current = 'dashboard';
                     setPCategory(storeFocus);
                     navigateToScreen('register', 'forward');
                   }}
@@ -2418,7 +3350,7 @@ export const OwnerMarketplaceView: React.FC<{
                 contentOffset={isLanding && Platform.OS === 'ios' ? { x: 0, y: -sellHeroHeight } : { x: 0, y: 0 }}
                 contentContainerStyle={
                   showTopBar
-                    ? styles.scrollContent
+                    ? [styles.scrollContent, { paddingBottom: Math.max(insets.bottom + 36, 48) }]
                     : [
                         styles.edScrollContent,
                         {
@@ -2575,94 +3507,820 @@ export const OwnerMarketplaceView: React.FC<{
               </View>
           ) : null}
 
-          {screen === 'dashboard' && seller ? (
-            <View style={{ gap: 14 }}>
-              <Text style={[styles.welcomeSub, { color: muted }]}>
-                Welcome, {seller.displayName}!
-              </Text>
+          {screen === 'dashboard' && seller && !isSellerApproved && !isOnboardingIncomplete ? (
+            (() => {
+              const isRejectedOrSuspended =
+                seller.status === 'REJECTED' || seller.status === 'SUSPENDED';
+              const isDraftPending =
+                seller.status === 'APPLIED' || seller.status === 'KYC_PENDING';
+              const payoutSummary = seller.payoutUpiVpaMasked
+                ? seller.payoutUpiVpaMasked
+                : seller.payoutBankAccountLast4
+                  ? `Bank ••••${seller.payoutBankAccountLast4}`
+                  : 'Submitted';
 
-              <View style={styles.kpiRow}>
-                <View style={[styles.kpiBox, { backgroundColor: surface, borderColor: border }]}>
-                  <Text style={[styles.kpiLabel, { color: muted }]}>Total Orders</Text>
-                  <Text style={[styles.kpiNum, { color: ink }]}>{metrics.totalOrders}</Text>
-                </View>
-                <View style={[styles.kpiBox, { backgroundColor: surface, borderColor: border }]}>
-                  <Text style={[styles.kpiLabel, { color: muted }]}>Net Earnings</Text>
-                  <Text style={[styles.kpiNum, { color: ink }]}>
-                    {formatInr(metrics.netEarningsMinor)}
-                  </Text>
-                </View>
-              </View>
+              return (
+                <View style={styles.approvalGateRoot}>
+                  {/* BOLD GREEN-THEMED WAITING FOR APPROVAL HERO */}
+                  <View
+                    style={[
+                      styles.approvalHeroCard,
+                      {
+                        borderColor: isRejectedOrSuspended
+                          ? 'rgba(239, 68, 68, 0.4)'
+                          : 'rgba(16, 185, 129, 0.45)',
+                      },
+                    ]}
+                  >
+                    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                      <Svg
+                        width="100%"
+                        height="100%"
+                        viewBox="0 0 360 280"
+                        preserveAspectRatio="none"
+                        fill="none"
+                      >
+                        <Defs>
+                          <SvgLinearGradient id="approvalGreenGrad" x1="0" y1="0" x2="1" y2="1">
+                            <Stop
+                              offset="0%"
+                              stopColor={isRejectedOrSuspended ? '#7F1D1D' : '#064E3B'}
+                            />
+                            <Stop
+                              offset="52%"
+                              stopColor={isRejectedOrSuspended ? '#991B1B' : '#047857'}
+                            />
+                            <Stop
+                              offset="100%"
+                              stopColor={isRejectedOrSuspended ? '#B91C1C' : '#059669'}
+                            />
+                          </SvgLinearGradient>
+                        </Defs>
+                        <Rect width="100%" height="100%" fill="url(#approvalGreenGrad)" />
+                        <Circle
+                          cx="320"
+                          cy="36"
+                          r="110"
+                          fill={isRejectedOrSuspended ? '#FCA5A5' : '#34D399'}
+                          fillOpacity="0.16"
+                        />
+                        <Circle
+                          cx="28"
+                          cy="252"
+                          r="86"
+                          fill={isRejectedOrSuspended ? '#FECACA' : '#A7F3D0'}
+                          fillOpacity="0.12"
+                        />
+                      </Svg>
+                    </View>
 
-              <View style={styles.salesBanner}>
-                <View style={styles.cardHeader}>
-                  <Text style={styles.salesBannerTitle}>Sales Overview</Text>
-                  <Text style={styles.salesBannerPill}>{metrics.liveCount} Live SKUs</Text>
-                </View>
-                <Text style={styles.salesBannerGmv}>{formatInr(metrics.gmvMinor)}</Text>
-                <Text style={styles.salesBannerMeta}>
-                  {metrics.paidCount} Verified Orders · Eligible Payout: {formatInr(payoutData?.totals?.eligibleMinor)}
-                </Text>
-              </View>
+                    {/* Top Status Pill */}
+                    <View style={styles.approvalHeroTopRow}>
+                      <View style={styles.approvalLiveBadge}>
+                        <View
+                          style={[
+                            styles.approvalLiveDot,
+                            {
+                              backgroundColor: isRejectedOrSuspended ? '#FCA5A5' : '#6EE7B7',
+                            },
+                          ]}
+                        />
+                        <Text style={styles.approvalLiveBadgeText}>
+                          {seller.status === 'UNDER_REVIEW'
+                            ? 'REQUEST SENT · UNDER REVIEW'
+                            : isDraftPending
+                              ? 'ALMOST THERE · FINISH KYC'
+                              : seller.status === 'REJECTED'
+                                ? 'ACTION REQUIRED'
+                                : 'ACCOUNT SUSPENDED'}
+                        </Text>
+                      </View>
+                      <View style={styles.approvalRefBadge}>
+                        <Text style={styles.approvalRefText}>
+                          #{seller.id.slice(0, 6).toUpperCase()}
+                        </Text>
+                      </View>
+                    </View>
 
-              <View style={[styles.menuGroup, { backgroundColor: surface, borderColor: border }]}>
-                {[
-                  {
-                    key: 'catalog' as SellerScreen,
-                    title: 'Products',
-                    sub: `Manage your catalog (${products.length})`,
-                    icon: Package,
-                  },
-                  {
-                    key: 'orders' as SellerScreen,
-                    title: 'Orders',
-                    sub: `View & manage orders (${orders.length})`,
-                    icon: ShoppingBag,
-                  },
-                  {
-                    key: 'payouts' as SellerScreen,
-                    title: 'Payouts',
-                    sub: `In hold: ${formatInr(payoutData?.totals?.inHoldMinor)}`,
-                    icon: Wallet,
-                  },
-                  {
-                    key: 'analytics' as SellerScreen,
-                    title: 'Analytics & Growth',
-                    sub: 'Sales & fulfilment metrics',
-                    icon: BarChart3,
-                  },
-                  {
-                    key: 'settings' as SellerScreen,
-                    title: 'Shop Settings',
-                    sub: 'Business info, KYC & payout UPI',
-                    icon: Settings,
-                  },
-                ].map((item, idx, arr) => {
-                  const Icon = item.icon;
-                  return (
-                    <TouchableOpacity
-                      key={item.key}
-                      onPress={() => navigateToScreen(item.key, 'forward')}
+                    {/* Catchy Bold Large Typography */}
+                    <Text style={styles.approvalKicker}>
+                      {isRejectedOrSuspended
+                        ? 'GYMDECK CENTRAL REVIEW'
+                        : 'GYMDECK CENTRAL VERIFICATION'}
+                    </Text>
+                    <Text style={styles.approvalHeadline}>
+                      {seller.status === 'UNDER_REVIEW'
+                        ? "Request Sent.\nWe're Checking Your Shop!"
+                        : isDraftPending
+                          ? 'Almost Ready!\nSubmit KYC to Launch.'
+                          : seller.status === 'REJECTED'
+                            ? 'Quick Fix Needed.\nUpdate & Resubmit.'
+                            : 'Seller Store\nCurrently Paused.'}
+                    </Text>
+                    <Text style={styles.approvalSubcopy}>
+                      {seller.status === 'UNDER_REVIEW'
+                        ? 'Your seller details and KYC documents have been sent to our Central Web Admin team. Everything is being verified right now.'
+                        : isDraftPending
+                          ? 'Your store profile is saved! Upload your required KYC documents and submit so our Central Admin team can approve your shop.'
+                          : seller.status === 'REJECTED'
+                            ? seller.rejectionReason ||
+                              'Central Admin requested an update to your submitted business or KYC details before approval.'
+                            : seller.suspensionReason ||
+                              'Please contact GymDeck Central support to restore access to your seller storefront.'}
+                    </Text>
+
+                    {/* 24-Hour Promise Pill */}
+                    {!isRejectedOrSuspended ? (
+                      <View style={styles.approvalSlaPill}>
+                        <Clock size={15} color="#A7F3D0" strokeWidth={2.4} />
+                        <Text style={styles.approvalSlaText}>
+                          Approved within 24 hours · Unlocks automatically
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  {/* LIVE VERIFICATION PROGRESS TRACKER CARD */}
+                  <View
+                    style={[
+                      styles.approvalTrackerCard,
+                      { backgroundColor: surface, borderColor: border },
+                    ]}
+                  >
+                    <View style={styles.approvalTrackerHeader}>
+                      <Text style={[styles.approvalTrackerTitle, { color: ink }]}>
+                        Verification Progress
+                      </Text>
+                      <Text
+                        style={[
+                          styles.approvalTrackerBadge,
+                          {
+                            color: isRejectedOrSuspended ? '#DC2626' : '#059669',
+                          },
+                        ]}
+                      >
+                        {seller.status === 'UNDER_REVIEW'
+                          ? 'Step 2 of 3'
+                          : isDraftPending
+                            ? 'Action Needed'
+                            : seller.status}
+                      </Text>
+                    </View>
+
+                    {[
+                      {
+                        title: 'Request Sent to Central Database',
+                        sub: `Profile saved for ${seller.displayName} (${seller.businessName})`,
+                        state: 'done' as const,
+                      },
+                      {
+                        title:
+                          seller.status === 'REJECTED'
+                            ? 'Admin Requested Changes'
+                            : seller.status === 'SUSPENDED'
+                              ? 'Account Suspended by Admin'
+                              : isDraftPending
+                                ? 'Complete & Submit KYC Documents'
+                                : 'Admin Reviewing Details & KYC',
+                        sub:
+                          seller.status === 'UNDER_REVIEW'
+                            ? 'Our team is checking your documents · Estimated within 24 hrs'
+                            : isDraftPending
+                              ? 'Upload PAN & bank proof to enter the 24-hour review queue'
+                              : seller.rejectionReason ||
+                                seller.suspensionReason ||
+                                'Review update needed',
+                        state: isRejectedOrSuspended
+                          ? ('error' as const)
+                          : ('active' as const),
+                      },
+                      {
+                        title: 'My Shop Unlocks & Goes Live',
+                        sub: 'List products, manage orders & receive payouts after approval',
+                        state: 'locked' as const,
+                      },
+                    ].map((stepItem, idx, arr) => {
+                      const dotBg =
+                        stepItem.state === 'done'
+                          ? '#10B981'
+                          : stepItem.state === 'active'
+                            ? isDark
+                              ? 'rgba(16, 185, 129, 0.2)'
+                              : '#D1FAE5'
+                            : stepItem.state === 'error'
+                              ? isDark
+                                ? 'rgba(239, 68, 68, 0.2)'
+                                : '#FEE2E2'
+                              : chipBg;
+                      const dotBorder =
+                        stepItem.state === 'done'
+                          ? '#10B981'
+                          : stepItem.state === 'active'
+                            ? '#059669'
+                            : stepItem.state === 'error'
+                              ? '#DC2626'
+                              : border;
+
+                      return (
+                        <View
+                          key={stepItem.title}
+                          style={[
+                            styles.approvalStepRow,
+                            idx < arr.length - 1 && {
+                              borderBottomWidth: 1,
+                              borderBottomColor: border,
+                            },
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.approvalStepIcon,
+                              { backgroundColor: dotBg, borderColor: dotBorder },
+                            ]}
+                          >
+                            {stepItem.state === 'done' ? (
+                              <Check size={14} color="#FFFFFF" strokeWidth={2.8} />
+                            ) : stepItem.state === 'active' ? (
+                              <Clock size={14} color="#059669" strokeWidth={2.4} />
+                            ) : stepItem.state === 'error' ? (
+                              <AlertCircle size={14} color="#DC2626" strokeWidth={2.4} />
+                            ) : (
+                              <Lock size={13} color={muted} strokeWidth={2.2} />
+                            )}
+                          </View>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={[styles.approvalStepTitle, { color: ink }]}>
+                              {stepItem.title}
+                            </Text>
+                            <Text style={[styles.approvalStepSub, { color: muted }]}>
+                              {stepItem.sub}
+                            </Text>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+
+                  {/* SUBMITTED STORE SNAPSHOT */}
+                  <View
+                    style={[
+                      styles.approvalSummaryCard,
+                      { backgroundColor: surface, borderColor: border },
+                    ]}
+                  >
+                    <Text style={[styles.approvalSummaryHeader, { color: muted }]}>
+                      SUBMITTED APPLICATION DETAILS
+                    </Text>
+                    <View style={styles.approvalSummaryGrid}>
+                      <View style={styles.approvalSummaryCell}>
+                        <Text style={[styles.approvalSummaryLabel, { color: muted }]}>
+                          Storefront
+                        </Text>
+                        <Text
+                          style={[styles.approvalSummaryVal, { color: ink }]}
+                          numberOfLines={1}
+                        >
+                          {seller.displayName}
+                        </Text>
+                      </View>
+                      <View style={styles.approvalSummaryCell}>
+                        <Text style={[styles.approvalSummaryLabel, { color: muted }]}>
+                          Business
+                        </Text>
+                        <Text
+                          style={[styles.approvalSummaryVal, { color: ink }]}
+                          numberOfLines={1}
+                        >
+                          {seller.businessName}
+                        </Text>
+                      </View>
+                      <View style={styles.approvalSummaryCell}>
+                        <Text style={[styles.approvalSummaryLabel, { color: muted }]}>
+                          KYC Docs
+                        </Text>
+                        <Text
+                          style={[styles.approvalSummaryVal, { color: ink }]}
+                          numberOfLines={1}
+                        >
+                          {seller.kycDocuments?.length || 0} Uploaded
+                        </Text>
+                      </View>
+                      <View style={styles.approvalSummaryCell}>
+                        <Text style={[styles.approvalSummaryLabel, { color: muted }]}>
+                          Payout Vault
+                        </Text>
+                        <Text
+                          style={[styles.approvalSummaryVal, { color: ink }]}
+                          numberOfLines={1}
+                        >
+                          {payoutSummary}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  {approvalCheckNotice ? (
+                    <View
                       style={[
-                        styles.menuRow,
-                        idx < arr.length - 1 && { borderBottomWidth: 1, borderBottomColor: border },
+                        styles.approvalNoticeStrip,
+                        {
+                          backgroundColor: isDark ? 'rgba(16, 185, 129, 0.14)' : '#ECFDF5',
+                          borderColor: isDark ? 'rgba(16, 185, 129, 0.32)' : '#A7F3D0',
+                        },
+                      ]}
+                    >
+                      <CheckCircle2 size={15} color="#059669" />
+                      <Text
+                        style={[
+                          styles.approvalNoticeText,
+                          { color: isDark ? '#6EE7B7' : '#065F46' },
+                        ]}
+                      >
+                        {approvalCheckNotice}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {/* PRIMARY CTA BUTTON */}
+                  {seller.status === 'UNDER_REVIEW' ? (
+                    <TouchableOpacity
+                      onPress={handleCheckApprovalStatus}
+                      disabled={checkingApproval}
+                      activeOpacity={0.85}
+                      style={[
+                        styles.approvalPrimaryBtn,
+                        checkingApproval && { opacity: 0.75 },
                       ]}
                       accessibilityRole="button"
-                      accessibilityLabel={item.title}
+                      accessibilityLabel="Check Approval Status"
                     >
-                      <View style={styles.menuIconWrap}>
-                        <Icon size={18} color={BRAND_ORANGE} />
+                      {checkingApproval ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <>
+                          <RefreshCw size={16} color="#FFFFFF" strokeWidth={2.4} />
+                          <Text style={styles.approvalPrimaryBtnText}>
+                            Check Approval Status
+                          </Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  ) : seller.status !== 'SUSPENDED' ? (
+                    <TouchableOpacity
+                      onPress={() => {
+                        onboardingOriginRef.current = 'dashboard';
+                        navigateToScreen(
+                          seller.status === 'REJECTED' ? 'register' : 'kyc',
+                          'forward'
+                        );
+                      }}
+                      activeOpacity={0.85}
+                      style={[
+                        styles.approvalPrimaryBtn,
+                        seller.status === 'REJECTED' && { backgroundColor: BRAND_ORANGE },
+                      ]}
+                    >
+                      <Text style={styles.approvalPrimaryBtnText}>
+                        {seller.status === 'REJECTED'
+                          ? 'Update & Resubmit Application'
+                          : 'Complete KYC & Submit for Approval'}
+                      </Text>
+                      <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.4} />
+                    </TouchableOpacity>
+                  ) : null}
+
+                  <TouchableOpacity
+                    onPress={() => navigateToScreen('settings', 'forward')}
+                    activeOpacity={0.78}
+                    style={[
+                      styles.approvalSecondaryBtn,
+                      { backgroundColor: surface, borderColor: border },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Open Shop Settings"
+                  >
+                    <Settings size={15} color={ink} strokeWidth={2.1} />
+                    <Text style={[styles.approvalSecondaryBtnText, { color: ink }]}>
+                      Review Store Details &amp; Shop Settings
+                    </Text>
+                  </TouchableOpacity>
+
+                  <BrandSignatureFooter isDark={isDark} />
+                </View>
+              );
+            })()
+          ) : null}
+
+          {screen === 'dashboard' && seller && isSellerApproved ? (
+            (() => {
+              const statusMeta = getSellerStatusMeta(seller.status, isDark);
+              const storeLogoUri = resolveShopMediaUrl(seller.storeLogoUrl);
+              const storeBannerUri = resolveShopMediaUrl(seller.storeBannerUrl);
+              const storeInitial = (seller.displayName || seller.businessName || 'S')
+                .trim()
+                .charAt(0)
+                .toUpperCase();
+              const locationLabel = [seller.city, seller.state].filter(Boolean).join(', ');
+              const draftCount = Math.max(0, products.length - metrics.liveCount);
+
+              return (
+                <View style={styles.myShopRoot}>
+                  {/* 1. EXECUTIVE STOREFRONT COMMAND HERO CARD */}
+                  <View
+                    style={[
+                      styles.shopHeroCard,
+                      { borderColor: isDark ? '#334155' : '#1E293B' },
+                    ]}
+                  >
+                    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                      {storeBannerUri ? (
+                        <>
+                          <Image
+                            source={{ uri: storeBannerUri }}
+                            style={StyleSheet.absoluteFill}
+                            resizeMode="cover"
+                          />
+                          <View
+                            style={[
+                              StyleSheet.absoluteFill,
+                              { backgroundColor: 'rgba(11, 19, 43, 0.80)' },
+                            ]}
+                          />
+                        </>
+                      ) : (
+                        <Svg
+                          width="100%"
+                          height="100%"
+                          viewBox="0 0 360 175"
+                          preserveAspectRatio="none"
+                          fill="none"
+                        >
+                          <Defs>
+                            <SvgLinearGradient id="myShopHeroGrad" x1="0" y1="0" x2="1" y2="1">
+                              <Stop offset="0%" stopColor="#0B132B" />
+                              <Stop offset="55%" stopColor="#1E293B" />
+                              <Stop offset="100%" stopColor="#0F172A" />
+                            </SvgLinearGradient>
+                          </Defs>
+                          <Rect width="100%" height="100%" fill="url(#myShopHeroGrad)" />
+                          <Circle cx="325" cy="24" r="88" fill="#F4511E" fillOpacity="0.12" />
+                          <Circle cx="34" cy="154" r="68" fill="#10B981" fillOpacity="0.07" />
+                        </Svg>
+                      )}
+                    </View>
+
+                    {/* Hero Top Row: Studio Kicker + Verification Pill */}
+                    <View style={styles.shopHeroTopRow}>
+                      <View style={styles.shopHeroKickerRow}>
+                        <View style={styles.shopHeroKickerIcon}>
+                          <Store size={13} color="#FB923C" strokeWidth={2.2} />
+                        </View>
+                        <Text style={styles.shopHeroKickerText}>SELLER STOREFRONT</Text>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.shopHeroStatusPill,
+                          {
+                            backgroundColor: 'rgba(15, 23, 42, 0.72)',
+                            borderColor: 'rgba(255, 255, 255, 0.14)',
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.shopHeroStatusDot,
+                            { backgroundColor: statusMeta.dotColor },
+                          ]}
+                        />
+                        <Text style={styles.shopHeroStatusText}>{statusMeta.label}</Text>
+                      </View>
+                    </View>
+
+                    {/* Hero Store Identity Row */}
+                    <View style={styles.shopHeroIdentityRow}>
+                      <View style={styles.shopHeroLogoBox}>
+                        {storeLogoUri ? (
+                          <Image
+                            source={{ uri: storeLogoUri }}
+                            style={styles.shopHeroLogoImg}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <Text style={styles.shopHeroLogoInitial}>{storeInitial}</Text>
+                        )}
+                      </View>
+
+                      <View style={styles.shopHeroIdentityText}>
+                        <Text style={styles.shopHeroDisplayName} numberOfLines={1}>
+                          {seller.displayName}
+                        </Text>
+                        <Text style={styles.shopHeroBusinessSub} numberOfLines={1}>
+                          {seller.businessName}
+                          {locationLabel ? ` · ${locationLabel}` : ''}
+                        </Text>
+                      </View>
+
+                      <TouchableOpacity
+                        style={styles.shopHeroEditBtn}
+                        onPress={() => {
+                          onboardingOriginRef.current = 'dashboard';
+                          navigateToScreen('register', 'forward');
+                        }}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Edit Store Details"
+                      >
+                        <Text style={styles.shopHeroEditBtnText}>Edit</Text>
+                        <ArrowUpRight size={12} color="#F8FAFC" />
+                      </TouchableOpacity>
+                    </View>
+
+                    {/* Hero Footer Meta Strip */}
+                    <View style={styles.shopHeroFooterStrip}>
+                      <View style={styles.shopHeroFooterLeft}>
+                        <ShieldCheck
+                          size={13}
+                          color={seller.status === 'APPROVED' ? '#34D399' : '#FB923C'}
+                          strokeWidth={2.2}
+                        />
+                        <Text style={styles.shopHeroFooterText}>
+                          {seller.verifiedBadge ? 'Verified Gym Partner' : 'GymDeck Marketplace'}
+                        </Text>
+                      </View>
+                      <Text style={styles.shopHeroFooterRight}>
+                        {metrics.liveCount} Live · {products.length} Total SKUs
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* 2. CONTEXTUAL VERIFICATION NOTICE (ONLY WHEN NOT APPROVED) */}
+                  {seller.status !== 'APPROVED' ? (
+                    <View
+                      style={[
+                        styles.shopNoticeCard,
+                        {
+                          backgroundColor: statusMeta.badgeBg,
+                          borderColor: statusMeta.badgeBorder,
+                        },
+                      ]}
+                    >
+                      <View style={styles.shopNoticeIconWrap}>
+                        {seller.status === 'UNDER_REVIEW' ? (
+                          <Clock size={18} color={statusMeta.badgeText} strokeWidth={2.2} />
+                        ) : (
+                          <AlertCircle size={18} color={statusMeta.badgeText} strokeWidth={2.2} />
+                        )}
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.menuTitle, { color: ink }]}>{item.title}</Text>
-                        <Text style={[styles.menuSub, { color: muted }]}>{item.sub}</Text>
+                        <Text style={[styles.shopNoticeTitle, { color: statusMeta.badgeText }]}>
+                          {seller.status === 'UNDER_REVIEW'
+                            ? 'Verification in Progress'
+                            : seller.status === 'REJECTED'
+                              ? 'Application Needs Attention'
+                              : seller.status === 'SUSPENDED'
+                                ? 'Store Currently Suspended'
+                                : 'Complete Store Verification'}
+                        </Text>
+                        <Text style={[styles.shopNoticeBody, { color: ink }]}>
+                          {seller.status === 'UNDER_REVIEW'
+                            ? 'GymDeck Central is verifying your KYC and Vault details. You can draft products while review finishes.'
+                            : seller.status === 'REJECTED'
+                              ? seller.rejectionReason ||
+                                'Please review your KYC documents and store profile to resubmit.'
+                              : seller.status === 'SUSPENDED'
+                                ? seller.suspensionReason ||
+                                  'Contact GymDeck support for store restoration details.'
+                                : 'Upload required KYC documents and submit your store for activation.'}
+                        </Text>
                       </View>
-                      <ChevronRight size={18} color={muted} />
+                      {seller.status !== 'SUSPENDED' ? (
+                        <TouchableOpacity
+                          onPress={() => {
+                            onboardingOriginRef.current = 'dashboard';
+                            navigateToScreen(
+                              seller.status === 'REJECTED' ? 'register' : 'kyc',
+                              'forward'
+                            );
+                          }}
+                          activeOpacity={0.8}
+                          style={[
+                            styles.shopNoticeActionBtn,
+                            { backgroundColor: surface, borderColor: statusMeta.badgeBorder },
+                          ]}
+                        >
+                          <Text style={[styles.shopNoticeActionText, { color: statusMeta.badgeText }]}>
+                            {seller.status === 'UNDER_REVIEW'
+                              ? 'View KYC'
+                              : seller.status === 'REJECTED'
+                                ? 'Fix'
+                                : 'Verify'}
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  {/* 3. REVENUE & SETTLEMENT OVERVIEW CARD */}
+                  <View
+                    style={[
+                      styles.shopRevenueCard,
+                      { backgroundColor: surface, borderColor: border },
+                    ]}
+                  >
+                    <View style={styles.shopRevenueHeader}>
+                      <View>
+                        <Text style={[styles.shopRevenueKicker, { color: muted }]}>
+                          REVENUE & SETTLEMENTS
+                        </Text>
+                        <Text style={[styles.shopRevenueGmv, { color: ink }]}>
+                          {formatInr(metrics.gmvMinor)}
+                        </Text>
+                        <Text style={[styles.shopRevenueSub, { color: muted }]}>
+                          Gross Marketplace Sales · {metrics.paidCount} Verified Orders
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.shopLiveSkuPill,
+                          {
+                            backgroundColor: isDark ? '#1E293B' : '#FFF7ED',
+                            borderColor: isDark ? '#334155' : '#FED7AA',
+                          },
+                        ]}
+                      >
+                        <TrendingUp size={13} color={BRAND_ORANGE} strokeWidth={2.2} />
+                        <Text style={[styles.shopLiveSkuText, { color: BRAND_ORANGE }]}>
+                          {metrics.liveCount} Live
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={[styles.shopFinGrid, { borderTopColor: border }]}>
+                      <View style={styles.shopFinCol}>
+                        <Text style={[styles.shopFinLabel, { color: muted }]} numberOfLines={1}>
+                          Net Earnings
+                        </Text>
+                        <Text style={[styles.shopFinVal, { color: ink }]} numberOfLines={1}>
+                          {formatInr(metrics.netEarningsMinor)}
+                        </Text>
+                      </View>
+                      <View style={[styles.shopFinCol, styles.shopFinColBorder, { borderLeftColor: border }]}>
+                        <Text style={[styles.shopFinLabel, { color: muted }]} numberOfLines={1}>
+                          In 7D Hold
+                        </Text>
+                        <Text style={[styles.shopFinVal, { color: ink }]} numberOfLines={1}>
+                          {formatInr(payoutData?.totals?.inHoldMinor)}
+                        </Text>
+                      </View>
+                      <View style={[styles.shopFinCol, styles.shopFinColBorder, { borderLeftColor: border }]}>
+                        <Text style={[styles.shopFinLabel, { color: muted }]} numberOfLines={1}>
+                          Eligible
+                        </Text>
+                        <Text
+                          style={[
+                            styles.shopFinVal,
+                            { color: isDark ? '#34D399' : '#059669' },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {formatInr(payoutData?.totals?.eligibleMinor)}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* 4. QUICK ACTION STRIP (Matches More page dual action cards) */}
+                  <View style={styles.shopActionStripRow}>
+                    <TouchableOpacity
+                      style={[
+                        styles.shopQuickActionCard,
+                        { backgroundColor: '#EA580C', borderColor: '#C2410C' },
+                      ]}
+                      onPress={() => {
+                        setProductStep(1);
+                        setShowAddProduct(true);
+                      }}
+                      activeOpacity={0.84}
+                      accessibilityRole="button"
+                      accessibilityLabel="Add Product, list new item and stock"
+                    >
+                      <View style={styles.shopQuickIconOrange}>
+                        <Plus size={18} color="#FFFFFF" strokeWidth={2.6} />
+                      </View>
+                      <View style={styles.shopQuickTextCol}>
+                        <Text style={styles.shopQuickTitleLight} numberOfLines={1}>
+                          Add Product
+                        </Text>
+                        <Text style={styles.shopQuickSubLight} numberOfLines={1}>
+                          List item & variants
+                        </Text>
+                      </View>
                     </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.shopQuickActionCard,
+                        { backgroundColor: surface, borderColor: border },
+                      ]}
+                      onPress={() => navigateToScreen('orders', 'forward')}
+                      activeOpacity={0.84}
+                      accessibilityRole="button"
+                      accessibilityLabel="Orders, manage fulfilment"
+                    >
+                      <View
+                        style={[
+                          styles.shopQuickIconNeutral,
+                          {
+                            backgroundColor: isDark ? '#1E293B' : '#FFF7ED',
+                            borderColor: isDark ? '#334155' : '#FED7AA',
+                          },
+                        ]}
+                      >
+                        <ShoppingBag size={18} color={BRAND_ORANGE} strokeWidth={2.3} />
+                      </View>
+                      <View style={styles.shopQuickTextCol}>
+                        <Text style={[styles.shopQuickTitle, { color: ink }]} numberOfLines={1}>
+                          Orders ({orders.length})
+                        </Text>
+                        <Text style={[styles.shopQuickSub, { color: muted }]} numberOfLines={1}>
+                          {metrics.pendingOrdersCount > 0
+                            ? `${metrics.pendingOrdersCount} awaiting action`
+                            : `${metrics.deliveredCount} completed`}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* 5. STORE OPERATIONS GROUPED LIST */}
+                  <View style={styles.shopSectionHeaderWrap}>
+                    <Text
+                      style={[
+                        styles.shopSectionHeading,
+                        { color: isDark ? '#94A3B8' : '#475569' },
+                      ]}
+                    >
+                      STORE MANAGEMENT
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.shopGroupedCard,
+                      {
+                        backgroundColor: surface,
+                        borderColor: border,
+                      },
+                    ]}
+                  >
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={Package}
+                      title="Products & Inventory"
+                      subtitle={`Manage listings, variants & stock (${products.length} items${draftCount > 0 ? `, ${draftCount} draft` : ''})`}
+                      badge={metrics.liveCount > 0 ? `${metrics.liveCount} Live` : undefined}
+                      badgeType="accent"
+                      onPress={() => navigateToScreen('catalog', 'forward')}
+                    />
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={ShoppingBag}
+                      title="Orders & Fulfilment"
+                      subtitle="Accept orders, verify pickup OTP & dispatch shipments"
+                      badge={
+                        metrics.pendingOrdersCount > 0
+                          ? `${metrics.pendingOrdersCount} Active`
+                          : undefined
+                      }
+                      badgeType="warning"
+                      onPress={() => navigateToScreen('orders', 'forward')}
+                    />
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={Wallet}
+                      title="Payouts & Settlement Ledger"
+                      subtitle="Track 7-day return holds, commission & UTR settlements"
+                      badge={
+                        Number(payoutData?.totals?.eligibleMinor || 0) > 0
+                          ? formatInr(payoutData?.totals?.eligibleMinor)
+                          : undefined
+                      }
+                      badgeType="accent"
+                      onPress={() => navigateToScreen('payouts', 'forward')}
+                    />
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={BarChart3}
+                      title="Analytics & Growth"
+                      subtitle="Gross sales GMV, order completion & fee summary"
+                      onPress={() => navigateToScreen('analytics', 'forward')}
+                      isLast
+                    />
+                  </View>
+
+                  <BrandSignatureFooter isDark={isDark} />
+                </View>
+              );
+            })()
           ) : null}
 
           {/* 2. BECOME A SELLER INTRO */}
@@ -2703,7 +4361,7 @@ export const OwnerMarketplaceView: React.FC<{
           ) : null}
 
           {/* 6 & 7. PRODUCTS & STOCK */}
-          {screen === 'catalog' ? (
+          {screen === 'catalog' && isSellerApproved ? (
             <View style={{ gap: 12 }}>
               <TouchableOpacity
                 onPress={() => {
@@ -2792,7 +4450,7 @@ export const OwnerMarketplaceView: React.FC<{
           ) : null}
 
           {/* 8 & 9. ORDERS MANAGEMENT */}
-          {screen === 'orders' ? (
+          {screen === 'orders' && isSellerApproved ? (
             <View style={{ gap: 12 }}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {(['ALL', 'PENDING', 'SHIPPED', 'DELIVERED'] as const).map((f) => (
@@ -2956,7 +4614,7 @@ export const OwnerMarketplaceView: React.FC<{
           ) : null}
 
           {/* 10. PAYOUTS & EARNINGS */}
-          {screen === 'payouts' && payoutData ? (
+          {screen === 'payouts' && isSellerApproved && payoutData ? (
             <View style={{ gap: 14 }}>
               <View style={[styles.heroCard, { backgroundColor: BRAND_ORANGE }]}>
                 <Text style={styles.heroLabel}>Available Eligible Balance</Text>
@@ -3003,7 +4661,7 @@ export const OwnerMarketplaceView: React.FC<{
           ) : null}
 
           {/* 11. ANALYTICS & GROWTH */}
-          {screen === 'analytics' ? (
+          {screen === 'analytics' && isSellerApproved ? (
             <View style={{ gap: 14 }}>
               <View style={styles.kpiRow}>
                 <View style={[styles.kpiBox, { backgroundColor: surface, borderColor: border }]}>
@@ -3030,34 +4688,331 @@ export const OwnerMarketplaceView: React.FC<{
             </View>
           ) : null}
 
-          {/* 12. SHOP SETTINGS */}
+          {/* 12. SHOP SETTINGS (More-page structured layout + Delete Seller Account) */}
           {screen === 'settings' ? (
-            <View style={[styles.menuGroup, { backgroundColor: surface, borderColor: border }]}>
-              <TouchableOpacity onPress={() => setScreen('register')} style={[styles.menuRow, { borderBottomWidth: 1, borderBottomColor: border }]}>
-                <View style={styles.menuIconWrap}>
-                  <Store size={18} color={BRAND_ORANGE} />
+            (() => {
+              const statusMeta = seller ? getSellerStatusMeta(seller.status, isDark) : null;
+              const storeLogoUri = resolveShopMediaUrl(seller?.storeLogoUrl);
+              const storeInitial = (seller?.displayName || seller?.businessName || 'S')
+                .trim()
+                .charAt(0)
+                .toUpperCase();
+              const locationStr = [seller?.city, seller?.state, seller?.pincode]
+                .filter(Boolean)
+                .join(', ');
+              const prefs = (seller?.fulfilmentPrefs || {}) as Record<string, any>;
+              const fulfilmentModes: string[] = [];
+              if (prefs.pickupAvailable !== false) fulfilmentModes.push('Gym Pickup');
+              if (prefs.enableSelfDelivery) fulfilmentModes.push('Self Delivery');
+              if (prefs.enableOwnCourier) fulfilmentModes.push('Own Courier');
+              const fulfilmentSummary =
+                fulfilmentModes.length > 0
+                  ? fulfilmentModes.join(' · ')
+                  : 'Configure pickup, self-delivery & dispatch';
+
+              const payoutDestinationSub = seller?.payoutUpiVpaMasked
+                ? `UPI: ${seller.payoutUpiVpaMasked}${
+                    seller.payoutBankAccountLast4 ? ` · Bank ••••${seller.payoutBankAccountLast4}` : ''
+                  }`
+                : seller?.payoutBankAccountLast4
+                  ? `Bank ••••${seller.payoutBankAccountLast4}${
+                      seller.payoutBankIfsc ? ` (${seller.payoutBankIfsc})` : ''
+                    }`
+                  : 'Configure payout UPI or bank account';
+
+              return (
+                <View style={styles.shopSettingsRoot}>
+                  {/* Store Identity Summary Strip */}
+                  {seller ? (
+                    <View
+                      style={[
+                        styles.settingsIdentityCard,
+                        { backgroundColor: surface, borderColor: border },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.settingsIdentityAvatar,
+                          {
+                            backgroundColor: isDark ? '#1E293B' : '#FFF7ED',
+                            borderColor: isDark ? '#334155' : '#FED7AA',
+                          },
+                        ]}
+                      >
+                        {storeLogoUri ? (
+                          <Image
+                            source={{ uri: storeLogoUri }}
+                            style={styles.settingsIdentityImg}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <Text style={[styles.settingsIdentityInitial, { color: BRAND_ORANGE }]}>
+                            {storeInitial}
+                          </Text>
+                        )}
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[styles.settingsIdentityName, { color: ink }]} numberOfLines={1}>
+                          {seller.displayName}
+                        </Text>
+                        <Text style={[styles.settingsIdentityMeta, { color: muted }]} numberOfLines={1}>
+                          {seller.businessName} · ID {seller.id.slice(0, 8).toUpperCase()}
+                        </Text>
+                      </View>
+                      {statusMeta ? (
+                        <View
+                          style={[
+                            styles.statusBadge,
+                            {
+                              backgroundColor: statusMeta.badgeBg,
+                              borderWidth: 1,
+                              borderColor: statusMeta.badgeBorder,
+                            },
+                          ]}
+                        >
+                          <Text style={[styles.statusBadgeText, { color: statusMeta.badgeText }]}>
+                            {statusMeta.label}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  {/* SECTION 1: STOREFRONT & BUSINESS */}
+                  <View style={styles.shopSectionHeaderWrap}>
+                    <Text
+                      style={[
+                        styles.shopSectionHeading,
+                        { color: isDark ? '#94A3B8' : '#475569' },
+                      ]}
+                    >
+                      STOREFRONT & BUSINESS
+                    </Text>
+                  </View>
+                  <View style={[styles.shopGroupedCard, { backgroundColor: surface, borderColor: border }]}>
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={Store}
+                      title="Store Profile & Branding"
+                      subtitle={`${seller?.displayName || 'Store'} · ${seller?.businessType || 'Business profile & logo'}`}
+                      onPress={() => {
+                        onboardingOriginRef.current = 'settings';
+                        navigateToScreen('register', 'forward');
+                      }}
+                    />
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={MapPin}
+                      title="Business Address & Location"
+                      subtitle={locationStr || 'Set city, state, pincode & dispatch address'}
+                      onPress={() => {
+                        onboardingOriginRef.current = 'settings';
+                        navigateToScreen('register', 'forward');
+                      }}
+                    />
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={Phone}
+                      title="Contact & Support Details"
+                      subtitle={
+                        seller?.supportEmail ||
+                        seller?.businessEmail ||
+                        seller?.storeContactNumber ||
+                        'Support email, phone & operating hours'
+                      }
+                      onPress={() => {
+                        onboardingOriginRef.current = 'settings';
+                        navigateToScreen('register', 'forward');
+                      }}
+                      isLast
+                    />
+                  </View>
+
+                  {/* SECTION 2: VERIFICATION & PAYOUT VAULT */}
+                  <View style={styles.shopSectionHeaderWrap}>
+                    <Text
+                      style={[
+                        styles.shopSectionHeading,
+                        { color: isDark ? '#94A3B8' : '#475569' },
+                      ]}
+                    >
+                      VERIFICATION & PAYOUT VAULT
+                    </Text>
+                  </View>
+                  <View style={[styles.shopGroupedCard, { backgroundColor: surface, borderColor: border }]}>
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={ShieldCheck}
+                      title="KYC Verification Documents"
+                      subtitle={`${seller?.kycDocuments?.length || 0} document(s) on file · PAN ${seller?.panMasked || 'Not set'}`}
+                      badge={
+                        seller?.status === 'APPROVED'
+                          ? 'Verified'
+                          : seller?.kycDocuments?.length
+                            ? `${seller.kycDocuments.length} Docs`
+                            : 'Pending'
+                      }
+                      badgeType={seller?.status === 'APPROVED' ? 'accent' : 'warning'}
+                      onPress={() => {
+                        onboardingOriginRef.current = 'settings';
+                        navigateToScreen('kyc', 'forward');
+                      }}
+                    />
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={Landmark}
+                      title="Bank & UPI Payout Vault"
+                      subtitle={payoutDestinationSub}
+                      onPress={() => {
+                        onboardingOriginRef.current = 'settings';
+                        navigateToScreen('kyc', 'forward');
+                      }}
+                      isLast
+                    />
+                  </View>
+
+                  {/* SECTION 3: FULFILMENT & POLICIES */}
+                  <View style={styles.shopSectionHeaderWrap}>
+                    <Text
+                      style={[
+                        styles.shopSectionHeading,
+                        { color: isDark ? '#94A3B8' : '#475569' },
+                      ]}
+                    >
+                      FULFILMENT & POLICIES
+                    </Text>
+                  </View>
+                  <View style={[styles.shopGroupedCard, { backgroundColor: surface, borderColor: border }]}>
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={Truck}
+                      title="Delivery & Pickup Options"
+                      subtitle={fulfilmentSummary}
+                      onPress={() => {
+                        onboardingOriginRef.current = 'settings';
+                        navigateToScreen('kyc-review', 'forward');
+                      }}
+                    />
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={FileText}
+                      title="Returns, Agreements & Policies"
+                      subtitle="Counter returns, cancellation rules & seller terms"
+                      onPress={() => {
+                        onboardingOriginRef.current = 'settings';
+                        navigateToScreen('kyc-review', 'forward');
+                      }}
+                      isLast
+                    />
+                  </View>
+
+                  {/* SECTION 4: FINANCE & ANALYTICS */}
+                  <View style={styles.shopSectionHeaderWrap}>
+                    <Text
+                      style={[
+                        styles.shopSectionHeading,
+                        { color: isDark ? '#94A3B8' : '#475569' },
+                      ]}
+                    >
+                      FINANCE & PERFORMANCE
+                    </Text>
+                  </View>
+                  <View style={[styles.shopGroupedCard, { backgroundColor: surface, borderColor: border }]}>
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={Wallet}
+                      title="Payouts & Financial Ledger"
+                      subtitle={
+                        isSellerApproved
+                          ? `Eligible: ${formatInr(payoutData?.totals?.eligibleMinor)} · Hold: ${formatInr(payoutData?.totals?.inHoldMinor)}`
+                          : 'Unlocks after Central Admin approves your store'
+                      }
+                      badge={!isSellerApproved ? 'Locked' : undefined}
+                      badgeType="default"
+                      onPress={() => {
+                        if (!isSellerApproved) {
+                          Alert.alert(
+                            'Awaiting Admin Approval',
+                            'Payouts & Financial Ledger unlock automatically once Central Admin approves your seller account (within 24 hours).'
+                          );
+                          return;
+                        }
+                        navigateToScreen('payouts', 'forward');
+                      }}
+                    />
+                    <ShopSettingTile
+                      isDark={isDark}
+                      icon={BarChart3}
+                      title="Analytics & Commission"
+                      subtitle={
+                        isSellerApproved
+                          ? `Total GMV: ${formatInr(metrics.gmvMinor)} · ${metrics.totalOrders} orders`
+                          : 'Unlocks after Central Admin approves your store'
+                      }
+                      badge={!isSellerApproved ? 'Locked' : undefined}
+                      badgeType="default"
+                      onPress={() => {
+                        if (!isSellerApproved) {
+                          Alert.alert(
+                            'Awaiting Admin Approval',
+                            'Analytics & Growth unlock automatically once Central Admin approves your seller account (within 24 hours).'
+                          );
+                          return;
+                        }
+                        navigateToScreen('analytics', 'forward');
+                      }}
+                      isLast
+                    />
+                  </View>
+
+                  {/* SECTION 5: DANGER ZONE — DELETE SELLER ACCOUNT (Matches More page Sign Out button) */}
+                  <View style={styles.deleteAccountContainer}>
+                    <TouchableOpacity
+                      style={[
+                        styles.deleteAccountRow,
+                        {
+                          backgroundColor: isDark
+                            ? 'rgba(239, 68, 68, 0.08)'
+                            : 'rgba(239, 68, 68, 0.04)',
+                          borderColor: isDark
+                            ? 'rgba(239, 68, 68, 0.22)'
+                            : 'rgba(239, 68, 68, 0.15)',
+                        },
+                      ]}
+                      onPress={() => setDeleteModalVisible(true)}
+                      delayPressIn={0}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel="Delete Seller Account"
+                    >
+                      <Trash2
+                        size={16}
+                        color={isDark ? '#F87171' : '#DC2626'}
+                        strokeWidth={2}
+                      />
+                      <Text
+                        style={[
+                          styles.deleteAccountText,
+                          { color: isDark ? '#F87171' : '#DC2626' },
+                        ]}
+                      >
+                        Delete Seller Account
+                      </Text>
+                    </TouchableOpacity>
+                    <Text
+                      style={[
+                        styles.deleteAccountFooterNote,
+                        { color: isDark ? '#64748B' : '#94A3B8' },
+                      ]}
+                    >
+                      Active storefront: {seller?.displayName || 'Seller Store'} · {seller?.businessName || ''}
+                    </Text>
+                  </View>
+
+                  <BrandSignatureFooter isDark={isDark} />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.menuTitle, { color: ink }]}>Shop Information & UPI Payout</Text>
-                  <Text style={[styles.menuSub, { color: muted }]}>
-                    {seller?.payoutUpiVpaMasked || 'Update PAN, GSTIN & payout account'}
-                  </Text>
-                </View>
-                <ChevronRight size={18} color={muted} />
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => navigateToScreen('kyc', 'forward')} style={styles.menuRow}>
-                <View style={styles.menuIconWrap}>
-                  <ShieldCheck size={18} color={BRAND_ORANGE} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.menuTitle, { color: ink }]}>KYC Verification Documents</Text>
-                  <Text style={[styles.menuSub, { color: muted }]}>
-                    {seller?.kycDocuments?.length || 0} document(s) on file
-                  </Text>
-                </View>
-                <ChevronRight size={18} color={muted} />
-              </TouchableOpacity>
-            </View>
+              );
+            })()
           ) : null}
         </ScrollView>
             </>
@@ -3450,6 +5405,213 @@ export const OwnerMarketplaceView: React.FC<{
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* Smooth Spring Bottom Sheet Delete Seller Confirmation Modal (Exact match to Sign Out modal) */}
+      <Modal
+        visible={deleteModalVisible}
+        transparent={true}
+        animationType="none"
+        onRequestClose={closeDeleteModal}
+        statusBarTranslucent={true}
+      >
+        <View style={styles.confirmModalRoot} pointerEvents="box-none">
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                opacity: deleteBackdropAnim,
+                backgroundColor: 'rgba(0, 0, 0, 0.55)',
+              },
+            ]}
+          >
+            <TouchableWithoutFeedback onPress={closeDeleteModal}>
+              <View style={StyleSheet.absoluteFill} />
+            </TouchableWithoutFeedback>
+          </Animated.View>
+
+          <Animated.View
+            style={[
+              styles.confirmSheetContainer,
+              {
+                transform: [{ translateY: deleteSheetTranslateY }],
+              },
+            ]}
+            pointerEvents="box-none"
+          >
+            <TouchableWithoutFeedback>
+              <View
+                style={[
+                  styles.confirmSheetCard,
+                  {
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                  },
+                ]}
+              >
+                {/* Drag Handle Bar */}
+                <View style={styles.confirmDragHandleContainer}>
+                  <View
+                    style={[
+                      styles.confirmDragHandle,
+                      { backgroundColor: isDark ? '#334155' : '#CBD5E1' },
+                    ]}
+                  />
+                </View>
+
+                {/* Modal Header Row */}
+                <View
+                  style={[
+                    styles.confirmModalHeaderRow,
+                    { borderBottomColor: isDark ? '#1E293B' : '#F1F5F9' },
+                  ]}
+                >
+                  <View style={styles.confirmModalHeaderTitleGroup}>
+                    <Text style={styles.confirmModalKicker}>DANGER ZONE</Text>
+                    <Text
+                      style={[
+                        styles.confirmModalTitleText,
+                        { color: isDark ? '#FFFFFF' : '#0F172A' },
+                      ]}
+                    >
+                      Delete Seller Account
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={closeDeleteModal}
+                    disabled={deletingSeller}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    style={[
+                      styles.confirmModalCloseBtn,
+                      {
+                        backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                        borderColor: isDark ? '#334155' : '#E2E8F0',
+                      },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Close confirmation"
+                  >
+                    <X size={16} color={isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.4} />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Modal Body / Warning Callout */}
+                <View style={styles.confirmModalBodyContent}>
+                  <View
+                    style={[
+                      styles.confirmModalAlertBox,
+                      {
+                        backgroundColor: isDark ? 'rgba(239, 68, 68, 0.08)' : '#FEF2F2',
+                        borderColor: isDark ? 'rgba(239, 68, 68, 0.2)' : '#FECACA',
+                      },
+                    ]}
+                  >
+                    <AlertTriangle
+                      size={18}
+                      color="#EF4444"
+                      strokeWidth={2.2}
+                      style={{ marginTop: 2, marginRight: 10 }}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[
+                          styles.confirmModalAlertTitle,
+                          { color: isDark ? '#F87171' : '#B91C1C' },
+                        ]}
+                      >
+                        Permanent Storefront Removal
+                      </Text>
+                      <Text
+                        style={[
+                          styles.confirmModalAlertDescription,
+                          { color: isDark ? '#CBD5E1' : '#475569' },
+                        ]}
+                      >
+                        Are you sure you want to delete{' '}
+                        <Text style={{ fontWeight: '800' }}>
+                          {seller?.displayName || 'this seller account'}
+                        </Text>
+                        ? Your storefront, product catalog, and KYC verification records will be
+                        permanently removed from GymDeck Shop. This action cannot be undone.
+                      </Text>
+                    </View>
+                  </View>
+
+                  {deleteSellerError ? (
+                    <View
+                      style={[
+                        styles.confirmModalErrorStrip,
+                        {
+                          backgroundColor: isDark ? 'rgba(239, 68, 68, 0.14)' : '#FEE2E2',
+                          borderColor: isDark ? 'rgba(239, 68, 68, 0.32)' : '#FCA5A5',
+                        },
+                      ]}
+                    >
+                      <AlertCircle size={15} color="#DC2626" style={{ marginRight: 8 }} />
+                      <Text style={[styles.confirmModalErrorText, { color: isDark ? '#FCA5A5' : '#991B1B' }]}>
+                        {deleteSellerError}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                {/* Modal Actions Footer */}
+                <View
+                  style={[
+                    styles.confirmModalFooterRow,
+                    { borderTopColor: isDark ? '#1E293B' : '#F1F5F9' },
+                  ]}
+                >
+                  <TouchableOpacity
+                    style={[
+                      styles.confirmModalCancelBtn,
+                      {
+                        backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+                        borderColor: isDark ? '#334155' : '#E2E8F0',
+                      },
+                    ]}
+                    onPress={closeDeleteModal}
+                    disabled={deletingSeller}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.confirmModalCancelBtnText,
+                        { color: isDark ? '#E2E8F0' : '#475569' },
+                      ]}
+                    >
+                      Cancel
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.confirmModalConfirmBtn,
+                      deletingSeller && { opacity: 0.75 },
+                    ]}
+                    onPress={handleConfirmDeleteSeller}
+                    disabled={deletingSeller}
+                    activeOpacity={0.8}
+                  >
+                    {deletingSeller ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Trash2
+                          size={16}
+                          color="#FFFFFF"
+                          strokeWidth={2.2}
+                          style={{ marginRight: 6 }}
+                        />
+                        <Text style={styles.confirmModalConfirmBtnText}>Delete Account</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </Animated.View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 };
@@ -3460,12 +5622,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingBottom: 12,
     borderBottomWidth: 1,
-    gap: 10,
+    gap: 12,
+  },
+  topActionBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconBtn: { padding: 4 },
-  topTitle: { flex: 1, fontSize: 18, fontWeight: '800' },
+  topTitle: { flex: 1, fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   statusBadgeText: { fontSize: 11, fontWeight: '800' },
   errorBanner: {
@@ -3946,4 +6116,1013 @@ const styles = StyleSheet.create({
   radioDotInner: { width: 8, height: 8, borderRadius: 4, backgroundColor: BRAND_ORANGE },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
   modalSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 },
+
+  /* Shared Grouped List Tiles (More-page style) */
+  shopSectionHeaderWrap: {
+    marginTop: 4,
+    marginBottom: 6,
+    paddingHorizontal: 4,
+  },
+  shopSectionHeading: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+  },
+  shopGroupedCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    marginBottom: 12,
+    overflow: 'hidden',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1,
+  },
+  shopTileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+  },
+  shopTileDivider: {
+    borderBottomWidth: 1,
+  },
+  shopTileIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  shopTileTextCol: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
+  },
+  shopTileTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  shopTileTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    letterSpacing: -0.15,
+    flexShrink: 1,
+  },
+  shopTileSubtitle: {
+    fontSize: 11,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  shopTileBadgePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  shopTileBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+  },
+  shopTileArrowCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+
+  /* Redesigned My Shop Page */
+  myShopRoot: {
+    gap: 12,
+  },
+  shopHeroCard: {
+    borderRadius: 20,
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 15,
+    overflow: 'hidden',
+    position: 'relative',
+    borderWidth: 1,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    elevation: 6,
+  },
+  shopHeroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  shopHeroKickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  shopHeroKickerIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 7,
+    backgroundColor: 'rgba(244, 81, 30, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 81, 30, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shopHeroKickerText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#CBD5E1',
+    letterSpacing: 0.8,
+  },
+  shopHeroStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  shopHeroStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  shopHeroStatusText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#F8FAFC',
+    letterSpacing: 0.3,
+  },
+  shopHeroIdentityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+    gap: 12,
+  },
+  shopHeroLogoBox: {
+    width: 50,
+    height: 50,
+    borderRadius: 15,
+    backgroundColor: '#0F172A',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  shopHeroLogoImg: {
+    width: '100%',
+    height: '100%',
+  },
+  shopHeroLogoInitial: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  shopHeroIdentityText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  shopHeroDisplayName: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
+  },
+  shopHeroBusinessSub: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#94A3B8',
+    marginTop: 2,
+  },
+  shopHeroEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+  },
+  shopHeroEditBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  shopHeroFooterStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  shopHeroFooterLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  shopHeroFooterText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#CBD5E1',
+  },
+  shopHeroFooterRight: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#94A3B8',
+    fontVariant: ['tabular-nums'],
+  },
+  shopNoticeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 13,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  shopNoticeIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shopNoticeTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    marginBottom: 2,
+  },
+  shopNoticeBody: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    fontWeight: '500',
+  },
+  shopNoticeActionBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  shopNoticeActionText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  shopRevenueCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 1,
+  },
+  shopRevenueHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  shopRevenueKicker: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  shopRevenueGmv: {
+    fontSize: 27,
+    fontWeight: '900',
+    letterSpacing: -0.6,
+    marginTop: 4,
+    fontVariant: ['tabular-nums'],
+  },
+  shopRevenueSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  shopLiveSkuPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  shopLiveSkuText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  shopFinGrid: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    marginTop: 14,
+    paddingTop: 12,
+  },
+  shopFinCol: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  shopFinColBorder: {
+    borderLeftWidth: 1,
+    paddingLeft: 10,
+  },
+  shopFinLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+  },
+  shopFinVal: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    marginTop: 3,
+    fontVariant: ['tabular-nums'],
+  },
+  shopActionStripRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 4,
+  },
+  shopQuickActionCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 13,
+    borderRadius: 16,
+    borderWidth: 1,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  shopQuickIconOrange: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shopQuickIconNeutral: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shopQuickTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  shopQuickTitleLight: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.2,
+  },
+  shopQuickSubLight: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.86)',
+    marginTop: 2,
+  },
+  shopQuickTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  shopQuickSub: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+
+  /* Redesigned Shop Settings Page (More-page style) */
+  shopSettingsRoot: {
+    gap: 4,
+  },
+  settingsIdentityCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  settingsIdentityAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  settingsIdentityImg: {
+    width: '100%',
+    height: '100%',
+  },
+  settingsIdentityInitial: {
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  settingsIdentityName: {
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  settingsIdentityMeta: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  deleteAccountContainer: {
+    marginTop: 8,
+    marginBottom: 18,
+    alignItems: 'center',
+  },
+  deleteAccountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    width: '100%',
+    paddingVertical: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  deleteAccountText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+  },
+  deleteAccountFooterNote: {
+    fontSize: 11,
+    fontWeight: '500',
+    marginTop: 8,
+    letterSpacing: -0.1,
+    textAlign: 'center',
+  },
+
+  /* Bottom Sheet Confirmation Modal (Matches More page Sign Out modal) */
+  confirmModalRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  confirmSheetContainer: {
+    width: '100%',
+    maxHeight: '90%',
+    justifyContent: 'flex-end',
+  },
+  confirmSheetCard: {
+    width: '100%',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    paddingHorizontal: 18,
+    paddingBottom: 28,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 18,
+    elevation: 20,
+  },
+  confirmDragHandleContainer: {
+    width: '100%',
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  confirmDragHandle: {
+    width: 44,
+    height: 4.5,
+    borderRadius: 3,
+  },
+  confirmModalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+  },
+  confirmModalHeaderTitleGroup: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  confirmModalKicker: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#EF4444',
+    letterSpacing: 0.8,
+  },
+  confirmModalTitleText: {
+    fontSize: 18,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+    marginTop: 2,
+  },
+  confirmModalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmModalBodyContent: {
+    paddingVertical: 16,
+    gap: 10,
+  },
+  confirmModalAlertBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  confirmModalAlertTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  confirmModalAlertDescription: {
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  confirmModalErrorStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  confirmModalErrorText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
+  },
+  confirmModalFooterRow: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingTop: 16,
+    borderTopWidth: 1,
+  },
+  confirmModalCancelBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmModalCancelBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  confirmModalConfirmBtn: {
+    flex: 1.2,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: '#DC2626',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#DC2626',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  confirmModalConfirmBtnText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.1,
+  },
+
+  /* Waiting for Approval Gate Screen (Bold Green Hero + 24h Promise) */
+  approvalGateRoot: {
+    gap: 12,
+  },
+  approvalHeroCard: {
+    borderRadius: 22,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 20,
+    overflow: 'hidden',
+    position: 'relative',
+    borderWidth: 1,
+    shadowColor: '#064E3B',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.28,
+    shadowRadius: 16,
+    elevation: 7,
+  },
+  approvalHeroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  approvalLiveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0, 0, 0, 0.24)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+  },
+  approvalLiveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  approvalLiveBadgeText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 0.7,
+  },
+  approvalRefBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  approvalRefText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#ECFDF5',
+    letterSpacing: 0.5,
+  },
+  approvalKicker: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: '#A7F3D0',
+    letterSpacing: 1.1,
+    marginBottom: 6,
+  },
+  approvalHeadline: {
+    fontSize: 28,
+    lineHeight: 33,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -0.7,
+  },
+  approvalSubcopy: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    fontWeight: '600',
+    color: 'rgba(236, 253, 245, 0.92)',
+    marginTop: 10,
+  },
+  approvalSlaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    alignSelf: 'flex-start',
+    marginTop: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0, 0, 0, 0.24)',
+    borderWidth: 1,
+    borderColor: 'rgba(167, 243, 208, 0.35)',
+  },
+  approvalSlaText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.1,
+  },
+  approvalTrackerCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  approvalTrackerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 6,
+  },
+  approvalTrackerTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  approvalTrackerBadge: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  approvalStepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+  },
+  approvalStepIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  approvalStepTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: -0.15,
+  },
+  approvalStepSub: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  approvalSummaryCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    gap: 10,
+  },
+  approvalSummaryHeader: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.7,
+  },
+  approvalSummaryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  approvalSummaryCell: {
+    width: '47%',
+  },
+  approvalSummaryLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  approvalSummaryVal: {
+    fontSize: 13,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  approvalNoticeStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  approvalNoticeText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '700',
+    lineHeight: 16,
+  },
+  approvalPrimaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#059669',
+    paddingVertical: 15,
+    borderRadius: 14,
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  approvalPrimaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: -0.1,
+  },
+  approvalSecondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  approvalSecondaryBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  urRoot: {
+    flex: 1,
+  },
+  urHeroStage: {
+    backgroundColor: '#021D16',
+    paddingBottom: 28,
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  urTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingHorizontal: 18,
+    marginBottom: 4,
+  },
+  urTopBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  urSceneWrap: {
+    position: 'relative',
+    overflow: 'hidden',
+    marginBottom: 4,
+  },
+  urShopLayer: {
+    position: 'absolute',
+    top: 18,
+  },
+  urRoadEnergyPulse: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+  },
+  urTruckCruiseLayer: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+  },
+  urWheelHubRear: {
+    position: 'absolute',
+    left: 18,
+    top: 33,
+    width: 8,
+    height: 8,
+  },
+  urWheelHubFront: {
+    position: 'absolute',
+    left: 54,
+    top: 33,
+    width: 8,
+    height: 8,
+  },
+  urHeroTextWrap: {
+    paddingHorizontal: 24,
+    alignItems: 'center',
+  },
+  urHeroTitle: {
+    fontSize: 22.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.5,
+    textAlign: 'center',
+  },
+  urHeroDesc: {
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: '500',
+    color: 'rgba(209, 250, 229, 0.8)',
+    textAlign: 'center',
+    marginTop: 5,
+  },
+  urLowerCleanArea: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  urStepperWrap: {
+    width: '100%',
+    maxWidth: 336,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    position: 'relative',
+  },
+  urStepperRailActiveWrap: {
+    position: 'absolute',
+    left: 46,
+    right: '50%',
+    top: 21,
+    height: 2,
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  urStepperRailActiveLine: {
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: '#10B981',
+  },
+  urRailSpark: {
+    position: 'absolute',
+    left: 0,
+    width: 16,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: '#A7F3D0',
+  },
+  urStepperRailUpcoming: {
+    position: 'absolute',
+    left: '50%',
+    right: 46,
+    top: 21,
+    height: 2,
+    borderRadius: 1,
+  },
+  urStepperItem: {
+    width: 92,
+    alignItems: 'center',
+    gap: 10,
+  },
+  urNodeSlot: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  urActiveHaloOuter: {
+    position: 'absolute',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: '#10B981',
+  },
+  urNodeCircle: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  urNodeDone: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#059669',
+  },
+  urNodeActive: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
+    shadowColor: '#10B981',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  urNodeUpcoming: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1.5,
+  },
+  urNodeLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'center',
+    letterSpacing: -0.1,
+  },
+  urNodeLabelActive: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
 });

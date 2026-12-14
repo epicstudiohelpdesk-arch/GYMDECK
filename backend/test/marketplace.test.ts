@@ -166,6 +166,20 @@ async function runTests() {
     const submittedSeller = await marketplaceSellerService.submitForReview(sellerApplied.id);
     assert.equal(submittedSeller.status, 'UNDER_REVIEW');
 
+    // Unapproved seller must be blocked from creating catalog products until Central Admin approves
+    await assert.rejects(
+      marketplaceCatalogService.createProduct({
+        sellerId: submittedSeller.id,
+        gymId: gymA.gymId,
+        title: 'Blocked Unapproved Whey',
+        brand: 'AlphaNutrition',
+        category: 'SUPPLEMENTS',
+        description: 'Should be blocked until admin approves seller.',
+        variants: [{ sku: 'BLOCK-1', mrpMinor: 100000, priceMinor: 90000, stockQty: 5 }],
+      }),
+      /awaiting GymDeck Central approval/
+    );
+
     const adminId = crypto.randomUUID();
     const approvedSeller = await marketplaceSellerService.adminReviewSeller({
       sellerId: sellerApplied.id,
@@ -417,8 +431,46 @@ async function runTests() {
     );
     assert.equal(payStatus.rows[0].status, 'REFUND_PENDING');
     console.log('✅ IDOR, idempotent paid-order clawback & multi-seller shipping regressions passed.');
+
+    console.log('--- 8. Seller Account Deletion (Hard Delete & Archived Financial History) ---');
+    // 8a. Fresh seller with zero orders should hard-delete cleanly
+    const gymC = await seedTenant('GymC');
+    createdGymIds.push(gymC.gymId);
+    await marketplaceSellerService.applyOrUpdateSeller({
+      sellerType: 'GYM_OWNER',
+      gymId: gymC.gymId,
+      ownerUserId: gymC.ownerUserId,
+      businessName: 'GymC Fresh Store',
+      displayName: 'GymC Shop',
+      pan: 'ABCDE1234F',
+      payoutUpiVpa: 'gymc@okaxis',
+    });
+    const freshBefore = await marketplaceSellerService.getSellerForGym(gymC.gymId);
+    assert.ok(freshBefore?.id);
+    const freshDel = await marketplaceSellerService.deleteSellerForGym(gymC.gymId);
+    assert.equal(freshDel.deleted, true);
+    assert.equal(freshDel.mode, 'HARD_DELETED');
+    const freshAfter = await marketplaceSellerService.getSellerForGym(gymC.gymId);
+    assert.equal(freshAfter, null);
+    await assert.rejects(
+      marketplaceSellerService.deleteSellerForGym(gymC.gymId),
+      /Seller profile not found/
+    );
+
+    // 8b. Seller with settled/cancelled history should archive & detach without FK errors
+    const gymASeller = await marketplaceSellerService.getSellerForGym(gymA.gymId);
+    assert.ok(gymASeller?.id);
+    const archivedDel = await marketplaceSellerService.deleteSellerForGym(gymA.gymId);
+    assert.equal(archivedDel.deleted, true);
+    assert.equal(archivedDel.mode, 'ARCHIVED');
+    const gymAAfter = await marketplaceSellerService.getSellerForGym(gymA.gymId);
+    assert.equal(gymAAfter, null);
+    // Clean up detached archived seller in finally block via captured ID
+    (globalThis as any).__archivedSellerId = gymASeller.id;
+    console.log('✅ Seller account deletion (hard-delete + archive-detach) passed.');
   } finally {
     const pool = getDatabasePool();
+    const archivedId = (globalThis as any).__archivedSellerId;
     for (const gid of createdGymIds) {
       await pool.query(
         `DELETE FROM marketplace_ledger_entries WHERE seller_id IN (SELECT id FROM marketplace_sellers WHERE gym_id = $1)`,
@@ -428,9 +480,16 @@ async function runTests() {
         `DELETE FROM marketplace_payouts WHERE seller_id IN (SELECT id FROM marketplace_sellers WHERE gym_id = $1)`,
         [gid]
       );
+      if (archivedId) {
+        await pool.query(`DELETE FROM marketplace_ledger_entries WHERE seller_id = $1`, [archivedId]);
+        await pool.query(`DELETE FROM marketplace_payouts WHERE seller_id = $1`, [archivedId]);
+      }
       await pool.query(`DELETE FROM marketplace_orders WHERE gym_id = $1`, [gid]);
       await pool.query(`DELETE FROM marketplace_sellers WHERE gym_id = $1`, [gid]);
       await pool.query(`DELETE FROM gyms WHERE id = $1`, [gid]);
+    }
+    if (archivedId) {
+      await pool.query(`DELETE FROM marketplace_sellers WHERE id = $1`, [archivedId]);
     }
     await closeDatabasePool();
     await closeCentralDatabasePool();

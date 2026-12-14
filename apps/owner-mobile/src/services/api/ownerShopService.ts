@@ -180,6 +180,13 @@ export class OwnerShopService {
     return res.data.data.seller;
   }
 
+  public static async deleteSeller(): Promise<{ deleted: boolean; mode: 'HARD_DELETED' | 'ARCHIVED' }> {
+    const res = await apiClient.delete<ApiResponse<{ deleted: boolean; mode: 'HARD_DELETED' | 'ARCHIVED' }>>(
+      '/owner/shop/seller'
+    );
+    return res.data.data;
+  }
+
   public static async listProducts(): Promise<MarketplaceProductDto[]> {
     const res = await apiClient.get<ApiResponse<{ products: MarketplaceProductDto[] }>>('/owner/shop/products');
     return res.data.data.products;

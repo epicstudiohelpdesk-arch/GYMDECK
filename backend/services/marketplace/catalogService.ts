@@ -110,6 +110,11 @@ export class MarketplaceCatalogService {
     if (seller.status === 'SUSPENDED') {
       throw AppError.forbidden('Suspended sellers cannot modify products.');
     }
+    if (seller.status !== 'APPROVED') {
+      throw AppError.forbidden(
+        'Your seller account is awaiting GymDeck Central approval. Catalog access unlocks once approved.'
+      );
+    }
     return seller;
   }
 

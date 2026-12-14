@@ -99,6 +99,19 @@ export class CentralApiClient {
     this.refreshPromise = null;
   }
 
+  public resolveAssetUrl(pathOrUrl?: string | null): string | null {
+    if (!pathOrUrl) return null;
+    const trimmed = pathOrUrl.trim();
+    if (!trimmed) return null;
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    if (trimmed.startsWith('/')) {
+      return `${this.baseUrl}${trimmed}`;
+    }
+    return null;
+  }
+
   private async runSingleFlightRefresh(): Promise<boolean> {
     if (!this.tokens?.refreshToken) {
       return false;
@@ -471,6 +484,16 @@ export class CentralApiClient {
       method: 'GET',
       authRequired: true,
     });
+  }
+
+  public async getSignedMarketplaceKycUrl(kycId: string): Promise<{ signedUrl: string; expiresInSeconds: number }> {
+    return this.request<{ signedUrl: string; expiresInSeconds: number }>(
+      `/v1/central/marketplace/kyc/${encodeURIComponent(kycId)}/signed-url`,
+      {
+        method: 'GET',
+        authRequired: true,
+      }
+    );
   }
 
   public async reviewMarketplaceSeller(

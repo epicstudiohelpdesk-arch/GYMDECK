@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   CheckCircle2,
   CreditCard,
+  ExternalLink,
+  FileText,
   PackageCheck,
   RefreshCw,
   Settings,
@@ -58,9 +60,11 @@ export const MarketplaceGovernancePage: React.FC = () => {
     enforceTcs: false,
   });
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [ov, sel, prod, pay, pOut, rd, cfg] = await Promise.all([
         centralApi.getMarketplaceOverview(),
@@ -99,14 +103,22 @@ export const MarketplaceGovernancePage: React.FC = () => {
         });
       }
     } catch (err) {
-      setError(err instanceof CentralApiError ? err.message : 'Failed to load marketplace data.');
+      if (!silent) {
+        setError(err instanceof CentralApiError ? err.message : 'Failed to load marketplace data.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     loadData();
+    const timer = window.setInterval(() => {
+      void loadData(true);
+    }, 10000);
+    return () => window.clearInterval(timer);
   }, [loadData]);
 
   const handleAction = async (label: string, fn: () => Promise<unknown>) => {
@@ -118,6 +130,37 @@ export const MarketplaceGovernancePage: React.FC = () => {
       await loadData();
     } catch (err) {
       setError(err instanceof CentralApiError ? err.message : 'Operation failed.');
+    }
+  };
+
+  const handleOpenKycDoc = async (kycId: string, fallbackUrl?: string) => {
+    setError(null);
+    if (fallbackUrl && fallbackUrl.includes('test.gymdeck.local')) {
+      setStatusBanner('This seller used the test bypass placeholder document (no physical file uploaded).');
+      return;
+    }
+    try {
+      const data = await centralApi.getSignedMarketplaceKycUrl(kycId);
+      const resolvedSigned = centralApi.resolveAssetUrl(data?.signedUrl);
+      if (resolvedSigned) {
+        if (resolvedSigned.includes('test.gymdeck.local')) {
+          setStatusBanner('This seller used the test bypass placeholder document (no physical file uploaded).');
+          return;
+        }
+        window.open(resolvedSigned, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      const resolvedFallback = centralApi.resolveAssetUrl(fallbackUrl);
+      if (resolvedFallback) {
+        window.open(resolvedFallback, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      const resolvedFallback = centralApi.resolveAssetUrl(fallbackUrl);
+      if (resolvedFallback) {
+        window.open(resolvedFallback, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      setError(err instanceof CentralApiError ? err.message : 'Unable to open KYC document.');
     }
   };
 
@@ -192,7 +235,7 @@ export const MarketplaceGovernancePage: React.FC = () => {
 
         <button
           type="button"
-          onClick={loadData}
+          onClick={() => loadData(false)}
           disabled={loading}
           className="inline-flex items-center gap-1.5 rounded-lg border border-central-border bg-central-surface px-3 py-1.5 text-xs font-semibold text-central-ink hover:bg-black/5"
         >
@@ -257,73 +300,341 @@ export const MarketplaceGovernancePage: React.FC = () => {
       ) : null}
 
       {tab === 'sellers' ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {sellers.length === 0 ? (
             <div className="rounded-xl border border-central-border bg-central-surface p-8 text-center text-sm text-central-ink-muted">
               No seller onboarding applications yet.
             </div>
           ) : (
-            sellers.map((s) => (
-              <div
-                key={s.id}
-                className="flex flex-col gap-3 rounded-xl border border-central-border bg-central-surface p-4 lg:flex-row lg:items-center lg:justify-between"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-central-ink">{s.displayName}</span>
-                    <span className="rounded bg-black/5 px-2 py-0.5 text-[11px] font-semibold">
-                      {s.status}
-                    </span>
-                    <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
-                      {s.sellerType}
-                    </span>
-                  </div>
-                  <div className="text-xs text-central-ink-muted">
-                    Business: {s.businessName} · PAN: {s.panMasked || 'N/A'} · GSTIN:{' '}
-                    {s.gstin || 'Unregistered (Optional)'} · FSSAI: {s.fssaiNumber || 'N/A'}
-                  </div>
-                  <div className="text-xs text-central-ink-subtle">
-                    Payout UPI: {s.payoutUpiVpaMasked || 'None'} · Bank:{' '}
-                    {s.payoutBankAccountLast4 ? `****${s.payoutBankAccountLast4} (${s.payoutBankIfsc})` : 'None'} ·
-                    KYC Docs: {s.kycDocuments?.length || 0}
+            sellers.map((s) => {
+              const locationStr = [s.addressLine, s.landmark, s.city, s.state, s.pincode, s.country]
+                .filter(Boolean)
+                .join(', ');
+              const logoUrl = centralApi.resolveAssetUrl(s.storeLogoUrl);
+              const bannerUrl = centralApi.resolveAssetUrl(s.storeBannerUrl);
+              const prefs = (s.fulfilmentPrefs && typeof s.fulfilmentPrefs === 'object' ? s.fulfilmentPrefs : {}) as Record<string, any>;
+              const sig = s.signature && typeof s.signature === 'object' ? s.signature : null;
+              const statusTone =
+                s.status === 'APPROVED'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : s.status === 'UNDER_REVIEW'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : s.status === 'REJECTED' || s.status === 'SUSPENDED'
+                      ? 'bg-red-50 text-red-700 border-red-200'
+                      : 'bg-slate-100 text-slate-700 border-slate-200';
+              return (
+                <div
+                  key={s.id}
+                  className="overflow-hidden rounded-xl border border-central-border bg-central-surface shadow-sm"
+                >
+                  {/* Optional Store Banner Strip */}
+                  {bannerUrl ? (
+                    <a
+                      href={bannerUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block h-24 w-full overflow-hidden border-b border-central-border bg-slate-100"
+                      title="Open Store Banner"
+                    >
+                      <img src={bannerUrl} alt={`${s.displayName} banner`} className="h-full w-full object-cover" />
+                    </a>
+                  ) : null}
+
+                  <div className="flex flex-col gap-4 p-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="flex-1 space-y-3">
+                      {/* Header Row with Store Logo & Badges */}
+                      <div className="flex items-start gap-3">
+                        {logoUrl ? (
+                          <a
+                            href={logoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-central-border bg-white"
+                            title="Open Store Logo"
+                          >
+                            <img src={logoUrl} alt={`${s.displayName} logo`} className="h-full w-full object-cover" />
+                          </a>
+                        ) : (
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-central-border bg-emerald-50 text-sm font-bold text-emerald-700">
+                            {(s.displayName || 'S').slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-base font-bold text-central-ink">{s.displayName}</span>
+                            <span className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${statusTone}`}>
+                              {s.status}
+                            </span>
+                            <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                              {s.sellerType}
+                            </span>
+                            {s.gymName ? (
+                              <span className="rounded bg-black/5 px-2 py-0.5 text-[11px] font-medium text-central-ink-muted">
+                                {s.gymName} {s.gymCode ? `(${s.gymCode})` : ''}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="text-[11px] text-central-ink-subtle">
+                            ID: {s.id} · Submitted/Updated:{' '}
+                            {s.updatedAt ? new Date(s.updatedAt).toLocaleString('en-IN') : 'N/A'}
+                            {s.approvedAt ? ` · Approved: ${new Date(s.approvedAt).toLocaleString('en-IN')}` : ''}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Structured Grid of ALL Uploaded Seller Details */}
+                      <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-central-border bg-black/[0.02] p-3 text-xs md:grid-cols-2">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-central-ink-subtle">
+                            Business &amp; Identity
+                          </div>
+                          <div className="mt-1 space-y-0.5 text-central-ink-muted">
+                            <div>
+                              <span className="font-semibold text-central-ink">Legal Name:</span> {s.businessName}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-central-ink">Entity Type:</span>{' '}
+                              {s.businessType || 'N/A'} · <span className="font-semibold text-central-ink">Owner:</span>{' '}
+                              {s.ownerName || 'N/A'}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-central-ink">PAN:</span>{' '}
+                              {s.panNumber || s.panMasked || 'N/A'} ·{' '}
+                              <span className="font-semibold text-central-ink">GSTIN:</span>{' '}
+                              {s.gstin || 'Unregistered'}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-central-ink">FSSAI:</span> {s.fssaiNumber || 'N/A'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-central-ink-subtle">
+                            Contact &amp; Location
+                          </div>
+                          <div className="mt-1 space-y-0.5 text-central-ink-muted">
+                            <div>
+                              <span className="font-semibold text-central-ink">Email:</span>{' '}
+                              {s.businessEmail || s.supportEmail || 'N/A'}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-central-ink">Mobile:</span>{' '}
+                              {s.registeredMobile || s.storeContactNumber || 'N/A'}
+                              {s.operatingHours ? ` · Hours: ${s.operatingHours}` : ''}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-central-ink">Address:</span> {locationStr || 'N/A'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-central-ink-subtle">
+                            GymDeck Vault (Payout Settlement)
+                          </div>
+                          <div className="mt-1 space-y-0.5 text-central-ink-muted">
+                            <div>
+                              <span className="font-semibold text-central-ink">UPI VPA:</span>{' '}
+                              {s.payoutUpiVpa || s.payoutUpiVpaMasked || 'None'}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-central-ink">Bank A/C:</span>{' '}
+                              {s.payoutBankAccountNumber ||
+                                (s.payoutBankAccountLast4 ? `****${s.payoutBankAccountLast4}` : 'None')}
+                              {s.payoutBankIfsc ? ` · IFSC: ${s.payoutBankIfsc}` : ''}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-central-ink">Beneficiary:</span>{' '}
+                              {s.payoutBankBeneficiary || 'N/A'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-central-ink-subtle">
+                            Fulfilment &amp; Operations
+                          </div>
+                          <div className="mt-1 space-y-0.5 text-central-ink-muted">
+                            <div>
+                              <span className="font-semibold text-central-ink">Courier Mode:</span>{' '}
+                              {[
+                                prefs.enableOwnCourier ? 'Own Courier' : null,
+                                prefs.enableSelfDelivery ? 'GymDeck Courier' : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' + ') || 'Default'}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-central-ink">Est. Delivery:</span>{' '}
+                              {prefs.processingTime || 'Within 5 days'}
+                              {prefs.operatingDays ? ` · Days: ${prefs.operatingDays}` : ''}
+                            </div>
+                            {prefs.customReturnAddress ? (
+                              <div>
+                                <span className="font-semibold text-central-ink">Return Address:</span>{' '}
+                                {prefs.customReturnAddress}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+
+                      {s.storeDescription ? (
+                        <div className="text-xs text-central-ink-muted">
+                          <span className="font-semibold text-central-ink">Store Bio:</span> {s.storeDescription}
+                        </div>
+                      ) : null}
+
+                      {Array.isArray(s.categories) && s.categories.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-central-ink-muted">Categories:</span>
+                          {s.categories.map((cat: string) => (
+                            <span
+                              key={cat}
+                              className="rounded-md border border-central-border bg-black/5 px-2 py-0.5 text-[10.5px] font-medium text-central-ink-muted"
+                            >
+                              {cat}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {/* Uploaded KYC Docs + Digital Signature */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        {Array.isArray(s.kycDocuments) && s.kycDocuments.length > 0 ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-semibold text-central-ink-muted">
+                              KYC Docs ({s.kycDocuments.length}):
+                            </span>
+                            {s.kycDocuments.map((doc: any) => {
+                              const isPlaceholder = String(doc.fileUrl || '').includes('test.gymdeck.local');
+                              return (
+                                <button
+                                  key={doc.id}
+                                  type="button"
+                                  onClick={() => handleOpenKycDoc(doc.id, doc.fileUrl)}
+                                  className="inline-flex items-center gap-1.5 rounded-md border border-central-border bg-white px-2.5 py-1 text-[11px] font-semibold text-central-ink hover:bg-black/5"
+                                >
+                                  <FileText className="h-3 w-3 text-central-accent" />
+                                  <span>{doc.docType}</span>
+                                  <span className="rounded bg-black/5 px-1 py-0.2 text-[9px] text-central-ink-muted">
+                                    {isPlaceholder ? 'TEST BYPASS' : doc.verifiedStatus}
+                                  </span>
+                                  {!isPlaceholder ? (
+                                    <ExternalLink className="h-2.5 w-2.5 text-central-ink-muted" />
+                                  ) : null}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-amber-700">No KYC documents attached yet.</div>
+                        )}
+
+                        {sig ? (
+                          <div className="flex items-center gap-2 rounded-lg border border-central-border bg-white px-2.5 py-1.5">
+                            <span className="text-[10px] font-bold uppercase text-central-ink-subtle">
+                              Signature:
+                            </span>
+                            {sig.mode === 'draw' && Array.isArray(sig.paths) && sig.paths.length > 0 ? (
+                              <svg width="96" height="32" viewBox="0 0 320 120" className="overflow-visible">
+                                {sig.paths.map((d: string, i: number) => (
+                                  <path
+                                    key={i}
+                                    d={d}
+                                    fill="none"
+                                    stroke="#0f172a"
+                                    strokeWidth="4"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  />
+                                ))}
+                              </svg>
+                            ) : (
+                              <span className="font-serif text-sm italic text-slate-900">
+                                {sig.typedName || s.ownerName || s.displayName}
+                              </span>
+                            )}
+                            {s.agreementsAcceptedAt ? (
+                              <span className="text-[10px] text-emerald-700 font-semibold">
+                                ✓ Terms Accepted
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : s.agreementsAcceptedAt ? (
+                          <span className="text-[11px] font-semibold text-emerald-700">
+                            ✓ Agreement Accepted ({new Date(s.agreementsAcceptedAt).toLocaleDateString('en-IN')})
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-stretch lg:min-w-[190px]">
+                      <input
+                        type="text"
+                        placeholder="Reason (if reject/suspend)"
+                        value={reasonInputs[s.id] || ''}
+                        onChange={(e) => setReasonInputs({ ...reasonInputs, [s.id]: e.target.value })}
+                        className="rounded-lg border border-central-border px-2.5 py-1.5 text-xs"
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        {s.status !== 'APPROVED' && s.status !== 'SUSPENDED' ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleAction(`Approved seller ${s.displayName}`, () =>
+                                centralApi.reviewMarketplaceSeller(s.id, { action: 'APPROVE', verifiedBadge: true })
+                              )
+                            }
+                            className="flex-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                          >
+                            Approve
+                          </button>
+                        ) : null}
+                        {s.status !== 'REJECTED' && s.status !== 'SUSPENDED' ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleAction(
+                                s.status === 'APPROVED'
+                                  ? `Suspended seller ${s.displayName}`
+                                  : `Rejected seller ${s.displayName}`,
+                                () =>
+                                  centralApi.reviewMarketplaceSeller(s.id, {
+                                    action: s.status === 'APPROVED' ? 'SUSPEND' : 'REJECT',
+                                    reason:
+                                      reasonInputs[s.id] ||
+                                      (s.status === 'APPROVED'
+                                        ? 'Suspended by Central Admin'
+                                        : 'Incomplete KYC documentation'),
+                                  })
+                              )
+                            }
+                            className="flex-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                          >
+                            {s.status === 'APPROVED' ? 'Suspend' : 'Reject'}
+                          </button>
+                        ) : null}
+                        {s.status === 'SUSPENDED' ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleAction(`Restored seller ${s.displayName}`, () =>
+                                centralApi.reviewMarketplaceSeller(s.id, { action: 'RESTORE' })
+                              )
+                            }
+                            className="flex-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                          >
+                            Restore
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="text"
-                    placeholder="Reason (if reject/suspend)"
-                    value={reasonInputs[s.id] || ''}
-                    onChange={(e) => setReasonInputs({ ...reasonInputs, [s.id]: e.target.value })}
-                    className="rounded-lg border border-central-border px-2.5 py-1 text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleAction(`Approved seller ${s.displayName}`, () =>
-                        centralApi.reviewMarketplaceSeller(s.id, { action: 'APPROVE', verifiedBadge: true })
-                      )
-                    }
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                  >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleAction(`Rejected seller ${s.displayName}`, () =>
-                        centralApi.reviewMarketplaceSeller(s.id, {
-                          action: 'REJECT',
-                          reason: reasonInputs[s.id] || 'Incomplete KYC documentation',
-                        })
-                      )
-                    }
-                    className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
-                  >
-                    Reject
-                  </button>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       ) : null}

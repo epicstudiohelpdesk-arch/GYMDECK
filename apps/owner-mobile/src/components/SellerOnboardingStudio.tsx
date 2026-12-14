@@ -95,6 +95,7 @@ import Svg, {
   Line,
   LinearGradient as SvgLinearGradient,
   Path,
+  Polygon,
   RadialGradient as SvgRadialGradient,
   Rect,
   Stop,
@@ -178,6 +179,12 @@ const BUSINESS_CATEGORY_OPTIONS = [
   },
 ] as const;
 
+/**
+ * TEMPORARY TEST SWITCH — lets Save & Continue on Store Details & KYC & Vault
+ * advance to the next step without filling mandatory fields.
+ */
+const BYPASS_STORE_DETAILS_VALIDATION = true;
+
 /** Visual order of Store Details fields, used to focus the first invalid one. */
 const STEP1_FIELD_ORDER = [
   'businessName',
@@ -239,6 +246,337 @@ try {
 }
 
 const DRAFT_KEY = 'onboarding_non_sensitive_v1';
+
+const VAULT_SECURITY_FAQS = [
+  {
+    id: 'credentials',
+    q: 'What banking details does GymDeck store?',
+    a: 'GymDeck only stores encrypted settlement identifiers (account holder name, account number, IFSC, and optional UPI VPA) needed for authorised payouts. Netbanking passwords and OTPs are never stored.',
+  },
+  {
+    id: 'wallet',
+    q: 'Is GymDeck Vault a wallet that holds my money?',
+    a: 'No. GymDeck Vault is strictly a secure record of your settlement destination. Eligible order proceeds are settled directly to your verified bank account or UPI handle after the 7-day return window.',
+  },
+  {
+    id: 'verification',
+    q: 'When will my seller payout details be verified?',
+    a: 'Your KYC and GymDeck Vault details are reviewed by GymDeck Central upon submission and typically verified within 24 hours.',
+  },
+] as const;
+
+const FulfilmentCourierSquareCard: React.FC<{
+  variant: 'own' | 'gymdeck';
+  selected: boolean;
+  onPress: () => void;
+}> = ({ variant, selected, onPress }) => {
+  const isOwn = variant === 'own';
+  const roadScroll = useRef(new Animated.Value(0)).current;
+  const bounceAnim = useRef(new Animated.Value(0)).current;
+  const streakAnim = useRef(new Animated.Value(0)).current;
+  const pressScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    roadScroll.setValue(0);
+    bounceAnim.setValue(0);
+    streakAnim.setValue(0);
+
+    if (!selected) {
+      const idleLoop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(bounceAnim, {
+            toValue: 1,
+            duration: 1800,
+            useNativeDriver: true,
+          }),
+          Animated.timing(bounceAnim, {
+            toValue: 0,
+            duration: 1800,
+            useNativeDriver: true,
+          }),
+        ])
+      );
+      idleLoop.start();
+      return () => idleLoop.stop();
+    }
+
+    const roadLoop = Animated.loop(
+      Animated.timing(roadScroll, {
+        toValue: 1,
+        duration: 720,
+        useNativeDriver: true,
+      })
+    );
+    const bounceLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(bounceAnim, {
+          toValue: 1,
+          duration: 320,
+          useNativeDriver: true,
+        }),
+        Animated.timing(bounceAnim, {
+          toValue: 0,
+          duration: 320,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    const streakLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(streakAnim, {
+          toValue: 1,
+          duration: 500,
+          useNativeDriver: true,
+        }),
+        Animated.timing(streakAnim, {
+          toValue: 0,
+          duration: 500,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    roadLoop.start();
+    bounceLoop.start();
+    streakLoop.start();
+
+    return () => {
+      roadLoop.stop();
+      bounceLoop.stop();
+      streakLoop.stop();
+    };
+  }, [selected, roadScroll, bounceAnim, streakAnim]);
+
+  const truckTranslateY = bounceAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: selected ? [0, -3, 0] : [0, -1.2, 0],
+  });
+  const roadTranslateX = roadScroll.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -36],
+  });
+  const streakOpacity = streakAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.35, 1, 0.35],
+  });
+
+  const solidBg = selected
+    ? isOwn
+      ? BRAND_ORANGE
+      : '#064E3B'
+    : '#1E293B';
+
+  const handlePressIn = () => {
+    Animated.spring(pressScale, {
+      toValue: 0.95,
+      friction: 7,
+      tension: 180,
+      useNativeDriver: true,
+    }).start();
+  };
+  const handlePressOut = () => {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      friction: 6,
+      tension: 160,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  return (
+    <Animated.View style={{ flex: 1, transform: [{ scale: pressScale }] }}>
+      <TouchableOpacity
+        activeOpacity={0.9}
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityLabel={isOwn ? 'Own Courier' : 'GymDeck Courier'}
+        style={[
+          styles.courierSquareCard,
+          { backgroundColor: solidBg },
+        ]}
+      >
+        {/* Top-Right Minimal Check Indicator (only when selected) */}
+        <View style={styles.courierSquareTopRow}>
+          <View />
+          <View
+            style={[
+              styles.courierSquareCheck,
+              {
+                backgroundColor: selected ? '#FFFFFF' : 'rgba(255,255,255,0.12)',
+                borderColor: selected ? '#FFFFFF' : 'rgba(255,255,255,0.32)',
+              },
+            ]}
+          >
+            {selected ? (
+              <Check
+                size={11}
+                color={isOwn ? BRAND_ORANGE : '#064E3B'}
+                strokeWidth={3.2}
+              />
+            ) : null}
+          </View>
+        </View>
+
+        {/* Center Stage: Truck travelling on animated road when selected */}
+        <View style={styles.courierTruckStage}>
+          <Animated.View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              transform: [{ translateY: truckTranslateY }],
+            }}
+          >
+            {selected ? (
+              <Animated.View style={{ opacity: streakOpacity, marginRight: -6 }}>
+                <Svg width={20} height={36} viewBox="0 0 20 36" fill="none">
+                  <Line x1="2" y1="11" x2="18" y2="11" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+                  <Line x1="7" y1="19" x2="18" y2="19" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+                  <Line x1="4" y1="27" x2="15" y2="27" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" opacity="0.65" />
+                </Svg>
+              </Animated.View>
+            ) : null}
+
+            {isOwn ? (
+              <Svg width={70} height={48} viewBox="0 0 70 48" fill="none">
+                <Rect x="2" y="8" width="39" height="27" rx="3.5" fill="#FFFFFF" />
+                <Polygon
+                  points="14,8 22,8 14,35 6,35"
+                  fill={selected ? '#FED7AA' : '#475569'}
+                />
+                <Path
+                  d="M41 15.5 H53 C55.8 15.5 57.8 17 59 19.4 L64 29 C64.7 30.3 65 31.6 65 33 V35 H41 V15.5 Z"
+                  fill="#FFF7ED"
+                />
+                <Path
+                  d="M45 19 H52.5 C53.8 19 55 19.8 55.6 21 L58.6 27 H45 V19 Z"
+                  fill={selected ? '#C2410C' : '#0F172A'}
+                />
+                <Rect
+                  x="61"
+                  y="29.5"
+                  width="4"
+                  height="3.2"
+                  rx="1"
+                  fill={selected ? '#FDE047' : '#CBD5E1'}
+                />
+                {selected ? (
+                  <Polygon points="65,29 70,26 70,35 65,33" fill="#FDE047" opacity="0.35" />
+                ) : null}
+                <Rect x="1" y="34" width="65" height="2.8" rx="1.4" fill="rgba(0,0,0,0.28)" />
+                <Circle cx="16.5" cy="38" r="6.8" fill="#0F172A" />
+                <Circle cx="16.5" cy="38" r="2.8" fill="#FFFFFF" />
+                <Circle cx="53.5" cy="38" r="6.8" fill="#0F172A" />
+                <Circle cx="53.5" cy="38" r="2.8" fill="#FFFFFF" />
+              </Svg>
+            ) : (
+              <Svg width={78} height={46} viewBox="0 0 78 46" fill="none">
+                <Rect x="2" y="8" width="46" height="25" rx="4" fill="#ECFDF5" />
+                <Rect
+                  x="2"
+                  y="26"
+                  width="46"
+                  height="7"
+                  rx="2"
+                  fill={selected ? '#10B981' : '#475569'}
+                />
+                <Polygon
+                  points="25,11 19,20 24,20 22,25 30,16 25,16"
+                  fill={selected ? '#065F46' : '#1E293B'}
+                />
+                <Rect
+                  x="48"
+                  y="27"
+                  width="4"
+                  height="4"
+                  fill={selected ? '#047857' : '#334155'}
+                />
+                <Path
+                  d="M52 13 H62 C66.2 13 69.5 15.8 71.2 20 L74.5 27.5 C75.2 29 75.5 30.8 75.5 33 H52 V13 Z"
+                  fill={selected ? '#A7F3D0' : '#CBD5E1'}
+                />
+                <Path
+                  d="M55 16.5 H61.8 C64.2 16.5 66.2 18 67.3 20.5 L69.5 25 H55 V16.5 Z"
+                  fill={selected ? '#064E3B' : '#0F172A'}
+                />
+                <Rect
+                  x="71.5"
+                  y="28"
+                  width="4"
+                  height="3"
+                  rx="1"
+                  fill={selected ? '#34D399' : '#E2E8F0'}
+                />
+                <Circle cx="13" cy="36.5" r="5.8" fill="#022C22" />
+                <Circle cx="13" cy="36.5" r="2.4" fill={selected ? '#6EE7B7' : '#E2E8F0'} />
+                <Circle cx="26.5" cy="36.5" r="5.8" fill="#022C22" />
+                <Circle cx="26.5" cy="36.5" r="2.4" fill={selected ? '#6EE7B7' : '#E2E8F0'} />
+                <Circle cx="63.5" cy="36.5" r="5.8" fill="#022C22" />
+                <Circle cx="63.5" cy="36.5" r="2.4" fill={selected ? '#6EE7B7' : '#E2E8F0'} />
+              </Svg>
+            )}
+          </Animated.View>
+
+          {/* Animated Travelling Road Track */}
+          <View style={styles.courierRoadTrack}>
+            <View style={styles.courierRoadLine} />
+            {selected ? (
+              <Animated.View
+                style={[
+                  styles.courierRoadDashRow,
+                  { transform: [{ translateX: roadTranslateX }] },
+                ]}
+              >
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                  <View key={i} style={styles.courierRoadDash} />
+                ))}
+              </Animated.View>
+            ) : null}
+          </View>
+        </View>
+
+        {/* Bottom: Clean Bold Title & Subtitle */}
+        <View style={styles.courierSquareFooter}>
+          <Text style={styles.courierSquareTitle} numberOfLines={1}>
+            {isOwn ? 'OWN COURIER' : 'GYMDECK COURIER'}
+          </Text>
+          <Text
+            style={[
+              styles.courierSquareSub,
+              {
+                color: selected
+                  ? 'rgba(255,255,255,0.9)'
+                  : 'rgba(226,232,240,0.72)',
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {isOwn ? 'Your logistics partner' : 'Platform managed fleet'}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+};
+
+const DELIVERY_TIME_OPTIONS = [
+  'Within 2 days',
+  'Within 3 days',
+  'Within 5 days',
+  'Within 7 days',
+  'Within 10 days',
+  'Within 14 days',
+] as const;
+
+export function clearSellerOnboardingDraft(): void {
+  try {
+    draftStorage?.delete(DRAFT_KEY);
+  } catch {
+    // Ignore storage cleanup errors
+  }
+}
 
 const POLICY_DOCS = [
   {
@@ -471,14 +809,59 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
   const [ifscCode, setIfscCode] = useState(seller?.payoutBankIfsc || '');
   const [branchName, setBranchName] = useState('');
   const [upiId, setUpiId] = useState('');
+  const [expandedVaultFaqId, setExpandedVaultFaqId] = useState<string | null>(null);
 
   // Step 3A: Shipping & Fulfilment Preferences
-  const [enableSelfDelivery, setEnableSelfDelivery] = useState(true);
+  const [enableSelfDelivery, setEnableSelfDelivery] = useState(false);
   const [enableOwnCourier, setEnableOwnCourier] = useState(true);
-  const [defaultFulfilment, setDefaultFulfilment] = useState<'SELF_DELIVERY' | 'OWN_COURIER'>(
-    'SELF_DELIVERY'
+  const [selectedCourier, setSelectedCourier] = useState<'OWN_COURIER' | 'GYMDECK_COURIER'>(
+    'OWN_COURIER'
   );
-  const [processingTime, setProcessingTime] = useState<string>(PROCESSING_TIMES[0]);
+  const [defaultFulfilment, setDefaultFulfilment] = useState<'SELF_DELIVERY' | 'OWN_COURIER'>(
+    'OWN_COURIER'
+  );
+  const [processingTime, setProcessingTime] = useState<string>('Within 5 days');
+  const [showDeliveryDropdown, setShowDeliveryDropdown] = useState(false);
+  const [showPanRequiredModal, setShowPanRequiredModal] = useState(false);
+  const panBackdropAnim = useRef(new Animated.Value(0)).current;
+  const panTranslateY = useRef(new Animated.Value(480)).current;
+
+  const openPanRequiredModal = () => {
+    panBackdropAnim.setValue(0);
+    panTranslateY.setValue(480);
+    setShowPanRequiredModal(true);
+    Animated.parallel([
+      Animated.timing(panBackdropAnim, {
+        toValue: 1,
+        duration: 240,
+        useNativeDriver: true,
+      }),
+      Animated.spring(panTranslateY, {
+        toValue: 0,
+        friction: 9,
+        tension: 70,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const closePanRequiredModal = (cb?: () => void) => {
+    Animated.parallel([
+      Animated.timing(panBackdropAnim, {
+        toValue: 0,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.timing(panTranslateY, {
+        toValue: 480,
+        duration: 210,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setShowPanRequiredModal(false);
+      if (cb) cb();
+    });
+  };
   const [operatingDays, setOperatingDays] = useState('Monday – Saturday');
   const [pickupAvailable, setPickupAvailable] = useState(true);
   const [returnAddressSame, setReturnAddressSame] = useState(true);
@@ -756,8 +1139,6 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
         savedAt: new Date().toISOString(),
       };
       draftStorage?.set(DRAFT_KEY, JSON.stringify(safeDraft));
-      setDraftSavedBanner('Draft saved locally on this device.');
-      setTimeout(() => setDraftSavedBanner(null), 3000);
     } catch {
       Alert.alert('Draft Error', 'Unable to save draft locally.');
     } finally {
@@ -921,6 +1302,13 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
     if (completeAddress.trim().length < 6) errs.completeAddress = 'Enter complete business address.';
 
     if (Object.keys(errs).length > 0) {
+      if (BYPASS_STORE_DETAILS_VALIDATION) {
+        // Test bypass: jump straight to KYC & Vault without blocking on empty mandatory fields.
+        setFieldErrors({});
+        handleSaveDraft();
+        goToStep(2);
+        return;
+      }
       triggerFieldErrors(errs);
       scrollToFirstInvalidField(errs);
       return;
@@ -1006,12 +1394,25 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
     }
 
     if (Object.keys(errs).length > 0) {
+      if (BYPASS_STORE_DETAILS_VALIDATION) {
+        // Test bypass: move to Review & Launch without blocking on empty mandatory fields.
+        setFieldErrors({});
+        handleSaveDraft();
+        goToStep(3);
+        return;
+      }
       triggerFieldErrors(errs, 'Please complete the required GymDeck Vault fields highlighted below.');
       return;
     }
 
     const effectivePan = pan.trim().toUpperCase();
     if (!effectivePan && !seller?.panMasked) {
+      if (BYPASS_STORE_DETAILS_VALIDATION) {
+        setFieldErrors({});
+        handleSaveDraft();
+        goToStep(3);
+        return;
+      }
       triggerFieldErrors(
         { pan: 'PAN is required.' },
         'Business PAN is required in Step 1 before saving your Vault.'
@@ -1088,41 +1489,98 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
       Boolean(seller?.kycDocuments?.some((d) => d.docType === 'PAN')) ||
       docUploads.PAN?.status === 'uploaded';
 
-    if (!hasPanDoc) {
-      Alert.alert(
-        'PAN Document Required',
-        'Please upload your PAN Card in Step 2 (KYC & Vault) before submitting your store application.'
-      );
-      return;
-    }
+    if (!BYPASS_STORE_DETAILS_VALIDATION) {
+      if (!hasPanDoc) {
+        openPanRequiredModal();
+        return;
+      }
 
-    if (!enableSelfDelivery && !enableOwnCourier) {
-      Alert.alert(
-        'Fulfilment Required',
-        'Please enable at least one fulfilment method (Self Delivery or Own Courier).'
-      );
-      return;
-    }
+      if (!enableSelfDelivery && !enableOwnCourier) {
+        Alert.alert(
+          'Fulfilment Required',
+          'Please enable at least one fulfilment method (Own Courier or GymDeck Courier).'
+        );
+        return;
+      }
 
-    if (!consentAccuracy || !consentAgreement || !consentCommission || !consentQuality) {
-      Alert.alert(
-        'Seller Acknowledgements Required',
-        'Please review and confirm all four Seller Agreement acknowledgements before submitting.'
-      );
-      return;
+      if (!consentAccuracy || !consentAgreement || !consentCommission || !consentQuality) {
+        Alert.alert(
+          'Seller Acknowledgements Required',
+          'Please review and confirm all four Seller Agreement acknowledgements before submitting.'
+        );
+        return;
+      }
     }
 
     setSubmittingStep(true);
     try {
+      const cleanAcc = accountNumber.trim();
+      const cleanIfsc = ifscCode.trim().toUpperCase();
+      const cleanUpi = upiId.trim();
+      const cleanHolder = accountHolderName.trim();
+      const cleanPanRaw = pan.trim().toUpperCase();
+      const cleanGstinRaw = gstin.trim().toUpperCase();
+      const cleanFssaiRaw = fssaiNumber.trim();
+
+      const validBankPair = cleanAcc.length >= 6 && IFSC_RE.test(cleanIfsc);
+      const validUpi = Boolean(cleanUpi && UPI_RE.test(cleanUpi));
+      const hasExistingPayout = Boolean(
+        seller?.payoutUpiVpaMasked || seller?.payoutBankAccountLast4
+      );
+      const effectiveUpi = validUpi
+        ? cleanUpi
+        : !validBankPair && !hasExistingPayout && BYPASS_STORE_DETAILS_VALIDATION
+          ? 'test-seller@okaxis'
+          : !BYPASS_STORE_DETAILS_VALIDATION && cleanUpi
+            ? cleanUpi
+            : null;
+      const effectivePan = PAN_RE.test(cleanPanRaw)
+        ? cleanPanRaw
+        : BYPASS_STORE_DETAILS_VALIDATION
+          ? 'ABCDE1234F'
+          : cleanPanRaw;
+      const effectiveGstin =
+        !cleanGstinRaw
+          ? null
+          : !BYPASS_STORE_DETAILS_VALIDATION || GSTIN_RE.test(cleanGstinRaw)
+            ? cleanGstinRaw
+            : null;
+      const effectiveFssai =
+        !cleanFssaiRaw
+          ? null
+          : !BYPASS_STORE_DETAILS_VALIDATION || FSSAI_RE.test(cleanFssaiRaw)
+            ? cleanFssaiRaw
+            : null;
+
+      const cleanBizName =
+        businessName.trim() || seller?.businessName || user?.gymName || 'GymDeck Partner Store';
+      const cleanDispName =
+        displayName.trim() || seller?.displayName || user?.gymName || cleanBizName;
+
       await OwnerShopService.applySeller({
-        businessName: businessName.trim(),
-        displayName: displayName.trim(),
-        pan: pan.trim().toUpperCase() || 'ABCDE1234F',
-        gstin: gstin.trim() ? gstin.trim().toUpperCase() : null,
-        fssaiNumber: fssaiNumber.trim() || null,
+        businessName: cleanBizName,
+        displayName: cleanDispName,
+        pan: effectivePan,
+        gstin: effectiveGstin,
+        fssaiNumber: effectiveFssai,
+        payoutUpiVpa: effectiveUpi,
+        payoutBankAccount: validBankPair || (!BYPASS_STORE_DETAILS_VALIDATION && cleanAcc) ? cleanAcc : null,
+        payoutBankIfsc: validBankPair || (!BYPASS_STORE_DETAILS_VALIDATION && cleanAcc && cleanIfsc) ? cleanIfsc : null,
+        payoutBankBeneficiary: cleanHolder || cleanBizName,
         city: city.trim() || null,
         state: stateName.trim() || null,
         pincode: pincode.trim() || null,
+        businessType,
+        ownerName: ownerName.trim() || null,
+        businessEmail: businessEmail.trim() || null,
+        registeredMobile: registeredMobile.trim() || null,
+        categories: selectedCategories,
+        storeLogoUrl: logoMedia.publicUrl || logoMedia.privateRef || null,
+        storeBannerUrl: bannerMedia.publicUrl || bannerMedia.privateRef || null,
+        signature,
+        country: country.trim() || 'India',
+        addressLine: completeAddress.trim() || null,
+        landmark: landmark.trim() || null,
         fulfilmentPrefs: {
           enableSelfDelivery,
           enableOwnCourier,
@@ -1137,11 +1595,35 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
         },
         agreementsAccepted: true,
       });
+
+      const pendingEntries = Object.entries(docUploads).filter(
+        ([, slot]) => slot.pendingAttach && slot.backendDocType && (slot.privateRef || slot.assetId)
+      );
+      for (const [docKey, slot] of pendingEntries) {
+        await OwnerShopService.addKycDoc({
+          docType: slot.backendDocType!,
+          fileUrl: slot.privateRef || `asset://${slot.assetId}`,
+          mimeType: slot.mimeType || 'application/pdf',
+        });
+        setDocUploads((prev) => ({
+          ...prev,
+          [docKey]: { ...prev[docKey], pendingAttach: false },
+        }));
+      }
+
+      if (pendingEntries.length === 0 && !hasPanDoc && BYPASS_STORE_DETAILS_VALIDATION) {
+        await OwnerShopService.addKycDoc({
+          docType: 'PAN',
+          fileUrl: 'https://test.gymdeck.local/kyc-pending-verification.pdf',
+          mimeType: 'application/pdf',
+        });
+      }
+
       const submitted = await OwnerShopService.submitSellerReview();
       setSubmittedSeller(submitted);
       await onSellerUpdated();
       draftStorage?.delete(DRAFT_KEY);
-      goToStep(4);
+      onGoToDashboard();
     } catch (err: any) {
       Alert.alert(
         'Submission Failed',
@@ -1554,6 +2036,7 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
             </Svg>
           </View>
           <View style={styles.stepperRow}>
+
             {[
               { num: 1 as const, label: 'Store Details' },
               { num: 2 as const, label: 'KYC & Vault' },
@@ -1647,15 +2130,6 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
         }}
       >
         <View ref={contentRef} collapsable={false} style={styles.contentColumn}>
-
-          {draftSavedBanner ? (
-            <View style={[styles.alertStrip, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-              <CheckCircle2 size={15} color="#059669" />
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#065F46', flex: 1 }}>
-                {draftSavedBanner}
-              </Text>
-            </View>
-          ) : null}
 
           {/* ================================================================ */}
           {/* STEP 01: STORE DETAILS                                           */}
@@ -2284,153 +2758,13 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
           {/* ================================================================ */}
           {step === 2 ? (
             <View style={styles.stepBody}>
-              {/* A. Identity & Business Verification */}
+              {/* GymDeck Vault */}
               <View style={[styles.sectionCard, { borderBottomColor: border }]}>
                 <View style={styles.sectionHead}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.sectionTitle, { color: ink }]}>
-                      A. Identity &amp; Business Verification
-                    </Text>
-                    <Text style={[styles.sectionSub, { color: muted }]}>
-                      Conditional document requirements tailored to {businessType}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={{ gap: 10 }}>
-                  {conditionalDocs.map((doc) => {
-                    const localState = docUploads[doc.key];
-                    const existingServerDoc = seller?.kycDocuments?.find(
-                      (d) => d.docType === doc.backendType
-                    );
-                    const isUploaded =
-                      localState?.status === 'uploaded' || Boolean(existingServerDoc);
-                    const isUploading = localState?.status === 'uploading';
-                    const statusLabel = isUploading
-                      ? `Uploading ${localState.progress}%`
-                      : existingServerDoc
-                        ? existingServerDoc.verifiedStatus
-                        : localState?.status === 'uploaded'
-                          ? 'UPLOADED'
-                          : localState?.status === 'failed'
-                            ? 'FAILED'
-                            : 'NOT UPLOADED';
-
-                    return (
-                      <View
-                        key={doc.key}
-                        style={[
-                          styles.kycDocCard,
-                          {
-                            backgroundColor: subtleBg,
-                            borderColor: isUploaded ? '#10B981' : border,
-                          },
-                        ]}
-                      >
-                        <View style={styles.kycDocTop}>
-                          <View style={{ flex: 1, gap: 3 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                              <Text style={{ fontSize: 13.5, fontWeight: '800', color: ink }}>
-                                {doc.title}
-                              </Text>
-                              <View
-                                style={[
-                                  styles.badgePill,
-                                  {
-                                    backgroundColor: doc.required
-                                      ? 'rgba(244,81,30,0.12)'
-                                      : isDark
-                                        ? '#272E40'
-                                        : '#E2E8F0',
-                                  },
-                                ]}
-                              >
-                                <Text
-                                  style={{
-                                    fontSize: 9.5,
-                                    fontWeight: '800',
-                                    color: doc.required ? BRAND_ORANGE : muted,
-                                  }}
-                                >
-                                  {doc.required ? 'REQUIRED' : 'CONDITIONAL'}
-                                </Text>
-                              </View>
-                            </View>
-                            <Text style={{ fontSize: 11.5, color: muted, lineHeight: 16 }}>
-                              {doc.reason}
-                            </Text>
-                            <Text style={{ fontSize: 10.5, color: muted, fontWeight: '600' }}>
-                              {doc.formats} · Status:{' '}
-                              <Text
-                                style={{
-                                  color: isUploaded
-                                    ? '#10B981'
-                                    : localState?.status === 'failed'
-                                      ? '#EF4444'
-                                      : muted,
-                                  fontWeight: '800',
-                                }}
-                              >
-                                {statusLabel}
-                              </Text>
-                            </Text>
-                          </View>
-
-                          <TouchableOpacity
-                            onPress={() => handleUploadKycDoc(doc.key, doc.backendType)}
-                            disabled={isUploading}
-                            activeOpacity={0.8}
-                            style={[
-                              styles.kycUploadActionBtn,
-                              {
-                                backgroundColor: isUploaded ? '#ECFDF5' : surface,
-                                borderColor: isUploaded ? '#10B981' : border,
-                              },
-                            ]}
-                          >
-                            {isUploading ? (
-                              <ActivityIndicator size="small" color={BRAND_ORANGE} />
-                            ) : isUploaded ? (
-                              <>
-                                <RefreshCw size={13} color="#059669" />
-                                <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#059669' }}>
-                                  Replace
-                                </Text>
-                              </>
-                            ) : (
-                              <>
-                                <Upload size={13} color={BRAND_ORANGE} />
-                                <Text style={{ fontSize: 11.5, fontWeight: '700', color: BRAND_ORANGE }}>
-                                  Upload
-                                </Text>
-                              </>
-                            )}
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-
-              {/* B. GymDeck Vault */}
-              <View style={[styles.sectionCard, { borderBottomColor: border }]}>
-                <View style={styles.sectionHead}>
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <Text style={[styles.sectionTitle, { color: ink }]}>B. GymDeck Vault</Text>
-                      <View style={[styles.badgePill, { backgroundColor: isDark ? '#1B2030' : '#F1F5F9' }]}>
-                        <Text style={{ fontSize: 10, fontWeight: '800', color: muted }}>
-                          {seller?.payoutBankAccountLast4
-                            ? seller.status === 'APPROVED'
-                              ? 'Verified'
-                              : 'Pending Verification'
-                            : 'Not Configured'}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={[styles.sectionSub, { color: muted }]}>
-                      Securely configure your business settlement account. Your financial information is protected and used for authorised settlement operations.
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[styles.sectionTitle, { color: ink }]}>GymDeck Vault</Text>
+                    <Text style={[styles.sectionSub, { color: muted, lineHeight: 18 }]}>
+                      Add your settlement account for payouts. Details are encrypted and used only for authorised disbursements.
                     </Text>
                   </View>
                 </View>
@@ -2551,128 +2885,6 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
                   keyboardType: 'email-address',
                   hint: 'Optional secondary settlement handle.',
                 })}
-
-                {/* Cancelled Cheque / Bank Proof Upload */}
-                <View style={[styles.kycDocCard, { backgroundColor: subtleBg, borderColor: border }]}>
-                  <View style={styles.kycDocTop}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: ink }}>
-                        Cancelled Cheque / Bank Proof
-                      </Text>
-                      <Text style={{ fontSize: 11.5, color: muted }}>
-                        Passbook front page or cancelled cheque showing account &amp; IFSC (PDF/JPG/PNG · Max 10 MB)
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      onPress={() => handleUploadKycDoc('CANCELLED_CHEQUE', 'CANCELLED_CHEQUE')}
-                      activeOpacity={0.8}
-                      style={[
-                        styles.kycUploadActionBtn,
-                        {
-                          backgroundColor:
-                            docUploads.CANCELLED_CHEQUE?.status === 'uploaded' ||
-                            seller?.kycDocuments?.some((d) => d.docType === 'CANCELLED_CHEQUE')
-                              ? '#ECFDF5'
-                              : surface,
-                          borderColor: border,
-                        },
-                      ]}
-                    >
-                      <Upload size={13} color={BRAND_ORANGE} />
-                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: BRAND_ORANGE }}>
-                        {docUploads.CANCELLED_CHEQUE?.status === 'uploading'
-                          ? `${docUploads.CANCELLED_CHEQUE.progress}%`
-                          : docUploads.CANCELLED_CHEQUE?.status === 'uploaded' ||
-                              seller?.kycDocuments?.some((d) => d.docType === 'CANCELLED_CHEQUE')
-                            ? 'Replace'
-                            : 'Upload'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                  {docUploads.CANCELLED_CHEQUE?.status === 'uploading' ? (
-                    <View style={[styles.progressTrack, { marginTop: 8 }]}>
-                      <View
-                        style={[
-                          styles.progressFill,
-                          { width: `${docUploads.CANCELLED_CHEQUE.progress}%` },
-                        ]}
-                      />
-                    </View>
-                  ) : null}
-                  {docUploads.CANCELLED_CHEQUE?.status === 'failed' ? (
-                    <Text style={[styles.inlineError, { marginTop: 6 }]}>
-                      {docUploads.CANCELLED_CHEQUE.error || 'Upload failed. Please retry.'}
-                    </Text>
-                  ) : null}
-                  {docUploads.CANCELLED_CHEQUE?.status === 'uploaded' ||
-                  seller?.kycDocuments?.some((d) => d.docType === 'CANCELLED_CHEQUE') ? (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
-                      <CheckCircle2 size={13} color="#10B981" />
-                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#10B981' }} numberOfLines={1}>
-                        {docUploads.CANCELLED_CHEQUE?.fileName || 'Bank proof on file'}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-
-                {/* Security Clarification Banner */}
-                <View
-                  style={[
-                    styles.securityBox,
-                    {
-                      backgroundColor: isDark ? '#0F1B2E' : '#F8FAFC',
-                      borderColor: isDark ? '#1E3A5F' : '#CBD5E1',
-                    },
-                  ]}
-                >
-                  <Lock size={16} color="#059669" />
-                  <Text style={{ flex: 1, fontSize: 11.5, lineHeight: 17, color: muted, fontWeight: '500' }}>
-                    GymDeck Vault is a secure record of your settlement information. It is not a digital wallet and does not hold your money.
-                  </Text>
-                </View>
-              </View>
-
-              {/* C. Tax & Settlement Information */}
-              <View style={[styles.sectionCard, { borderBottomColor: border }]}>
-                <View style={styles.sectionHead}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.sectionTitle, { color: ink }]}>
-                      C. Tax &amp; Settlement Information
-                    </Text>
-                    <Text style={[styles.sectionSub, { color: muted }]}>
-                      Commercial terms configured in GymDeck Marketplace Policy
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.termsGrid}>
-                  <View style={[styles.termCell, { backgroundColor: subtleBg, borderColor: border }]}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: muted }}>
-                      MARKETPLACE COMMISSION
-                    </Text>
-                    <Text style={{ fontSize: 19, fontWeight: '900', color: ink, marginTop: 2 }}>
-                      10%
-                    </Text>
-                    <Text style={{ fontSize: 11, color: muted, marginTop: 2 }}>
-                      1000 bps default (unless waived or overridden by Central policy)
-                    </Text>
-                  </View>
-                  <View style={[styles.termCell, { backgroundColor: subtleBg, borderColor: border }]}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: muted }}>
-                      RETURN WINDOW HOLD
-                    </Text>
-                    <Text style={{ fontSize: 19, fontWeight: '900', color: ink, marginTop: 2 }}>
-                      7 Days
-                    </Text>
-                    <Text style={{ fontSize: 11, color: muted, marginTop: 2 }}>
-                      Post-delivery hold before settlement eligibility
-                    </Text>
-                  </View>
-                </View>
-
-                <Text style={{ fontSize: 12, lineHeight: 18, color: muted }}>
-                  • Commission is calculated on delivered order value. Applicable GST/TCS (1% statutory TCS when enforced) and approved return/shipping adjustments are netted prior to payout release to your GymDeck Vault account.
-                </Text>
               </View>
 
               {/* Step 2 Footer CTA */}
@@ -2695,6 +2907,113 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
                   <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.4} />
                 </TouchableOpacity>
               </View>
+
+              {/* Security & Non-Custodial Policy FAQ Card (Exact Banking-tab visual design with bottom fade) */}
+              <View
+                style={[
+                  styles.vaultFaqBlendCard,
+                  {
+                    borderColor: isDark ? '#334155' : '#E2E8F0',
+                    borderBottomWidth: 0,
+                  },
+                ]}
+              >
+                <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+                  <Defs>
+                    <SvgLinearGradient id="vaultPolicyFade" x1="0" y1="0" x2="0" y2="1">
+                      <Stop
+                        offset="0%"
+                        stopColor={isDark ? '#1E293B' : '#FFFFFF'}
+                        stopOpacity="1"
+                      />
+                      <Stop
+                        offset="62%"
+                        stopColor={isDark ? '#1E293B' : '#FFFFFF'}
+                        stopOpacity="0.94"
+                      />
+                      <Stop
+                        offset="100%"
+                        stopColor={bg}
+                        stopOpacity="0"
+                      />
+                    </SvgLinearGradient>
+                  </Defs>
+                  <Rect x="0" y="0" width="100%" height="100%" fill="url(#vaultPolicyFade)" />
+                </Svg>
+
+                <View
+                  style={[
+                    styles.vaultFaqHeader,
+                    {
+                      borderBottomColor: isDark ? '#334155' : '#F1F5F9',
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.vaultFaqIconBox,
+                      { backgroundColor: '#09090B', borderColor: '#09090B' },
+                    ]}
+                  >
+                    <Lock size={15} color="#FFFFFF" strokeWidth={2.2} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.vaultFaqHeading, { color: ink }]}>
+                      Security &amp; Non-Custodial Data Policy
+                    </Text>
+                    <Text style={[styles.vaultFaqSubheading, { color: muted }]}>
+                      Zero-custody settlement safeguards
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={{ gap: 8, marginTop: 12 }}>
+                  {VAULT_SECURITY_FAQS.map((item) => {
+                    const expanded = expandedVaultFaqId === item.id;
+                    return (
+                      <TouchableOpacity
+                        key={item.id}
+                        onPress={() => setExpandedVaultFaqId(expanded ? null : item.id)}
+                        activeOpacity={0.78}
+                        style={[
+                          styles.vaultFaqItem,
+                          {
+                            backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                            borderColor: isDark ? '#334155' : '#E2E8F0',
+                          },
+                        ]}
+                      >
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                          }}
+                        >
+                          <Text style={[styles.vaultFaqQ, { color: ink }]}>{item.q}</Text>
+                          {expanded ? (
+                            <ChevronUp
+                              size={15}
+                              color={isDark ? '#F8FAFC' : '#09090B'}
+                              strokeWidth={2.3}
+                            />
+                          ) : (
+                            <ChevronDown
+                              size={15}
+                              color={isDark ? '#F8FAFC' : '#09090B'}
+                              strokeWidth={2.3}
+                            />
+                          )}
+                        </View>
+                        {expanded ? (
+                          <Text style={[styles.vaultFaqA, { color: muted }]}>{item.a}</Text>
+                        ) : null}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
             </View>
           ) : null}
 
@@ -2702,518 +3021,365 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
           {/* STEP 03: REVIEW & LAUNCH                                         */}
           {/* ================================================================ */}
           {step === 3 ? (
-            <View style={styles.stepBody}>
-              {/* A. Shipping & Fulfilment Preferences */}
-              <View style={[styles.sectionCard, { borderBottomColor: border }]}>
-                <View style={styles.sectionHead}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.sectionTitle, { color: ink }]}>
-                      A. Shipping &amp; Fulfilment Preferences
-                    </Text>
-                    <Text style={[styles.sectionSub, { color: muted }]}>
-                      Configure how orders are packed, dispatched, and tracked
-                    </Text>
-                  </View>
-                </View>
+            (() => {
+              const agreedCount = [
+                consentAccuracy,
+                consentAgreement,
+                consentCommission,
+                consentQuality,
+              ].filter(Boolean).length;
 
-                <View style={{ gap: 10 }}>
-                  {/* Option 1: Self Delivery */}
-                  <TouchableOpacity
-                    onPress={() => setEnableSelfDelivery((p) => !p)}
-                    activeOpacity={0.85}
-                    style={[
-                      styles.fulfilCard,
-                      {
-                        backgroundColor: enableSelfDelivery
-                          ? isDark
-                            ? 'rgba(244,81,30,0.12)'
-                            : '#FFF7ED'
-                          : subtleBg,
-                        borderColor: enableSelfDelivery ? BRAND_ORANGE : border,
-                      },
-                    ]}
-                  >
-                    <Package size={18} color={enableSelfDelivery ? BRAND_ORANGE : muted} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 13.5, fontWeight: '800', color: ink }}>
-                        SELF DELIVERY
-                      </Text>
-                      <Text style={{ fontSize: 11.5, color: muted, marginTop: 2 }}>
-                        Seller handles packaging and delivers products directly to customers (including gym counter OTP handover).
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.checkSquare,
-                        {
-                          backgroundColor: enableSelfDelivery ? BRAND_ORANGE : 'transparent',
-                          borderColor: enableSelfDelivery ? BRAND_ORANGE : muted,
-                        },
-                      ]}
-                    >
-                      {enableSelfDelivery ? <Check size={12} color="#FFFFFF" strokeWidth={2.8} /> : null}
-                    </View>
-                  </TouchableOpacity>
-
-                  {/* Option 2: Own Courier */}
-                  <TouchableOpacity
-                    onPress={() => setEnableOwnCourier((p) => !p)}
-                    activeOpacity={0.85}
-                    style={[
-                      styles.fulfilCard,
-                      {
-                        backgroundColor: enableOwnCourier
-                          ? isDark
-                            ? 'rgba(244,81,30,0.12)'
-                            : '#FFF7ED'
-                          : subtleBg,
-                        borderColor: enableOwnCourier ? BRAND_ORANGE : border,
-                      },
-                    ]}
-                  >
-                    <Truck size={18} color={enableOwnCourier ? BRAND_ORANGE : muted} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 13.5, fontWeight: '800', color: ink }}>
-                        OWN COURIER
-                      </Text>
-                      <Text style={{ fontSize: 11.5, color: muted, marginTop: 2 }}>
-                        Seller uses their own courier or logistics partner and enters AWB tracking details.
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.checkSquare,
-                        {
-                          backgroundColor: enableOwnCourier ? BRAND_ORANGE : 'transparent',
-                          borderColor: enableOwnCourier ? BRAND_ORANGE : muted,
-                        },
-                      ]}
-                    >
-                      {enableOwnCourier ? <Check size={12} color="#FFFFFF" strokeWidth={2.8} /> : null}
-                    </View>
-                  </TouchableOpacity>
-
-                  {/* Option 3: GymDeck Courier (Disabled until platform courier is enabled) */}
-                  <View
-                    style={[
-                      styles.fulfilCard,
-                      {
-                        backgroundColor: subtleBg,
-                        borderColor: border,
-                        opacity: 0.65,
-                      },
-                    ]}
-                  >
-                    <Truck size={18} color={muted} />
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Text style={{ fontSize: 13.5, fontWeight: '800', color: ink }}>
-                          GYMDECK COURIER
-                        </Text>
-                        <View style={[styles.badgePill, { backgroundColor: isDark ? '#272E40' : '#E2E8F0' }]}>
-                          <Text style={{ fontSize: 9.5, fontWeight: '800', color: muted }}>
-                            CURRENTLY UNAVAILABLE
-                          </Text>
-                        </View>
-                      </View>
-                      <Text style={{ fontSize: 11.5, color: muted, marginTop: 2 }}>
-                        Platform-managed logistics integration is disabled until activated by GymDeck Central.
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Supporting Fulfilment Configuration */}
-                <View style={[styles.gridRow, isTwoCol && styles.gridTwoCol, { marginTop: 4 }]}>
-                  <View style={isTwoCol ? styles.gridHalf : undefined}>
-                    <Text style={[styles.fieldLabel, { color: ink, marginBottom: 6 }]}>
-                      Default Fulfilment Method
-                    </Text>
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
-                      {[
-                        { id: 'SELF_DELIVERY' as const, label: 'Self Delivery' },
-                        { id: 'OWN_COURIER' as const, label: 'Own Courier' },
-                      ].map((m) => (
-                        <TouchableOpacity
-                          key={m.id}
-                          onPress={() => setDefaultFulfilment(m.id)}
-                          style={[
-                            styles.catChip,
-                            {
-                              flex: 1,
-                              justifyContent: 'center',
-                              backgroundColor:
-                                defaultFulfilment === m.id
-                                  ? isDark
-                                    ? 'rgba(244,81,30,0.18)'
-                                    : '#FFF7ED'
-                                  : subtleBg,
-                              borderColor:
-                                defaultFulfilment === m.id ? BRAND_ORANGE : border,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              fontSize: 12,
-                              fontWeight: '700',
-                              color: defaultFulfilment === m.id ? BRAND_ORANGE : ink,
-                            }}
-                          >
-                            {m.label}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  </View>
-
-                  <View style={isTwoCol ? styles.gridHalf : undefined}>
-                    <Text style={[styles.fieldLabel, { color: ink, marginBottom: 6 }]}>
-                      Average Processing Time
-                    </Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                      {PROCESSING_TIMES.map((pt) => (
-                        <TouchableOpacity
-                          key={pt}
-                          onPress={() => setProcessingTime(pt)}
-                          style={[
-                            styles.catChip,
-                            {
-                              backgroundColor:
-                                processingTime === pt
-                                  ? isDark
-                                    ? 'rgba(244,81,30,0.18)'
-                                    : '#FFF7ED'
-                                  : subtleBg,
-                              borderColor: processingTime === pt ? BRAND_ORANGE : border,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              fontSize: 11.5,
-                              fontWeight: '700',
-                              color: processingTime === pt ? BRAND_ORANGE : ink,
-                            }}
-                          >
-                            {pt}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  </View>
-                </View>
-
-                <View style={[styles.noteBox, { backgroundColor: subtleBg, borderColor: border }]}>
-                  <MapPin size={14} color={muted} />
-                  <Text style={{ flex: 1, fontSize: 11.5, color: muted }}>
-                    Dispatch Address:{' '}
-                    {`${completeAddress || 'Business Address'}, ${city}, ${stateName} ${pincode}`}{' '}
-                    · Packaging: Seller Managed · Operating Days: {operatingDays}
-                  </Text>
-                </View>
-
-                <View style={styles.switchRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: ink }}>
-                      Gym Counter Pickup Available
-                    </Text>
-                    <Text style={{ fontSize: 11.5, color: muted }}>
-                      Allow local gym members to collect orders with a 6-digit OTP
-                    </Text>
-                  </View>
-                  <Switch
-                    value={pickupAvailable}
-                    onValueChange={setPickupAvailable}
-                    trackColor={{ false: border, true: BRAND_ORANGE }}
-                  />
-                </View>
-
-                <View style={styles.switchRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: ink }}>
-                      Return Address Same as Dispatch
-                    </Text>
-                    <Text style={{ fontSize: 11.5, color: muted }}>
-                      Route buyer returns to your dispatch address
-                    </Text>
-                  </View>
-                  <Switch
-                    value={returnAddressSame}
-                    onValueChange={setReturnAddressSame}
-                    trackColor={{ false: border, true: BRAND_ORANGE }}
-                  />
-                </View>
-                {!returnAddressSame
-                  ? renderInput({
-                      label: 'Custom Return Address',
-                      value: customReturnAddress,
-                      onChangeText: setCustomReturnAddress,
-                      placeholder: 'Enter return receiving address',
-                      icon: MapPin,
-                      multiline: true,
-                    })
-                  : null}
-              </View>
-
-              {/* B. Return & Cancellation Preferences */}
-              <View style={[styles.sectionCard, { borderBottomColor: border }]}>
-                <View style={styles.sectionHead}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.sectionTitle, { color: ink }]}>
-                      B. Return &amp; Cancellation Preferences
-                    </Text>
-                    <Text style={[styles.sectionSub, { color: muted }]}>
-                      Marketplace buyer protection &amp; seller responsibilities
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={{ gap: 8 }}>
-                  {[
-                    '7-Day Return Window: Buyers may request returns within 7 days of delivery for damaged, expired, or incorrect products.',
-                    'Damaged / Incorrect Items: Seller bears return/replacement logistics for verified fulfilment errors.',
-                    'Pre-Dispatch Cancellation: Orders may be cancelled before shipment handover without penalty.',
-                    'Refunds & Replacements: Processed through GymDeck Settlement Ledger once return inspection completes.',
-                  ].map((line) => (
-                    <View key={line} style={{ flexDirection: 'row', gap: 8 }}>
-                      <CheckCircle2 size={14} color="#10B981" style={{ marginTop: 2 }} />
-                      <Text style={{ flex: 1, fontSize: 12, lineHeight: 17, color: muted }}>
-                        {line}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-
-                <View style={styles.switchRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: ink }}>
-                      Accept In-Gym Counter Returns
-                    </Text>
-                    <Text style={{ fontSize: 11.5, color: muted }}>
-                      Allow members to drop off eligible returns at your gym desk
-                    </Text>
-                  </View>
-                  <Switch
-                    value={acceptCounterReturns}
-                    onValueChange={setAcceptCounterReturns}
-                    trackColor={{ false: border, true: BRAND_ORANGE }}
-                  />
-                </View>
-
-                <View style={styles.switchRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: ink }}>
-                      Allow Pre-Dispatch Buyer Cancellation
-                    </Text>
-                    <Text style={{ fontSize: 11.5, color: muted }}>
-                      Auto-approve cancellations prior to AWB / packing confirmation
-                    </Text>
-                  </View>
-                  <Switch
-                    value={cancelBeforeDispatch}
-                    onValueChange={setCancelBeforeDispatch}
-                    trackColor={{ false: border, true: BRAND_ORANGE }}
-                  />
-                </View>
-              </View>
-
-              {/* C. Seller Agreement */}
-              <View style={[styles.sectionCard, { borderBottomColor: border }]}>
-                <View style={styles.sectionHead}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.sectionTitle, { color: ink }]}>C. Seller Agreement</Text>
-                    <Text style={[styles.sectionSub, { color: muted }]}>
-                      Review marketplace policies and confirm required acknowledgements
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={{ gap: 6 }}>
-                  {POLICY_DOCS.map((pol) => {
-                    const open = expandedPolicyId === pol.id;
-                    return (
-                      <TouchableOpacity
-                        key={pol.id}
-                        onPress={() => setExpandedPolicyId(open ? null : pol.id)}
-                        activeOpacity={0.8}
-                        style={[styles.policyRow, { backgroundColor: subtleBg, borderColor: border }]}
-                      >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '700', color: ink }}>
-                            {pol.title}
-                          </Text>
-                          {open ? (
-                            <ChevronUp size={15} color={muted} />
-                          ) : (
-                            <ChevronDown size={15} color={muted} />
-                          )}
-                        </View>
-                        {open ? (
-                          <Text style={{ fontSize: 11.5, lineHeight: 17, color: muted, marginTop: 6 }}>
-                            {pol.body}
-                          </Text>
-                        ) : null}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                <View style={{ gap: 10, marginTop: 6 }}>
-                  {[
-                    {
-                      checked: consentAccuracy,
-                      toggle: () => setConsentAccuracy((p) => !p),
-                      label: 'I confirm that the business information submitted is accurate.',
-                    },
-                    {
-                      checked: consentAgreement,
-                      toggle: () => setConsentAgreement((p) => !p),
-                      label: 'I agree to the GymDeck Seller Agreement.',
-                    },
-                    {
-                      checked: consentCommission,
-                      toggle: () => setConsentCommission((p) => !p),
-                      label: 'I acknowledge the applicable commission and settlement policies.',
-                    },
-                    {
-                      checked: consentQuality,
-                      toggle: () => setConsentQuality((p) => !p),
-                      label: 'I agree to comply with marketplace product quality and legal requirements.',
-                    },
-                  ].map((c) => (
-                    <TouchableOpacity
-                      key={c.label}
-                      onPress={c.toggle}
-                      activeOpacity={0.8}
-                      style={styles.consentRow}
-                    >
+              return (
+                <View style={styles.stepBody}>
+                  {/* 1. Shipping & Fulfilment (Open non-card editorial section) */}
+                  <View style={[styles.launchFlatSection, { borderBottomColor: border }]}>
+                    <View style={[styles.launchCardHeader, { borderBottomColor: border }]}>
                       <View
                         style={[
-                          styles.checkSquare,
+                          styles.launchDarkIconBox,
                           {
-                            backgroundColor: c.checked ? BRAND_ORANGE : 'transparent',
-                            borderColor: c.checked ? BRAND_ORANGE : muted,
+                            backgroundColor: isDark ? '#F8FAFC' : '#0F172A',
                           },
                         ]}
                       >
-                        {c.checked ? <Check size={12} color="#FFFFFF" strokeWidth={2.8} /> : null}
+                        <Truck size={16} color={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth={2.2} />
                       </View>
-                      <Text style={{ flex: 1, fontSize: 12.5, lineHeight: 18, fontWeight: '600', color: ink }}>
-                        {c.label}
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.launchCardTitle, { color: ink }]}>
+                          Shipping &amp; Fulfilment
+                        </Text>
+                        <Text style={[styles.launchCardSub, { color: muted }]}>
+                          Choose how orders are packed, dispatched &amp; delivered
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Side-by-Side Rounded Square Solid Animated Courier Buttons */}
+                    <View style={styles.courierSquareRow}>
+                      <FulfilmentCourierSquareCard
+                        variant="own"
+                        selected={selectedCourier === 'OWN_COURIER'}
+                        onPress={() => {
+                          setSelectedCourier('OWN_COURIER');
+                          setEnableOwnCourier(true);
+                          setDefaultFulfilment('OWN_COURIER');
+                        }}
+                      />
+                      <FulfilmentCourierSquareCard
+                        variant="gymdeck"
+                        selected={selectedCourier === 'GYMDECK_COURIER'}
+                        onPress={() => {
+                          setSelectedCourier('GYMDECK_COURIER');
+                          setEnableOwnCourier(true);
+                          setDefaultFulfilment('OWN_COURIER');
+                        }}
+                      />
+                    </View>
+
+                    {/* Estimated Delivery Time Dropdown (Default: Within 5 days) */}
+                    <View style={{ marginTop: 2 }}>
+                      <Text style={[styles.fieldLabel, { color: ink, marginBottom: 6 }]}>
+                        Estimated Delivery Time (Approx.)
                       </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-
-              {/* D. Application Review */}
-              <View style={[styles.sectionCard, { borderBottomColor: border }]}>
-                <View style={styles.sectionHead}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.sectionTitle, { color: ink }]}>D. Application Review</Text>
-                    <Text style={[styles.sectionSub, { color: muted }]}>
-                      Verify each section before submitting to GymDeck Central
-                    </Text>
-                  </View>
-                </View>
-
-                {[
-                  {
-                    title: 'Business Information',
-                    summary: `${displayName} · ${businessName} · ${businessType}`,
-                    complete: Boolean(businessName && displayName),
-                    editStep: 1 as const,
-                  },
-                  {
-                    title: 'Store Profile & e-Signature',
-                    summary: `${logoMedia.status === 'uploaded' ? 'Logo added' : 'No logo'} · ${signature ? 'e-Signature added' : 'No e-Signature'}`,
-                    complete: Boolean(signature),
-                    editStep: 1 as const,
-                  },
-                  {
-                    title: 'Business Address',
-                    summary: `${city}, ${stateName} ${pincode}`,
-                    complete: Boolean(city && stateName && pincode),
-                    editStep: 1 as const,
-                  },
-                  {
-                    title: 'KYC Documents',
-                    summary: `${seller?.kycDocuments?.length || 0} document(s) verified/uploaded`,
-                    complete: Boolean(
-                      seller?.kycDocuments?.some((d) => d.docType === 'PAN') ||
-                        docUploads.PAN?.status === 'uploaded'
-                    ),
-                    editStep: 2 as const,
-                  },
-                  {
-                    title: 'Bank & Settlement Details (GymDeck Vault)',
-                    summary: `${accountHolderName} · IFSC ${ifscCode || seller?.payoutBankIfsc || '—'}`,
-                    complete: Boolean(ifscCode || seller?.payoutBankIfsc),
-                    editStep: 2 as const,
-                  },
-                  {
-                    title: 'Fulfilment Configuration',
-                    summary: `Default: ${defaultFulfilment === 'SELF_DELIVERY' ? 'Self Delivery' : 'Own Courier'} · ${processingTime}`,
-                    complete: enableSelfDelivery || enableOwnCourier,
-                    editStep: 3 as const,
-                  },
-                  {
-                    title: 'Seller Agreements',
-                    summary:
-                      consentAccuracy && consentAgreement && consentCommission && consentQuality
-                        ? 'All 4 acknowledgements confirmed'
-                        : 'Pending seller acknowledgements above',
-                    complete:
-                      consentAccuracy && consentAgreement && consentCommission && consentQuality,
-                    editStep: 3 as const,
-                  },
-                ].map((item) => (
-                  <View
-                    key={item.title}
-                    style={[styles.reviewRow, { borderBottomColor: border }]}
-                  >
-                    <CheckCircle2
-                      size={16}
-                      color={item.complete ? '#10B981' : '#F59E0B'}
-                      style={{ marginTop: 2 }}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: ink }}>{item.title}</Text>
-                      <Text style={{ fontSize: 11.5, color: muted, marginTop: 2 }} numberOfLines={2}>
-                        {item.summary}
+                      <TouchableOpacity
+                        onPress={() => setShowDeliveryDropdown((prev) => !prev)}
+                        activeOpacity={0.82}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Estimated Delivery Time, ${processingTime}`}
+                        style={[
+                          styles.deliveryDropdownTrigger,
+                          {
+                            backgroundColor: surface,
+                            borderColor: showDeliveryDropdown ? BRAND_ORANGE : border,
+                          },
+                        ]}
+                      >
+                        <Clock
+                          size={16}
+                          color={isDark ? '#F8FAFC' : '#0F172A'}
+                          strokeWidth={2.2}
+                        />
+                        <Text
+                          style={[
+                            styles.deliveryDropdownValue,
+                            { color: ink },
+                          ]}
+                        >
+                          {processingTime}
+                        </Text>
+                        {showDeliveryDropdown ? (
+                          <ChevronUp size={17} color={muted} strokeWidth={2.3} />
+                        ) : (
+                          <ChevronDown size={17} color={muted} strokeWidth={2.3} />
+                        )}
+                      </TouchableOpacity>
+                      {showDeliveryDropdown ? (
+                        <View
+                          style={[
+                            styles.deliveryDropdownMenu,
+                            {
+                              backgroundColor: surface,
+                              borderColor: border,
+                            },
+                          ]}
+                        >
+                          {DELIVERY_TIME_OPTIONS.map((opt, idx) => {
+                            const active = processingTime === opt;
+                            return (
+                              <TouchableOpacity
+                                key={opt}
+                                onPress={() => {
+                                  setProcessingTime(opt);
+                                  setShowDeliveryDropdown(false);
+                                }}
+                                activeOpacity={0.75}
+                                style={[
+                                  styles.deliveryDropdownOption,
+                                  idx < DELIVERY_TIME_OPTIONS.length - 1 && {
+                                    borderBottomWidth: 1,
+                                    borderBottomColor: border,
+                                  },
+                                  active && {
+                                    backgroundColor: isDark
+                                      ? 'rgba(244, 81, 30, 0.14)'
+                                      : '#FFF7ED',
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.deliveryDropdownOptionText,
+                                    {
+                                      color: active ? BRAND_ORANGE : ink,
+                                      fontWeight: active ? '800' : '600',
+                                    },
+                                  ]}
+                                >
+                                  {opt}
+                                </Text>
+                                {active ? (
+                                  <Check size={15} color={BRAND_ORANGE} strokeWidth={2.8} />
+                                ) : null}
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                      ) : null}
+                      <Text style={{ fontSize: 11, color: muted, marginTop: 6 }}>
+                        Approximate total time from order confirmation to delivery.
                       </Text>
                     </View>
-                    {item.editStep !== 3 ? (
+                  </View>
+
+                  {/* Required Acknowledgement Checkboxes */}
+                  <View style={{ gap: 8 }}>
+                    {[
+                      {
+                        checked: consentAccuracy,
+                        toggle: () => setConsentAccuracy((p) => !p),
+                        label: 'I confirm that the business information submitted is accurate.',
+                      },
+                      {
+                        checked: consentAgreement,
+                        toggle: () => setConsentAgreement((p) => !p),
+                        label: 'I agree to the GymDeck Seller Agreement.',
+                      },
+                      {
+                        checked: consentCommission,
+                        toggle: () => setConsentCommission((p) => !p),
+                        label: 'I acknowledge the applicable commission and settlement policies.',
+                      },
+                      {
+                        checked: consentQuality,
+                        toggle: () => setConsentQuality((p) => !p),
+                        label: 'I agree to comply with marketplace product quality and legal requirements.',
+                      },
+                    ].map((c) => (
                       <TouchableOpacity
-                        onPress={() => goToStep(item.editStep)}
-                        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 4 }}
+                        key={c.label}
+                        onPress={c.toggle}
+                        activeOpacity={0.8}
+                        style={[
+                          styles.launchConsentCard,
+                          {
+                            backgroundColor: c.checked
+                              ? isDark
+                                ? 'rgba(244,81,30,0.1)'
+                                : '#FFF7ED'
+                              : subtleBg,
+                            borderColor: c.checked ? BRAND_ORANGE : border,
+                          },
+                        ]}
                       >
-                        <Edit3 size={13} color={BRAND_ORANGE} />
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: BRAND_ORANGE }}>
-                          Edit
+                        <View
+                          style={[
+                            styles.checkSquare,
+                            {
+                              backgroundColor: c.checked ? BRAND_ORANGE : 'transparent',
+                              borderColor: c.checked ? BRAND_ORANGE : muted,
+                            },
+                          ]}
+                        >
+                          {c.checked ? <Check size={12} color="#FFFFFF" strokeWidth={2.8} /> : null}
+                        </View>
+                        <Text style={{ flex: 1, fontSize: 12.5, lineHeight: 17.5, fontWeight: '700', color: ink }}>
+                          {c.label}
                         </Text>
                       </TouchableOpacity>
-                    ) : null}
+                    ))}
                   </View>
-                ))}
 
-                <TouchableOpacity
-                  onPress={handleFinalSubmit}
-                  disabled={submittingStep}
-                  activeOpacity={0.88}
-                  style={[styles.primaryBtn, { marginTop: 8 }]}
-                >
-                  <Text style={styles.primaryBtnText}>
-                    {submittingStep ? 'Submitting Application...' : 'Submit Store Application →'}
-                  </Text>
-                </TouchableOpacity>
+                  {/* Footer CTA */}
+                  <View style={{ gap: 10, marginTop: 2 }}>
+                    <View style={styles.footerActionRow}>
+                      <TouchableOpacity
+                        onPress={() => goToStep(2)}
+                        style={[styles.secondaryBtn, { borderColor: border, backgroundColor: surface }]}
+                      >
+                        <Text style={[styles.secondaryBtnText, { color: ink }]}>Back</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={handleFinalSubmit}
+                        disabled={submittingStep}
+                        activeOpacity={0.88}
+                        style={[styles.primaryBtn, { flex: 1, opacity: submittingStep ? 0.72 : 1 }]}
+                      >
+                        {submittingStep ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : null}
+                        <Text style={styles.primaryBtnText}>
+                          {submittingStep ? 'Submitting Application...' : 'Submit Store Application'}
+                        </Text>
+                        {!submittingStep ? (
+                          <ArrowRight size={17} color="#FFFFFF" strokeWidth={2.4} />
+                        ) : null}
+                      </TouchableOpacity>
+                    </View>
 
-                <Text style={{ fontSize: 11.5, color: muted, textAlign: 'center', lineHeight: 16 }}>
-                  Your application will be reviewed by GymDeck. Your store will become publicly available only after the required verification and approval.
-                </Text>
-              </View>
-            </View>
+                    <Text style={{ fontSize: 11.5, color: muted, textAlign: 'center', lineHeight: 16, paddingHorizontal: 8 }}>
+                      Your application is reviewed by GymDeck Central. Store activation is typically completed within 24 hours.
+                    </Text>
+                  </View>
+
+                  {/* Return & Cancellation Policy (Positioned below Back / Submit) */}
+                  <View style={[styles.launchFlatSection, { borderBottomColor: border, marginTop: 6 }]}>
+                    <View style={[styles.launchCardHeader, { borderBottomColor: border }]}>
+                      <View
+                        style={[
+                          styles.launchDarkIconBox,
+                          {
+                            backgroundColor: isDark ? '#F8FAFC' : '#0F172A',
+                          },
+                        ]}
+                      >
+                        <ShieldCheck size={16} color={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth={2.2} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.launchCardTitle, { color: ink }]}>
+                          Return &amp; Cancellation Policy
+                        </Text>
+                        <Text style={[styles.launchCardSub, { color: muted }]}>
+                          Buyer protection standards &amp; seller rules
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={{ gap: 10 }}>
+                      {[
+                        {
+                          lead: '7-Day Return Window',
+                          text: 'Buyers can request returns for damaged, expired, or wrong items.',
+                        },
+                        {
+                          lead: 'Fulfilment Errors',
+                          text: 'Seller covers return/replacement shipping for verified issues.',
+                        },
+                        {
+                          lead: 'Pre-Dispatch Cancel',
+                          text: 'Orders may be cancelled before shipment handover without penalty.',
+                        },
+                        {
+                          lead: 'Settlement Refunds',
+                          text: 'Processed via GymDeck Settlement Ledger after inspection.',
+                        },
+                      ].map((row) => (
+                        <View
+                          key={row.lead}
+                          style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 9 }}
+                        >
+                          <CheckCircle2
+                            size={14}
+                            color={isDark ? '#F8FAFC' : '#0F172A'}
+                            style={{ marginTop: 2 }}
+                          />
+                          <Text style={{ flex: 1, fontSize: 12.5, lineHeight: 18, color: muted }}>
+                            <Text style={{ fontWeight: '800', color: ink }}>{row.lead}: </Text>
+                            {row.text}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+
+                  {/* Seller Agreement & Terms (Positioned below Return & Cancellation Policy) */}
+                  <View style={[styles.launchFlatSection, { borderBottomWidth: 0 }]}>
+                    <View style={[styles.launchCardHeader, { borderBottomColor: border }]}>
+                      <View
+                        style={[
+                          styles.launchDarkIconBox,
+                          {
+                            backgroundColor: isDark ? '#F8FAFC' : '#0F172A',
+                          },
+                        ]}
+                      >
+                        <FileText size={16} color={isDark ? '#0F172A' : '#FFFFFF'} strokeWidth={2.2} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.launchCardTitle, { color: ink }]}>
+                          Seller Agreement &amp; Terms
+                        </Text>
+                        <Text style={[styles.launchCardSub, { color: muted }]}>
+                          Confirm policies to submit your storefront
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={{ gap: 7 }}>
+                      {POLICY_DOCS.map((pol) => {
+                        const open = expandedPolicyId === pol.id;
+                        return (
+                          <TouchableOpacity
+                            key={pol.id}
+                            onPress={() => setExpandedPolicyId(open ? null : pol.id)}
+                            activeOpacity={0.8}
+                            style={[
+                              styles.launchAccordionRow,
+                              { backgroundColor: subtleBg, borderColor: border },
+                            ]}
+                          >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                              <Text style={{ flex: 1, fontSize: 12.5, fontWeight: '800', color: ink }}>
+                                {pol.title}
+                              </Text>
+                              {open ? (
+                                <ChevronUp size={15} color={ink} strokeWidth={2.3} />
+                              ) : (
+                                <ChevronDown size={15} color={muted} strokeWidth={2.3} />
+                              )}
+                            </View>
+                            {open ? (
+                              <Text style={{ fontSize: 11.5, lineHeight: 17, color: muted, marginTop: 6 }}>
+                                {pol.body}
+                              </Text>
+                            ) : null}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                </View>
+              );
+            })()
           ) : null}
 
           {/* ================================================================ */}
@@ -3760,6 +3926,169 @@ export const SellerOnboardingStudio: React.FC<SellerOnboardingStudioProps> = ({
                   ) : null}
                 </View>
               </View>
+            </Animated.View>
+          </View>
+        </Modal>
+      )}
+
+      {/* Custom Bottom-to-Top Animated PAN Document Required Modal */}
+      {showPanRequiredModal && (
+        <Modal
+          visible={showPanRequiredModal}
+          transparent
+          animationType="none"
+          statusBarTranslucent
+          onRequestClose={() => closePanRequiredModal()}
+        >
+          <View style={styles.modalRoot} pointerEvents="box-none">
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                { opacity: panBackdropAnim, backgroundColor: 'rgba(15, 23, 42, 0.55)' },
+              ]}
+            >
+              <TouchableWithoutFeedback onPress={() => closePanRequiredModal()}>
+                <View style={StyleSheet.absoluteFill} />
+              </TouchableWithoutFeedback>
+            </Animated.View>
+
+            <Animated.View
+              style={[styles.dropdownSheetContainer, { transform: [{ translateY: panTranslateY }] }]}
+              pointerEvents="box-none"
+            >
+              <TouchableWithoutFeedback>
+                <View
+                  style={[
+                    styles.dropdownSheet,
+                    {
+                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                      borderColor: isDark ? '#334155' : '#E2E8F0',
+                      paddingBottom: Math.max(insets.bottom, 22),
+                    },
+                  ]}
+                >
+                  {/* Drag Handle */}
+                  <View style={styles.dragHandleBar}>
+                    <View
+                      style={[
+                        styles.dragHandle,
+                        { backgroundColor: isDark ? '#334155' : '#CBD5E1' },
+                      ]}
+                    />
+                  </View>
+
+                  {/* Header (clean icon without square card background) */}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 12,
+                      paddingBottom: 14,
+                      borderBottomWidth: 1,
+                      borderBottomColor: isDark ? '#1E293B' : '#F1F5F9',
+                    }}
+                  >
+                    <FileText
+                      size={24}
+                      color={isDark ? '#F8FAFC' : '#0F172A'}
+                      strokeWidth={2.2}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          fontWeight: '900',
+                          letterSpacing: 0.9,
+                          color: BRAND_ORANGE,
+                        }}
+                      >
+                        VERIFICATION REQUIRED
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 18,
+                          fontWeight: '900',
+                          letterSpacing: -0.3,
+                          color: ink,
+                          marginTop: 1,
+                        }}
+                      >
+                        PAN Document Required
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => closePanRequiredModal()}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      style={[
+                        styles.dropdownCloseBtn,
+                        {
+                          backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                          borderColor: isDark ? '#334155' : '#E2E8F0',
+                          borderWidth: 1,
+                          borderRadius: 16,
+                          width: 32,
+                          height: 32,
+                        },
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Close modal"
+                    >
+                      <X size={16} color={isDark ? '#CBD5E1' : '#475569'} strokeWidth={2.4} />
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Body */}
+                  <View style={{ paddingVertical: 18, gap: 10 }}>
+                    <Text
+                      style={{
+                        fontSize: 13.5,
+                        lineHeight: 20,
+                        fontWeight: '600',
+                        color: ink,
+                      }}
+                    >
+                      Upload a clear copy of your business or proprietor PAN Card to submit your
+                      seller application for GymDeck Central verification.
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        lineHeight: 17,
+                        color: muted,
+                        fontWeight: '500',
+                      }}
+                    >
+                      Accepted formats: PDF, JPG, PNG · Max 10 MB · Stored securely in encrypted
+                      private storage.
+                    </Text>
+                  </View>
+
+                  {/* Full-width Primary Action (Later button removed) */}
+                  <View
+                    style={{
+                      paddingTop: 14,
+                      borderTopWidth: 1,
+                      borderTopColor: isDark ? '#1E293B' : '#F1F5F9',
+                    }}
+                  >
+                    <TouchableOpacity
+                      onPress={() => closePanRequiredModal(() => handleUploadKycDoc('PAN', 'PAN'))}
+                      activeOpacity={0.86}
+                      style={[
+                        styles.primaryBtn,
+                        {
+                          height: 48,
+                          borderRadius: 12,
+                          backgroundColor: BRAND_ORANGE,
+                        },
+                      ]}
+                    >
+                      <Upload size={16} color="#FFFFFF" strokeWidth={2.3} />
+                      <Text style={[styles.primaryBtnText, { fontSize: 14 }]}>Upload PAN Card</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </TouchableWithoutFeedback>
             </Animated.View>
           </View>
         </Modal>
@@ -4426,5 +4755,293 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     paddingHorizontal: 9,
     paddingVertical: 5,
+  },
+  vaultFaqBlendCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 15,
+    marginTop: 6,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  vaultFaqHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  vaultFaqIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vaultFaqHeading: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: -0.25,
+  },
+  vaultFaqSubheading: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  vaultFaqItem: {
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: 11,
+    borderWidth: 1,
+  },
+  vaultFaqQ: {
+    fontSize: 12,
+    fontWeight: '800',
+    flex: 1,
+  },
+  vaultFaqA: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    lineHeight: 17,
+    marginTop: 6,
+  },
+  launchCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    gap: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 1,
+  },
+  launchCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  launchIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  launchCardTitle: {
+    fontSize: 15.5,
+    fontWeight: '800',
+    letterSpacing: -0.25,
+  },
+  launchCardSub: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    marginTop: 1,
+  },
+  launchOptionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  launchOptionIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  launchOptionTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    letterSpacing: -0.15,
+  },
+  launchOptionDesc: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  launchMiniLabel: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.7,
+    marginBottom: 7,
+  },
+  launchSegmentWrap: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 6,
+  },
+  launchSegmentBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  launchToggleGroup: {
+    borderTopWidth: 1,
+    marginTop: 2,
+  },
+  launchToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  launchPolicyList: {
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  launchPolicyBulletRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 9,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+  },
+  launchAccordionRow: {
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  launchConsentCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  courierSquareRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  courierSquareCard: {
+    flex: 1,
+    aspectRatio: 1,
+    borderRadius: 18,
+    padding: 14,
+    justifyContent: 'space-between',
+    overflow: 'hidden',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  courierSquareTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  courierSquareCheck: {
+    width: 21,
+    height: 21,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  courierTruckStage: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  courierRoadTrack: {
+    width: '92%',
+    height: 8,
+    justifyContent: 'center',
+    overflow: 'hidden',
+    marginTop: 2,
+  },
+  courierRoadLine: {
+    height: 2,
+    width: '100%',
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    borderRadius: 1,
+  },
+  courierRoadDashRow: {
+    position: 'absolute',
+    left: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  courierRoadDash: {
+    width: 18,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+  },
+  courierSquareFooter: {
+    gap: 2,
+  },
+  courierSquareTitle: {
+    fontSize: 13.5,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
+  courierSquareSub: {
+    fontSize: 10.5,
+    fontWeight: '600',
+  },
+  launchFlatSection: {
+    gap: 14,
+    paddingBottom: 20,
+    borderBottomWidth: 1,
+  },
+  launchDarkIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deliveryDropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 13,
+  },
+  deliveryDropdownValue: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  deliveryDropdownMenu: {
+    marginTop: 6,
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  deliveryDropdownOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  deliveryDropdownOptionText: {
+    fontSize: 13.5,
   },
 });

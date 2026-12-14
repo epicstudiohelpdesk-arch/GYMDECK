@@ -28,7 +28,10 @@ export class CentralMarketplaceService {
   async getDashboardOverview() {
     await marketplaceFulfilmentService.releaseMaturedPayoutHolds();
 
-    const sellers = await db.select().from(marketplaceSellers);
+    const allSellers = await db.select().from(marketplaceSellers);
+    const sellers = allSellers.filter(
+      (s) => !(s.status === 'SUSPENDED' && s.suspensionReason === 'DELETED_BY_OWNER')
+    );
     const products = await db.select().from(marketplaceProducts);
     const orders = await db.select().from(marketplaceOrders);
     const payments = await db.select().from(marketplacePayments);

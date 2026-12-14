@@ -2,11 +2,19 @@
  * GymDeck Marketplace — Seller Onboarding & KYC Service
  */
 
-import { and, desc, eq } from 'drizzle-orm';
+import * as fs from 'fs';
+import * as path from 'path';
+import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { db } from '../../shared/database';
 import {
   gyms,
+  marketplaceLedgerEntries,
+  marketplaceMediaAssets,
   marketplaceModerationLogs,
+  marketplaceOrders,
+  marketplacePayouts,
+  marketplaceProducts,
+  marketplaceSellerAccounts,
   marketplaceSellerKyc,
   marketplaceSellers,
 } from '../../shared/database/schema';
@@ -600,20 +608,177 @@ export class MarketplaceSellerService {
       .orderBy(desc(marketplaceSellers.updatedAt));
 
     const rows = await query;
-    const filtered = statusFilter ? rows.filter((r) => r.seller.status === statusFilter) : rows;
+    const activeRows = rows.filter(
+      (r) => !(r.seller.status === 'SUSPENDED' && r.seller.suspensionReason === 'DELETED_BY_OWNER')
+    );
+    const filtered = statusFilter ? activeRows.filter((r) => r.seller.status === statusFilter) : activeRows;
     const result = [];
     for (const r of filtered) {
       const docs = await db
         .select()
         .from(marketplaceSellerKyc)
         .where(eq(marketplaceSellerKyc.sellerId, r.seller.id));
+      const panNumber = decryptField(r.seller.panEnc);
+      const payoutUpiVpa = decryptField(r.seller.payoutUpiVpaEnc);
+      const payoutBankAccountNumber = decryptField(r.seller.payoutBankAccountEnc);
       result.push({
         ...toSellerDto(r.seller, docs),
+        panNumber: panNumber || r.seller.panLast4 || null,
+        payoutUpiVpa: payoutUpiVpa || r.seller.payoutUpiVpaMasked || null,
+        payoutBankAccountNumber:
+          payoutBankAccountNumber ||
+          (r.seller.payoutBankAccountLast4 ? `****${r.seller.payoutBankAccountLast4}` : null),
         gymName: r.gymName,
         gymCode: r.gymCode,
       });
     }
     return result;
+  }
+
+  /**
+   * Delete (or archive-detach when historical settled/cancelled orders exist)
+   * the gym owner's Seller account after verifying no active orders or pending payouts remain.
+   */
+  async deleteSellerForGym(gymId: string): Promise<{ deleted: boolean; mode: 'HARD_DELETED' | 'ARCHIVED' }> {
+    const [seller] = await db
+      .select()
+      .from(marketplaceSellers)
+      .where(and(eq(marketplaceSellers.gymId, gymId), eq(marketplaceSellers.sellerType, 'GYM_OWNER')))
+      .limit(1);
+
+    if (!seller) {
+      throw AppError.notFound('Seller profile not found.');
+    }
+
+    const [activeOrder] = await db
+      .select({ id: marketplaceOrders.id })
+      .from(marketplaceOrders)
+      .where(
+        and(
+          eq(marketplaceOrders.sellerId, seller.id),
+          notInArray(marketplaceOrders.status, ['SETTLED', 'CANCELLED', 'REFUNDED'])
+        )
+      )
+      .limit(1);
+
+    if (activeOrder) {
+      throw AppError.conflict(
+        'Cannot delete seller account while there are active or in-progress orders. Complete or cancel all open orders first.'
+      );
+    }
+
+    const [pendingPayout] = await db
+      .select({ id: marketplacePayouts.id })
+      .from(marketplacePayouts)
+      .where(
+        and(
+          eq(marketplacePayouts.sellerId, seller.id),
+          inArray(marketplacePayouts.status, ['HOLD_RETURN_WINDOW', 'ELIGIBLE'])
+        )
+      )
+      .limit(1);
+
+    if (pendingPayout) {
+      throw AppError.conflict(
+        'Cannot delete seller account while payouts are in hold or eligible for settlement.'
+      );
+    }
+
+    const mediaAssets = await db
+      .select({ storageKey: marketplaceMediaAssets.storageKey })
+      .from(marketplaceMediaAssets)
+      .where(eq(marketplaceMediaAssets.sellerId, seller.id));
+
+    const storageRoot = path.resolve(process.cwd(), '.storage', 'marketplace');
+    for (const asset of mediaAssets) {
+      if (!asset.storageKey) continue;
+      const diskPath = path.join(storageRoot, asset.storageKey);
+      try {
+        if (fs.existsSync(diskPath)) {
+          fs.unlinkSync(diskPath);
+        }
+      } catch {
+        // Ignore filesystem cleanup error so DB deletion still succeeds cleanly.
+      }
+    }
+
+    const [orderRow] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(marketplaceOrders)
+      .where(eq(marketplaceOrders.sellerId, seller.id));
+
+    const [payoutRow] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(marketplacePayouts)
+      .where(eq(marketplacePayouts.sellerId, seller.id));
+
+    const [ledgerRow] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(marketplaceLedgerEntries)
+      .where(eq(marketplaceLedgerEntries.sellerId, seller.id));
+
+    const hasFinancialHistory =
+      Number(orderRow?.count || 0) > 0 ||
+      Number(payoutRow?.count || 0) > 0 ||
+      Number(ledgerRow?.count || 0) > 0;
+
+    if (!hasFinancialHistory) {
+      await db.transaction(async (tx) => {
+        await tx
+          .delete(marketplaceModerationLogs)
+          .where(
+            and(
+              eq(marketplaceModerationLogs.entityType, 'SELLER'),
+              eq(marketplaceModerationLogs.entityId, seller.id)
+            )
+          );
+        await tx.delete(marketplaceSellers).where(eq(marketplaceSellers.id, seller.id));
+      });
+      return { deleted: true, mode: 'HARD_DELETED' };
+    }
+
+    await db.transaction(async (tx) => {
+      await tx
+        .update(marketplaceProducts)
+        .set({ status: 'TAKEN_DOWN', moderationReason: 'Seller account deleted by owner', updatedAt: new Date() })
+        .where(eq(marketplaceProducts.sellerId, seller.id));
+
+      await tx.delete(marketplaceSellerKyc).where(eq(marketplaceSellerKyc.sellerId, seller.id));
+      await tx.delete(marketplaceSellerAccounts).where(eq(marketplaceSellerAccounts.sellerId, seller.id));
+      await tx.delete(marketplaceMediaAssets).where(eq(marketplaceMediaAssets.sellerId, seller.id));
+
+      await tx
+        .update(marketplaceSellers)
+        .set({
+          gymId: null,
+          ownerUserId: null,
+          status: 'SUSPENDED',
+          suspensionReason: 'DELETED_BY_OWNER',
+          verifiedBadge: false,
+          panEnc: null,
+          panLast4: null,
+          payoutUpiVpaEnc: null,
+          payoutUpiVpaMasked: null,
+          payoutBankAccountEnc: null,
+          payoutBankAccountLast4: null,
+          payoutBankIfsc: null,
+          payoutBankBeneficiary: null,
+          storeLogoUrl: null,
+          storeBannerUrl: null,
+          signatureJson: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(marketplaceSellers.id, seller.id));
+
+      await tx.insert(marketplaceModerationLogs).values({
+        entityType: 'SELLER',
+        entityId: seller.id,
+        action: 'SELLER_ACCOUNT_DELETED',
+        actorType: 'OWNER',
+      });
+    });
+
+    return { deleted: true, mode: 'ARCHIVED' };
   }
 }
 
