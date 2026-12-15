@@ -24,6 +24,7 @@ import { encryptField } from '../../shared/security/fieldEncryption';
 import { CourierProviderKey, getCourierProvider } from './courierProvider';
 import { getActiveCommissionPolicy } from './governanceClient';
 import { emitMarketplaceNotification } from './notificationHelper';
+import { marketplaceRealtimeHub } from './cacheAndEvents';
 
 const MAX_OTP_ATTEMPTS = 5;
 
@@ -60,6 +61,15 @@ export class MarketplaceFulfilmentService {
       payload: { entityType: 'ORDER', entityId: order.id },
     });
 
+    marketplaceRealtimeHub.publish({
+      type: 'order.updated',
+      gymId: order.gymId,
+      sellerId: order.sellerId,
+      orderId: order.id,
+      memberId: order.memberId,
+      status: 'SELLER_ACCEPTED',
+    });
+
     return updated!;
   }
 
@@ -74,6 +84,15 @@ export class MarketplaceFulfilmentService {
       .set({ status: 'PACKED', updatedAt: new Date() })
       .where(eq(marketplaceOrders.id, order.id))
       .returning();
+
+    marketplaceRealtimeHub.publish({
+      type: 'order.updated',
+      gymId: order.gymId,
+      sellerId: order.sellerId,
+      orderId: order.id,
+      memberId: order.memberId,
+      status: 'PACKED',
+    });
 
     return updated!;
   }
@@ -129,6 +148,15 @@ export class MarketplaceFulfilmentService {
       body: `Your order is ready at the gym counter. Show your 6-digit Pickup OTP (****${otp.slice(-2)}) to collect.`,
       payload: { entityType: 'ORDER', entityId: order.id },
       priority: 'HIGH',
+    });
+
+    marketplaceRealtimeHub.publish({
+      type: 'order.updated',
+      gymId: order.gymId,
+      sellerId: order.sellerId,
+      orderId: order.id,
+      memberId: order.memberId,
+      status: 'READY_FOR_PICKUP',
     });
 
     return { orderId: order.id, status: 'READY_FOR_PICKUP', expiresAt };
@@ -222,6 +250,15 @@ export class MarketplaceFulfilmentService {
         title: `Order ${ord.order_number} Picked Up`,
         body: `Your order has been handed over. 7-day return window is open until ${holdEndsAt.toDateString()}.`,
         payload: { entityType: 'ORDER', entityId: ord.id },
+      });
+
+      marketplaceRealtimeHub.publish({
+        type: 'order.updated',
+        gymId: ord.gym_id,
+        sellerId: ord.seller_id,
+        orderId: ord.id,
+        memberId: ord.member_id,
+        status: 'RETURN_WINDOW',
       });
 
       return {
@@ -321,6 +358,15 @@ export class MarketplaceFulfilmentService {
       priority: 'HIGH',
     });
 
+    marketplaceRealtimeHub.publish({
+      type: 'order.updated',
+      gymId: order.gymId,
+      sellerId: order.sellerId,
+      orderId: order.id,
+      memberId: order.memberId,
+      status: 'SHIPPED',
+    });
+
     return { orderId: order.id, status: 'SHIPPED', awbNumber, courierName, trackingUrl };
   }
 
@@ -354,6 +400,14 @@ export class MarketplaceFulfilmentService {
         proofUrl: proofOfDeliveryUrl || null,
       });
       await client.query('COMMIT');
+      marketplaceRealtimeHub.publish({
+        type: 'order.updated',
+        gymId: order.gymId,
+        sellerId: order.sellerId,
+        orderId: order.id,
+        memberId: order.memberId,
+        status: 'RETURN_WINDOW',
+      });
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;

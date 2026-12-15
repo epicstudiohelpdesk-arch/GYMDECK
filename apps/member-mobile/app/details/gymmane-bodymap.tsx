@@ -42,12 +42,12 @@ import { EXERCISE_DATABASE } from '../../src/services/ai/exerciseDbService';
 import type { ExerciseDbItem } from '../../src/services/ai/types';
 import { OpenGymEngine } from '../../src/services/opengym/openGymEngine';
 
-const BG = '#121315';
-const CARD_DARK = '#1D1F22';
-const BORDER = '#26292E';
+const BG = '#F4F5F7';
+const CARD_DARK = '#FFFFFF';
+const BORDER = '#E5E7EB';
 const LIME = '#D4F74E';
-const WHITE = '#FFFFFF';
-const MUTED = '#8E929B';
+const WHITE = '#111318';
+const MUTED = '#6B7280';
 
 const FRONT_MUSCLES: BodyMapMuscle[] = [
   'Chest',
@@ -315,7 +315,7 @@ export default function GymManeBodyMapScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Top Navigation Bar */}
       <View style={styles.header}>

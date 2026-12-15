@@ -67,17 +67,21 @@ export class CentralApiClient {
   private refreshPromise: Promise<boolean> | null = null;
 
   constructor(options: CentralApiClientOptions = {}) {
-    const defaultBase =
+    const envBase =
       typeof import.meta !== 'undefined' &&
       (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-        ?.VITE_CENTRAL_API_BASE_URL
-        ? String(
-            (import.meta as unknown as { env?: Record<string, string | undefined> }).env!
-              .VITE_CENTRAL_API_BASE_URL
-          )
-        : 'http://localhost:3001';
+        ?.VITE_CENTRAL_API_BASE_URL;
 
-    this.baseUrl = (options.baseUrl ?? defaultBase).replace(/\/+$/, '');
+    const browserDevSameOrigin =
+      typeof window !== 'undefined' && window.location?.port === '5174'
+        ? ''
+        : typeof window !== 'undefined' && window.location?.hostname
+          ? `http://${window.location.hostname}:3001`
+          : 'http://localhost:3001';
+
+    const defaultBase = envBase ? String(envBase) : browserDevSameOrigin;
+
+    this.baseUrl = (options.baseUrl !== undefined ? options.baseUrl : defaultBase).replace(/\/+$/, '');
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.onSessionExpired = options.onSessionExpired;
   }
@@ -88,6 +92,25 @@ export class CentralApiClient {
 
   public hasActiveTokens(): boolean {
     return this.tokens !== null;
+  }
+
+  public getAccessToken(): string | null {
+    return this.tokens?.accessToken ?? null;
+  }
+
+  public getWebSocketUrl(path: string): string {
+    const cleanPath = path.startsWith('/') ? path : `/${path}`;
+    if (this.baseUrl) {
+      const wsBase = this.baseUrl
+        .replace(/^https:\/\//i, 'wss://')
+        .replace(/^http:\/\//i, 'ws://');
+      return `${wsBase}${cleanPath}`;
+    }
+    if (typeof window !== 'undefined' && window.location?.host) {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${proto}//${window.location.host}${cleanPath}`;
+    }
+    return `ws://localhost:3001${cleanPath}`;
   }
 
   public setSessionTokens(tokens: InMemorySessionTokens): void {

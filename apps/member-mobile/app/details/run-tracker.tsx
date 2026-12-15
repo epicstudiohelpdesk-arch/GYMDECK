@@ -55,11 +55,11 @@ import {
   TUTORIAL_LANGUAGE_META,
 } from '../../src/services/ai/exerciseTranslations';
 
-const BG = '#121315';
-const CARD_DARK = '#1D1F22';
+const BG = '#F4F5F7';
+const CARD_DARK = '#FFFFFF';
 const LIME = '#D4F74E';
-const WHITE = '#FFFFFF';
-const MUTED = '#8E929B';
+const WHITE = '#111318';
+const MUTED = '#6B7280';
 
 const LANGUAGES: TutorialLanguage[] = ['en', 'hi', 'bn'];
 const TARGET_DISTANCES = [1, 3, 5, 10];
@@ -449,7 +449,7 @@ export default function RunTrackerScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -980,7 +980,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 8,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
   },
   mapPlaceholderText: {
     color: MUTED,
@@ -1007,7 +1007,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
     gap: 12,
   },
   heroRow: {
@@ -1037,7 +1037,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
     gap: 4,
   },
   metricValue: { color: WHITE, fontSize: 20, fontWeight: '800', marginTop: 4 },
@@ -1047,7 +1047,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
     gap: 10,
   },
   audioHeader: {
@@ -1126,7 +1126,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 6,
     borderTopWidth: 1,
-    borderTopColor: '#26292E',
+    borderTopColor: '#E5E7EB',
   },
   splitIdx: { color: LIME, fontSize: 12.5, fontWeight: '700', width: 52 },
   splitMeta: { color: '#D1D5DB', fontSize: 12.5 },
@@ -1138,7 +1138,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
     alignItems: 'center',
   },
   modeCardActive: { backgroundColor: LIME, borderColor: LIME },
@@ -1166,7 +1166,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
   },
   presetCardActive: { borderColor: LIME, backgroundColor: '#1E2417' },
   presetTitle: { color: WHITE, fontSize: 14.5, fontWeight: '800' },
@@ -1194,7 +1194,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
   },
   historyTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   historyTitle: { color: WHITE, fontSize: 14.5, fontWeight: '800' },
@@ -1211,7 +1211,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     borderTopWidth: 1,
-    borderTopColor: '#26292E',
+    borderTopColor: '#E5E7EB',
     paddingTop: 8,
   },
   historyStat: { color: '#D1D5DB', fontSize: 12.5, fontWeight: '700' },

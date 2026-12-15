@@ -122,7 +122,7 @@ export default function WorkoutsReportScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <ScrollView
         contentContainerStyle={[
@@ -134,7 +134,7 @@ export default function WorkoutsReportScreen() {
           <RefreshControl
             refreshing={isRefetching}
             onRefresh={() => { refetch(); }}
-            tintColor="#D4F74E"
+            tintColor="#111318"
           />
         }
       >
@@ -145,17 +145,17 @@ export default function WorkoutsReportScreen() {
             onPress={() => router.navigate('/(main)/(tabs)' as any)}
             activeOpacity={0.75}
           >
-            <ChevronLeft size={20} color="#F4F4F5" strokeWidth={2.2} />
+            <ChevronLeft size={20} color="#111318" strokeWidth={2.2} />
           </TouchableOpacity>
 
-          <Text style={styles.headerTitle}>Today's report</Text>
+          <Text style={styles.headerTitle}>Today&apos;s report</Text>
 
           <TouchableOpacity
             style={styles.iconBtn}
             onPress={() => router.push('/(main)/(tabs)/profile' as any)}
             activeOpacity={0.75}
           >
-            <Settings size={18} color="#F4F4F5" strokeWidth={2} />
+            <Settings size={18} color="#111318" strokeWidth={2} />
           </TouchableOpacity>
         </View>
 
@@ -277,8 +277,8 @@ export default function WorkoutsReportScreen() {
           {activities.map((item) => {
             const isWhite = item.variant === 'white';
             const isVolt = item.variant === 'volt';
-            const textColor = isWhite || isVolt ? '#111318' : '#FFFFFF';
-            const subColor = isWhite || isVolt ? '#52525B' : '#A1A1AA';
+            const textColor = '#111318';
+            const subColor = isWhite || isVolt ? '#52525B' : '#6B7280';
 
             return (
               <View key={item.id} style={styles.activityRowWrap}>
@@ -313,7 +313,7 @@ export default function WorkoutsReportScreen() {
                       styles.activityThumb,
                       {
                         backgroundColor:
-                          isWhite || isVolt ? 'rgba(17,19,24,0.08)' : '#272A30',
+                          isWhite || isVolt ? 'rgba(17,19,24,0.08)' : '#F3F4F6',
                         overflow: 'hidden',
                       },
                     ]}
@@ -329,7 +329,7 @@ export default function WorkoutsReportScreen() {
                       ) : (
                         <Dumbbell
                           size={18}
-                          color={isWhite || isVolt ? '#111318' : '#D4F74E'}
+                          color={isWhite || isVolt ? '#111318' : '#3F6212'}
                         />
                       );
                     })()}
@@ -387,7 +387,7 @@ export default function WorkoutsReportScreen() {
                 onPress={() => router.push(tool.route as any)}
                 activeOpacity={0.82}
               >
-                <Icon size={17} color="#D4F74E" />
+                <Icon size={17} color="#3F6212" />
                 <Text style={styles.aiToolLabel} numberOfLines={1}>{tool.label}</Text>
               </TouchableOpacity>
             );
@@ -401,7 +401,7 @@ export default function WorkoutsReportScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#121315',
+    backgroundColor: '#F4F5F7',
   },
   scrollContent: {
     paddingHorizontal: 18,
@@ -416,14 +416,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: '#1C1E22',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#272A30',
+    borderColor: '#E5E7EB',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    color: '#FFFFFF',
+    color: '#111318',
     fontSize: 18,
     fontWeight: '700',
     letterSpacing: -0.3,
@@ -502,15 +502,15 @@ const styles = StyleSheet.create({
     lineHeight: 12,
   },
   weightCard: {
-    backgroundColor: '#1C1E22',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#272A30',
+    borderColor: '#E5E7EB',
     borderRadius: 24,
     padding: 14,
     justifyContent: 'space-between',
   },
   weightTitle: {
-    color: '#FFFFFF',
+    color: '#111318',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -523,19 +523,19 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   weightLbl: {
-    color: '#71717A',
+    color: '#6B7280',
     fontSize: 10,
     fontWeight: '600',
   },
   weightVal: {
-    color: '#FFFFFF',
+    color: '#111318',
     fontSize: 12,
     fontWeight: '800',
   },
   weightTipBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F4F5F7',
     borderRadius: 12,
     padding: 8,
     gap: 6,
@@ -548,7 +548,7 @@ const styles = StyleSheet.create({
     lineHeight: 12,
   },
   sectionTitle: {
-    color: '#FFFFFF',
+    color: '#111318',
     fontSize: 19,
     fontWeight: '800',
     marginBottom: 12,
@@ -566,9 +566,9 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#1C1E22',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#272A30',
+    borderColor: '#E5E7EB',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -594,9 +594,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#D4F74E',
   },
   activityDark: {
-    backgroundColor: '#1C1E22',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#272A30',
+    borderColor: '#E5E7EB',
   },
   activityThumb: {
     width: 44,
@@ -657,14 +657,16 @@ const styles = StyleSheet.create({
   },
   aiToolBtn: {
     flex: 1,
-    backgroundColor: '#1C1E22',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     borderRadius: 16,
     paddingVertical: 12,
     alignItems: 'center',
     gap: 6,
   },
   aiToolLabel: {
-    color: '#FFFFFF',
+    color: '#111318',
     fontSize: 10,
     fontWeight: '700',
   },

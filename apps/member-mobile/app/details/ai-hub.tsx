@@ -37,11 +37,11 @@ import { PoseCoachService } from '../../src/services/ai/poseCoachService';
 import { EXERCISE_DATABASE } from '../../src/services/ai/exerciseDbService';
 import { GYM_EQUIPMENT_CATALOG } from '../../src/services/ai/gymMachineService';
 
-const BG = '#121315';
-const CARD_DARK = '#1D1F22';
+const BG = '#F4F5F7';
+const CARD_DARK = '#FFFFFF';
 const LIME = '#D4F74E';
-const WHITE = '#FFFFFF';
-const MUTED = '#8E929B';
+const WHITE = '#111318';
+const MUTED = '#6B7280';
 
 export default function AiHubScreen() {
   const insets = useSafeAreaInsets();
@@ -111,7 +111,7 @@ export default function AiHubScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Fixed Header */}
       <View style={styles.header}>

@@ -34,14 +34,19 @@ export default function TrainerScreen() {
     );
   }
 
-  const { name, specialization, experienceYears, bio, certifications } = trainer!;
+  const name = trainer?.name || 'GymDeck Coach';
+  const specialization = trainer?.specialization || 'Strength & Conditioning';
+  const experienceYears = trainer?.experienceYears ?? 0;
+  const bio = trainer?.bio;
+  const certifications = Array.isArray(trainer?.certifications) ? trainer.certifications : [];
 
   const initials = name
     .split(' ')
+    .filter(Boolean)
     .map((n) => n[0])
     .join('')
     .slice(0, 2)
-    .toUpperCase();
+    .toUpperCase() || 'GC';
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
@@ -141,12 +146,18 @@ export default function TrainerScreen() {
               },
             ]}
           >
-            {certifications.map((cert, idx) => (
-              <View key={idx} style={styles.certItem}>
-                <CheckCircle2 size={16} color={colors.status.success} style={{ marginTop: 2 }} />
-                <Text style={[styles.certText, { color: colors.textPrimary }]}>{cert}</Text>
-              </View>
-            ))}
+            {certifications.length > 0 ? (
+              certifications.map((cert, idx) => (
+                <View key={idx} style={styles.certItem}>
+                  <CheckCircle2 size={16} color={colors.status.success} style={{ marginTop: 2 }} />
+                  <Text style={[styles.certText, { color: colors.textPrimary }]}>{cert}</Text>
+                </View>
+              ))
+            ) : (
+              <Text style={[styles.certText, { color: colors.textSecondary }]}>
+                No trainer assigned yet. Ask your gym front desk to link a coach.
+              </Text>
+            )}
           </View>
         </View>
 

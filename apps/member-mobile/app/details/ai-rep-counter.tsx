@@ -46,11 +46,11 @@ import {
   LoggedWorkoutSet,
 } from '../../src/services/ai/types';
 
-const BG = '#121315';
-const CARD_DARK = '#1D1F22';
+const BG = '#F4F5F7';
+const CARD_DARK = '#FFFFFF';
 const LIME = '#D4F74E';
-const WHITE = '#FFFFFF';
-const MUTED = '#8E929B';
+const WHITE = '#111318';
+const MUTED = '#6B7280';
 
 const EXERCISES: ExerciseType[] = [
   'SQUAT',
@@ -215,7 +215,7 @@ export default function AiRepCounterScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -838,7 +838,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#26292E',
+    borderBottomColor: '#E5E7EB',
   },
   setName: { color: WHITE, fontSize: 14, fontWeight: '600' },
   setSub: { color: MUTED, fontSize: 12, marginTop: 2 },

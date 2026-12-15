@@ -49,12 +49,12 @@ const VIEW_BOX_MAP: Record<BodyViewMode, { viewBox: string; ratio: number }> = {
   back: { viewBox: '270 0 265 462', ratio: 462 / 265 },
 };
 
-const COLOR_SILHOUETTE = '#16181D';
-const COLOR_BODY_LITE = '#242830';
-const COLOR_MUSCLE_IDLE = '#3B424F';
+const COLOR_SILHOUETTE = '#E5E7EB';
+const COLOR_BODY_LITE = '#D1D5DB';
+const COLOR_MUSCLE_IDLE = '#B84233';
 const COLOR_MUSCLE_SELECTED = '#D4F74E';
-const COLOR_STROKE_IDLE = '#15171B';
-const COLOR_STROKE_SELECTED = '#F1FFA8';
+const COLOR_STROKE_IDLE = '#FFFFFF';
+const COLOR_STROKE_SELECTED = '#111318';
 
 function resolveHeatColor(intensity: number): string {
   if (intensity <= 0) return COLOR_MUSCLE_IDLE;

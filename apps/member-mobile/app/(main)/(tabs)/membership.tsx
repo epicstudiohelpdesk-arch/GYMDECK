@@ -42,7 +42,7 @@ export default function MembershipScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <ScrollView
         contentContainerStyle={[
@@ -51,7 +51,7 @@ export default function MembershipScreen() {
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor="#D4F74E" />
+          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor="#111318" />
         }
       >
         <Text style={styles.eyebrow}>SUBSCRIPTION</Text>
@@ -83,20 +83,20 @@ export default function MembershipScreen() {
         <View style={styles.detailsCard}>
           <View style={styles.detailRow}>
             <View style={styles.detailIcon}>
-              <Calendar size={16} color="#D4F74E" />
+              <Calendar size={16} color="#3F6212" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.detailLbl}>Billing Cycle</Text>
               <Text style={styles.detailVal}>Active Auto-Track</Text>
             </View>
-            <CheckCircle2 size={17} color="#D4F74E" />
+            <CheckCircle2 size={17} color="#4D7C0F" />
           </View>
 
           <View style={styles.divider} />
 
           <View style={styles.detailRow}>
             <View style={styles.detailIcon}>
-              <CreditCard size={16} color="#D4F74E" />
+              <CreditCard size={16} color="#3F6212" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.detailLbl}>Billing & Dues</Text>
@@ -104,18 +104,18 @@ export default function MembershipScreen() {
                 {isLinked ? 'Managed via Connected Gym' : 'Standalone Mode · No Gym Linked'}
               </Text>
             </View>
-            <CheckCircle2 size={17} color="#D4F74E" />
+            <CheckCircle2 size={17} color="#4D7C0F" />
           </View>
         </View>
 
         {/* Gym Actions */}
-        <View style={styles.detailsCard}>
+        <View style={[styles.detailsCard, { marginTop: 12 }]}>
           <TouchableOpacity
             style={styles.detailRow}
             onPress={() => router.push('/details/gym-payments' as any)}
           >
             <View style={styles.detailIcon}>
-              <CreditCard size={16} color="#D4F74E" />
+              <CreditCard size={16} color="#3F6212" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.detailLbl}>Fee Payment</Text>
@@ -129,7 +129,7 @@ export default function MembershipScreen() {
             onPress={() => router.push('/details/gym-store' as any)}
           >
             <View style={styles.detailIcon}>
-              <ShoppingBag size={16} color="#D4F74E" />
+              <ShoppingBag size={16} color="#3F6212" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.detailLbl}>Store</Text>
@@ -143,7 +143,7 @@ export default function MembershipScreen() {
             onPress={() => router.push('/(onboarding)/gym-linking' as any)}
           >
             <View style={styles.detailIcon}>
-              <QrCode size={16} color="#D4F74E" />
+              <QrCode size={16} color="#3F6212" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.detailLbl}>Connectivity</Text>
@@ -160,19 +160,19 @@ export default function MembershipScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#121315',
+    backgroundColor: '#F4F5F7',
   },
   scrollContent: {
     paddingHorizontal: 18,
   },
   eyebrow: {
-    color: '#D4F74E',
+    color: '#4D7C0F',
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.2,
   },
   title: {
-    color: '#FFFFFF',
+    color: '#111318',
     fontSize: 26,
     fontWeight: '800',
     letterSpacing: -0.5,
@@ -243,9 +243,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   detailsCard: {
-    backgroundColor: '#1C1E22',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#272A30',
+    borderColor: '#E5E7EB',
     borderRadius: 24,
     overflow: 'hidden',
   },
@@ -258,24 +258,24 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: 'rgba(212, 247, 78, 0.12)',
+    backgroundColor: '#ECFCCB',
     alignItems: 'center',
     justifyContent: 'center',
   },
   detailLbl: {
-    color: '#71717A',
+    color: '#6B7280',
     fontSize: 11,
     fontWeight: '600',
   },
   detailVal: {
-    color: '#FFFFFF',
+    color: '#111318',
     fontSize: 14.5,
     fontWeight: '700',
     marginTop: 2,
   },
   divider: {
     height: 1,
-    backgroundColor: '#272A30',
+    backgroundColor: '#F1F5F9',
     marginLeft: 64,
   },
 });

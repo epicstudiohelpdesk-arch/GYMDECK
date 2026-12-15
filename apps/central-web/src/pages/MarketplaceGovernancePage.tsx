@@ -1,11 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   CreditCard,
   ExternalLink,
   FileText,
+  ImageIcon,
   PackageCheck,
   RefreshCw,
+  Search,
   Settings,
   ShieldAlert,
   Store,
@@ -42,6 +44,11 @@ export const MarketplaceGovernancePage: React.FC = () => {
   const [returnsList, setReturnsList] = useState<any[]>([]);
   const [disputesList, setDisputesList] = useState<any[]>([]);
   const [configData, setConfigData] = useState<any>(null);
+  const [liveConnected, setLiveConnected] = useState<boolean>(false);
+  const [productStatusFilter, setProductStatusFilter] = useState<
+    'ALL' | 'PENDING_REVIEW' | 'LIVE' | 'REJECTED' | 'DRAFT'
+  >('ALL');
+  const [productSearch, setProductSearch] = useState<string>('');
 
   // Action modal / prompt state
   const [reasonInputs, setReasonInputs] = useState<Record<string, string>>({});
@@ -117,9 +124,104 @@ export const MarketplaceGovernancePage: React.FC = () => {
     loadData();
     const timer = window.setInterval(() => {
       void loadData(true);
-    }, 10000);
+    }, liveConnected ? 30000 : 8000);
     return () => window.clearInterval(timer);
+  }, [loadData, liveConnected]);
+
+  useEffect(() => {
+    const token = centralApi.getAccessToken();
+    if (!token) return;
+
+    let disposed = false;
+    let ws: WebSocket | null = null;
+    let reconnectTimer: number | null = null;
+    let pingTimer: number | null = null;
+
+    const connect = () => {
+      if (disposed) return;
+      const latestToken = centralApi.getAccessToken();
+      if (!latestToken) return;
+
+      ws = new WebSocket(centralApi.getWebSocketUrl('/v1/marketplace/events'));
+      ws.onopen = () => {
+        if (disposed || !ws) return;
+        ws.send(JSON.stringify({ type: 'AUTH', token: latestToken, clientType: 'CENTRAL' }));
+        pingTimer = window.setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'PING' }));
+          }
+        }, 25000);
+      };
+      ws.onmessage = (evt) => {
+        try {
+          const parsed = JSON.parse(String(evt.data || ''));
+          if (parsed?.type === 'CONNECTED') {
+            setLiveConnected(true);
+            return;
+          }
+          if (parsed?.type === 'MARKETPLACE_EVENT') {
+            void loadData(true);
+          }
+        } catch {
+          // Ignore malformed WS message
+        }
+      };
+      ws.onclose = () => {
+        setLiveConnected(false);
+        if (pingTimer) window.clearInterval(pingTimer);
+        if (!disposed) {
+          reconnectTimer = window.setTimeout(connect, 3000);
+        }
+      };
+      ws.onerror = () => {
+        setLiveConnected(false);
+      };
+    };
+
+    connect();
+
+    return () => {
+      disposed = true;
+      setLiveConnected(false);
+      if (pingTimer) window.clearInterval(pingTimer);
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      try {
+        ws?.close();
+      } catch {
+        // Ignore
+      }
+    };
   }, [loadData]);
+
+  const moderationCounts = useMemo(() => {
+    return {
+      ALL: products.length,
+      PENDING_REVIEW: products.filter((p) => p.status === 'PENDING_REVIEW').length,
+      LIVE: products.filter((p) => p.status === 'LIVE' || p.status === 'OUT_OF_STOCK').length,
+      REJECTED: products.filter((p) => p.status === 'REJECTED' || p.status === 'TAKEN_DOWN').length,
+      DRAFT: products.filter((p) => p.status === 'DRAFT').length,
+    };
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    const list = products.filter((p) => {
+      if (productStatusFilter === 'PENDING_REVIEW' && p.status !== 'PENDING_REVIEW') return false;
+      if (productStatusFilter === 'LIVE' && p.status !== 'LIVE' && p.status !== 'OUT_OF_STOCK') return false;
+      if (productStatusFilter === 'REJECTED' && p.status !== 'REJECTED' && p.status !== 'TAKEN_DOWN') return false;
+      if (productStatusFilter === 'DRAFT' && p.status !== 'DRAFT') return false;
+      if (q) {
+        const hay = `${p.title || ''} ${p.brand || ''} ${p.sellerName || ''} ${p.category || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      if (a.status === 'PENDING_REVIEW' && b.status !== 'PENDING_REVIEW') return -1;
+      if (b.status === 'PENDING_REVIEW' && a.status !== 'PENDING_REVIEW') return 1;
+      return 0;
+    });
+  }, [products, productStatusFilter, productSearch]);
 
   const handleAction = async (label: string, fn: () => Promise<unknown>) => {
     setError(null);
@@ -640,70 +742,273 @@ export const MarketplaceGovernancePage: React.FC = () => {
       ) : null}
 
       {tab === 'moderation' ? (
-        <div className="space-y-3">
-          {products.length === 0 ? (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 rounded-xl border border-central-border bg-central-surface p-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { key: 'ALL', label: 'All Products', count: moderationCounts.ALL },
+                  { key: 'PENDING_REVIEW', label: 'Pending Review', count: moderationCounts.PENDING_REVIEW },
+                  { key: 'LIVE', label: 'Live on Shop', count: moderationCounts.LIVE },
+                  { key: 'REJECTED', label: 'Rejected / Down', count: moderationCounts.REJECTED },
+                  { key: 'DRAFT', label: 'Seller Drafts', count: moderationCounts.DRAFT },
+                ] as const
+              ).map((pill) => {
+                const active = productStatusFilter === pill.key;
+                return (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    onClick={() => setProductStatusFilter(pill.key)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'border-central-accent bg-central-accent text-white'
+                        : 'border-central-border bg-white text-central-ink-muted hover:text-central-ink'
+                    }`}
+                  >
+                    <span>{pill.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        active
+                          ? 'bg-white/20 text-white'
+                          : pill.key === 'PENDING_REVIEW' && pill.count > 0
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-black/5 text-central-ink-subtle'
+                      }`}
+                    >
+                      {pill.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 lg:w-64">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-central-ink-subtle" />
+                <input
+                  type="text"
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder="Search title, brand, seller..."
+                  className="w-full rounded-lg border border-central-border bg-white py-1.5 pl-8 pr-3 text-xs text-central-ink"
+                />
+              </div>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold ${
+                  liveConnected
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${liveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}
+                />
+                {liveConnected ? 'Live Sync' : 'Auto Poll'}
+              </span>
+            </div>
+          </div>
+
+          {filteredProducts.length === 0 ? (
             <div className="rounded-xl border border-central-border bg-central-surface p-8 text-center text-sm text-central-ink-muted">
-              No marketplace products submitted yet.
+              No marketplace products match the current filter.
             </div>
           ) : (
-            products.map((p) => (
-              <div
-                key={p.id}
-                className="flex flex-col gap-3 rounded-xl border border-central-border bg-central-surface p-4 lg:flex-row lg:items-center lg:justify-between"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-central-ink">{p.title}</span>
-                    <span className="rounded bg-black/5 px-2 py-0.5 text-[11px] font-semibold">
-                      {p.status}
-                    </span>
-                    <span className="text-xs text-central-ink-subtle">
-                      {p.category} · {p.sellerName}
-                    </span>
+            filteredProducts.map((p) => {
+              const images: string[] = Array.isArray(p.imagesJson) ? p.imagesJson : [];
+              const primaryImg = centralApi.resolveAssetUrl(images[0]);
+              const statusTone =
+                p.status === 'LIVE'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : p.status === 'PENDING_REVIEW'
+                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                    : p.status === 'REJECTED' || p.status === 'TAKEN_DOWN'
+                      ? 'border-red-200 bg-red-50 text-red-700'
+                      : 'border-slate-200 bg-slate-100 text-slate-700';
+
+              return (
+                <div
+                  key={p.id}
+                  className="rounded-xl border border-central-border bg-central-surface p-4 shadow-sm"
+                >
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="flex flex-1 gap-4">
+                      <div className="shrink-0 space-y-2">
+                        {primaryImg ? (
+                          <a
+                            href={primaryImg}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block h-24 w-24 overflow-hidden rounded-xl border border-central-border bg-slate-50"
+                            title="Inspect product image"
+                          >
+                            <img
+                              src={primaryImg}
+                              alt={p.title}
+                              className="h-full w-full object-cover"
+                            />
+                          </a>
+                        ) : (
+                          <div className="flex h-24 w-24 items-center justify-center rounded-xl border border-dashed border-central-border bg-slate-50 text-central-ink-subtle">
+                            <ImageIcon className="h-6 w-6 opacity-50" />
+                          </div>
+                        )}
+                        {images.length > 1 ? (
+                          <div className="flex gap-1">
+                            {images.slice(1, 4).map((imgUrl, idx) => {
+                              const resolved = centralApi.resolveAssetUrl(imgUrl);
+                              if (!resolved) return null;
+                              return (
+                                <a
+                                  key={`${p.id}-img-${idx}`}
+                                  href={resolved}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block h-7 w-7 overflow-hidden rounded border border-central-border bg-slate-50"
+                                >
+                                  <img src={resolved} alt="" className="h-full w-full object-cover" />
+                                </a>
+                              );
+                            })}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="flex-1 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-base font-semibold text-central-ink">{p.title}</span>
+                          <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusTone}`}>
+                            {p.status}
+                          </span>
+                          <span className="rounded bg-black/5 px-2 py-0.5 text-[11px] font-medium text-central-ink-subtle">
+                            {p.category}
+                          </span>
+                        </div>
+
+                        <div className="text-xs text-central-ink-muted">
+                          Seller: <strong className="text-central-ink">{p.sellerName}</strong> ({p.sellerType} · {p.sellerStatus}) · Brand: <strong className="text-central-ink">{p.brand}</strong>
+                          {p.fssaiLicense ? <> · FSSAI: <strong className="font-mono text-central-ink">{p.fssaiLicense}</strong></> : null}
+                        </div>
+
+                        {p.description ? (
+                          <p className="text-xs leading-relaxed text-central-ink-muted line-clamp-2">
+                            {p.description}
+                          </p>
+                        ) : null}
+
+                        {p.ingredients ? (
+                          <div className="text-[11px] text-central-ink-subtle">
+                            <span className="font-semibold text-central-ink-muted">Ingredients:</span> {p.ingredients}
+                          </div>
+                        ) : null}
+
+                        <div className="flex flex-wrap gap-1.5 text-[11px]">
+                          {p.supportsGymPickup ? (
+                            <span className="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
+                              Gym Pickup
+                            </span>
+                          ) : null}
+                          {p.supportsSelfDelivery ? (
+                            <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 font-medium text-blue-700">
+                              Self Delivery
+                            </span>
+                          ) : null}
+                          {p.supportsPlatformCourier ? (
+                            <span className="rounded border border-purple-200 bg-purple-50 px-2 py-0.5 font-medium text-purple-700">
+                              Platform Courier
+                            </span>
+                          ) : null}
+                        </div>
+
+                        {Array.isArray(p.variants) && p.variants.length > 0 ? (
+                          <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                            {p.variants.map((v: any) => (
+                              <div
+                                key={v.id}
+                                className="flex items-center justify-between rounded-lg border border-central-border bg-black/[0.02] px-2.5 py-1.5 text-xs"
+                              >
+                                <div>
+                                  <div className="font-semibold text-central-ink">
+                                    {[v.flavour, v.sizeLabel].filter(Boolean).join(' · ') || v.sku}
+                                  </div>
+                                  <div className="font-mono text-[10px] text-central-ink-subtle">
+                                    {v.sku}
+                                    {v.batchNumber ? ` · Batch ${v.batchNumber}` : ''}
+                                    {v.expiryDate ? ` · Exp ${String(v.expiryDate).slice(0, 10)}` : ''}
+                                  </div>
+                                </div>
+                                <div className="text-right">
+                                  <div className="font-bold text-central-ink">
+                                    {formatInr(v.priceMinor)}
+                                    {v.mrpMinor > v.priceMinor ? (
+                                      <span className="ml-1 text-[10px] font-normal text-central-ink-subtle line-through">
+                                        {formatInr(v.mrpMinor)}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <div className="text-[10px] font-semibold text-central-ink-muted">
+                                    Stock: {v.availableQty} avail
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+
+                        {p.moderationReason ? (
+                          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
+                            Moderation Note: {p.moderationReason}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-col lg:items-end">
+                      <input
+                        type="text"
+                        placeholder="Review note / rejection reason..."
+                        value={reasonInputs[p.id] || ''}
+                        onChange={(e) => setReasonInputs({ ...reasonInputs, [p.id]: e.target.value })}
+                        className="w-56 rounded-lg border border-central-border bg-white px-2.5 py-1.5 text-xs text-central-ink"
+                      />
+                      <div className="flex items-center gap-2">
+                        {p.status !== 'LIVE' ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleAction(`Approved ${p.title} LIVE on Member Shop`, () =>
+                                centralApi.moderateMarketplaceProduct(p.id, { action: 'APPROVE' })
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Approve & Publish LIVE
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleAction(
+                              `${p.status === 'LIVE' ? 'Took down' : 'Rejected'} product ${p.title}`,
+                              () =>
+                                centralApi.moderateMarketplaceProduct(p.id, {
+                                  action: p.status === 'LIVE' ? 'TAKE_DOWN' : 'REJECT',
+                                  reason: reasonInputs[p.id] || 'Policy or compliance review required',
+                                })
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          {p.status === 'LIVE' ? 'Take Down' : 'Reject'}
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-xs text-central-ink-muted">
-                    Brand: {p.brand} · FSSAI: {p.fssaiLicense || 'N/A'} · Variants: {p.variants?.length || 0}
-                  </div>
-                  {p.ingredients ? (
-                    <div className="text-xs text-central-ink-subtle">Ingredients: {p.ingredients}</div>
-                  ) : null}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="text"
-                    placeholder="Moderation note"
-                    value={reasonInputs[p.id] || ''}
-                    onChange={(e) => setReasonInputs({ ...reasonInputs, [p.id]: e.target.value })}
-                    className="rounded-lg border border-central-border px-2.5 py-1 text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleAction(`Approved product ${p.title}`, () =>
-                        centralApi.moderateMarketplaceProduct(p.id, { action: 'APPROVE' })
-                      )
-                    }
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                  >
-                    Approve LIVE
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleAction(`Took down product ${p.title}`, () =>
-                        centralApi.moderateMarketplaceProduct(p.id, {
-                          action: p.status === 'LIVE' ? 'TAKE_DOWN' : 'REJECT',
-                          reason: reasonInputs[p.id] || 'Policy or compliance violation',
-                        })
-                      )
-                    }
-                    className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
-                  >
-                    {p.status === 'LIVE' ? 'Take Down' : 'Reject'}
-                  </button>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       ) : null}

@@ -30,6 +30,10 @@ import {
   maskUpiVpa,
 } from './types';
 import { emitMarketplaceNotification } from './notificationHelper';
+import {
+  invalidateMarketplaceCatalogCaches,
+  marketplaceRealtimeHub,
+} from './cacheAndEvents';
 
 export interface ApplySellerInput {
   sellerType?: 'GYM_OWNER' | 'EXTERNAL_SUPPLIER';
@@ -386,7 +390,14 @@ export class MarketplaceSellerService {
         .set({ ...values, status: nextStatus, rejectionReason: null })
         .where(eq(marketplaceSellers.id, existing.id))
         .returning();
-      return this.getSellerById(updated!.id);
+      const dto = await this.getSellerById(updated!.id);
+      marketplaceRealtimeHub.publish({
+        type: 'seller.applied',
+        gymId: updated!.gymId,
+        sellerId: updated!.id,
+        status: updated!.status,
+      });
+      return dto;
     }
 
     const [created] = await db
@@ -398,7 +409,14 @@ export class MarketplaceSellerService {
       })
       .returning();
 
-    return this.getSellerById(created!.id);
+    const dto = await this.getSellerById(created!.id);
+    marketplaceRealtimeHub.publish({
+      type: 'seller.applied',
+      gymId: created!.gymId,
+      sellerId: created!.id,
+      status: created!.status,
+    });
+    return dto;
   }
 
   /**
@@ -482,7 +500,14 @@ export class MarketplaceSellerService {
       actorType: seller.sellerType === 'GYM_OWNER' ? 'OWNER' : 'SELLER',
     });
 
-    return this.getSellerById(updated!.id);
+    const dto = await this.getSellerById(updated!.id);
+    marketplaceRealtimeHub.publish({
+      type: 'seller.submitted',
+      gymId: updated!.gymId,
+      sellerId: updated!.id,
+      status: 'UNDER_REVIEW',
+    });
+    return dto;
   }
 
   /**
@@ -591,6 +616,15 @@ export class MarketplaceSellerService {
           : params.reason || `Your seller status changed to ${nextStatus}.`,
       payload: { entityType: 'SELLER', entityId: seller.id, status: nextStatus },
       priority: 'HIGH',
+    });
+
+    invalidateMarketplaceCatalogCaches();
+    marketplaceRealtimeHub.publish({
+      type: 'seller.reviewed',
+      gymId: seller.gymId,
+      sellerId: seller.id,
+      status: nextStatus,
+      meta: { displayName: seller.displayName },
     });
 
     return this.getSellerById(seller.id);
@@ -734,6 +768,13 @@ export class MarketplaceSellerService {
           );
         await tx.delete(marketplaceSellers).where(eq(marketplaceSellers.id, seller.id));
       });
+      invalidateMarketplaceCatalogCaches();
+      marketplaceRealtimeHub.publish({
+        type: 'seller.reviewed',
+        gymId: seller.gymId,
+        sellerId: seller.id,
+        status: 'DELETED',
+      });
       return { deleted: true, mode: 'HARD_DELETED' };
     }
 
@@ -776,6 +817,14 @@ export class MarketplaceSellerService {
         action: 'SELLER_ACCOUNT_DELETED',
         actorType: 'OWNER',
       });
+    });
+
+    invalidateMarketplaceCatalogCaches();
+    marketplaceRealtimeHub.publish({
+      type: 'seller.reviewed',
+      gymId: seller.gymId,
+      sellerId: seller.id,
+      status: 'DELETED',
     });
 
     return { deleted: true, mode: 'ARCHIVED' };

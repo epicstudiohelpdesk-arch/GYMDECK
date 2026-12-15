@@ -31,12 +31,12 @@ import {
   type TransformationMediaRecord,
 } from '../../src/services/media/TransformationMediaService';
 
-const BG = '#121315';
-const CARD = '#1D1F22';
-const BORDER = '#26292E';
+const BG = '#F4F5F7';
+const CARD = '#FFFFFF';
+const BORDER = '#E5E7EB';
 const LIME = '#D4F74E';
-const WHITE = '#FFFFFF';
-const MUTED = '#8E929B';
+const WHITE = '#111318';
+const MUTED = '#6B7280';
 
 export default function TransformationScreen() {
   const insets = useSafeAreaInsets();
@@ -83,7 +83,7 @@ export default function TransformationScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
           <ChevronLeft size={20} color={WHITE} />

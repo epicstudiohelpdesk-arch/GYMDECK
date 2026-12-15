@@ -39,11 +39,11 @@ import {
 } from '../../src/services/ai/exerciseTranslations';
 import { VoiceCoachService } from '../../src/services/ai/voiceCoachService';
 
-const BG = '#121315';
-const CARD_DARK = '#1D1F22';
+const BG = '#F4F5F7';
+const CARD_DARK = '#FFFFFF';
 const LIME = '#D4F74E';
-const WHITE = '#FFFFFF';
-const MUTED = '#8E929B';
+const WHITE = '#111318';
+const MUTED = '#6B7280';
 
 export default function ExerciseLibraryScreen() {
   const insets = useSafeAreaInsets();
@@ -95,7 +95,7 @@ export default function ExerciseLibraryScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -317,7 +317,7 @@ export default function ExerciseLibraryScreen() {
                   </View>
 
                   <TouchableOpacity
-                    style={[styles.launchPoseBtn, { backgroundColor: '#26292E', marginBottom: 8 }]}
+                    style={[styles.launchPoseBtn, { backgroundColor: '#E5E7EB', marginBottom: 8 }]}
                     onPress={() => router.push(`/details/exercise-detail?id=${ex.id}` as any)}
                   >
                     <BookOpen size={15} color={LIME} />
@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
   saveIconBtn: { padding: 4 },
   cardBody: {
     borderTopWidth: 1,
-    borderTopColor: '#26292E',
+    borderTopColor: '#E5E7EB',
     paddingTop: 12,
     gap: 8,
   },

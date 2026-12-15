@@ -112,6 +112,7 @@ const CreateProductSchema = z.object({
   supportsGymPickup: z.boolean().optional(),
   supportsSelfDelivery: z.boolean().optional(),
   supportsPlatformCourier: z.boolean().optional(),
+  autoSubmit: z.boolean().optional(),
   variants: z.array(VariantInputSchema).min(1).max(20),
 });
 

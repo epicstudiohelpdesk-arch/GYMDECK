@@ -30,12 +30,12 @@ import { ExerciseTutorialPlayer } from '../../src/components/ai/ExerciseTutorial
 import { VoiceCoachService } from '../../src/services/ai/voiceCoachService';
 import { OpenGymEngine } from '../../src/services/opengym/openGymEngine';
 
-const BG = '#121315';
-const CARD = '#1D1F22';
-const BORDER = '#26292E';
+const BG = '#F4F5F7';
+const CARD = '#FFFFFF';
+const BORDER = '#E5E7EB';
 const LIME = '#D4F74E';
-const WHITE = '#FFFFFF';
-const MUTED = '#8E929B';
+const WHITE = '#111318';
+const MUTED = '#6B7280';
 
 export default function ExerciseDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -122,7 +122,7 @@ export default function ExerciseDetailScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#26292E',
+    backgroundColor: '#E5E7EB',
     alignItems: 'center',
     justifyContent: 'center',
   },

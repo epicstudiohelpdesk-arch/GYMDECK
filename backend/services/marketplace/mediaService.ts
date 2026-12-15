@@ -391,6 +391,7 @@ export class MarketplaceMediaService {
     return {
       buffer: fs.readFileSync(diskPath),
       mimeType: asset.mimeType,
+      sha256: asset.sha256,
     };
   }
 

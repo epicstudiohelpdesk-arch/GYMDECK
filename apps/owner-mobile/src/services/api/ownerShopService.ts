@@ -79,6 +79,7 @@ export interface MarketplaceProductDto {
   description: string;
   ingredients: string | null;
   fssaiLicense: string | null;
+  imagesJson?: string[];
   status: 'DRAFT' | 'PENDING_REVIEW' | 'LIVE' | 'REJECTED' | 'TAKEN_DOWN' | 'OUT_OF_STOCK';
   moderationReason: string | null;
   supportsGymPickup: boolean;
@@ -203,6 +204,7 @@ export class OwnerShopService {
     supportsGymPickup?: boolean;
     supportsSelfDelivery?: boolean;
     supportsPlatformCourier?: boolean;
+    autoSubmit?: boolean;
     variants: Array<{
       sku: string;
       flavour?: string | null;

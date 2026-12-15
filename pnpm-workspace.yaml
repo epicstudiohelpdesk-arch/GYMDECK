@@ -11,6 +11,7 @@ allowBuilds:
   core-js: false
   es5-ext: false
   esbuild: true
+  sharp: true
 
 overrides:
   "esbuild": "0.25.12"

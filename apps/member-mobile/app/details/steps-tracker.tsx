@@ -43,11 +43,11 @@ import {
   estimatedStepLengthCm,
 } from '../../src/services/stepsyService';
 
-const BG = '#121315';
-const CARD_DARK = '#1D1F22';
+const BG = '#F4F5F7';
+const CARD_DARK = '#FFFFFF';
 const LIME = '#D4F74E';
-const WHITE = '#FFFFFF';
-const MUTED = '#8E929B';
+const WHITE = '#111318';
+const MUTED = '#6B7280';
 
 export default function StepsTrackerScreen() {
   const insets = useSafeAreaInsets();
@@ -162,7 +162,7 @@ export default function StepsTrackerScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -1013,7 +1013,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#26292E',
+    borderBottomColor: '#E5E7EB',
   },
   recTitle: { color: WHITE, fontSize: 14, fontWeight: '700' },
   recSub: { color: MUTED, fontSize: 11, marginTop: 2 },

@@ -35,6 +35,10 @@ import {
 } from './types';
 import { dashboardService } from '../member/dashboardService';
 import { emitMarketplaceNotification } from './notificationHelper';
+import {
+  invalidateMarketplaceCatalogCaches,
+  marketplaceRealtimeHub,
+} from './cacheAndEvents';
 import { decryptField } from '../../shared/security/fieldEncryption';
 
 export interface CheckoutPlaceOrderInput {
@@ -505,6 +509,22 @@ export class MarketplaceOrderService {
               orderRef: checkoutGroupId.slice(0, 12),
             });
 
+      invalidateMarketplaceCatalogCaches();
+      marketplaceRealtimeHub.publish({
+        type: 'product.stock_updated',
+        gymId,
+        memberId,
+      });
+      for (const s of sellerNotifications) {
+        marketplaceRealtimeHub.publish({
+          type: 'order.created',
+          gymId: s.sellerGymId || gymId,
+          orderId: s.orderId,
+          memberId,
+          status: 'PLACED',
+        });
+      }
+
       return {
         checkoutGroupId,
         paymentId: paymentRes.rows[0]!.id,
@@ -613,6 +633,12 @@ export class MarketplaceOrderService {
       );
 
       await client.query('COMMIT');
+      marketplaceRealtimeHub.publish({
+        type: 'payment.utr_submitted',
+        gymId: payment.gym_id,
+        memberId: payment.member_id,
+        status: 'UNDER_REVIEW',
+      });
       return {
         paymentId,
         status: 'UNDER_REVIEW',
@@ -703,6 +729,13 @@ export class MarketplaceOrderService {
           priority: 'HIGH',
         });
 
+        marketplaceRealtimeHub.publish({
+          type: 'payment.verified',
+          gymId: payment.gym_id,
+          memberId: payment.member_id,
+          status: 'REJECTED',
+        });
+
         return { paymentId: payment.id, status: 'REJECTED' };
       }
 
@@ -788,6 +821,13 @@ export class MarketplaceOrderService {
           payload: { entityType: 'ORDER', entityId: n.orderId },
           priority: 'HIGH',
         });
+        marketplaceRealtimeHub.publish({
+          type: 'payment.verified',
+          gymId: n.gymId,
+          memberId: n.memberId,
+          orderId: n.orderId,
+          status: 'APPROVED',
+        });
       }
 
       return { paymentId: payment.id, status: 'APPROVED', verifiedOrders: ordersRes.rows.length };
@@ -857,6 +897,15 @@ export class MarketplaceOrderService {
       });
 
       await client.query('COMMIT');
+      invalidateMarketplaceCatalogCaches();
+      marketplaceRealtimeHub.publish({
+        type: 'order.updated',
+        gymId: ord.gym_id,
+        sellerId: ord.seller_id,
+        orderId: ord.id,
+        memberId: ord.member_id,
+        status: 'PAID',
+      });
       return { orderId: ord.id, status: 'PAID' };
     } catch (err) {
       await client.query('ROLLBACK');
@@ -1063,6 +1112,20 @@ export class MarketplaceOrderService {
       );
 
       await client.query('COMMIT');
+      invalidateMarketplaceCatalogCaches();
+      marketplaceRealtimeHub.publish({
+        type: 'product.stock_updated',
+        gymId,
+        memberId,
+      });
+      marketplaceRealtimeHub.publish({
+        type: 'order.updated',
+        gymId,
+        sellerId: ord.seller_id,
+        orderId: ord.id,
+        memberId,
+        status: 'CANCELLED',
+      });
       return { orderId: ord.id, status: 'CANCELLED' };
     } catch (err) {
       await client.query('ROLLBACK');

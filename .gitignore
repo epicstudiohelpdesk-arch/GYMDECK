@@ -54,3 +54,7 @@ auto.key
 *.crt
 *.key
 apps/cctv-edge-gateway/bin/mediamtx
+
+# Runtime marketplace uploads / test media artifacts
+backend/.storage/marketplace/products/
+backend/.storage/marketplace/kyc/9ee781c5-6500-418e-b6f0-98f9701c7189/

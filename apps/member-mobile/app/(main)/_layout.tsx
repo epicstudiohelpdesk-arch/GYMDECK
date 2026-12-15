@@ -28,7 +28,7 @@ export default function MainLayout() {
         headerShown: false,
         animation: 'fade',
         contentStyle: {
-          backgroundColor: mode === 'dark' ? '#090A0F' : '#F8FAFC',
+          backgroundColor: '#F4F5F7',
         },
       }}
     >

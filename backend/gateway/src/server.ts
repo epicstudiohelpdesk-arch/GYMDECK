@@ -12,9 +12,11 @@ import { communicationRetentionWorker } from '../../services/communications/rete
 import { whatsappWorker } from '../../services/whatsapp/worker';
 import { startEmailWorker, stopEmailWorker } from '../../services/email/deliveryWorker';
 import { cctvSignalingService } from '../../services/cctv/cctvSignalingService';
+import { marketplaceRealtimeHub } from '../../services/marketplace';
 
 let server: Server | null = null;
 let wss: WebSocketServer | null = null;
+let marketplaceWss: WebSocketServer | null = null;
 
 export function startServer(): Server {
   const app = createApp();
@@ -24,11 +26,19 @@ export function startServer(): Server {
   wss = new WebSocketServer({ noServer: true });
   cctvSignalingService.init(wss);
 
+  // Initialize Marketplace Real-Time Event WebSocket server
+  marketplaceWss = new WebSocketServer({ noServer: true });
+  marketplaceRealtimeHub.init(marketplaceWss);
+
   server.on('upgrade', (request, socket, head) => {
     const pathname = new URL(request.url || '', `http://${request.headers.host}`).pathname;
     if (pathname === '/v1/cctv/signaling') {
       wss!.handleUpgrade(request, socket, head, (ws) => {
         wss!.emit('connection', ws, request);
+      });
+    } else if (pathname === '/v1/marketplace/events') {
+      marketplaceWss!.handleUpgrade(request, socket, head, (ws) => {
+        marketplaceWss!.emit('connection', ws, request);
       });
     } else {
       socket.destroy();
@@ -58,6 +68,7 @@ export function startServer(): Server {
 // Graceful Shutdown Logic
 async function handleShutdown(signal: string): Promise<void> {
   logger.info(`[Lifecycle] Received ${signal}. Commencing graceful shutdown...`);
+  marketplaceRealtimeHub.shutdown();
   stopEmailWorker();
   whatsappWorker.stop();
   communicationRetentionWorker.stop();

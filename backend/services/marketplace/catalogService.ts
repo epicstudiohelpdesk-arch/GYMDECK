@@ -19,6 +19,10 @@ import {
   slugifyTitle,
 } from './types';
 import { emitMarketplaceNotification } from './notificationHelper';
+import {
+  invalidateMarketplaceCatalogCaches,
+  marketplaceRealtimeHub,
+} from './cacheAndEvents';
 
 export interface CreateProductInput {
   sellerId: string;
@@ -34,6 +38,7 @@ export interface CreateProductInput {
   supportsGymPickup?: boolean;
   supportsSelfDelivery?: boolean;
   supportsPlatformCourier?: boolean;
+  autoSubmit?: boolean;
   variants?: Array<UpsertVariantInput>;
 }
 
@@ -181,6 +186,20 @@ export class MarketplaceCatalogService {
       return product!;
     });
 
+    if (input.autoSubmit && input.variants?.length) {
+      return this.submitForModeration(seller.id, created.id);
+    }
+
+    invalidateMarketplaceCatalogCaches();
+    marketplaceRealtimeHub.publish({
+      type: 'product.created',
+      gymId: input.gymId ?? seller.gymId,
+      sellerId: seller.id,
+      productId: created.id,
+      status: 'DRAFT',
+      meta: { title: created.title },
+    });
+
     return this.getProductDetailForSeller(seller.id, created.id);
   }
 
@@ -233,6 +252,14 @@ export class MarketplaceCatalogService {
         .returning();
       if (!updated) throw AppError.notFound('Variant not found.');
       await this.syncProductAvailability(product.id);
+      invalidateMarketplaceCatalogCaches();
+      marketplaceRealtimeHub.publish({
+        type: 'product.stock_updated',
+        gymId: product.gymId,
+        sellerId: product.sellerId,
+        productId: product.id,
+        status: product.status,
+      });
       return updated;
     }
 
@@ -256,6 +283,14 @@ export class MarketplaceCatalogService {
       .returning();
 
     await this.syncProductAvailability(product.id);
+    invalidateMarketplaceCatalogCaches();
+    marketplaceRealtimeHub.publish({
+      type: 'product.stock_updated',
+      gymId: product.gymId,
+      sellerId: product.sellerId,
+      productId: product.id,
+      status: product.status,
+    });
     return inserted!;
   }
 
@@ -289,6 +324,7 @@ export class MarketplaceCatalogService {
         .update(marketplaceProducts)
         .set({ status: nextStatus, updatedAt: new Date() })
         .where(eq(marketplaceProducts.id, productId));
+      invalidateMarketplaceCatalogCaches();
     }
   }
 
@@ -351,6 +387,16 @@ export class MarketplaceCatalogService {
         flagsTriggered: compliance.flags,
         actorType: seller.sellerType === 'GYM_OWNER' ? 'OWNER' : 'SELLER',
       });
+    });
+
+    invalidateMarketplaceCatalogCaches();
+    marketplaceRealtimeHub.publish({
+      type: 'product.submitted',
+      gymId: product.gymId ?? seller.gymId,
+      sellerId: seller.id,
+      productId: product.id,
+      status: 'PENDING_REVIEW',
+      meta: { title: product.title, brand: product.brand, category: product.category },
     });
 
     return this.getProductDetailForSeller(seller.id, product.id);
@@ -436,6 +482,16 @@ export class MarketplaceCatalogService {
       priority: 'HIGH',
     });
 
+    invalidateMarketplaceCatalogCaches();
+    marketplaceRealtimeHub.publish({
+      type: 'product.moderated',
+      gymId: product.gymId ?? seller?.gymId,
+      sellerId: product.sellerId,
+      productId: product.id,
+      status: nextStatus,
+      meta: { title: product.title },
+    });
+
     return toProductDto(
       { ...product, status: nextStatus, moderationReason: params.reason?.trim() || null },
       variants
@@ -483,7 +539,7 @@ export class MarketplaceCatalogService {
   }
 
   async listProductsForAdmin(statusFilter?: string) {
-    const rows = await db
+    const baseQuery = db
       .select({
         product: marketplaceProducts,
         sellerName: marketplaceSellers.displayName,
@@ -491,10 +547,14 @@ export class MarketplaceCatalogService {
         sellerStatus: marketplaceSellers.status,
       })
       .from(marketplaceProducts)
-      .innerJoin(marketplaceSellers, eq(marketplaceProducts.sellerId, marketplaceSellers.id))
-      .orderBy(desc(marketplaceProducts.updatedAt));
+      .innerJoin(marketplaceSellers, eq(marketplaceProducts.sellerId, marketplaceSellers.id));
 
-    const filtered = statusFilter ? rows.filter((r) => r.product.status === statusFilter) : rows;
+    const filtered = statusFilter
+      ? await baseQuery
+          .where(eq(marketplaceProducts.status, statusFilter))
+          .orderBy(desc(marketplaceProducts.updatedAt))
+      : await baseQuery.orderBy(desc(marketplaceProducts.updatedAt));
+
     if (!filtered.length) return [];
 
     const variants = await db

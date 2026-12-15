@@ -39,11 +39,11 @@ import {
 } from '../../src/services/opengym/openGymEngine';
 import { EXERCISE_DATABASE } from '../../src/services/ai/exerciseDbService';
 
-const BG = '#121315';
-const CARD_DARK = '#1D1F22';
+const BG = '#F4F5F7';
+const CARD_DARK = '#FFFFFF';
 const LIME = '#D4F74E';
-const WHITE = '#FFFFFF';
-const MUTED = '#8E929B';
+const WHITE = '#111318';
+const MUTED = '#6B7280';
 
 export default function OpenGymPlannerScreen() {
   const insets = useSafeAreaInsets();
@@ -166,7 +166,7 @@ export default function OpenGymPlannerScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -634,7 +634,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
     gap: 10,
   },
   heroKicker: { color: LIME, fontSize: 10.5, fontWeight: '800', letterSpacing: 1 },
@@ -678,7 +678,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
   },
   analyticsTitle: { color: WHITE, fontSize: 14, fontWeight: '700' },
   analyticsSub: { color: MUTED, fontSize: 12, marginTop: 2 },
@@ -689,7 +689,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 8,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
   },
   planTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   planTitle: { color: WHITE, fontSize: 16, fontWeight: '800' },
@@ -723,7 +723,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 8,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
   },
   routineTitle: { color: WHITE, fontSize: 15, fontWeight: '800' },
   routineSub: { color: MUTED, fontSize: 12, lineHeight: 17 },
@@ -759,7 +759,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 4,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
   },
   gymCardActive: { borderColor: LIME },
   gymName: { color: WHITE, fontSize: 15, fontWeight: '800' },
@@ -777,7 +777,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 6,
     borderTopWidth: 1,
-    borderTopColor: '#26292E',
+    borderTopColor: '#E5E7EB',
   },
   plateSize: { color: WHITE, fontSize: 13.5, fontWeight: '700' },
   plateControls: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -815,7 +815,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
   },
   pickRowActive: { borderColor: LIME },
   pickName: { color: WHITE, fontSize: 13.5, fontWeight: '700' },

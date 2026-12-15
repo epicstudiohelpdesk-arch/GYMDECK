@@ -1,4 +1,5 @@
 export * from './types';
+export * from './cacheAndEvents';
 export * from './governanceClient';
 export * from './courierProvider';
 export * from './sellerService';

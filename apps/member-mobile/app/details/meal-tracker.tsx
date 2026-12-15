@@ -42,11 +42,11 @@ import {
 } from '../../src/services/offlineFoodAi';
 import type { MealType } from '../../src/services/ai/types';
 
-const BG = '#121315';
-const CARD_DARK = '#1D1F22';
+const BG = '#F4F5F7';
+const CARD_DARK = '#FFFFFF';
 const LIME = '#D4F74E';
-const WHITE = '#FFFFFF';
-const MUTED = '#8E929B';
+const WHITE = '#111318';
+const MUTED = '#6B7280';
 
 const QUICK_PROMPTS = [
   '2 eggs, 80g oats, 1 banana',
@@ -969,7 +969,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#26292E',
+    borderBottomColor: '#E5E7EB',
   },
   itemName: { color: WHITE, fontSize: 14, fontWeight: '600' },
   itemSub: { color: MUTED, fontSize: 12, marginTop: 2 },
@@ -985,7 +985,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#26292E',
+    borderBottomColor: '#E5E7EB',
     gap: 10,
   },
   tplMacros: { color: LIME, fontSize: 12, fontWeight: '700', marginTop: 3 },
@@ -1027,7 +1027,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#26292E',
+    borderBottomColor: '#E5E7EB',
   },
   deleteBtn: { padding: 6 },
 });

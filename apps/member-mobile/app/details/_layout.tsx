@@ -15,7 +15,7 @@ export default function DetailsLayout() {
         headerShown: false,
         animation: 'slide_from_right',
         contentStyle: {
-          backgroundColor: '#121315',
+          backgroundColor: '#F4F5F7',
         },
       }}
     >

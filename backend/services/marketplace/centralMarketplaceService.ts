@@ -20,6 +20,10 @@ import { encryptField, last4 } from '../../shared/security/fieldEncryption';
 import { UPI_VPA_RE } from './types';
 import { marketplaceFulfilmentService } from './fulfilmentService';
 import { marketplaceSellerService } from './sellerService';
+import {
+  invalidateMarketplaceGovernanceCaches,
+  marketplaceRealtimeHub,
+} from './cacheAndEvents';
 
 export class CentralMarketplaceService {
   /**
@@ -28,19 +32,22 @@ export class CentralMarketplaceService {
   async getDashboardOverview() {
     await marketplaceFulfilmentService.releaseMaturedPayoutHolds();
 
-    const allSellers = await db.select().from(marketplaceSellers);
+    const centralDb = getCentralDatabase();
+    const [allSellers, products, orders, payments, returns, disputes, payouts, campaigns] =
+      await Promise.all([
+        db.select().from(marketplaceSellers),
+        db.select().from(marketplaceProducts),
+        db.select().from(marketplaceOrders),
+        db.select().from(marketplacePayments),
+        db.select().from(marketplaceReturns),
+        db.select().from(marketplaceDisputes),
+        db.select().from(marketplacePayouts),
+        centralDb.select().from(centralSchema.marketplaceSponsoredCampaigns),
+      ]);
+
     const sellers = allSellers.filter(
       (s) => !(s.status === 'SUSPENDED' && s.suspensionReason === 'DELETED_BY_OWNER')
     );
-    const products = await db.select().from(marketplaceProducts);
-    const orders = await db.select().from(marketplaceOrders);
-    const payments = await db.select().from(marketplacePayments);
-    const returns = await db.select().from(marketplaceReturns);
-    const disputes = await db.select().from(marketplaceDisputes);
-    const payouts = await db.select().from(marketplacePayouts);
-
-    const centralDb = getCentralDatabase();
-    const campaigns = await centralDb.select().from(centralSchema.marketplaceSponsoredCampaigns);
 
     const paidOrders = orders.filter((o) => !['PLACED', 'CANCELLED'].includes(o.status));
     const gmvMinor = paidOrders.reduce((sum, o) => sum + o.totalMinor, 0);
@@ -243,6 +250,11 @@ export class CentralMarketplaceService {
       })
       .where(eq(centralSchema.marketplaceFeatureFlags.flagKey, 'global'))
       .returning();
+    invalidateMarketplaceGovernanceCaches();
+    marketplaceRealtimeHub.publish({
+      type: 'flags.updated',
+      meta: { updatedFields: Object.keys(patch) },
+    });
     return updated;
   }
 
@@ -289,6 +301,11 @@ export class CentralMarketplaceService {
       .set({ ...patch, updatedAt: new Date() })
       .where(eq(centralSchema.marketplaceCommissionRules.id, existing.id))
       .returning();
+    invalidateMarketplaceGovernanceCaches();
+    marketplaceRealtimeHub.publish({
+      type: 'flags.updated',
+      meta: { updatedFields: Object.keys(patch) },
+    });
     return updated;
   }
 

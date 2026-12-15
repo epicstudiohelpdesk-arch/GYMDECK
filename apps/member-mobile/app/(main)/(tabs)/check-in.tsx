@@ -34,7 +34,7 @@ export default function CheckInScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <ScrollView
         contentContainerStyle={[
@@ -91,21 +91,21 @@ export default function CheckInScreen() {
         {/* Info Bento Row */}
         <View style={styles.infoRow}>
           <View style={styles.infoCard}>
-            <MapPin size={18} color="#D4F74E" />
+            <MapPin size={18} color="#3F6212" />
             <Text style={styles.infoLabel}>Location</Text>
             <Text style={styles.infoVal} numberOfLines={1}>
               {gymName}
             </Text>
           </View>
           <View style={styles.infoCard}>
-            <Clock size={18} color="#D4F74E" />
+            <Clock size={18} color="#3F6212" />
             <Text style={styles.infoLabel}>Last Check-in</Text>
             <Text style={styles.infoVal}>Today, 07:15 AM</Text>
           </View>
         </View>
 
         <View style={styles.securityNote}>
-          <ShieldCheck size={16} color="#D4F74E" />
+          <ShieldCheck size={16} color="#3F6212" />
           <Text style={styles.securityText}>
             Scan this pass at the front desk or turnstile to log your daily visit.
           </Text>
@@ -118,7 +118,7 @@ export default function CheckInScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#121315',
+    backgroundColor: '#F4F5F7',
   },
   scrollContent: {
     paddingHorizontal: 18,
@@ -130,13 +130,13 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   eyebrow: {
-    color: '#D4F74E',
+    color: '#4D7C0F',
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.2,
   },
   title: {
-    color: '#FFFFFF',
+    color: '#111318',
     fontSize: 26,
     fontWeight: '800',
     letterSpacing: -0.5,
@@ -145,9 +145,9 @@ const styles = StyleSheet.create({
   activePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(212, 247, 78, 0.14)',
+    backgroundColor: '#ECFCCB',
     borderWidth: 1,
-    borderColor: 'rgba(212, 247, 78, 0.35)',
+    borderColor: '#BEF264',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
@@ -157,10 +157,10 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: '#D4F74E',
+    backgroundColor: '#4D7C0F',
   },
   activeText: {
-    color: '#D4F74E',
+    color: '#3F6212',
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.6,
@@ -238,20 +238,20 @@ const styles = StyleSheet.create({
   },
   infoCard: {
     flex: 1,
-    backgroundColor: '#1C1E22',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#272A30',
+    borderColor: '#E5E7EB',
     borderRadius: 20,
     padding: 14,
   },
   infoLabel: {
-    color: '#71717A',
+    color: '#6B7280',
     fontSize: 11,
     fontWeight: '600',
     marginTop: 8,
   },
   infoVal: {
-    color: '#FFFFFF',
+    color: '#111318',
     fontSize: 14,
     fontWeight: '700',
     marginTop: 2,
@@ -259,16 +259,16 @@ const styles = StyleSheet.create({
   securityNote: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1C1E22',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#272A30',
+    borderColor: '#E5E7EB',
     borderRadius: 16,
     padding: 14,
     gap: 10,
   },
   securityText: {
     flex: 1,
-    color: '#A1A1AA',
+    color: '#52525B',
     fontSize: 12.5,
     lineHeight: 18,
   },

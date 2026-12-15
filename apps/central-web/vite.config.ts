@@ -7,6 +7,13 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
     host: '127.0.0.1',
+    proxy: {
+      '/v1': {
+        target: 'http://127.0.0.1:3001',
+        changeOrigin: true,
+        ws: true,
+      },
+    },
   },
   preview: {
     port: 5174,

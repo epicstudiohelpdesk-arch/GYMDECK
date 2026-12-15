@@ -45,11 +45,11 @@ import {
   MachinePredictionResult,
 } from '../../src/services/ai/types';
 
-const BG = '#121315';
-const CARD_DARK = '#1D1F22';
+const BG = '#F4F5F7';
+const CARD_DARK = '#FFFFFF';
 const LIME = '#D4F74E';
-const WHITE = '#FFFFFF';
-const MUTED = '#8E929B';
+const WHITE = '#111318';
+const MUTED = '#6B7280';
 
 const VISUAL_CUES = [
   'Lat Pulldown',
@@ -149,7 +149,7 @@ export default function AiEquipmentScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -672,7 +672,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#26292E',
+    borderBottomColor: '#E5E7EB',
   },
   listRowActive: { backgroundColor: 'rgba(212,247,78,0.06)', borderRadius: 12, paddingHorizontal: 8 },
   listName: { color: WHITE, fontSize: 14, fontWeight: '700' },

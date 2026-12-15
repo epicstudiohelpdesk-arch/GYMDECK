@@ -144,7 +144,7 @@ export default function MainTabsLayout() {
 
 const styles = StyleSheet.create({
   outerBackdrop: {
-    backgroundColor: '#121315',
+    backgroundColor: '#F3EFEC',
   },
   dockBar: {
     backgroundColor: '#FFFFFF',

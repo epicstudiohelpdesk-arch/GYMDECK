@@ -31,11 +31,11 @@ import {
   estimate1RM,
 } from '../../src/services/opengym/openGymEngine';
 
-const BG = '#121315';
-const CARD_DARK = '#1D1F22';
+const BG = '#F4F5F7';
+const CARD_DARK = '#FFFFFF';
 const LIME = '#D4F74E';
-const WHITE = '#FFFFFF';
-const MUTED = '#8E929B';
+const WHITE = '#111318';
+const MUTED = '#6B7280';
 
 const FORMULA_OPTIONS: Array<{ id: OneRmFormula; label: string }> = [
   { id: 'epley', label: 'Epley' },
@@ -113,7 +113,7 @@ export default function OpenGymAnalyticsScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#26292E',
+    borderColor: '#E5E7EB',
   },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardTitle: { color: WHITE, fontSize: 15, fontWeight: '800' },
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     borderTopWidth: 1,
-    borderTopColor: '#26292E',
+    borderTopColor: '#E5E7EB',
     paddingTop: 8,
   },
   balanceLabel: { color: WHITE, fontSize: 13.5, fontWeight: '700' },

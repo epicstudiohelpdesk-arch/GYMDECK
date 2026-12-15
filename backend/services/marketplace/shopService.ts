@@ -2,7 +2,7 @@
  * GymDeck Marketplace — Member Storefront, Cart & Checkout Preview Service
  */
 
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, or, sql, SQL } from 'drizzle-orm';
 import { db } from '../../shared/database';
 import {
   gymMembers,
@@ -28,6 +28,7 @@ import {
   calculateShippingMinor,
   ProductCategory,
 } from './types';
+import { productDetailCache, storefrontCatalogCache } from './cacheAndEvents';
 import { dashboardService } from '../member/dashboardService';
 
 export interface StorefrontFilter {
@@ -90,57 +91,77 @@ export class MarketplaceShopService {
    * - Interleaves active SPONSORED slots with mandatory `isSponsored: true` disclosure.
    */
   async listStorefrontProducts(gymId: string, memberId: string, filter: StorefrontFilter = {}) {
-    const flags = await getEffectiveFeatureFlags(gymId);
+    const [flags, loyalty] = await Promise.all([
+      getEffectiveFeatureFlags(gymId),
+      this.getMemberCoinAndXpBalance(gymId, memberId),
+    ]);
+
     if (!flags.phaseP1Enabled) {
       return {
         flags,
         items: [],
+        total: 0,
         sponsoredSlots: [],
-        loyalty: await this.getMemberCoinAndXpBalance(gymId, memberId),
+        loyalty,
         page: filter.page || 1,
         limit: filter.limit || 20,
       };
     }
 
-    const allowCrossGym = flags.phaseP3Enabled && filter.scope !== 'OWN_GYM';
-
-    const productRows = await db
-      .select({
-        product: marketplaceProducts,
-        sellerName: marketplaceSellers.displayName,
-        sellerType: marketplaceSellers.sellerType,
-        verifiedBadge: marketplaceSellers.verifiedBadge,
-        sellerGymId: marketplaceSellers.gymId,
-      })
-      .from(marketplaceProducts)
-      .innerJoin(marketplaceSellers, eq(marketplaceProducts.sellerId, marketplaceSellers.id))
-      .where(
-        and(
-          eq(marketplaceSellers.status, 'APPROVED'),
-          inArray(marketplaceProducts.status, ['LIVE', 'OUT_OF_STOCK'])
-        )
-      )
-      .orderBy(desc(marketplaceProducts.createdAt));
-
+    const page = Math.max(1, filter.page || 1);
+    const limit = Math.min(50, Math.max(1, filter.limit || 20));
     const search = (filter.q || '').trim().toLowerCase();
-    const filtered = productRows.filter((r) => {
-      if (!allowCrossGym && r.sellerGymId !== gymId && r.product.gymId !== gymId) {
-        return false;
-      }
-      if (filter.category && r.product.category !== filter.category) {
-        return false;
-      }
-      if (search) {
-        const match =
-          r.product.title.toLowerCase().includes(search) ||
-          r.product.brand.toLowerCase().includes(search) ||
-          r.product.category.toLowerCase().includes(search);
-        if (!match) return false;
-      }
-      return true;
-    });
+    const allowCrossGym = flags.phaseP3Enabled && filter.scope !== 'OWN_GYM';
+    const flagsSig = `${Number(flags.phaseP1Enabled)}${Number(flags.phaseP2Enabled)}${Number(flags.phaseP3Enabled)}${Number(flags.allowSponsoredAds)}${Number(flags.allowPlatformCourier)}`;
+    const cacheKey = `${gymId}|${flagsSig}|${allowCrossGym ? 'ALL' : 'OWN'}|${filter.category || ''}|${search}|${page}|${limit}`;
 
-    const variants = filtered.length
+    const cached = storefrontCatalogCache.get(cacheKey);
+    if (cached) {
+      return {
+        ...cached,
+        loyalty,
+      };
+    }
+
+    const conditions: Array<SQL | undefined> = [
+      eq(marketplaceSellers.status, 'APPROVED'),
+      inArray(marketplaceProducts.status, ['LIVE', 'OUT_OF_STOCK']),
+    ];
+
+    if (!allowCrossGym) {
+      conditions.push(or(eq(marketplaceSellers.gymId, gymId), eq(marketplaceProducts.gymId, gymId)));
+    }
+    if (filter.category) {
+      conditions.push(eq(marketplaceProducts.category, filter.category));
+    }
+    if (search) {
+      const pattern = `%${search}%`;
+      conditions.push(
+        or(
+          ilike(marketplaceProducts.title, pattern),
+          ilike(marketplaceProducts.brand, pattern),
+          ilike(marketplaceProducts.category, pattern)
+        )
+      );
+    }
+
+    const [productRows, sponsoredRaw] = await Promise.all([
+      db
+        .select({
+          product: marketplaceProducts,
+          sellerName: marketplaceSellers.displayName,
+          sellerType: marketplaceSellers.sellerType,
+          verifiedBadge: marketplaceSellers.verifiedBadge,
+          sellerGymId: marketplaceSellers.gymId,
+        })
+        .from(marketplaceProducts)
+        .innerJoin(marketplaceSellers, eq(marketplaceProducts.sellerId, marketplaceSellers.id))
+        .where(and(...conditions))
+        .orderBy(desc(marketplaceProducts.createdAt)),
+      getActiveSponsoredProductSlots({ gymId, limit: 3 }),
+    ]);
+
+    const variants = productRows.length
       ? await db
           .select()
           .from(marketplaceProductVariants)
@@ -148,7 +169,7 @@ export class MarketplaceShopService {
             and(
               inArray(
                 marketplaceProductVariants.productId,
-                filtered.map((r) => r.product.id)
+                productRows.map((r) => r.product.id)
               ),
               eq(marketplaceProductVariants.isActive, true)
             )
@@ -162,7 +183,7 @@ export class MarketplaceShopService {
       variantsByProduct.set(v.productId, list);
     }
 
-    const mapped = filtered
+    const mapped = productRows
       .map((r) => {
         const prodVariants = (variantsByProduct.get(r.product.id) || []).map((v) => ({
           id: v.id,
@@ -221,12 +242,9 @@ export class MarketplaceShopService {
       return b.avgRating - a.avgRating;
     });
 
-    const page = Math.max(1, filter.page || 1);
-    const limit = Math.min(50, Math.max(1, filter.limit || 20));
     const paged = mapped.slice((page - 1) * limit, page * limit);
 
     // Interleave sponsored slots ONLY when Central allowSponsoredAds is enabled
-    const sponsoredRaw = await getActiveSponsoredProductSlots({ gymId, limit: 3 });
     const sponsoredMap = new Map(sponsoredRaw.map((s) => [s.productId, s]));
     const sponsoredSlots = mapped
       .filter((m) => sponsoredMap.has(m.id))
@@ -237,16 +255,19 @@ export class MarketplaceShopService {
         campaignId: sponsoredMap.get(m.id)!.campaignId,
       }));
 
-    const loyalty = await this.getMemberCoinAndXpBalance(gymId, memberId);
-
-    return {
+    const catalogPayload = {
       flags,
       items: paged,
       total: mapped.length,
       sponsoredSlots,
-      loyalty,
       page,
       limit,
+    };
+    storefrontCatalogCache.set(cacheKey, catalogPayload);
+
+    return {
+      ...catalogPayload,
+      loyalty,
     };
   }
 
@@ -265,40 +286,44 @@ export class MarketplaceShopService {
 
     if (!row) throw AppError.notFound('Product not found.');
 
-    const variants = await db
-      .select()
-      .from(marketplaceProductVariants)
-      .where(
-        and(
-          eq(marketplaceProductVariants.productId, productId),
-          eq(marketplaceProductVariants.isActive, true)
-        )
-      );
-
-    const reviews = await db
-      .select({
-        id: marketplaceReviews.id,
-        rating: marketplaceReviews.rating,
-        title: marketplaceReviews.title,
-        comment: marketplaceReviews.comment,
-        createdAt: marketplaceReviews.createdAt,
-        reviewerName: gymMembers.fullName,
-      })
-      .from(marketplaceReviews)
-      .innerJoin(gymMembers, eq(marketplaceReviews.memberId, gymMembers.id))
-      .where(
-        and(
-          eq(marketplaceReviews.productId, productId),
-          eq(marketplaceReviews.status, 'PUBLISHED')
-        )
-      )
-      .orderBy(desc(marketplaceReviews.createdAt))
-      .limit(25);
-
     const flags = await getEffectiveFeatureFlags(gymId);
     const isOwnGym = row.sellerGymId === gymId || row.product.gymId === gymId;
+    const detailCacheKey = `${productId}|${isOwnGym ? 1 : 0}|${flags.phaseP2Enabled ? 1 : 0}|${flags.allowPlatformCourier ? 1 : 0}`;
+    const cachedDetail = productDetailCache.get(detailCacheKey);
+    if (cachedDetail) return cachedDetail;
 
-    return {
+    const [variants, reviews] = await Promise.all([
+      db
+        .select()
+        .from(marketplaceProductVariants)
+        .where(
+          and(
+            eq(marketplaceProductVariants.productId, productId),
+            eq(marketplaceProductVariants.isActive, true)
+          )
+        ),
+      db
+        .select({
+          id: marketplaceReviews.id,
+          rating: marketplaceReviews.rating,
+          title: marketplaceReviews.title,
+          comment: marketplaceReviews.comment,
+          createdAt: marketplaceReviews.createdAt,
+          reviewerName: gymMembers.fullName,
+        })
+        .from(marketplaceReviews)
+        .innerJoin(gymMembers, eq(marketplaceReviews.memberId, gymMembers.id))
+        .where(
+          and(
+            eq(marketplaceReviews.productId, productId),
+            eq(marketplaceReviews.status, 'PUBLISHED')
+          )
+        )
+        .orderBy(desc(marketplaceReviews.createdAt))
+        .limit(25),
+    ]);
+
+    const detailDto = {
       id: row.product.id,
       title: row.product.title,
       brand: row.product.brand,
@@ -331,6 +356,8 @@ export class MarketplaceShopService {
       })),
       reviews,
     };
+    productDetailCache.set(detailCacheKey, detailDto);
+    return detailDto;
   }
 
   private async ensureActiveCart(gymId: string, memberId: string) {

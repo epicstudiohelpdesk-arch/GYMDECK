@@ -40,7 +40,7 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle="dark-content" />
 
       <ScrollView
         contentContainerStyle={[
@@ -67,7 +67,7 @@ export default function ProfileScreen() {
         <View style={styles.card}>
           <View style={styles.row}>
             <View style={styles.iconBox}>
-              <Mail size={16} color="#D4F74E" />
+              <Mail size={16} color="#3F6212" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.rowLbl}>Email</Text>
@@ -77,7 +77,7 @@ export default function ProfileScreen() {
           <View style={styles.divider} />
           <View style={styles.row}>
             <View style={styles.iconBox}>
-              <Building2 size={16} color="#D4F74E" />
+              <Building2 size={16} color="#3F6212" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.rowLbl}>Home Gym</Text>
@@ -91,7 +91,7 @@ export default function ProfileScreen() {
             activeOpacity={0.75}
           >
             <View style={styles.iconBox}>
-              <Bell size={16} color="#D4F74E" />
+              <Bell size={16} color="#3F6212" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.rowLbl}>Alerts</Text>
@@ -106,7 +106,7 @@ export default function ProfileScreen() {
             activeOpacity={0.75}
           >
             <View style={styles.iconBox}>
-              <SlidersHorizontal size={16} color="#D4F74E" />
+              <SlidersHorizontal size={16} color="#3F6212" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.rowLbl}>Preferences</Text>
@@ -121,7 +121,7 @@ export default function ProfileScreen() {
             activeOpacity={0.75}
           >
             <View style={styles.iconBox}>
-              <Utensils size={16} color="#D4F74E" />
+              <Utensils size={16} color="#3F6212" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.rowLbl}>Nutrition</Text>
@@ -136,7 +136,7 @@ export default function ProfileScreen() {
             activeOpacity={0.75}
           >
             <View style={styles.iconBox}>
-              <Camera size={16} color="#D4F74E" />
+              <Camera size={16} color="#3F6212" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.rowLbl}>Privacy-First Progress</Text>
@@ -147,7 +147,7 @@ export default function ProfileScreen() {
           <View style={styles.divider} />
           <View style={styles.row}>
             <View style={styles.iconBox}>
-              <RefreshCw size={16} color="#D4F74E" />
+              <RefreshCw size={16} color="#3F6212" />
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.rowLbl}>Offline Sync Outbox</Text>
@@ -173,19 +173,19 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#121315',
+    backgroundColor: '#F4F5F7',
   },
   scrollContent: {
     paddingHorizontal: 18,
   },
   eyebrow: {
-    color: '#D4F74E',
+    color: '#4D7C0F',
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.2,
   },
   title: {
-    color: '#FFFFFF',
+    color: '#111318',
     fontSize: 26,
     fontWeight: '800',
     letterSpacing: -0.5,
@@ -226,9 +226,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   card: {
-    backgroundColor: '#1C1E22',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#272A30',
+    borderColor: '#E5E7EB',
     borderRadius: 24,
     overflow: 'hidden',
     marginBottom: 18,
@@ -242,39 +242,39 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: 'rgba(212, 247, 78, 0.12)',
+    backgroundColor: '#ECFCCB',
     alignItems: 'center',
     justifyContent: 'center',
   },
   rowLbl: {
-    color: '#71717A',
+    color: '#6B7280',
     fontSize: 11,
     fontWeight: '600',
   },
   rowVal: {
-    color: '#FFFFFF',
+    color: '#111318',
     fontSize: 14.5,
     fontWeight: '700',
     marginTop: 2,
   },
   divider: {
     height: 1,
-    backgroundColor: '#272A30',
+    backgroundColor: '#F1F5F9',
     marginLeft: 63,
   },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.35)',
+    borderColor: '#FECACA',
     borderRadius: 16,
     paddingVertical: 15,
     gap: 8,
   },
   logoutText: {
-    color: '#FCA5A5',
+    color: '#DC2626',
     fontSize: 15,
     fontWeight: '700',
   },

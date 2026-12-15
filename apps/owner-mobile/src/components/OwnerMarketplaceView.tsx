@@ -123,6 +123,7 @@ import {
   OWNER_MEDIA_LIMITS,
   OwnerMediaService,
 } from '../services/api/ownerMediaService';
+import { subscribeOwnerMarketplaceEvents } from '../services/api/marketplaceSocket';
 
 export type SellerScreen =
   | 'dashboard'
@@ -2587,6 +2588,7 @@ export const OwnerMarketplaceView: React.FC<{
   // 2-step Add Product Modal + Success state
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [productStep, setProductStep] = useState<1 | 2 | 3>(1);
+  const [productSubmittedForReview, setProductSubmittedForReview] = useState(false);
   const [pTitle, setPTitle] = useState('');
   const [pBrand, setPBrand] = useState('');
   const [pCategory, setPCategory] = useState<
@@ -2749,6 +2751,22 @@ export const OwnerMarketplaceView: React.FC<{
 
   useEffect(() => {
     loadAll();
+  }, [loadAll]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeOwnerMarketplaceEvents((evt) => {
+      if (
+        evt.type === 'seller.reviewed' ||
+        evt.type === 'product.moderated' ||
+        evt.type === 'product.stock_updated' ||
+        evt.type === 'order.created' ||
+        evt.type === 'order.updated' ||
+        evt.type === 'payment.verified'
+      ) {
+        void loadAll();
+      }
+    });
+    return unsubscribe;
   }, [loadAll]);
 
   const syncSellerStatusIfChanged = useCallback(async () => {
@@ -3020,44 +3038,74 @@ export const OwnerMarketplaceView: React.FC<{
     if (ok) navigateToScreen('dashboard', 'forward');
   };
 
-  const handleSaveProduct = async () => {
+  const handleSaveProduct = async (submitImmediately: boolean = true) => {
     if (productImages.some((m) => m.status === 'uploading' || m.status === 'failed')) {
       Alert.alert('Uploads Incomplete', 'Wait for all product images to finish uploading or remove failed items.');
       return;
+    }
+    if (!pTitle.trim() || !pDesc.trim()) {
+      Alert.alert('Missing Details', 'Please enter a product title and description.');
+      return;
+    }
+    if (submitImmediately && (pCategory === 'SUPPLEMENTS' || pCategory === 'BEVERAGES')) {
+      if (!/^[0-9]{14}$/.test(pFssai.trim())) {
+        Alert.alert('FSSAI Required', 'Enter a valid 14-digit FSSAI license number for supplements & beverages.');
+        return;
+      }
+      if (pIngredients.trim().length < 5) {
+        Alert.alert('Ingredients Required', 'Enter product ingredients before submitting for review.');
+        return;
+      }
+      if (!pBatch.trim() || !pExpiry.trim()) {
+        Alert.alert('Batch & Expiry Required', 'Enter Batch # and Expiry Date (YYYY-MM-DD) for supplements & beverages.');
+        return;
+      }
     }
     const uploadedUrls = productImages
       .filter((m) => m.status === 'uploaded' && m.publicUrl)
       .map((m) => m.publicUrl!);
     const mrp = Math.round(Number(pMrp || pPrice || '100') * 100);
     const price = Math.round(Number(pPrice || '100') * 100);
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(mrp) || mrp < price) {
+      Alert.alert('Invalid Pricing', 'MRP must be greater than or equal to selling price.');
+      return;
+    }
     const ok = await runAction(null, () =>
       OwnerShopService.createProduct({
-        title: pTitle,
-        brand: pBrand || seller?.displayName || 'GymDeck',
+        title: pTitle.trim(),
+        brand: pBrand.trim() || seller?.displayName || 'GymDeck',
         category: pCategory,
-        description: pDesc,
-        ingredients: pIngredients || null,
-        fssaiLicense: pFssai || null,
+        description: pDesc.trim(),
+        ingredients: pIngredients.trim() || null,
+        fssaiLicense: pFssai.trim() || null,
         imagesJson: uploadedUrls,
         supportsGymPickup: true,
         supportsSelfDelivery: true,
         supportsPlatformCourier: true,
+        autoSubmit: submitImmediately,
         variants: [
           {
-            sku: pSku || `SKU-${Date.now().toString().slice(-5)}`,
-            flavour: pFlavour || null,
-            sizeLabel: pSizeLabel || null,
+            sku: pSku.trim() || `SKU-${Date.now().toString().slice(-5)}`,
+            flavour: pFlavour.trim() || null,
+            sizeLabel: pSizeLabel.trim() || null,
             mrpMinor: mrp,
             priceMinor: price,
             stockQty: pStock,
-            batchNumber: pCategory === 'SUPPLEMENTS' || pCategory === 'BEVERAGES' ? pBatch : null,
-            expiryDate: pCategory === 'SUPPLEMENTS' || pCategory === 'BEVERAGES' ? pExpiry : null,
+            batchNumber: pCategory === 'SUPPLEMENTS' || pCategory === 'BEVERAGES' ? pBatch.trim() : null,
+            expiryDate: pCategory === 'SUPPLEMENTS' || pCategory === 'BEVERAGES' ? pExpiry.trim() : null,
           },
         ],
       })
     );
     if (ok) {
+      setProductSubmittedForReview(submitImmediately);
       setProductImages([]);
+      setPTitle('');
+      setPBrand('');
+      setPDesc('');
+      setPSku('');
+      setPMrp('');
+      setPPrice('');
       setProductStep(3);
     }
   };
@@ -4385,20 +4433,56 @@ export const OwnerMarketplaceView: React.FC<{
                   </Text>
                 </View>
               ) : (
-                products.map((prod) => (
-                  <View
-                    key={prod.id}
-                    style={[styles.card, { backgroundColor: surface, borderColor: border }]}
-                  >
-                    <View style={styles.cardHeader}>
-                      <Text style={[styles.cardTitle, { color: ink, flex: 1 }]}>{prod.title}</Text>
-                      <View style={styles.statusPill}>
-                        <Text style={styles.statusPillText}>{prod.status}</Text>
+                products.map((prod) => {
+                  const thumbUrl = resolveShopMediaUrl(prod.imagesJson?.[0]);
+                  const badgeBg =
+                    prod.status === 'LIVE'
+                      ? '#ECFDF5'
+                      : prod.status === 'PENDING_REVIEW'
+                        ? '#FFFBEB'
+                        : prod.status === 'REJECTED' || prod.status === 'TAKEN_DOWN'
+                          ? '#FEF2F2'
+                          : '#FFF7ED';
+                  const badgeColor =
+                    prod.status === 'LIVE'
+                      ? '#047857'
+                      : prod.status === 'PENDING_REVIEW'
+                        ? '#B45309'
+                        : prod.status === 'REJECTED' || prod.status === 'TAKEN_DOWN'
+                          ? '#B91C1C'
+                          : BRAND_ORANGE;
+                  return (
+                    <View
+                      key={prod.id}
+                      style={[styles.card, { backgroundColor: surface, borderColor: border }]}
+                    >
+                      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                        {thumbUrl ? (
+                          <Image
+                            source={{ uri: thumbUrl }}
+                            style={{ width: 54, height: 54, borderRadius: 10, backgroundColor: chipBg }}
+                            resizeMode="cover"
+                          />
+                        ) : null}
+                        <View style={{ flex: 1 }}>
+                          <View style={styles.cardHeader}>
+                            <Text style={[styles.cardTitle, { color: ink, flex: 1 }]}>{prod.title}</Text>
+                            <View style={[styles.statusPill, { backgroundColor: badgeBg }]}>
+                              <Text style={[styles.statusPillText, { color: badgeColor }]}>{prod.status}</Text>
+                            </View>
+                          </View>
+                          <Text style={[styles.hint, { color: muted }]}>
+                            {prod.brand} · {prod.category}
+                          </Text>
+                        </View>
                       </View>
-                    </View>
-                    <Text style={[styles.hint, { color: muted }]}>
-                      {prod.brand} · {prod.category}
-                    </Text>
+                      {prod.moderationReason ? (
+                        <View style={{ marginTop: 8, padding: 8, borderRadius: 8, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA' }}>
+                          <Text style={{ fontSize: 11, color: '#991B1B', fontWeight: '600' }}>
+                            Central Note: {prod.moderationReason}
+                          </Text>
+                        </View>
+                      ) : null}
 
                     <View style={{ gap: 8, marginTop: 8 }}>
                       {prod.variants.map((v) => (
@@ -4434,7 +4518,7 @@ export const OwnerMarketplaceView: React.FC<{
                     {prod.status === 'DRAFT' || prod.status === 'REJECTED' ? (
                       <TouchableOpacity
                         onPress={() =>
-                          runAction('Submitted for moderation review.', () =>
+                          runAction('Submitted for GymDeck Central approval.', () =>
                             OwnerShopService.submitProductForModeration(prod.id)
                           )
                         }
@@ -4442,9 +4526,14 @@ export const OwnerMarketplaceView: React.FC<{
                       >
                         <Text style={styles.darkBtnText}>Submit For Review</Text>
                       </TouchableOpacity>
+                    ) : prod.status === 'PENDING_REVIEW' ? (
+                      <Text style={{ fontSize: 11, color: '#B45309', fontWeight: '700', marginTop: 8 }}>
+                        Awaiting GymDeck Central approval — goes live automatically once approved.
+                      </Text>
                     ) : null}
-                  </View>
-                ))
+                    </View>
+                  );
+                })
               )}
             </View>
           ) : null}
@@ -5227,17 +5316,34 @@ export const OwnerMarketplaceView: React.FC<{
                   <TouchableOpacity onPress={() => setProductStep(1)} style={styles.secondaryBtn}>
                     <Text style={styles.secondaryBtnText}>Back</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={handleSaveProduct} disabled={saving} style={[styles.primaryBtn, { flex: 1, marginTop: 0 }]}>
-                    <Text style={styles.primaryBtnText}>{saving ? 'Saving...' : 'Save Product'}</Text>
+                  <TouchableOpacity
+                    onPress={() => void handleSaveProduct(false)}
+                    disabled={saving}
+                    style={[styles.secondaryBtn, { paddingHorizontal: 12 }]}
+                  >
+                    <Text style={styles.secondaryBtnText}>Draft</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => void handleSaveProduct(true)}
+                    disabled={saving}
+                    style={[styles.primaryBtn, { flex: 1, marginTop: 0 }]}
+                  >
+                    <Text style={styles.primaryBtnText}>
+                      {saving ? 'Submitting...' : 'Submit Listing'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </ScrollView>
             ) : (
               <View style={{ alignItems: 'center', paddingVertical: 20, gap: 10 }}>
                 <CheckCircle2 size={48} color="#15803D" />
-                <Text style={[styles.cardTitle, { color: ink }]}>Product Saved as Draft!</Text>
+                <Text style={[styles.cardTitle, { color: ink }]}>
+                  {productSubmittedForReview ? 'Submitted for Central Review!' : 'Product Saved as Draft!'}
+                </Text>
                 <Text style={[styles.hint, { color: muted, textAlign: 'center' }]}>
-                  Submit it from your Products catalog for GymDeck Central approval.
+                  {productSubmittedForReview
+                    ? 'Your listing is now queued in GymDeck Central. Once approved, it appears immediately in the Member Shop.'
+                    : 'Submit it from your Products catalog for GymDeck Central approval.'}
                 </Text>
                 <TouchableOpacity
                   onPress={() => {
