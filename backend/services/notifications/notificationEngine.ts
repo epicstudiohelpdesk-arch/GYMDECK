@@ -328,7 +328,7 @@ export class NotificationEngine {
             type: 'PAYMENT_RECEIVED',
             category: 'BILLING',
             title: 'Payment Received',
-            body: `Payment of $${Number(payload.amount).toFixed(2)} received via ${payload.paymentMethod}. Receipt #${payload.receiptNumber || 'N/A'}.`,
+            body: `Payment of ₹${Number(payload.amount).toFixed(2)} received via ${payload.paymentMethod}. Receipt #${payload.receiptNumber || 'N/A'}.`,
             priority: 'NORMAL',
             payload: { paymentId: aggregateId, receiptNumber: payload.receiptNumber, amount: payload.amount },
           });
@@ -344,7 +344,7 @@ export class NotificationEngine {
             type: 'PAYMENT_REFUNDED',
             category: 'BILLING',
             title: 'Payment Refunded',
-            body: `A refund of $${Number(payload.refundAmount).toFixed(2)} has been recorded for your account.`,
+            body: `A refund of ₹${Number(payload.refundAmount).toFixed(2)} has been recorded for your account.`,
             priority: 'HIGH',
             payload: { paymentId: aggregateId, refundAmount: payload.refundAmount },
           });

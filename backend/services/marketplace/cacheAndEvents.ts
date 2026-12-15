@@ -77,16 +77,19 @@ export interface CachedStorefrontPayload {
 export const featureFlagsCache = new BoundedTtlCache<Record<string, unknown>>(5000, 10);
 export const storefrontCatalogCache = new BoundedTtlCache<CachedStorefrontPayload>(10000, 500);
 export const productDetailCache = new BoundedTtlCache<any>(10000, 500);
+export const searchSuggestionsCache = new BoundedTtlCache<any>(10000, 300);
 
 export function invalidateMarketplaceCatalogCaches(): void {
   storefrontCatalogCache.clear();
   productDetailCache.clear();
+  searchSuggestionsCache.clear();
 }
 
 export function invalidateMarketplaceGovernanceCaches(): void {
   featureFlagsCache.clear();
   storefrontCatalogCache.clear();
   productDetailCache.clear();
+  searchSuggestionsCache.clear();
 }
 
 export type MarketplaceEventType =
@@ -101,7 +104,8 @@ export type MarketplaceEventType =
   | 'order.updated'
   | 'payment.utr_submitted'
   | 'payment.verified'
-  | 'flags.updated';
+  | 'flags.updated'
+  | 'notification.created';
 
 export interface MarketplaceRealtimeEvent {
   type: MarketplaceEventType;

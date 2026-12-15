@@ -480,22 +480,23 @@ export class MarketplaceOrderService {
 
       await client.query('COMMIT');
 
-      // Notify counter sellers immediately if Pay at Counter
-      if (input.paymentMethod === 'PAY_AT_COUNTER') {
-        for (const s of sellerNotifications) {
-          await emitMarketplaceNotification({
-            gymId: s.sellerGymId,
-            recipientType: 'OWNER',
-            recipientId: s.ownerUserId,
-            type: 'MARKETPLACE_COUNTER_ORDER_PLACED',
-            title: `New Counter Pickup Order ${s.orderNumber}`,
-            body: `Member ${member.fullName} placed a Pay-at-Counter pickup order worth ₹${(
-              s.totalMinor / 100
-            ).toFixed(2)}.`,
-            payload: { entityType: 'ORDER', entityId: s.orderId },
-            priority: 'HIGH',
-          });
-        }
+      // Notify sellers immediately on every new order (Counter Pickup OR Company UPI / Bank)
+      for (const s of sellerNotifications) {
+        const isCounter = input.paymentMethod === 'PAY_AT_COUNTER';
+        await emitMarketplaceNotification({
+          gymId: s.sellerGymId || gymId,
+          recipientType: 'OWNER',
+          recipientId: s.ownerUserId,
+          type: isCounter ? 'MARKETPLACE_COUNTER_ORDER_PLACED' : 'MARKETPLACE_NEW_ORDER',
+          title: isCounter
+            ? `New Counter Order ${s.orderNumber}`
+            : `New Shop Order ${s.orderNumber}`,
+          body: `${member.fullName} placed a shop order worth ₹${(
+            s.totalMinor / 100
+          ).toFixed(2)} (${isCounter ? 'Pay at Counter' : 'Company UPI / Online'}).`,
+          payload: { entityType: 'ORDER', entityId: s.orderId },
+          priority: 'HIGH',
+        });
       }
 
       const upiIntentUrl =
@@ -632,6 +633,20 @@ export class MarketplaceOrderService {
         [payment.checkout_group_id]
       );
 
+      const affectedSellers = await client.query<{
+        id: string;
+        order_number: string;
+        total_minor: string;
+        owner_user_id: string | null;
+        seller_gym_id: string | null;
+      }>(
+        `SELECT o.id, o.order_number, o.total_minor, s.owner_user_id, s.gym_id AS seller_gym_id
+         FROM marketplace_orders o
+         INNER JOIN marketplace_sellers s ON s.id = o.seller_id
+         WHERE o.checkout_group_id = $1`,
+        [payment.checkout_group_id]
+      );
+
       await client.query('COMMIT');
       marketplaceRealtimeHub.publish({
         type: 'payment.utr_submitted',
@@ -639,6 +654,18 @@ export class MarketplaceOrderService {
         memberId: payment.member_id,
         status: 'UNDER_REVIEW',
       });
+      for (const s of affectedSellers.rows) {
+        await emitMarketplaceNotification({
+          gymId: s.seller_gym_id || payment.gym_id,
+          recipientType: 'OWNER',
+          recipientId: s.owner_user_id,
+          type: 'MARKETPLACE_PAYMENT_UTR_SUBMITTED',
+          title: `Payment Submitted for ${s.order_number}`,
+          body: `Member submitted payment proof (UTR ${utr}) of ₹${(Number(s.total_minor) / 100).toFixed(2)}. Central verification pending.`,
+          payload: { entityType: 'ORDER', entityId: s.id, paymentId, utr },
+          priority: 'HIGH',
+        });
+      }
       return {
         paymentId,
         status: 'UNDER_REVIEW',
@@ -898,6 +925,16 @@ export class MarketplaceOrderService {
 
       await client.query('COMMIT');
       invalidateMarketplaceCatalogCaches();
+      await emitMarketplaceNotification({
+        gymId: ord.gym_id,
+        recipientType: 'MEMBER',
+        recipientId: ord.member_id,
+        type: 'MARKETPLACE_ORDER_PAID',
+        title: `Counter Payment Confirmed (${ord.order_number})`,
+        body: `Your counter payment of ₹${(Number(ord.total_minor) / 100).toFixed(2)} has been received.`,
+        payload: { entityType: 'ORDER', entityId: ord.id },
+        priority: 'HIGH',
+      });
       marketplaceRealtimeHub.publish({
         type: 'order.updated',
         gymId: ord.gym_id,

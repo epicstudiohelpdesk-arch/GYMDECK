@@ -21,7 +21,8 @@ export interface MarketplaceRealtimeMessage {
     | 'order.updated'
     | 'payment.utr_submitted'
     | 'payment.verified'
-    | 'flags.updated';
+    | 'flags.updated'
+    | 'notification.created';
   timestamp: string;
   gymId?: string | null;
   sellerId?: string | null;

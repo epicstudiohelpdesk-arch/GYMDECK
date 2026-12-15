@@ -21,6 +21,7 @@ import { runMobileConvergenceAudit } from '../src/utils/auditConvergence';
 import { SyncManager } from '../src/services/sync';
 import { CoreBootstrapCoordinator } from '../src/database/bootstrap/CoreBootstrapCoordinator';
 import { ownerWhatsAppService } from '../src/services/api/ownerWhatsAppService';
+import { subscribeOwnerMarketplaceEvents } from '../src/services/api/marketplaceSocket';
 import { Logger } from '../src/observability';
 
 // Suppress runtime LogBox warning toasts and banners in the app UI permanently
@@ -148,6 +149,22 @@ function RootNavigation() {
           return runMobileConvergenceAudit();
         })
         .catch(() => {});
+
+      const unsubscribeEvents = subscribeOwnerMarketplaceEvents((evt) => {
+        if (
+          evt.type === 'notification.created' ||
+          evt.type === 'order.created' ||
+          evt.type === 'order.updated' ||
+          evt.type === 'payment.utr_submitted' ||
+          evt.type === 'payment.verified' ||
+          evt.type === 'product.moderated' ||
+          evt.type === 'seller.reviewed'
+        ) {
+          queryClient.invalidateQueries({ queryKey: ['owner-unread-notifications'] });
+          queryClient.invalidateQueries({ queryKey: ['owner-notifications'] });
+        }
+      });
+      return unsubscribeEvents;
     } else if (status === 'UNAUTHENTICATED' || status === 'AUTH_EXPIRED' || status === 'AUTH_ERROR') {
       SyncManager.getInstance().stop();
       ownerWhatsAppService.clearCachedConnection();

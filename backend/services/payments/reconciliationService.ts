@@ -9,6 +9,9 @@ import { AppError } from '../../shared/errors';
 import { fromMinorUnits } from '../../shared/utils/money';
 import { getGymPaymentSettings, toInvoiceDto } from './invoiceService';
 import { toPaymentDto } from './dto';
+import { emitGymOwnerNotifications } from '../notifications/ownerAlertHelper';
+import { db } from '../../shared/database';
+import { notifications } from '../../shared/database/schema';
 
 export interface SubmitDto {
   utr: string;
@@ -75,7 +78,28 @@ export class ReconciliationService {
           JSON.stringify({ utr, claimedAmountMinor: dto.claimedAmountMinor }),
         ]
       );
+      const memberMetaRes = await client.query<{ full_name: string | null; invoice_number: string | null }>(
+        `SELECT m.full_name, i.invoice_number
+         FROM gym_members m
+         LEFT JOIN invoices i ON i.id = $3 AND i.gym_id = $1
+         WHERE m.id = $2 AND m.gym_id = $1
+         LIMIT 1`,
+        [gymId, memberId, attempt.invoice_id]
+      );
       await client.query('COMMIT');
+
+      const memberName = memberMetaRes.rows[0]?.full_name || 'Member';
+      const invLabel = memberMetaRes.rows[0]?.invoice_number || 'Membership Invoice';
+      await emitGymOwnerNotifications({
+        gymId,
+        type: 'PAYMENT_SUBMITTED',
+        category: 'BILLING',
+        title: `Payment Submitted · ₹${fromMinorUnits(dto.claimedAmountMinor)}`,
+        body: `${memberName} submitted UPI UTR ${utr} for ${invLabel}. Tap to review and verify.`,
+        payload: { entityType: 'PAYMENT_ATTEMPT', entityId: attemptId, utr },
+        priority: 'HIGH',
+      });
+
       return {
         attemptId,
         status: 'SUBMITTED',
@@ -254,7 +278,39 @@ export class ReconciliationService {
         ]
       );
 
+      const memberRowRes = await client.query<{ full_name: string | null }>(
+        `SELECT full_name FROM gym_members WHERE id = $1 AND gym_id = $2 LIMIT 1`,
+        [attempt.member_id, gymId]
+      );
       await client.query('COMMIT');
+
+      const memberName = memberRowRes.rows[0]?.full_name || 'Member';
+      const amtLabel = fromMinorUnits(amountMinor);
+      await emitGymOwnerNotifications({
+        gymId,
+        type: 'PAYMENT_RECEIVED',
+        category: 'BILLING',
+        title: `Payment Received · ₹${amtLabel}`,
+        body: `Verified ₹${amtLabel} from ${memberName} via UPI (Receipt ${receiptNumber}).`,
+        payload: { entityType: 'PAYMENT', entityId: payment.id, invoiceId: invoice.id, receiptNumber },
+        priority: 'HIGH',
+      });
+      await db
+        .insert(notifications)
+        .values({
+          gymId,
+          recipientType: 'MEMBER',
+          recipientId: attempt.member_id,
+          type: 'PAYMENT_RECEIVED',
+          category: 'BILLING',
+          title: 'Payment Verified & Receipt Ready',
+          body: `Your payment of ₹${amtLabel} was verified (Receipt ${receiptNumber}).`,
+          message: `Your payment of ₹${amtLabel} was verified (Receipt ${receiptNumber}).`,
+          payload: JSON.stringify({ paymentId: payment.id, invoiceId: invoice.id, receiptNumber }),
+          priority: 'HIGH',
+        })
+        .catch(() => {});
+
       return {
         attemptId,
         status: 'VERIFIED',

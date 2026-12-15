@@ -309,6 +309,21 @@ async function run() {
       })
       .where(eq(centralSchema.marketplaceFeatureFlags.flagKey, 'global'));
 
+    // Live DB search suggestions over HTTP (ALL vs OWN_GYM scope + limit + fuzzy typo recovery)
+    const suggAllRes = await apiReq(baseUrl, 'GET', '/v1/member/shop/suggestions?q=whey&scope=ALL&limit=10', tA.memberToken);
+    assert.equal(suggAllRes.status, 200);
+    assert.equal(suggAllRes.json.data.matchMode, 'EXACT');
+    assert.ok(suggAllRes.json.data.products.length >= 2);
+
+    const suggOwnRes = await apiReq(baseUrl, 'GET', '/v1/member/shop/suggestions?q=beta&scope=OWN_GYM', tA.memberToken);
+    assert.equal(suggOwnRes.status, 200);
+    assert.equal(suggOwnRes.json.data.products.length, 0);
+
+    const suggFuzzyRes = await apiReq(baseUrl, 'GET', '/v1/member/shop/suggestions?q=alpa+wey&scope=ALL', tA.memberToken);
+    assert.equal(suggFuzzyRes.status, 200);
+    assert.equal(suggFuzzyRes.json.data.matchMode, 'FUZZY');
+    assert.ok(suggFuzzyRes.json.data.products.some((p: any) => p.id === sA.product.id));
+
     // Multi-seller cart: Member A adds 2 units of sA (depleting sA to 0!) + 1 unit of sB
     assert.equal(
       (await apiReq(baseUrl, 'POST', '/v1/member/shop/cart/items', tA.memberToken, { variantId: sA.variantId, qty: 2 })).status,

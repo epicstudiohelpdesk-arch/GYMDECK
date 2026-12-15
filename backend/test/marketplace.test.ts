@@ -245,7 +245,33 @@ async function runTests() {
     const feedA = await marketplaceShopService.listStorefrontProducts(gymA.gymId, gymA.memberId);
     assert.equal(feedA.items.length, 1);
     assert.equal(feedA.items[0]!.isOwnGym, true);
-    console.log('✅ Product listing, moderation & P1 gym isolation passed.');
+
+    // Search & live suggestions verification (exact, variant-aware, compact, SKU, fuzzy & gym isolation)
+    const emptySuggA = await marketplaceShopService.getSearchSuggestions(gymA.gymId, '', 'ALL');
+    assert.equal(emptySuggA.products.length, 1);
+    assert.equal(emptySuggA.products[0]!.title, 'Gold Standard Whey Isolate 1kg');
+    assert.ok(emptySuggA.trending.includes('Gold Standard Whey Isolate 1kg'));
+    assert.ok(!emptySuggA.trending.includes('Gym Tee'));
+
+    const skuSugg = await marketplaceShopService.getSearchSuggestions(gymA.gymId, 'alp-whey-van-1kg', 'ALL');
+    assert.equal(skuSugg.matchMode, 'EXACT');
+    assert.equal(skuSugg.products.length, 1);
+    assert.equal(skuSugg.products[0]!.packLabel, '1 kg · Vanilla');
+
+    const compactSugg = await marketplaceShopService.getSearchSuggestions(gymA.gymId, '1kg', 'ALL');
+    assert.equal(compactSugg.products.length, 1);
+
+    const fuzzySugg = await marketplaceShopService.getSearchSuggestions(gymA.gymId, 'isloate', 'ALL');
+    assert.equal(fuzzySugg.matchMode, 'FUZZY');
+    assert.equal(fuzzySugg.products.length, 1);
+
+    const noMatchSugg = await marketplaceShopService.getSearchSuggestions(gymA.gymId, 'laptop', 'ALL');
+    assert.equal(noMatchSugg.products.length, 0);
+    assert.equal(noMatchSugg.fallbackProducts.length, 1);
+
+    const suggB = await marketplaceShopService.getSearchSuggestions(gymB.gymId, 'whey', 'ALL');
+    assert.equal(suggB.products.length, 0);
+    console.log('✅ Product listing, moderation, search suggestions & P1 gym isolation passed.');
 
     console.log('--- 4. Concurrent Stock Lock (`SELECT ... FOR UPDATE`) ---');
     const vanillaVariant = liveProduct.variants.find((v) => v.sku === 'ALP-WHEY-VAN-1KG')!;

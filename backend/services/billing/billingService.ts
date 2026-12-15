@@ -19,6 +19,7 @@ import { AppError } from '../../shared/errors';
 import { toMinorUnits, fromMinorUnits, minorUnitsToNumber } from '../../shared/utils/money';
 import { getGymPaymentSettings } from '../payments/invoiceService';
 import { paymentAccountService } from '../payments/accountService';
+import { emitGymOwnerNotifications } from '../notifications/ownerAlertHelper';
 
 // ==============================================================================
 // DTOs & Interfaces
@@ -464,6 +465,19 @@ export class BillingService {  /**
         membership,
         payment: paymentRecord,
       };
+    }).then(async (res) => {
+      if (res.payment && Number(res.payment.amount) > 0) {
+        await emitGymOwnerNotifications({
+          gymId,
+          type: 'PAYMENT_RECEIVED',
+          category: 'BILLING',
+          title: `Payment Received · ₹${Number(res.payment.amount).toFixed(2)}`,
+          body: `${member.fullName} paid ₹${Number(res.payment.amount).toFixed(2)} (${plan.planName}, ${res.payment.paymentMethod}). Receipt ${res.payment.receiptNumber}.`,
+          payload: { entityType: 'PAYMENT', entityId: res.payment.id, memberId },
+          priority: 'HIGH',
+        });
+      }
+      return res;
     });
   }
 
@@ -666,6 +680,19 @@ export class BillingService {  /**
         membership: newMembership,
         payment: paymentRecord,
       };
+    }).then(async (res) => {
+      if (res.payment && Number(res.payment.amount) > 0) {
+        await emitGymOwnerNotifications({
+          gymId,
+          type: 'PAYMENT_RECEIVED',
+          category: 'BILLING',
+          title: `Renewal Payment · ₹${Number(res.payment.amount).toFixed(2)}`,
+          body: `${member.fullName} paid ₹${Number(res.payment.amount).toFixed(2)} to renew ${plan.planName} (${res.payment.paymentMethod}).`,
+          payload: { entityType: 'PAYMENT', entityId: res.payment.id, memberId },
+          priority: 'HIGH',
+        });
+      }
+      return res;
     });
   }
 
@@ -783,6 +810,19 @@ export class BillingService {  /**
         responseSummary: 'Mobile-originated payment transaction',
       });
 
+      return payment;
+    }).then(async (payment) => {
+      if (payment && Number(payment.amount) > 0) {
+        await emitGymOwnerNotifications({
+          gymId,
+          type: 'PAYMENT_RECEIVED',
+          category: 'BILLING',
+          title: `Payment Received · ₹${Number(payment.amount).toFixed(2)}`,
+          body: `Recorded ₹${Number(payment.amount).toFixed(2)} from ${member.fullName} via ${payment.paymentMethod} (Receipt ${payment.receiptNumber}).`,
+          payload: { entityType: 'PAYMENT', entityId: payment.id, memberId },
+          priority: 'HIGH',
+        });
+      }
       return payment;
     });
   }

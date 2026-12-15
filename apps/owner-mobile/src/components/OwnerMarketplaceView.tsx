@@ -97,6 +97,7 @@ import {
   Phone,
   Plus,
   RefreshCw,
+  Search,
   Settings,
   ShieldCheck,
   ShoppingBag,
@@ -2491,6 +2492,8 @@ export const OwnerMarketplaceView: React.FC<{
   const insets = useSafeAreaInsets();
   const [screen, setScreen] = useState<SellerScreen>(initialScreen);
   const [orderFilter, setOrderFilter] = useState<OrderFilter>('ALL');
+  const [catalogFilter, setCatalogFilter] = useState<'ALL' | 'LIVE' | 'PENDING_REVIEW' | 'DRAFT' | 'ATTENTION'>('ALL');
+  const [catalogQuery, setCatalogQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -2853,6 +2856,28 @@ export const OwnerMarketplaceView: React.FC<{
       liveCount,
     };
   }, [orders, products]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogQuery.trim().toLowerCase();
+    return products.filter((p) => {
+      if (catalogFilter === 'LIVE' && p.status !== 'LIVE') return false;
+      if (catalogFilter === 'PENDING_REVIEW' && p.status !== 'PENDING_REVIEW') return false;
+      if (catalogFilter === 'DRAFT' && p.status !== 'DRAFT') return false;
+      if (
+        catalogFilter === 'ATTENTION' &&
+        p.status !== 'REJECTED' &&
+        p.status !== 'TAKEN_DOWN' &&
+        p.status !== 'OUT_OF_STOCK'
+      ) {
+        return false;
+      }
+      if (q) {
+        const hay = `${p.title} ${p.brand} ${p.category} ${p.variants.map((v) => v.sku).join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [products, catalogFilter, catalogQuery]);
 
   const filteredOrders = useMemo(() => {
     if (orderFilter === 'ALL') return orders;
@@ -4238,7 +4263,7 @@ export const OwnerMarketplaceView: React.FC<{
                     </View>
                   </View>
 
-                  {/* 4. QUICK ACTION STRIP (Matches More page dual action cards) */}
+                  {/* 4. QUICK ACTION STRIP */}
                   <View style={styles.shopActionStripRow}>
                     <TouchableOpacity
                       style={[
@@ -4261,7 +4286,7 @@ export const OwnerMarketplaceView: React.FC<{
                           Add Product
                         </Text>
                         <Text style={styles.shopQuickSubLight} numberOfLines={1}>
-                          List item & variants
+                          List &amp; submit SKU
                         </Text>
                       </View>
                     </TouchableOpacity>
@@ -4299,6 +4324,67 @@ export const OwnerMarketplaceView: React.FC<{
                       </View>
                     </TouchableOpacity>
                   </View>
+
+                  {/* 4B. LIVE WORKFLOW PULSE STRIP (Pending Review / Urgent Orders) */}
+                  {(products.some((p) => p.status === 'PENDING_REVIEW' || p.status === 'REJECTED') ||
+                    metrics.pendingOrdersCount > 0) ? (
+                    <View
+                      style={[
+                        styles.shopWorkflowCard,
+                        { backgroundColor: surface, borderColor: border },
+                      ]}
+                    >
+                      <View style={styles.shopWorkflowHead}>
+                        <Text style={[styles.shopSectionHeading, { color: muted }]}>
+                          ACTIVE WORKFLOW
+                        </Text>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: BRAND_ORANGE }}>
+                          Live Sync
+                        </Text>
+                      </View>
+                      <View style={styles.shopWorkflowRow}>
+                        <TouchableOpacity
+                          onPress={() => {
+                            setCatalogFilter('PENDING_REVIEW');
+                            navigateToScreen('catalog', 'forward');
+                          }}
+                          style={[styles.shopWorkflowItem, { backgroundColor: chipBg }]}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={[styles.shopWorkflowCount, { color: '#B45309' }]}>
+                            {products.filter((p) => p.status === 'PENDING_REVIEW').length}
+                          </Text>
+                          <Text style={[styles.shopWorkflowLabel, { color: muted }]}>In Central Review</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => {
+                            setCatalogFilter('LIVE');
+                            navigateToScreen('catalog', 'forward');
+                          }}
+                          style={[styles.shopWorkflowItem, { backgroundColor: chipBg }]}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={[styles.shopWorkflowCount, { color: '#059669' }]}>
+                            {metrics.liveCount}
+                          </Text>
+                          <Text style={[styles.shopWorkflowLabel, { color: muted }]}>Live in Shop</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => {
+                            setOrderFilter('PENDING');
+                            navigateToScreen('orders', 'forward');
+                          }}
+                          style={[styles.shopWorkflowItem, { backgroundColor: chipBg }]}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={[styles.shopWorkflowCount, { color: BRAND_ORANGE }]}>
+                            {metrics.pendingOrdersCount}
+                          </Text>
+                          <Text style={[styles.shopWorkflowLabel, { color: muted }]}>Orders to Process</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ) : null}
 
                   {/* 5. STORE OPERATIONS GROUPED LIST */}
                   <View style={styles.shopSectionHeaderWrap}>
@@ -4408,32 +4494,103 @@ export const OwnerMarketplaceView: React.FC<{
             </View>
           ) : null}
 
-          {/* 6 & 7. PRODUCTS & STOCK */}
+          {/* 6 & 7. PRODUCTS & STOCK (Clean Merchant Catalog) */}
           {screen === 'catalog' && isSellerApproved ? (
             <View style={{ gap: 12 }}>
-              <TouchableOpacity
-                onPress={() => {
-                  setProductStep(1);
-                  setShowAddProduct(true);
-                }}
-                style={styles.primaryBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Add Product"
-              >
-                <Plus size={16} color="#FFF" />
-                <Text style={styles.primaryBtnText}>Add Product</Text>
-              </TouchableOpacity>
+              <View style={styles.catalogTopBar}>
+                <View style={[styles.catalogSearchBox, { backgroundColor: surface, borderColor: border }]}>
+                  <Search size={16} color={muted} strokeWidth={2.2} />
+                  <TextInput
+                    value={catalogQuery}
+                    onChangeText={setCatalogQuery}
+                    placeholder="Search title, brand or SKU..."
+                    placeholderTextColor={muted}
+                    style={[styles.catalogSearchInput, { color: ink }]}
+                  />
+                  {catalogQuery.length > 0 ? (
+                    <TouchableOpacity onPress={() => setCatalogQuery('')}>
+                      <X size={15} color={muted} />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+                <TouchableOpacity
+                  onPress={() => {
+                    setProductStep(1);
+                    setShowAddProduct(true);
+                  }}
+                  style={styles.catalogAddMiniBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add Product"
+                >
+                  <Plus size={16} color="#FFF" strokeWidth={2.5} />
+                  <Text style={styles.primaryBtnText}>Add</Text>
+                </TouchableOpacity>
+              </View>
 
-              {products.length === 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {(
+                  [
+                    { key: 'ALL', label: `All (${products.length})` },
+                    { key: 'LIVE', label: `Live (${products.filter((p) => p.status === 'LIVE').length})` },
+                    {
+                      key: 'PENDING_REVIEW',
+                      label: `In Review (${products.filter((p) => p.status === 'PENDING_REVIEW').length})`,
+                    },
+                    { key: 'DRAFT', label: `Drafts (${products.filter((p) => p.status === 'DRAFT').length})` },
+                    {
+                      key: 'ATTENTION',
+                      label: `Needs Action (${products.filter((p) => ['REJECTED', 'TAKEN_DOWN', 'OUT_OF_STOCK'].includes(p.status)).length})`,
+                    },
+                  ] as const
+                ).map((f) => {
+                  const active = catalogFilter === f.key;
+                  return (
+                    <TouchableOpacity
+                      key={f.key}
+                      onPress={() => setCatalogFilter(f.key)}
+                      style={[
+                        styles.filterPill,
+                        {
+                          backgroundColor: active ? '#0F172A' : surface,
+                          borderWidth: 1,
+                          borderColor: active ? '#0F172A' : border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.filterText, { color: active ? '#FFF' : muted }]}>
+                        {f.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              {filteredCatalog.length === 0 ? (
                 <View style={[styles.emptyCard, { backgroundColor: surface, borderColor: border }]}>
                   <Package size={36} color={BRAND_ORANGE} />
-                  <Text style={[styles.cardTitle, { color: ink }]}>No Products Yet</Text>
-                  <Text style={[styles.hint, { color: muted, textAlign: 'center' }]}>
-                    Add your first supplement, gear, or apparel product to submit for Shop review.
+                  <Text style={[styles.cardTitle, { color: ink }]}>
+                    {products.length === 0 ? 'No Products Listed Yet' : 'No Matching Products'}
                   </Text>
+                  <Text style={[styles.hint, { color: muted, textAlign: 'center' }]}>
+                    {products.length === 0
+                      ? 'Add your first supplement, apparel, or gear listing to submit for GymDeck Central review.'
+                      : 'Try clearing search or selecting another status tab.'}
+                  </Text>
+                  {products.length === 0 ? (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setProductStep(1);
+                        setShowAddProduct(true);
+                      }}
+                      style={[styles.primaryBtn, { alignSelf: 'stretch' }]}
+                    >
+                      <Plus size={16} color="#FFF" />
+                      <Text style={styles.primaryBtnText}>List First Product</Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               ) : (
-                products.map((prod) => {
+                filteredCatalog.map((prod) => {
                   const thumbUrl = resolveShopMediaUrl(prod.imagesJson?.[0]);
                   const badgeBg =
                     prod.status === 'LIVE'
@@ -4451,6 +4608,13 @@ export const OwnerMarketplaceView: React.FC<{
                         : prod.status === 'REJECTED' || prod.status === 'TAKEN_DOWN'
                           ? '#B91C1C'
                           : BRAND_ORANGE;
+                  const statusLabel =
+                    prod.status === 'PENDING_REVIEW'
+                      ? 'IN REVIEW'
+                      : prod.status === 'OUT_OF_STOCK'
+                        ? 'OUT OF STOCK'
+                        : prod.status;
+
                   return (
                     <View
                       key={prod.id}
@@ -4460,77 +4624,104 @@ export const OwnerMarketplaceView: React.FC<{
                         {thumbUrl ? (
                           <Image
                             source={{ uri: thumbUrl }}
-                            style={{ width: 54, height: 54, borderRadius: 10, backgroundColor: chipBg }}
+                            style={{ width: 62, height: 62, borderRadius: 12, backgroundColor: chipBg }}
                             resizeMode="cover"
                           />
-                        ) : null}
+                        ) : (
+                          <View
+                            style={{
+                              width: 62,
+                              height: 62,
+                              borderRadius: 12,
+                              backgroundColor: chipBg,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Package size={24} color={muted} />
+                          </View>
+                        )}
                         <View style={{ flex: 1 }}>
                           <View style={styles.cardHeader}>
-                            <Text style={[styles.cardTitle, { color: ink, flex: 1 }]}>{prod.title}</Text>
+                            <Text style={[styles.cardTitle, { color: ink, flex: 1 }]} numberOfLines={2}>
+                              {prod.title}
+                            </Text>
                             <View style={[styles.statusPill, { backgroundColor: badgeBg }]}>
-                              <Text style={[styles.statusPillText, { color: badgeColor }]}>{prod.status}</Text>
+                              <Text style={[styles.statusPillText, { color: badgeColor }]}>{statusLabel}</Text>
                             </View>
                           </View>
-                          <Text style={[styles.hint, { color: muted }]}>
+                          <Text style={[styles.hint, { color: muted, marginTop: 2 }]}>
                             {prod.brand} · {prod.category}
                           </Text>
                         </View>
                       </View>
                       {prod.moderationReason ? (
-                        <View style={{ marginTop: 8, padding: 8, borderRadius: 8, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA' }}>
-                          <Text style={{ fontSize: 11, color: '#991B1B', fontWeight: '600' }}>
-                            Central Note: {prod.moderationReason}
+                        <View style={{ marginTop: 6, padding: 9, borderRadius: 10, backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA' }}>
+                          <Text style={{ fontSize: 11.5, color: '#991B1B', fontWeight: '600' }}>
+                            Central Review Note: {prod.moderationReason}
                           </Text>
                         </View>
                       ) : null}
 
-                    <View style={{ gap: 8, marginTop: 8 }}>
-                      {prod.variants.map((v) => (
-                        <View
-                          key={v.id}
-                          style={[styles.variantRow, { borderColor: border, backgroundColor: chipBg }]}
-                        >
-                          <View style={{ flex: 1 }}>
-                            <Text style={{ color: ink, fontSize: 13, fontWeight: '700' }}>
-                              {[v.flavour, v.sizeLabel].filter(Boolean).join(' · ') || v.sku}
-                            </Text>
-                            <Text style={{ color: muted, fontSize: 11 }}>
-                              {formatInr(v.priceMinor)} · Avail Stock: {v.availableQty}
-                            </Text>
-                          </View>
-                          <TouchableOpacity
-                            onPress={() => {
-                              setRestockTarget({
-                                productId: prod.id,
-                                productTitle: prod.title,
-                                variant: v,
-                              });
-                              setRestockQty(v.stockQty);
-                            }}
-                            style={styles.secondaryBtn}
+                      <View style={{ gap: 7, marginTop: 8 }}>
+                        {prod.variants.map((v) => (
+                          <View
+                            key={v.id}
+                            style={[styles.variantRow, { borderColor: border, backgroundColor: chipBg }]}
                           >
-                            <Text style={styles.secondaryBtnText}>Stock: {v.stockQty}</Text>
-                          </TouchableOpacity>
-                        </View>
-                      ))}
-                    </View>
+                            <View style={{ flex: 1 }}>
+                              <Text style={{ color: ink, fontSize: 13, fontWeight: '700' }}>
+                                {[v.flavour, v.sizeLabel].filter(Boolean).join(' · ') || v.sku}
+                              </Text>
+                              <Text style={{ color: muted, fontSize: 11.5, marginTop: 1 }}>
+                                {formatInr(v.priceMinor)}
+                                {v.mrpMinor > v.priceMinor ? ` (MRP ${formatInr(v.mrpMinor)})` : ''} · {v.availableQty} avail
+                              </Text>
+                            </View>
+                            <TouchableOpacity
+                              onPress={() => {
+                                setRestockTarget({
+                                  productId: prod.id,
+                                  productTitle: prod.title,
+                                  variant: v,
+                                });
+                                setRestockQty(v.stockQty);
+                              }}
+                              style={[styles.secondaryBtn, { backgroundColor: surface, borderWidth: 1, borderColor: border }]}
+                            >
+                              <Text style={[styles.secondaryBtnText, { color: ink }]}>Stock: {v.stockQty}</Text>
+                            </TouchableOpacity>
+                          </View>
+                        ))}
+                      </View>
 
-                    {prod.status === 'DRAFT' || prod.status === 'REJECTED' ? (
-                      <TouchableOpacity
-                        onPress={() =>
-                          runAction('Submitted for GymDeck Central approval.', () =>
-                            OwnerShopService.submitProductForModeration(prod.id)
-                          )
-                        }
-                        style={[styles.darkBtn, { marginTop: 10 }]}
-                      >
-                        <Text style={styles.darkBtnText}>Submit For Review</Text>
-                      </TouchableOpacity>
-                    ) : prod.status === 'PENDING_REVIEW' ? (
-                      <Text style={{ fontSize: 11, color: '#B45309', fontWeight: '700', marginTop: 8 }}>
-                        Awaiting GymDeck Central approval — goes live automatically once approved.
-                      </Text>
-                    ) : null}
+                      {prod.status === 'DRAFT' || prod.status === 'REJECTED' ? (
+                        <TouchableOpacity
+                          onPress={() =>
+                            runAction('Submitted for GymDeck Central approval.', () =>
+                              OwnerShopService.submitProductForModeration(prod.id)
+                            )
+                          }
+                          style={[styles.primaryBtn, { marginTop: 8, paddingVertical: 11 }]}
+                        >
+                          <ArrowRight size={15} color="#FFF" />
+                          <Text style={styles.primaryBtnText}>Submit For Central Review</Text>
+                        </TouchableOpacity>
+                      ) : prod.status === 'PENDING_REVIEW' ? (
+                        <View style={styles.pendingReviewStrip}>
+                          <Clock size={13} color="#B45309" />
+                          <Text style={{ fontSize: 11.5, color: '#B45309', fontWeight: '700', flex: 1 }}>
+                            Queued in GymDeck Central — publishes to Member Shop upon approval.
+                          </Text>
+                        </View>
+                      ) : prod.status === 'LIVE' ? (
+                        <View style={styles.liveCatalogStrip}>
+                          <CheckCircle2 size={13} color="#059669" />
+                          <Text style={{ fontSize: 11.5, color: '#059669', fontWeight: '700', flex: 1 }}>
+                            Active &amp; visible on Member Shop
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
                   );
                 })
@@ -4542,48 +4733,136 @@ export const OwnerMarketplaceView: React.FC<{
           {screen === 'orders' && isSellerApproved ? (
             <View style={{ gap: 12 }}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                {(['ALL', 'PENDING', 'SHIPPED', 'DELIVERED'] as const).map((f) => (
-                  <TouchableOpacity
-                    key={f}
-                    onPress={() => setOrderFilter(f)}
-                    style={[
-                      styles.filterPill,
-                      { backgroundColor: orderFilter === f ? BRAND_ORANGE : chipBg },
-                    ]}
-                  >
-                    <Text style={[styles.filterText, { color: orderFilter === f ? '#FFF' : muted }]}>
-                      {f}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                {(
+                  [
+                    { key: 'ALL', label: `All (${orders.length})` },
+                    {
+                      key: 'PENDING',
+                      label: `Action Needed (${metrics.pendingOrdersCount})`,
+                    },
+                    {
+                      key: 'SHIPPED',
+                      label: `Shipped (${orders.filter((o) => o.status === 'SHIPPED').length})`,
+                    },
+                    {
+                      key: 'DELIVERED',
+                      label: `Completed (${metrics.deliveredCount})`,
+                    },
+                  ] as const
+                ).map((f) => {
+                  const active = orderFilter === f.key;
+                  return (
+                    <TouchableOpacity
+                      key={f.key}
+                      onPress={() => setOrderFilter(f.key)}
+                      style={[
+                        styles.filterPill,
+                        {
+                          backgroundColor: active ? '#0F172A' : surface,
+                          borderWidth: 1,
+                          borderColor: active ? '#0F172A' : border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.filterText, { color: active ? '#FFF' : muted }]}>
+                        {f.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </ScrollView>
 
               {filteredOrders.length === 0 ? (
                 <View style={[styles.emptyCard, { backgroundColor: surface, borderColor: border }]}>
                   <ShoppingBag size={36} color={BRAND_ORANGE} />
-                  <Text style={[styles.cardTitle, { color: ink }]}>No Orders Yet</Text>
+                  <Text style={[styles.cardTitle, { color: ink }]}>No Orders Found</Text>
                   <Text style={[styles.hint, { color: muted, textAlign: 'center' }]}>
-                    Orders will appear here once members start shopping.
+                    Member shop purchases and pickup orders appear here in real time.
                   </Text>
                 </View>
               ) : (
-                filteredOrders.map((ord) => (
+                filteredOrders.map((ord) => {
+                  const stageIdx =
+                    ['RETURN_WINDOW', 'DELIVERED', 'SETTLED'].includes(ord.status)
+                      ? 4
+                      : ['READY_FOR_PICKUP', 'SHIPPED'].includes(ord.status)
+                        ? 3
+                        : ord.status === 'PACKED'
+                          ? 2
+                          : ['PAID', 'SELLER_ACCEPTED'].includes(ord.status)
+                            ? 1
+                            : 0;
+                  const ordBadgeBg =
+                    stageIdx === 4
+                      ? '#ECFDF5'
+                      : ord.status === 'CANCELLED'
+                        ? '#FEF2F2'
+                        : '#FFF7ED';
+                  const ordBadgeFg =
+                    stageIdx === 4
+                      ? '#059669'
+                      : ord.status === 'CANCELLED'
+                        ? '#DC2626'
+                        : BRAND_ORANGE;
+
+                  return (
                   <View
                     key={ord.id}
                     style={[styles.card, { backgroundColor: surface, borderColor: border }]}
                   >
                     <View style={styles.cardHeader}>
-                      <Text style={[styles.cardTitle, { color: ink }]}>#{ord.orderNumber}</Text>
-                      <View style={styles.statusPill}>
-                        <Text style={styles.statusPillText}>{ord.status}</Text>
+                      <View>
+                        <Text style={[styles.cardTitle, { color: ink }]}>#{ord.orderNumber}</Text>
+                        <Text style={[styles.hint, { color: muted }]}>
+                          {ord.buyerName}
+                          {ord.buyerPhone ? ` · ${ord.buyerPhone}` : ''}
+                        </Text>
+                      </View>
+                      <View style={[styles.statusPill, { backgroundColor: ordBadgeBg }]}>
+                        <Text style={[styles.statusPillText, { color: ordBadgeFg }]}>{ord.status}</Text>
                       </View>
                     </View>
-                    <Text style={[styles.hint, { color: muted }]}>
-                      {ord.buyerName} · {ord.fulfilmentMode} · {ord.paymentMethod}
-                    </Text>
-                    <Text style={[styles.priceText, { color: ink }]}>
-                      {formatInr(ord.totalMinor)} (Net: {formatInr(ord.netSellerPayableMinor)})
-                    </Text>
+
+                    {Array.isArray(ord.items) && ord.items.length > 0 ? (
+                      <View style={[styles.orderItemsBox, { backgroundColor: chipBg }]}>
+                        {ord.items.map((it) => (
+                          <Text key={it.id} style={{ fontSize: 12, color: ink, fontWeight: '600' }} numberOfLines={1}>
+                            {it.qty}× {it.titleSnapshot}
+                            {it.variantLabelSnapshot ? ` (${it.variantLabelSnapshot})` : ''} · {formatInr(it.lineTotalMinor)}
+                          </Text>
+                        ))}
+                      </View>
+                    ) : null}
+
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+                      <Text style={{ fontSize: 11.5, color: muted, fontWeight: '600' }}>
+                        {ord.fulfilmentMode.replace(/_/g, ' ')} · {ord.paymentMethod.replace(/_/g, ' ')}
+                      </Text>
+                      <Text style={[styles.priceText, { color: ink, marginTop: 0 }]}>
+                        {formatInr(ord.totalMinor)} <Text style={{ fontSize: 11, color: '#059669' }}>(Net {formatInr(ord.netSellerPayableMinor)})</Text>
+                      </Text>
+                    </View>
+
+                    {ord.status !== 'CANCELLED' ? (
+                      <View style={styles.orderStepTrack}>
+                        {['Paid', 'Packed', 'Ready', 'Done'].map((lbl, idx) => {
+                          const done = stageIdx > idx;
+                          return (
+                            <View key={lbl} style={styles.orderStepItem}>
+                              <View
+                                style={[
+                                  styles.orderStepBar,
+                                  { backgroundColor: done ? '#059669' : border },
+                                ]}
+                              />
+                              <Text style={{ fontSize: 9.5, fontWeight: '700', color: done ? '#059669' : muted }}>
+                                {lbl}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    ) : null}
 
                     {ord.shipment?.awbNumber ? (
                       <View style={[styles.shipmentBox, { backgroundColor: chipBg }]}>
@@ -4692,12 +4971,13 @@ export const OwnerMarketplaceView: React.FC<{
                           }
                           style={styles.darkBtn}
                         >
-                          <Text style={styles.darkBtnText}>Confirm Delivery</Text>
+                      <Text style={[styles.darkBtnText, { color: ink }]}>Confirm Delivery</Text>
                         </TouchableOpacity>
                       ) : null}
                     </View>
                   </View>
-                ))
+                  );
+                })
               )}
             </View>
           ) : null}
@@ -5119,18 +5399,32 @@ export const OwnerMarketplaceView: React.FC<{
             <View style={styles.cardHeader}>
               <Text style={[styles.cardTitle, { color: ink }]}>
                 {productStep === 1
-                  ? 'Add Product (1/2)'
+                  ? 'Product Details & Media (1/2)'
                   : productStep === 2
-                    ? 'Variants & Stock (2/2)'
-                    : 'Product Listed Draft!'}
+                    ? 'Pricing, Variant & Stock (2/2)'
+                    : productSubmittedForReview
+                      ? 'Submitted for Approval'
+                      : 'Draft Saved'}
               </Text>
               <TouchableOpacity onPress={() => setShowAddProduct(false)}>
                 <X size={20} color={ink} />
               </TouchableOpacity>
             </View>
 
+            {productStep < 3 ? (
+              <View style={styles.modalStepRail}>
+                <View style={[styles.modalStepBar, { backgroundColor: BRAND_ORANGE }]} />
+                <View
+                  style={[
+                    styles.modalStepBar,
+                    { backgroundColor: productStep === 2 ? BRAND_ORANGE : border },
+                  ]}
+                />
+              </View>
+            ) : null}
+
             {productStep === 1 ? (
-              <ScrollView style={{ maxHeight: 400 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 <TextInput
                   value={pTitle}
                   onChangeText={setPTitle}
@@ -5146,11 +5440,14 @@ export const OwnerMarketplaceView: React.FC<{
                   style={[styles.input, { color: ink, borderColor: border }]}
                 />
                 <View style={styles.rowBtns}>
-                  {(['SUPPLEMENTS', 'APPAREL', 'EQUIPMENT', 'ACCESSORIES'] as const).map((cat) => (
+                  {(['SUPPLEMENTS', 'APPAREL', 'EQUIPMENT', 'BEVERAGES', 'ACCESSORIES'] as const).map((cat) => (
                     <TouchableOpacity
                       key={cat}
                       onPress={() => setPCategory(cat)}
-                      style={[styles.secondaryBtn, pCategory === cat && { backgroundColor: BRAND_ORANGE }]}
+                      style={[
+                        styles.secondaryBtn,
+                        { backgroundColor: pCategory === cat ? BRAND_ORANGE : chipBg },
+                      ]}
                     >
                       <Text style={[styles.secondaryBtnText, pCategory === cat && { color: '#FFF' }]}>
                         {cat}
@@ -7230,5 +7527,123 @@ const styles = StyleSheet.create({
   urNodeLabelActive: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  shopWorkflowCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 10,
+  },
+  shopWorkflowHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  shopWorkflowRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  shopWorkflowItem: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    gap: 2,
+  },
+  shopWorkflowCount: {
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  shopWorkflowLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  catalogTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  catalogSearchBox: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  catalogSearchInput: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '500',
+    paddingVertical: 0,
+  },
+  catalogAddMiniBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: BRAND_ORANGE,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  pendingReviewStrip: {
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  liveCatalogStrip: {
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  orderItemsBox: {
+    marginTop: 6,
+    padding: 9,
+    borderRadius: 10,
+    gap: 4,
+  },
+  orderStepTrack: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(148, 163, 184, 0.16)',
+  },
+  orderStepItem: {
+    flex: 1,
+    gap: 4,
+  },
+  orderStepBar: {
+    height: 4,
+    borderRadius: 2,
+  },
+  modalStepRail: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 4,
+  },
+  modalStepBar: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
   },
 });

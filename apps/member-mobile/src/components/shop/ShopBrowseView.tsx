@@ -1,26 +1,24 @@
 /**
  * GymDeck Member Store — Production E-Commerce Storefront (Browse)
- * Inspired by high-craft modern commerce apps (Blinkit + Flipkart):
- *  - Floating pill search bar
+ *
+ * Wireframe & Visual Structure:
  *  - Iconic category underline tabs (All, Protein, Apparel, Equipment, Drinks, Gear)
- *  - Cobalt-blue Bento Mega-Deals showcase with yellow discount pills & featured drop
- *  - Emerald "Counter Essentials" banner + pagination indicator
- *  - Crimson "Still looking for these?" horizontal white product cards
- *  - Clean 2-column "Suggested For You" catalog grid with live Blinkit-style
- *    ADD / "- qty +" steppers
+ *  - Structured Cobalt "Pro Training Deals" Bento Card (real featured item + real category counts/deals + verified trust strip)
+ *  - Swipable, auto-rotating 4-card Promo Carousel ("Clean Nutrition & Essentials" + 3 cards) with animated interactive dots
+ *  - Spotlight horizontal product rail (only shown when 2+ products exist)
+ *  - Clean 2-column "Suggested For You" catalog grid with truthful ratings, Gym Pickup tags, and ADD / "- qty +" steppers
  */
 
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import {
-  Image,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import Svg, {
   Circle,
   Defs,
@@ -31,67 +29,139 @@ import Svg, {
 } from 'react-native-svg';
 import {
   ArrowRight,
+  ArrowUpDown,
+  Check,
   ChevronRight,
   Droplets,
   Dumbbell,
   Heart,
+  MapPin,
   Minus,
   Plus,
-  Search,
+  RotateCcw,
   ShieldCheck,
   Shirt,
   ShoppingBag,
+  Sparkles,
   Star,
-  X,
   Zap,
 } from 'lucide-react-native';
-import { ShopProductDto } from '../../services/api/memberShopService';
+import {
+  ShopProductDto,
+  StorefrontSortMode,
+} from '../../services/api/memberShopService';
 import {
   CATEGORY_TILES,
   formatInr,
   resolveShopMediaUrl,
   SHOP_COLORS,
 } from './shopTokens';
+import {
+  buildPromoCarouselSlides,
+  buildProTrainingDealsData,
+  CategoryDealStat,
+  computeProductDiscountPct,
+  PromoSlideAction,
+} from './shopPromoData';
+import { ShopPromoCarousel } from './ShopPromoCarousel';
 
-const WHEY_HERO_IMG = require('../../../assets/images/shop-whey-hero.png');
+const SORT_OPTIONS: Array<{ key: StorefrontSortMode; label: string }> = [
+  { key: 'RELEVANCE', label: 'Recommended' },
+  { key: 'PRICE_ASC', label: 'Price: Low to High' },
+  { key: 'PRICE_DESC', label: 'Price: High to Low' },
+  { key: 'RATING', label: 'Top Rated' },
+  { key: 'DISCOUNT', label: 'Best Deals' },
+];
+
+const CATEGORY_ICON_CONFIG: Record<
+  CategoryDealStat['key'],
+  {
+    icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+    color: string;
+    bg: string;
+  }
+> = {
+  SUPPLEMENTS: { icon: Zap, color: '#D97706', bg: '#FEF3C7' },
+  APPAREL: { icon: Shirt, color: '#1D4ED8', bg: '#DBEAFE' },
+  EQUIPMENT: { icon: Dumbbell, color: '#15803D', bg: '#DCFCE7' },
+  BEVERAGES: { icon: Droplets, color: '#0284C7', bg: '#E0F2FE' },
+};
 
 interface ShopBrowseViewProps {
   winWidth: number;
-  query: string;
-  onChangeQuery: (q: string) => void;
+  appliedQuery: string;
   selectedCategory: string;
   onSelectCategory: (cat: string) => void;
+  sort: StorefrontSortMode;
+  onSelectSort: (sort: StorefrontSortMode) => void;
+  ownGymOnly: boolean;
+  onToggleOwnGymOnly: () => void;
+  onClearFilters: () => void;
   products: ShopProductDto[];
+  allCatalogProducts: ShopProductDto[];
+  totalProducts: number;
   sponsoredSlots: ShopProductDto[];
+  loyaltyCoinBalance: number;
+  cartItemCount: number;
   cartQtyByVariantId: Record<string, { itemId: string; qty: number }>;
   favorites: Record<string, boolean>;
   onToggleFavorite: (id: string) => void;
   onOpenProduct: (p: ShopProductDto) => void;
   onQuickAdd: (p: ShopProductDto) => void;
   onUpdateCartItem: (itemId: string, nextQty: number) => void;
+  onOpenCart: () => void;
 }
 
 export const ShopBrowseView = React.memo(function ShopBrowseView({
   winWidth,
-  query,
-  onChangeQuery,
+  appliedQuery,
   selectedCategory,
   onSelectCategory,
+  sort,
+  onSelectSort,
+  ownGymOnly,
+  onToggleOwnGymOnly,
+  onClearFilters,
   products,
+  allCatalogProducts,
+  totalProducts,
   sponsoredSlots,
+  loyaltyCoinBalance,
+  cartItemCount,
   cartQtyByVariantId,
   favorites,
   onToggleFavorite,
   onOpenProduct,
   onQuickAdd,
   onUpdateCartItem,
+  onOpenCart,
 }: ShopBrowseViewProps) {
   const safeWidth = Math.min(winWidth, 460);
-  const gridCardWidth = Math.floor((safeWidth - 44) / 2);
+  const sectionWidth = safeWidth - 28;
+  const gridCardWidth = Math.floor((safeWidth - 40) / 2);
 
-  const featuredDeal = useMemo(
-    () => sponsoredSlots[0] || products[0] || null,
-    [sponsoredSlots, products],
+  const hasActiveQuery = appliedQuery.trim().length > 0;
+  const isDefaultHome =
+    selectedCategory === 'ALL' && !hasActiveQuery && sort === 'RELEVANCE' && !ownGymOnly;
+
+  const activeCategoryLabel =
+    CATEGORY_TILES.find((c) => c.key === selectedCategory)?.label || selectedCategory;
+
+  const catalogPool = allCatalogProducts.length > 0 ? allCatalogProducts : products;
+
+  const dealsModel = useMemo(
+    () => buildProTrainingDealsData(catalogPool, sponsoredSlots),
+    [catalogPool, sponsoredSlots]
+  );
+
+  const promoSlides = useMemo(
+    () =>
+      buildPromoCarouselSlides({
+        catalog: catalogPool,
+        loyaltyCoinBalance,
+        cartItemCount,
+      }),
+    [cartItemCount, catalogPool, loyaltyCoinBalance]
   );
 
   const showcaseItems = useMemo(() => {
@@ -106,27 +176,47 @@ export const ShopBrowseView = React.memo(function ShopBrowseView({
       .slice(0, 6);
   }, [sponsoredSlots, products]);
 
-  const featuredImgUri = resolveShopMediaUrl(featuredDeal?.imagesJson?.[0]);
+  const handlePromoAction = useCallback(
+    (action: PromoSlideAction) => {
+      if (action.type === 'CATEGORY') {
+        onSelectCategory(action.category);
+      } else if (action.type === 'OWN_GYM') {
+        if (!ownGymOnly) onToggleOwnGymOnly();
+      } else if (action.type === 'SORT') {
+        onSelectSort(action.sort);
+      } else if (action.type === 'CART') {
+        onOpenCart();
+      }
+    },
+    [onOpenCart, onSelectCategory, onSelectSort, onToggleOwnGymOnly, ownGymOnly]
+  );
 
-  const renderInlineAddControl = (p: ShopProductDto, compact = false) => {
-    const firstVar = p.variants?.[0];
-    const cartEntry = firstVar ? cartQtyByVariantId[firstVar.id] : undefined;
+  const renderVariantCartControl = (
+    variantId: string | undefined,
+    inStock: boolean,
+    title: string,
+    onAddPress: () => void,
+    compact = false
+  ) => {
+    const cartEntry = variantId ? cartQtyByVariantId[variantId] : undefined;
 
     if (cartEntry && cartEntry.qty > 0) {
       return (
         <View style={[styles.stepperPill, compact && styles.stepperPillCompact]}>
           <TouchableOpacity
             onPress={() => onUpdateCartItem(cartEntry.itemId, cartEntry.qty - 1)}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 4 }}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 6 }}
             style={styles.stepperBtn}
+            accessibilityLabel={`Decrease quantity of ${title}`}
           >
             <Minus size={12} color="#FFFFFF" strokeWidth={3} />
           </TouchableOpacity>
           <Text style={styles.stepperQty}>{cartEntry.qty}</Text>
           <TouchableOpacity
             onPress={() => onUpdateCartItem(cartEntry.itemId, cartEntry.qty + 1)}
-            hitSlop={{ top: 6, bottom: 6, left: 4, right: 6 }}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
             style={styles.stepperBtn}
+            accessibilityLabel={`Increase quantity of ${title}`}
           >
             <Plus size={12} color="#FFFFFF" strokeWidth={3} />
           </TouchableOpacity>
@@ -136,56 +226,51 @@ export const ShopBrowseView = React.memo(function ShopBrowseView({
 
     return (
       <TouchableOpacity
-        onPress={() => onQuickAdd(p)}
+        onPress={onAddPress}
+        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
         style={[
           styles.addOutlineBtn,
           compact && styles.addOutlineBtnCompact,
-          !p.inStock && styles.addDisabledBtn,
+          !inStock && styles.addDisabledBtn,
         ]}
         activeOpacity={0.8}
-        accessibilityLabel={`Add ${p.title} to cart`}
+        accessibilityLabel={`Add ${title} to cart`}
       >
         <Text
           style={[
             styles.addOutlineText,
-            !p.inStock && { color: SHOP_COLORS.inkMuted },
+            !inStock && { color: SHOP_COLORS.inkMuted },
           ]}
         >
-          {p.inStock ? 'ADD' : 'OUT'}
+          {inStock ? 'ADD' : 'OUT'}
         </Text>
       </TouchableOpacity>
     );
   };
 
+  const renderInlineAddControl = (p: ShopProductDto, compact = false) =>
+    renderVariantCartControl(
+      p.variants?.[0]?.id,
+      p.inStock,
+      p.title,
+      () => onQuickAdd(p),
+      compact
+    );
+
+  const featuredDeal = dealsModel.featuredProduct;
+  const featuredImgUri = resolveShopMediaUrl(featuredDeal?.imagesJson?.[0]);
+  const featuredHasDisc =
+    Boolean(featuredDeal) &&
+    featuredDeal!.startingMrpMinor > featuredDeal!.startingPriceMinor;
+
   return (
     <View style={styles.wrap}>
-      {/* Clean Pill Search Input */}
-      <View style={styles.searchOuter}>
-        <View style={styles.searchBar}>
-          <Search size={18} color={SHOP_COLORS.ink} strokeWidth={2.2} />
-          <TextInput
-            value={query}
-            onChangeText={onChangeQuery}
-            placeholder='Search "whey protein", "creatine", "tees"'
-            placeholderTextColor={SHOP_COLORS.inkMuted}
-            style={styles.searchInput}
-          />
-          {query.length > 0 ? (
-            <TouchableOpacity
-              onPress={() => onChangeQuery('')}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <X size={16} color={SHOP_COLORS.inkMuted} strokeWidth={2.2} />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      </View>
-
-      {/* Blinkit/Flipkart Style Category Underline Strip */}
+      {/* Category Underline Strip */}
       <View style={styles.catStripWrap}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.catStripContent}
         >
           {CATEGORY_TILES.map((cat) => {
@@ -197,348 +282,434 @@ export const ShopBrowseView = React.memo(function ShopBrowseView({
                 onPress={() => onSelectCategory(cat.key)}
                 style={styles.catTab}
                 activeOpacity={0.75}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
               >
                 <Icon
-                  size={20}
+                  size={19}
                   color={active ? SHOP_COLORS.ink : SHOP_COLORS.inkMuted}
                   strokeWidth={active ? 2.4 : 1.8}
                 />
                 <Text style={[styles.catTabText, active && styles.catTabTextActive]}>
                   {cat.label}
                 </Text>
-                {active ? <View style={styles.catUnderline} /> : <View style={styles.catUnderlineSpacer} />}
+                {active ? (
+                  <View style={styles.catUnderline} />
+                ) : (
+                  <View style={styles.catUnderlineSpacer} />
+                )}
               </TouchableOpacity>
             );
           })}
         </ScrollView>
       </View>
 
-      {/* Section 1: Blinkit-Inspired Cobalt Bento Deals Zone */}
-      <View style={styles.bentoSectionWrap}>
-        <View style={styles.bentoBlueCard}>
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Svg width="100%" height="100%" viewBox="0 0 360 310" preserveAspectRatio="none">
-              <Defs>
-                <SvgLinearGradient id="bentoCobalt" x1="0" y1="0" x2="0.4" y2="1">
-                  <Stop offset="0%" stopColor="#1D63C8" />
-                  <Stop offset="100%" stopColor="#103F8A" />
-                </SvgLinearGradient>
-              </Defs>
-              <Rect width="360" height="310" fill="url(#bentoCobalt)" />
-              <Circle cx="46" cy="24" r="36" fill="#FFFFFF" fillOpacity="0.06" />
-              <Circle cx="322" cy="40" r="54" fill="#FFFFFF" fillOpacity="0.07" />
-            </Svg>
-          </View>
-
-          <Text style={styles.bentoBannerTitle}>PRO TRAINING DEALS</Text>
-
-          <View style={styles.bentoGridRow}>
-            {/* Left Tall Featured Deal Card */}
-            <TouchableOpacity
-              style={styles.bentoTallCard}
-              activeOpacity={0.9}
-              onPress={() =>
-                featuredDeal ? onOpenProduct(featuredDeal) : onSelectCategory('SUPPLEMENTS')
-              }
-            >
-              <Text style={styles.bentoTallEyebrow}>Best{'\n'}Seller</Text>
-
-              <View style={styles.bentoMrpPill}>
-                <Text style={styles.bentoMrpText}>
-                  {featuredDeal?.startingMrpMinor &&
-                  featuredDeal.startingMrpMinor > featuredDeal.startingPriceMinor
-                    ? formatInr(featuredDeal.startingMrpMinor)
-                    : '₹2,999'}
-                </Text>
+      {/* Promotional Showcase Bands only when browsing default All Storefront */}
+      {isDefaultHome ? (
+        <>
+          {/* Section 1: Organized Cobalt Bento "Pro Training Deals" Card */}
+          <View style={styles.sectionPad}>
+            <View style={styles.bentoBlueCard}>
+              <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                <Svg width="100%" height="100%" viewBox="0 0 360 320" preserveAspectRatio="none">
+                  <Defs>
+                    <SvgLinearGradient id="bentoCobalt" x1="0" y1="0" x2="0.4" y2="1">
+                      <Stop offset="0%" stopColor="#1E64CA" />
+                      <Stop offset="100%" stopColor="#103C85" />
+                    </SvgLinearGradient>
+                  </Defs>
+                  <Rect width="360" height="320" fill="url(#bentoCobalt)" />
+                  <Circle cx="36" cy="22" r="42" fill="#FFFFFF" fillOpacity="0.06" />
+                  <Circle cx="326" cy="36" r="56" fill="#FFFFFF" fillOpacity="0.07" />
+                </Svg>
               </View>
 
-              <View style={styles.bentoPriceYellowPill}>
-                <Text style={styles.bentoPriceYellowText}>
-                  {featuredDeal
-                    ? formatInr(featuredDeal.startingPriceMinor)
-                    : '₹2,199'}
-                </Text>
-              </View>
-
-              <Text style={styles.bentoTallName} numberOfLines={2}>
-                {featuredDeal?.title || 'Whey Isolate Gold'}
-              </Text>
-
-              <Image
-                source={featuredImgUri ? { uri: featuredImgUri } : WHEY_HERO_IMG}
-                style={styles.bentoTallImg}
-                resizeMode="contain"
-              />
-            </TouchableOpacity>
-
-            {/* Right 2x2 Category Deal Bento */}
-            <View style={styles.bentoRightCol}>
-              <View style={styles.bentoSubRow}>
-                <TouchableOpacity
-                  style={styles.bentoMiniTile}
-                  activeOpacity={0.86}
-                  onPress={() => onSelectCategory('SUPPLEMENTS')}
-                >
-                  <View style={styles.offerTagRow}>
-                    <Text style={styles.offerUpTo}>Up to</Text>
-                    <View style={styles.offerYellowTag}>
-                      <Text style={styles.offerPct}>35% OFF</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.bentoMiniLabel}>Protein &amp;{'\n'}Isolate</Text>
-                  <View style={styles.bentoMiniIconWrap}>
-                    <Zap size={26} color="#D97706" strokeWidth={2.2} />
-                  </View>
-                </TouchableOpacity>
+              {/* Header Bar */}
+              <View style={styles.bentoHeaderRow}>
+                <View style={styles.bentoHeaderLeft}>
+                  <Text style={styles.bentoEyebrow}>CURATED FOR TRAINING</Text>
+                  <Text style={styles.bentoBannerTitle}>Pro Training Deals</Text>
+                </View>
 
                 <TouchableOpacity
-                  style={styles.bentoMiniTile}
-                  activeOpacity={0.86}
-                  onPress={() => onSelectCategory('APPAREL')}
+                  onPress={() => onSelectSort('DISCOUNT')}
+                  style={styles.bentoHeaderAction}
+                  activeOpacity={0.82}
                 >
-                  <View style={styles.offerTagRow}>
-                    <Text style={styles.offerUpTo}>Up to</Text>
-                    <View style={styles.offerYellowTag}>
-                      <Text style={styles.offerPct}>50% OFF</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.bentoMiniLabel}>Apparel &amp;{'\n'}More</Text>
-                  <View style={styles.bentoMiniIconWrap}>
-                    <Shirt size={26} color="#1D4ED8" strokeWidth={2.1} />
-                  </View>
+                  <Text style={styles.bentoHeaderActionText}>Top Deals</Text>
+                  <ChevronRight size={14} color="#FFFFFF" strokeWidth={2.5} />
                 </TouchableOpacity>
               </View>
 
-              <View style={styles.bentoSubRow}>
-                <TouchableOpacity
-                  style={styles.bentoMiniTile}
-                  activeOpacity={0.86}
-                  onPress={() => onSelectCategory('EQUIPMENT')}
-                >
-                  <View style={styles.offerTagRow}>
-                    <Text style={styles.offerUpTo}>Up to</Text>
-                    <View style={styles.offerYellowTag}>
-                      <Text style={styles.offerPct}>40% OFF</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.bentoMiniLabel}>Training{'\n'}Equipment</Text>
-                  <View style={styles.bentoMiniIconWrap}>
-                    <Dumbbell size={26} color="#15803D" strokeWidth={2.1} />
-                  </View>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.bentoMiniTile}
-                  activeOpacity={0.86}
-                  onPress={() => onSelectCategory('BEVERAGES')}
-                >
-                  <View style={styles.offerTagRow}>
-                    <Text style={styles.offerUpTo}>Up to</Text>
-                    <View style={styles.offerYellowTag}>
-                      <Text style={styles.offerPct}>25% OFF</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.bentoMiniLabel}>Hydration{'\n'}&amp; Drinks</Text>
-                  <View style={styles.bentoMiniIconWrap}>
-                    <Droplets size={26} color="#0284C7" strokeWidth={2.1} />
-                  </View>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-
-          {/* Horizontal Mini Offer Cards (Blinkit Bottom Strip) */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.miniOfferScroll}
-          >
-            <TouchableOpacity
-              style={styles.miniOfferCard}
-              activeOpacity={0.85}
-              onPress={() => onSelectCategory('SUPPLEMENTS')}
-            >
-              <View style={styles.miniOfferIcon}>
-                <ShieldCheck size={18} color={SHOP_COLORS.blueRoyal} strokeWidth={2.3} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.miniOfferTitle}>Get 20% OFF</Text>
-                <Text style={styles.miniOfferSub}>On gym counter pickup orders</Text>
-              </View>
-              <ChevronRight size={16} color={SHOP_COLORS.inkMuted} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.miniOfferCard}
-              activeOpacity={0.85}
-              onPress={() => onSelectCategory('ACCESSORIES')}
-            >
-              <View style={[styles.miniOfferIcon, { backgroundColor: '#FEF3C7' }]}>
-                <ShoppingBag size={18} color="#B45309" strokeWidth={2.2} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.miniOfferTitle}>100% Authentic</Text>
-                <Text style={styles.miniOfferSub}>Batch &amp; FSSAI checked stock</Text>
-              </View>
-              <ChevronRight size={16} color={SHOP_COLORS.inkMuted} />
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
-      </View>
-
-      {/* Section 2: Emerald Promo Hero Banner (Flipkart Minutes Aesthetic) */}
-      <View style={styles.sectionPad}>
-        <TouchableOpacity
-          style={styles.emeraldHero}
-          activeOpacity={0.9}
-          onPress={() => onSelectCategory('SUPPLEMENTS')}
-        >
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <Svg width="100%" height="100%" viewBox="0 0 360 138" preserveAspectRatio="none">
-              <Defs>
-                <SvgLinearGradient id="emeraldBanner" x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0%" stopColor="#14532D" />
-                  <Stop offset="100%" stopColor="#16803C" />
-                </SvgLinearGradient>
-              </Defs>
-              <Rect width="360" height="138" fill="url(#emeraldBanner)" />
-              <Circle cx="305" cy="70" r="78" fill="#FFFFFF" fillOpacity="0.08" />
-            </Svg>
-          </View>
-
-          <View style={styles.emeraldLeft}>
-            <Text style={styles.emeraldEyebrow}>
-              Get everything at <Text style={styles.emeraldHighlight}>COUNTER</Text>
-            </Text>
-            <Text style={styles.emeraldHeadline}>Clean Nutrition{'\n'}&amp; Essentials</Text>
-            <Text style={styles.emeraldSub}>Up to 40% Off</Text>
-          </View>
-
-          <Image source={WHEY_HERO_IMG} style={styles.emeraldProductImg} resizeMode="contain" />
-        </TouchableOpacity>
-
-        <View style={styles.bannerDotsRow}>
-          <View style={styles.bannerDotActive} />
-          <View style={styles.bannerDot} />
-          <View style={styles.bannerDot} />
-          <View style={styles.bannerDot} />
-        </View>
-      </View>
-
-      {/* Section 3: Crimson "Still looking for these?" Band (Flipkart Red Card Strip) */}
-      {showcaseItems.length > 0 ? (
-        <View style={styles.sectionPad}>
-          <View style={styles.crimsonBand}>
-            <View style={StyleSheet.absoluteFill} pointerEvents="none">
-              <Svg width="100%" height="100%" viewBox="0 0 360 250" preserveAspectRatio="none">
-                <Defs>
-                  <SvgLinearGradient id="crimsonBandGrad" x1="0" y1="0" x2="1" y2="1">
-                    <Stop offset="0%" stopColor="#D3222A" />
-                    <Stop offset="100%" stopColor="#A6141C" />
-                  </SvgLinearGradient>
-                </Defs>
-                <Rect width="360" height="250" fill="url(#crimsonBandGrad)" />
-                <Line x1="305" y1="0" x2="210" y2="95" stroke="#FFFFFF" strokeOpacity="0.09" strokeWidth="14" />
-                <Line x1="335" y1="0" x2="275" y2="120" stroke="#FFFFFF" strokeOpacity="0.09" strokeWidth="12" />
-                <Line x1="360" y1="30" x2="295" y2="90" stroke="#FFFFFF" strokeOpacity="0.09" strokeWidth="10" />
-              </Svg>
-            </View>
-
-            <Text style={styles.crimsonHeading}>Still looking for these?</Text>
-
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.crimsonScroll}
-            >
-              {showcaseItems.map((p) => {
-                const imgUri = resolveShopMediaUrl(p.imagesJson?.[0]);
-                const hasDisc = p.startingMrpMinor > p.startingPriceMinor;
-                const discPct = hasDisc
-                  ? Math.round(
-                      ((p.startingMrpMinor - p.startingPriceMinor) / p.startingMrpMinor) * 100,
-                    )
-                  : 0;
-
-                return (
+              {/* 2-Column Bento Body */}
+              <View style={styles.bentoGridRow}>
+                {featuredDeal ? (
                   <TouchableOpacity
-                    key={`crimson-${p.id}`}
-                    style={styles.crimsonItemCard}
+                    style={styles.bentoSpotlightCard}
                     activeOpacity={0.9}
-                    onPress={() => onOpenProduct(p)}
+                    onPress={() => onOpenProduct(featuredDeal)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Featured deal: ${featuredDeal.title}`}
                   >
-                    <View style={styles.crimsonThumbWrap}>
-                      <Image
-                        source={imgUri ? { uri: imgUri } : WHEY_HERO_IMG}
-                        style={styles.crimsonThumb}
-                        resizeMode={imgUri ? 'cover' : 'contain'}
-                      />
-                      {discPct > 0 ? (
-                        <View style={styles.crimsonDiscRibbon}>
-                          <Text style={styles.crimsonDiscText}>↓{discPct}%</Text>
+                    <View style={styles.bentoSpotlightTop}>
+                      {dealsModel.featuredDiscountPct > 0 ? (
+                        <View style={styles.bentoDiscPill}>
+                          <Text style={styles.bentoDiscPillText}>
+                            {dealsModel.featuredDiscountPct}% OFF
+                          </Text>
                         </View>
-                      ) : null}
+                      ) : featuredDeal.supportsGymPickup && featuredDeal.inStock ? (
+                        <View style={styles.bentoPickupPill}>
+                          <Text style={styles.bentoPickupPillText}>GYM PICKUP</Text>
+                        </View>
+                      ) : (
+                        <View style={styles.bentoFeaturedPill}>
+                          <Text style={styles.bentoFeaturedPillText}>FEATURED</Text>
+                        </View>
+                      )}
                     </View>
 
-                    <Text style={styles.crimsonItemTitle} numberOfLines={1}>
-                      {p.title}
-                    </Text>
+                    <View style={styles.bentoSpotlightImgBox}>
+                      {featuredImgUri ? (
+                        <Image
+                          source={{ uri: featuredImgUri }}
+                          style={styles.bentoSpotlightImg}
+                          contentFit="cover"
+                          cachePolicy="memory-disk"
+                          transition={140}
+                        />
+                      ) : (
+                        <ShoppingBag size={30} color={SHOP_COLORS.blueRoyal} strokeWidth={1.7} />
+                      )}
+                    </View>
 
-                    <View style={styles.crimsonBottomRow}>
-                      <Text style={styles.crimsonItemPrice}>
-                        {formatInr(p.startingPriceMinor)}
+                    <View style={styles.bentoSpotlightBody}>
+                      <Text style={styles.bentoSpotlightBrand} numberOfLines={1}>
+                        {featuredDeal.brand}
                       </Text>
-                      {renderInlineAddControl(p, true)}
+                      <Text style={styles.bentoSpotlightTitle} numberOfLines={2}>
+                        {featuredDeal.title}
+                      </Text>
+
+                      <View style={styles.bentoSpotlightFooter}>
+                        <View style={styles.bentoPriceGroup}>
+                          <Text style={styles.bentoSpotlightPrice}>
+                            {formatInr(featuredDeal.startingPriceMinor)}
+                          </Text>
+                          {featuredHasDisc ? (
+                            <Text style={styles.bentoSpotlightMrp}>
+                              {formatInr(featuredDeal.startingMrpMinor)}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {renderInlineAddControl(featuredDeal, true)}
+                      </View>
                     </View>
                   </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+                ) : null}
+
+                {/* 2x2 Category Quick Grid */}
+                <View style={styles.bentoRightCol}>
+                  {[0, 2].map((rowStart) => (
+                    <View key={`row-${rowStart}`} style={styles.bentoSubRow}>
+                      {dealsModel.categoryTiles.slice(rowStart, rowStart + 2).map((tile) => {
+                        const iconCfg = CATEGORY_ICON_CONFIG[tile.key];
+                        const Icon = iconCfg.icon;
+                        return (
+                          <TouchableOpacity
+                            key={tile.key}
+                            style={styles.bentoMiniTile}
+                            activeOpacity={0.86}
+                            onPress={() => onSelectCategory(tile.key)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Browse ${tile.label.replace('\n', ' ')}`}
+                          >
+                            <View style={styles.bentoMiniTopRow}>
+                              <View
+                                style={[
+                                  styles.bentoMiniIconWrap,
+                                  { backgroundColor: iconCfg.bg },
+                                ]}
+                              >
+                                <Icon size={17} color={iconCfg.color} strokeWidth={2.2} />
+                              </View>
+                              {tile.maxDiscountPct > 0 ? (
+                                <View style={styles.bentoMiniDealTag}>
+                                  <Text style={styles.bentoMiniDealText}>
+                                    -{tile.maxDiscountPct}%
+                                  </Text>
+                                </View>
+                              ) : (
+                                <ChevronRight size={14} color={SHOP_COLORS.inkMuted} />
+                              )}
+                            </View>
+
+                            <View style={styles.bentoMiniBottom}>
+                              <Text style={styles.bentoMiniLabel} numberOfLines={2}>
+                                {tile.label}
+                              </Text>
+                              <Text style={styles.bentoMiniSub} numberOfLines={1}>
+                                {tile.count > 0 && tile.minPriceMinor
+                                  ? `${tile.count} ${tile.count === 1 ? 'item' : 'items'} · ${formatInr(tile.minPriceMinor)}`
+                                  : tile.count > 0
+                                  ? `${tile.count} ${tile.count === 1 ? 'item' : 'items'}`
+                                  : 'No items yet'}
+                              </Text>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  ))}
+                </View>
+              </View>
+
+              {/* Truthful Trust & Storefront Highlights Strip */}
+              <View style={styles.bentoTrustRow}>
+                <TouchableOpacity
+                  style={styles.trustCard}
+                  activeOpacity={0.85}
+                  onPress={() => onSelectCategory('SUPPLEMENTS')}
+                >
+                  <View style={styles.trustIconBox}>
+                    <ShieldCheck size={16} color={SHOP_COLORS.blueRoyal} strokeWidth={2.3} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.trustTitle} numberOfLines={1}>
+                      Verified Stock
+                    </Text>
+                    <Text style={styles.trustSub} numberOfLines={1}>
+                      {dealsModel.verifiedSellerCount > 0
+                        ? `${dealsModel.verifiedSellerCount} KYC-approved ${
+                            dealsModel.verifiedSellerCount === 1 ? 'seller' : 'sellers'
+                          }`
+                        : 'FSSAI & batch checked'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.trustCard}
+                  activeOpacity={0.85}
+                  onPress={onToggleOwnGymOnly}
+                >
+                  <View style={[styles.trustIconBox, { backgroundColor: '#DCFCE7' }]}>
+                    <MapPin size={16} color={SHOP_COLORS.greenAction} strokeWidth={2.3} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.trustTitle} numberOfLines={1}>
+                      Counter Pickup
+                    </Text>
+                    <Text style={styles.trustSub} numberOfLines={1}>
+                      {dealsModel.pickupReadyCount > 0
+                        ? `${dealsModel.pickupReadyCount} ready · ₹0 shipping`
+                        : 'Collect with Pickup OTP'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              </View>
+            </View>
           </View>
-        </View>
+
+          {/* Section 2: Swipable Auto-Rotating Promo Carousel with Animated Dots */}
+          <View style={styles.sectionPad}>
+            <ShopPromoCarousel
+              slides={promoSlides}
+              cardWidth={sectionWidth}
+              onPressAction={handlePromoAction}
+            />
+          </View>
+
+          {/* Section 3: Spotlight Strip (only shown when 2+ products are live so rail stays balanced) */}
+          {showcaseItems.length >= 2 ? (
+            <View style={styles.sectionPad}>
+              <View style={styles.crimsonBand}>
+                <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                  <Svg width="100%" height="100%" viewBox="0 0 360 250" preserveAspectRatio="none">
+                    <Defs>
+                      <SvgLinearGradient id="crimsonBandGrad" x1="0" y1="0" x2="1" y2="1">
+                        <Stop offset="0%" stopColor="#D3222A" />
+                        <Stop offset="100%" stopColor="#99151D" />
+                      </SvgLinearGradient>
+                    </Defs>
+                    <Rect width="360" height="250" fill="url(#crimsonBandGrad)" />
+                    <Line x1="305" y1="0" x2="210" y2="95" stroke="#FFFFFF" strokeOpacity="0.09" strokeWidth="14" />
+                    <Line x1="335" y1="0" x2="275" y2="120" stroke="#FFFFFF" strokeOpacity="0.09" strokeWidth="12" />
+                    <Line x1="360" y1="30" x2="295" y2="90" stroke="#FFFFFF" strokeOpacity="0.09" strokeWidth="10" />
+                  </Svg>
+                </View>
+
+                <Text style={styles.crimsonHeading}>In the Spotlight</Text>
+
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.crimsonScroll}
+                >
+                  {showcaseItems.map((p) => {
+                    const imgUri = resolveShopMediaUrl(p.imagesJson?.[0]);
+                    const discPct = computeProductDiscountPct(p);
+
+                    return (
+                      <TouchableOpacity
+                        key={`crimson-${p.id}`}
+                        style={styles.crimsonItemCard}
+                        activeOpacity={0.9}
+                        onPress={() => onOpenProduct(p)}
+                      >
+                        <View style={styles.crimsonThumbWrap}>
+                          {imgUri ? (
+                            <Image
+                              source={{ uri: imgUri }}
+                              style={styles.crimsonThumb}
+                              contentFit="cover"
+                              cachePolicy="memory-disk"
+                            />
+                          ) : (
+                            <View style={styles.thumbPlaceholder}>
+                              <ShoppingBag size={24} color={SHOP_COLORS.inkMuted} strokeWidth={1.6} />
+                            </View>
+                          )}
+                          {discPct > 0 ? (
+                            <View style={styles.crimsonDiscRibbon}>
+                              <Text style={styles.crimsonDiscText}>-{discPct}%</Text>
+                            </View>
+                          ) : null}
+                        </View>
+
+                        <Text style={styles.crimsonItemTitle} numberOfLines={1}>
+                          {p.title}
+                        </Text>
+
+                        <View style={styles.crimsonBottomRow}>
+                          <Text style={styles.crimsonItemPrice}>
+                            {formatInr(p.startingPriceMinor)}
+                          </Text>
+                          {renderInlineAddControl(p, true)}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            </View>
+          ) : null}
+        </>
       ) : null}
 
-      {/* Section 4: "Suggested For You" Clean E-Commerce Product Grid */}
+      {/* Section 4: Catalog Results / "Suggested For You" + Sort & Pickup Filter Strip */}
       <View style={styles.sectionPad}>
         <View style={styles.suggestedHeader}>
-          <Text style={styles.suggestedTitle}>
-            {selectedCategory === 'ALL'
-              ? 'Suggested For You'
-              : CATEGORY_TILES.find((c) => c.key === selectedCategory)?.label ||
-                selectedCategory}
-          </Text>
+          <View style={styles.suggestedTitleGroup}>
+            <Text style={styles.suggestedTitle}>
+              {hasActiveQuery
+                ? `Results for "${appliedQuery.trim()}"`
+                : selectedCategory === 'ALL'
+                ? sort !== 'RELEVANCE' || ownGymOnly
+                  ? 'Filtered Products'
+                  : 'Store Catalog'
+                : activeCategoryLabel}
+            </Text>
+            <View style={styles.resultCountPill}>
+              <Text style={styles.resultCountText}>
+                {totalProducts} {totalProducts === 1 ? 'item' : 'items'}
+              </Text>
+            </View>
+          </View>
+
+          {!isDefaultHome ? (
+            <TouchableOpacity
+              style={styles.clearFiltersBtn}
+              onPress={onClearFilters}
+              activeOpacity={0.8}
+            >
+              <RotateCcw size={12} color={SHOP_COLORS.ink} strokeWidth={2.2} />
+              <Text style={styles.clearFiltersText}>Reset</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.suggestedArrowBtn}
+              onPress={() => onSelectCategory('SUPPLEMENTS')}
+              activeOpacity={0.8}
+              accessibilityLabel="Browse Supplements"
+            >
+              <ArrowRight size={15} color="#FFFFFF" strokeWidth={2.4} />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Horizontal Sort & Gym Pickup Controls */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterPillsRow}
+        >
           <TouchableOpacity
-            style={styles.suggestedArrowBtn}
-            onPress={() => onSelectCategory('ALL')}
+            onPress={onToggleOwnGymOnly}
+            style={[styles.filterChip, ownGymOnly && styles.filterChipActive]}
             activeOpacity={0.8}
           >
-            <ArrowRight size={15} color="#FFFFFF" strokeWidth={2.4} />
+            {ownGymOnly ? (
+              <Check size={12} color="#FFFFFF" strokeWidth={2.5} />
+            ) : (
+              <MapPin size={12} color={SHOP_COLORS.greenAction} strokeWidth={2.2} />
+            )}
+            <Text style={[styles.filterChipText, ownGymOnly && styles.filterChipTextActive]}>
+              My Gym Pickup
+            </Text>
           </TouchableOpacity>
-        </View>
+
+          {SORT_OPTIONS.map((opt) => {
+            const active = sort === opt.key;
+            return (
+              <TouchableOpacity
+                key={opt.key}
+                onPress={() => onSelectSort(opt.key)}
+                style={[styles.filterChip, active && styles.filterChipActive]}
+                activeOpacity={0.8}
+              >
+                <ArrowUpDown
+                  size={11}
+                  color={active ? '#FFFFFF' : SHOP_COLORS.inkMuted}
+                  strokeWidth={2.2}
+                />
+                <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
         {products.length === 0 ? (
           <View style={styles.emptyCard}>
             <ShoppingBag size={30} color={SHOP_COLORS.inkMuted} strokeWidth={1.7} />
-            <Text style={styles.emptyTitle}>No products found</Text>
-            <Text style={styles.emptySub}>
-              Products listed in your gym marketplace will appear here.
+            <Text style={styles.emptyTitle}>
+              {hasActiveQuery
+                ? `No matches for "${appliedQuery.trim()}"`
+                : 'No products in this selection'}
             </Text>
+            <Text style={styles.emptySub}>
+              Try another keyword, switch category, or clear active filters.
+            </Text>
+            {!isDefaultHome ? (
+              <TouchableOpacity style={styles.emptyResetBtn} onPress={onClearFilters}>
+                <Text style={styles.emptyResetText}>View All Products</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         ) : (
           <View style={styles.grid}>
             {products.map((p) => {
               const imgUri = resolveShopMediaUrl(p.imagesJson?.[0]);
-              const hasDisc = p.startingMrpMinor > p.startingPriceMinor;
-              const discPct = hasDisc
-                ? Math.round(
-                    ((p.startingMrpMinor - p.startingPriceMinor) / p.startingMrpMinor) * 100,
-                  )
-                : 0;
+              const discPct = computeProductDiscountPct(p);
+              const hasDisc = discPct > 0;
               const firstVar = p.variants?.[0];
               const packLabel =
                 [firstVar?.sizeLabel, firstVar?.flavour].filter(Boolean).join(' · ') ||
                 p.brand;
               const isFav = Boolean(favorites[p.id]);
+              const hasReviews = p.avgRating > 0 && p.reviewCount > 0;
 
               return (
                 <TouchableOpacity
@@ -550,16 +721,25 @@ export const ShopBrowseView = React.memo(function ShopBrowseView({
                   accessibilityLabel={`View ${p.title}`}
                 >
                   <View style={styles.prodImgBox}>
-                    <Image
-                      source={imgUri ? { uri: imgUri } : WHEY_HERO_IMG}
-                      style={styles.prodImg}
-                      resizeMode={imgUri ? 'cover' : 'contain'}
-                    />
+                    {imgUri ? (
+                      <Image
+                        source={{ uri: imgUri }}
+                        style={[styles.prodImg, !p.inStock && styles.prodImgOut]}
+                        contentFit="cover"
+                        cachePolicy="memory-disk"
+                        transition={140}
+                      />
+                    ) : (
+                      <View style={styles.thumbPlaceholder}>
+                        <ShoppingBag size={30} color={SHOP_COLORS.inkMuted} strokeWidth={1.5} />
+                      </View>
+                    )}
 
                     <TouchableOpacity
                       style={styles.heartFloat}
                       onPress={() => onToggleFavorite(p.id)}
-                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityLabel={`Save ${p.title}`}
                     >
                       <Heart
                         size={14}
@@ -584,13 +764,28 @@ export const ShopBrowseView = React.memo(function ShopBrowseView({
                     </Text>
 
                     <View style={styles.ratingLine}>
-                      <View style={styles.starPill}>
-                        <Text style={styles.starNum}>
-                          {p.avgRating > 0 ? p.avgRating.toFixed(1) : '4.8'}
-                        </Text>
-                        <Star size={9} color="#FFFFFF" fill="#FFFFFF" />
-                      </View>
-                      <Text style={styles.reviewCount}>({p.reviewCount || 18})</Text>
+                      {hasReviews ? (
+                        <>
+                          <View style={styles.starPill}>
+                            <Text style={styles.starNum}>{p.avgRating.toFixed(1)}</Text>
+                            <Star size={9} color="#FFFFFF" fill="#FFFFFF" />
+                          </View>
+                          <Text style={styles.reviewCount}>({p.reviewCount})</Text>
+                        </>
+                      ) : (
+                        <View style={styles.verifiedMiniTag}>
+                          <Sparkles size={9.5} color={SHOP_COLORS.blueRoyal} strokeWidth={2.4} />
+                          <Text style={styles.verifiedMiniText} numberOfLines={1}>
+                            {p.brand}
+                          </Text>
+                        </View>
+                      )}
+
+                      {p.supportsGymPickup && p.inStock ? (
+                        <View style={styles.pickupMiniPill}>
+                          <Text style={styles.pickupMiniText}>Pickup</Text>
+                        </View>
+                      ) : null}
                     </View>
 
                     <View style={styles.priceLine}>
@@ -618,26 +813,6 @@ export const ShopBrowseView = React.memo(function ShopBrowseView({
 const styles = StyleSheet.create({
   wrap: {
     gap: 16,
-  },
-  searchOuter: {
-    paddingHorizontal: 16,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: SHOP_COLORS.canvasSubtle,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderWidth: 1,
-    borderColor: SHOP_COLORS.border,
-    gap: 10,
-  },
-  searchInput: {
-    flex: 1,
-    color: SHOP_COLORS.ink,
-    fontSize: 14,
-    fontWeight: '500',
   },
   catStripWrap: {
     borderBottomWidth: 1,
@@ -673,83 +848,165 @@ const styles = StyleSheet.create({
     height: 3,
     marginTop: 2,
   },
-  bentoSectionWrap: {
+  sectionPad: {
     paddingHorizontal: 14,
   },
   bentoBlueCard: {
-    borderRadius: 24,
+    borderRadius: 22,
     overflow: 'hidden',
     padding: 14,
     gap: 12,
     position: 'relative',
   },
+  bentoHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  bentoHeaderLeft: {
+    flex: 1,
+    gap: 1,
+  },
+  bentoEyebrow: {
+    color: '#BFDBFE',
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
   bentoBannerTitle: {
     color: '#FFFFFF',
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '900',
     letterSpacing: -0.4,
-    textAlign: 'center',
-    marginTop: 2,
+  },
+  bentoHeaderAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+  },
+  bentoHeaderActionText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '800',
   },
   bentoGridRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 9,
   },
-  bentoTallCard: {
-    flex: 1.05,
-    backgroundColor: '#DCEAFD',
-    borderRadius: 18,
+  bentoSpotlightCard: {
+    flex: 1.12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 17,
     padding: 10,
+    justifyContent: 'space-between',
+    gap: 8,
+    minHeight: 220,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#0B2353',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.14,
+        shadowRadius: 8,
+      },
+      android: { elevation: 3 },
+    }),
+  },
+  bentoSpotlightTop: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 222,
   },
-  bentoTallEyebrow: {
-    color: SHOP_COLORS.blueDeep,
-    fontSize: 12,
-    fontWeight: '800',
-    textAlign: 'center',
-    lineHeight: 15,
-  },
-  bentoMrpPill: {
-    backgroundColor: 'rgba(18, 67, 141, 0.14)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    marginTop: 4,
-  },
-  bentoMrpText: {
-    color: SHOP_COLORS.blueDeep,
-    fontSize: 11,
-    fontWeight: '700',
-    textDecorationLine: 'line-through',
-  },
-  bentoPriceYellowPill: {
+  bentoDiscPill: {
     backgroundColor: SHOP_COLORS.yellowDeal,
-    paddingHorizontal: 11,
-    paddingVertical: 4,
-    borderRadius: 8,
-    marginTop: 3,
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
   },
-  bentoPriceYellowText: {
+  bentoDiscPillText: {
     color: SHOP_COLORS.ink,
-    fontSize: 14,
+    fontSize: 10,
     fontWeight: '900',
   },
-  bentoTallName: {
-    color: SHOP_COLORS.blueDeep,
-    fontSize: 12,
-    fontWeight: '800',
-    textAlign: 'center',
-    marginTop: 4,
+  bentoPickupPill: {
+    backgroundColor: SHOP_COLORS.greenBg,
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
   },
-  bentoTallImg: {
-    width: '92%',
-    height: 90,
-    marginTop: 4,
+  bentoPickupPillText: {
+    color: SHOP_COLORS.greenAction,
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  bentoFeaturedPill: {
+    backgroundColor: '#EFF6FF',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+  },
+  bentoFeaturedPillText: {
+    color: SHOP_COLORS.blueDeep,
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  bentoSpotlightImgBox: {
+    height: 94,
+    borderRadius: 12,
+    backgroundColor: '#F6F8FB',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bentoSpotlightImg: {
+    width: '100%',
+    height: '100%',
+  },
+  bentoSpotlightBody: {
+    gap: 2,
+  },
+  bentoSpotlightBrand: {
+    color: SHOP_COLORS.inkMuted,
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  bentoSpotlightTitle: {
+    color: SHOP_COLORS.ink,
+    fontSize: 13,
+    fontWeight: '800',
+    lineHeight: 16.5,
+  },
+  bentoSpotlightFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+    marginTop: 5,
+  },
+  bentoPriceGroup: {
+    flexShrink: 1,
+    gap: 1,
+  },
+  bentoSpotlightPrice: {
+    color: SHOP_COLORS.ink,
+    fontSize: 14.5,
+    fontWeight: '900',
+  },
+  bentoSpotlightMrp: {
+    color: SHOP_COLORS.inkMuted,
+    fontSize: 10.5,
+    textDecorationLine: 'line-through',
   },
   bentoRightCol: {
-    flex: 1.9,
+    flex: 1.55,
     gap: 8,
   },
   bentoSubRow: {
@@ -759,157 +1016,96 @@ const styles = StyleSheet.create({
   },
   bentoMiniTile: {
     flex: 1,
-    backgroundColor: '#DCEAFD',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    padding: 8,
-    alignItems: 'center',
+    padding: 9,
     justifyContent: 'space-between',
+    gap: 6,
   },
-  offerTagRow: {
+  bentoMiniTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-  },
-  offerUpTo: {
-    color: SHOP_COLORS.blueDeep,
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  offerYellowTag: {
-    backgroundColor: SHOP_COLORS.yellowDeal,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-    borderRadius: 5,
-  },
-  offerPct: {
-    color: SHOP_COLORS.ink,
-    fontSize: 9,
-    fontWeight: '900',
-  },
-  bentoMiniLabel: {
-    color: SHOP_COLORS.blueDeep,
-    fontSize: 11.5,
-    fontWeight: '800',
-    textAlign: 'center',
-    lineHeight: 14,
+    justifyContent: 'space-between',
+    gap: 4,
   },
   bentoMiniIconWrap: {
-    width: 46,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  miniOfferScroll: {
-    gap: 10,
+  bentoMiniDealTag: {
+    backgroundColor: SHOP_COLORS.yellowDeal,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
-  miniOfferCard: {
-    width: 245,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+  bentoMiniDealText: {
+    color: SHOP_COLORS.ink,
+    fontSize: 9.5,
+    fontWeight: '900',
+  },
+  bentoMiniBottom: {
+    gap: 2,
+  },
+  bentoMiniLabel: {
+    color: SHOP_COLORS.ink,
+    fontSize: 11.5,
+    fontWeight: '800',
+    lineHeight: 14,
+  },
+  bentoMiniSub: {
+    color: SHOP_COLORS.inkMuted,
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  bentoTrustRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  trustCard: {
+    flex: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderRadius: 13,
     paddingHorizontal: 10,
-    paddingVertical: 9,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
-  miniOfferIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+  trustIconBox: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
     backgroundColor: '#DBEAFE',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  miniOfferTitle: {
-    color: SHOP_COLORS.blueDeep,
-    fontSize: 12.5,
-    fontWeight: '900',
-  },
-  miniOfferSub: {
-    color: SHOP_COLORS.inkSecondary,
-    fontSize: 10.5,
-    fontWeight: '600',
-  },
-  sectionPad: {
-    paddingHorizontal: 14,
-  },
-  emeraldHero: {
-    borderRadius: 20,
-    overflow: 'hidden',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 132,
-  },
-  emeraldLeft: {
-    flex: 1,
-    gap: 4,
-    paddingRight: 8,
-  },
-  emeraldEyebrow: {
-    color: 'rgba(255,255,255,0.9)',
+  trustTitle: {
+    color: SHOP_COLORS.ink,
     fontSize: 11.5,
-    fontWeight: '700',
-  },
-  emeraldHighlight: {
-    color: SHOP_COLORS.yellowDeal,
-    fontWeight: '900',
-  },
-  emeraldHeadline: {
-    color: SHOP_COLORS.yellowDeal,
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-    lineHeight: 26,
-    marginTop: 2,
-  },
-  emeraldSub: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
     fontWeight: '800',
-    marginTop: 2,
   },
-  emeraldProductImg: {
-    width: 108,
-    height: 108,
-  },
-  bannerDotsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 10,
-  },
-  bannerDotActive: {
-    width: 24,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: SHOP_COLORS.ink,
-  },
-  bannerDot: {
-    width: 10,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#D4D4D8',
+  trustSub: {
+    color: SHOP_COLORS.inkMuted,
+    fontSize: 10,
+    fontWeight: '600',
   },
   crimsonBand: {
     borderRadius: 22,
     overflow: 'hidden',
-    paddingTop: 16,
-    paddingBottom: 16,
-    gap: 12,
+    paddingTop: 15,
+    paddingBottom: 15,
+    gap: 11,
     position: 'relative',
   },
   crimsonHeading: {
     color: '#FFFFFF',
-    fontSize: 18,
+    fontSize: 17.5,
     fontWeight: '900',
     letterSpacing: -0.3,
-    paddingHorizontal: 16,
+    paddingHorizontal: 15,
   },
   crimsonScroll: {
     paddingHorizontal: 14,
@@ -923,7 +1119,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   crimsonThumbWrap: {
-    height: 108,
+    height: 104,
     borderRadius: 12,
     backgroundColor: SHOP_COLORS.canvasSubtle,
     overflow: 'hidden',
@@ -932,6 +1128,11 @@ const styles = StyleSheet.create({
   crimsonThumb: {
     width: '100%',
     height: '100%',
+  },
+  thumbPlaceholder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   crimsonDiscRibbon: {
     position: 'absolute',
@@ -967,11 +1168,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    marginBottom: 10,
   },
   suggestedTitle: {
     color: SHOP_COLORS.ink,
-    fontSize: 19,
+    fontSize: 18.5,
     fontWeight: '900',
     letterSpacing: -0.4,
   },
@@ -1051,7 +1252,7 @@ const styles = StyleSheet.create({
   },
   addOutlineBtnCompact: {
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 3.5,
     borderRadius: 7,
   },
   addDisabledBtn: {
@@ -1128,6 +1329,21 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '600',
   },
+  verifiedMiniTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#EFF6FF',
+    borderRadius: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    flexShrink: 1,
+  },
+  verifiedMiniText: {
+    color: SHOP_COLORS.blueDeep,
+    fontSize: 10,
+    fontWeight: '700',
+  },
   priceLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -1165,5 +1381,96 @@ const styles = StyleSheet.create({
     color: SHOP_COLORS.inkMuted,
     fontSize: 12.5,
     textAlign: 'center',
+  },
+  suggestedTitleGroup: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  resultCountPill: {
+    backgroundColor: SHOP_COLORS.canvasSubtle,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: SHOP_COLORS.border,
+  },
+  resultCountText: {
+    color: SHOP_COLORS.inkSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  clearFiltersBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: SHOP_COLORS.canvasSubtle,
+    borderWidth: 1,
+    borderColor: SHOP_COLORS.border,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  clearFiltersText: {
+    color: SHOP_COLORS.ink,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  filterPillsRow: {
+    gap: 8,
+    paddingBottom: 12,
+    paddingTop: 2,
+  },
+  filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: SHOP_COLORS.canvasSubtle,
+    borderWidth: 1,
+    borderColor: SHOP_COLORS.border,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  filterChipActive: {
+    backgroundColor: SHOP_COLORS.ink,
+    borderColor: SHOP_COLORS.ink,
+  },
+  filterChipText: {
+    color: SHOP_COLORS.inkSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  filterChipTextActive: {
+    color: '#FFFFFF',
+  },
+  prodImgOut: {
+    opacity: 0.48,
+  },
+  pickupMiniPill: {
+    backgroundColor: SHOP_COLORS.greenBg,
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    marginLeft: 'auto',
+  },
+  pickupMiniText: {
+    color: SHOP_COLORS.greenAction,
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  emptyResetBtn: {
+    marginTop: 6,
+    backgroundColor: SHOP_COLORS.ink,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+  },
+  emptyResetText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '800',
   },
 });

@@ -24,13 +24,33 @@ function memberCtx(req: Request) {
   return { gymId, memberId };
 }
 
+const VALID_SORTS = new Set(['RELEVANCE', 'PRICE_ASC', 'PRICE_DESC', 'RATING', 'DISCOUNT']);
+
+router.get('/suggestions', async (req, res, next) => {
+  try {
+    const { gymId } = memberCtx(req);
+    const rawLimit = req.query.limit ? Number(req.query.limit) : undefined;
+    const data = await marketplaceShopService.getSearchSuggestions(
+      gymId,
+      typeof req.query.q === 'string' ? req.query.q : '',
+      req.query.scope === 'OWN_GYM' ? 'OWN_GYM' : 'ALL',
+      Number.isFinite(rawLimit) ? rawLimit : undefined
+    );
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/products', async (req, res, next) => {
   try {
     const { gymId, memberId } = memberCtx(req);
+    const rawSort = typeof req.query.sort === 'string' ? req.query.sort.toUpperCase() : undefined;
     const data = await marketplaceShopService.listStorefrontProducts(gymId, memberId, {
       q: typeof req.query.q === 'string' ? req.query.q : undefined,
       category: typeof req.query.category === 'string' ? req.query.category : undefined,
       scope: req.query.scope === 'OWN_GYM' ? 'OWN_GYM' : 'ALL',
+      sort: rawSort && VALID_SORTS.has(rawSort) ? (rawSort as any) : 'RELEVANCE',
       page: req.query.page ? Number(req.query.page) : 1,
       limit: req.query.limit ? Number(req.query.limit) : 20,
     });

@@ -2,7 +2,7 @@
  * GymDeck Cloud Backend - Notification Core Domain Service (Hardened)
  */
 
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, desc, inArray, sql } from 'drizzle-orm';
 import { db } from '../../shared/database';
 import {
   notifications,
@@ -33,7 +33,7 @@ export class NotificationService {
    */
   public async getRecipientNotifications(
     gymId: string,
-    recipientType: RecipientType,
+    recipientType: RecipientType | RecipientType[],
     recipientId: string,
     page: number = 1,
     limit: number = 20,
@@ -42,10 +42,13 @@ export class NotificationService {
     const safePage = Math.max(1, page);
     const safeLimit = Math.min(100, Math.max(1, limit));
     const offset = (safePage - 1) * safeLimit;
+    const recipientTypeCond = Array.isArray(recipientType)
+      ? inArray(notifications.recipientType, recipientType)
+      : eq(notifications.recipientType, recipientType);
 
     const conditions = [
       eq(notifications.gymId, gymId),
-      eq(notifications.recipientType, recipientType),
+      recipientTypeCond,
       eq(notifications.recipientId, recipientId),
       eq(notifications.isArchived, false),
     ];
@@ -69,7 +72,7 @@ export class NotificationService {
       .where(
         and(
           eq(notifications.gymId, gymId),
-          eq(notifications.recipientType, recipientType),
+          recipientTypeCond,
           eq(notifications.recipientId, recipientId),
           eq(notifications.isRead, false),
           eq(notifications.isArchived, false)

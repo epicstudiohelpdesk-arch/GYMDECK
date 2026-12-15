@@ -1406,7 +1406,7 @@ router.get(
 
       const result = await notificationService.getRecipientNotifications(
         gymId,
-        'USER',
+        ['USER', 'OWNER'],
         userId,
         Math.floor((Number(offset) || 0) / (Number(limit) || 20)) + 1,
         Number(limit) || 20,

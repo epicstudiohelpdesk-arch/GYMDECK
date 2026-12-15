@@ -196,15 +196,28 @@ export const ProductDetailSheet = React.memo(function ProductDetailSheet({
                   </View>
                 ) : null}
 
-                {/* FSSAI & Batch Compliance Pill */}
-                <View style={styles.complianceBox}>
-                  <ShieldCheck size={15} color={SHOP_COLORS.emerald} strokeWidth={2.3} />
-                  <Text style={styles.complianceText}>
-                    FSSAI: {product.fssaiLicense || 'Verified'} · Batch:{' '}
-                    {selectedVariant?.batchNumber || 'Standard'} · Exp:{' '}
-                    {selectedVariant?.expiryDate || 'Fresh Stock'}
-                  </Text>
-                </View>
+                {/* Compliance & Verification Pill (strictly real product/variant fields) */}
+                {(() => {
+                  const complianceParts = [
+                    product.fssaiLicense ? `FSSAI: ${product.fssaiLicense}` : null,
+                    selectedVariant?.batchNumber ? `Batch: ${selectedVariant.batchNumber}` : null,
+                    selectedVariant?.expiryDate ? `Exp: ${selectedVariant.expiryDate}` : null,
+                  ].filter(Boolean);
+                  const complianceLabel =
+                    complianceParts.length > 0
+                      ? complianceParts.join(' · ')
+                      : product.sellerVerifiedBadge
+                      ? 'Verified Seller · GymDeck Moderated Listing'
+                      : null;
+
+                  if (!complianceLabel) return null;
+                  return (
+                    <View style={styles.complianceBox}>
+                      <ShieldCheck size={15} color={SHOP_COLORS.emerald} strokeWidth={2.3} />
+                      <Text style={styles.complianceText}>{complianceLabel}</Text>
+                    </View>
+                  );
+                })()}
 
                 {/* Variation Picker Card */}
                 <View style={styles.variationBox}>

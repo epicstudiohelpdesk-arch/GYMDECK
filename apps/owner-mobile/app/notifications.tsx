@@ -32,6 +32,7 @@ import {
   ShieldAlert,
   Calendar,
   Info,
+  ShoppingBag,
 } from 'lucide-react-native';
 import { ownerNotificationService } from '../src/services/api/ownerNotificationService';
 import { NotificationItem } from '../src/types';
@@ -91,6 +92,17 @@ export default function OwnerNotificationsScreen() {
     if (!item.isRead) {
       markReadMutation.mutate(item.id);
     }
+    const type = String(item.type || '').toUpperCase();
+    const entityType = String((item as any)?.payload?.entityType || '').toUpperCase();
+    if (entityType === 'ORDER' || type.includes('ORDER') || type.includes('UTR')) {
+      router.push('/seller-marketplace?tab=orders' as any);
+    } else if (entityType === 'PRODUCT' || type.includes('MARKETPLACE_PRODUCT')) {
+      router.push('/seller-marketplace?tab=catalog' as any);
+    } else if (entityType === 'SELLER' || type.includes('MARKETPLACE_SELLER')) {
+      router.push('/seller-marketplace' as any);
+    } else if (entityType === 'PAYMENT' || entityType === 'PAYMENT_ATTEMPT') {
+      router.push('/(tabs)/finance' as any);
+    }
   };
 
   const handleRefresh = useCallback(async () => {
@@ -105,7 +117,15 @@ export default function OwnerNotificationsScreen() {
     [totalCount, unreadCount]
   );
 
-  const getCategoryDetails = (category: string) => {
+  const getCategoryDetails = (category: string, type?: string) => {
+    const t = String(type || '').toUpperCase();
+    if (t.includes('ORDER') || t.includes('MARKETPLACE_PRODUCT') || t.includes('MARKETPLACE_SELLER')) {
+      return {
+        label: t.includes('ORDER') ? 'Shop Order' : 'My Shop',
+        icon: <ShoppingBag size={17} color="#EA580C" />,
+        bg: '#FFF7ED',
+      };
+    }
     switch (category) {
       case 'MEMBERSHIP':
         return {
@@ -166,7 +186,7 @@ export default function OwnerNotificationsScreen() {
   };
 
   const renderNotificationCard = ({ item }: { item: NotificationItem }) => {
-    const category = getCategoryDetails(item.category);
+    const category = getCategoryDetails(item.category, item.type);
     const isUnread = !item.isRead;
 
     return (

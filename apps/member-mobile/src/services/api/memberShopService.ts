@@ -2,6 +2,7 @@
  * GymDeck Member Mobile - Marketplace Shop API Service (/v1/member/shop)
  */
 
+import axios from 'axios';
 import { apiClient, normalizeAxiosError } from './client';
 import { ApiResponse } from './types';
 
@@ -46,12 +47,83 @@ export interface ShopProductDto {
   campaignId?: string;
 }
 
+export type StorefrontSortMode = 'RELEVANCE' | 'PRICE_ASC' | 'PRICE_DESC' | 'RATING' | 'DISCOUNT';
+
+export interface ShopSuggestionProductDto {
+  id: string;
+  title: string;
+  brand: string;
+  category: string;
+  imageUrl: string | null;
+  startingPriceMinor: number;
+  startingMrpMinor: number;
+  discountPct: number;
+  inStock: boolean;
+  isOwnGym: boolean;
+  supportsGymPickup?: boolean;
+  avgRating: number;
+  reviewCount?: number;
+  defaultVariantId?: string;
+  packLabel?: string;
+  sellerName?: string;
+}
+
+export interface ShopSuggestionsResponseDto {
+  query: string;
+  matchMode?: 'EXACT' | 'FUZZY';
+  totalAvailableCount?: number;
+  products: ShopSuggestionProductDto[];
+  fallbackProducts?: ShopSuggestionProductDto[];
+  brands: string[];
+  categories: string[];
+  querySuggestions?: string[];
+  trending: string[];
+}
+
 class MemberShopService {
-  public async listStorefront(params?: { q?: string; category?: string; scope?: 'OWN_GYM' | 'ALL' }) {
+  public async listStorefront(
+    params?: {
+      q?: string;
+      category?: string;
+      scope?: 'OWN_GYM' | 'ALL';
+      sort?: StorefrontSortMode;
+      page?: number;
+      limit?: number;
+    },
+    options?: { signal?: AbortSignal }
+  ) {
     try {
-      const res = await apiClient.get<ApiResponse<any>>('/member/shop/products', { params });
+      const res = await apiClient.get<ApiResponse<any>>('/member/shop/products', {
+        params,
+        signal: options?.signal,
+      });
       return res.data.data;
     } catch (err) {
+      if (axios.isCancel(err) || (err as any)?.code === 'ERR_CANCELED') {
+        return null;
+      }
+      throw normalizeAxiosError(err);
+    }
+  }
+
+  public async getSuggestions(
+    params?: {
+      q?: string;
+      scope?: 'OWN_GYM' | 'ALL';
+      limit?: number;
+    },
+    options?: { signal?: AbortSignal }
+  ): Promise<ShopSuggestionsResponseDto | null> {
+    try {
+      const res = await apiClient.get<ApiResponse<ShopSuggestionsResponseDto>>(
+        '/member/shop/suggestions',
+        { params, signal: options?.signal }
+      );
+      return res.data.data;
+    } catch (err) {
+      if (axios.isCancel(err) || (err as any)?.code === 'ERR_CANCELED') {
+        return null;
+      }
       throw normalizeAxiosError(err);
     }
   }

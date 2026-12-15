@@ -9,13 +9,15 @@
  *  - ProductDetailSheet, ShopCartView, ShopOrdersView, and Company UPI / Return / Review modals
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import {
   ActivityIndicator,
   Alert,
   AppState,
+  BackHandler,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -46,21 +48,35 @@ import qrcode from '../../../src/utils/qrLib';
 import {
   memberShopService,
   ShopProductDto,
+  ShopSuggestionProductDto,
+  ShopSuggestionsResponseDto,
   ShopVariantDto,
+  StorefrontSortMode,
 } from '../../../src/services/api/memberShopService';
 import { subscribeMemberMarketplaceEvents } from '../../../src/services/api/marketplaceSocket';
+import { FastAppStorage } from '../../../src/services/storage';
 import {
+  CATEGORY_TILES,
   formatInr,
   resolveShopMediaUrl,
   SHOP_COLORS,
   ShopViewTab,
 } from '../../../src/components/shop/shopTokens';
 import { ShopBrowseView } from '../../../src/components/shop/ShopBrowseView';
+import { ShopSearchBar } from '../../../src/components/shop/ShopSearchBar';
+import { ShopSearchOverlay } from '../../../src/components/shop/ShopSearchOverlay';
+import {
+  buildAutocompletePhrases,
+  CATEGORY_LABELS_MAP,
+  CATEGORY_SYNONYMS_UI,
+  matchCatalogSuggestions,
+  toSuggestionItem,
+} from '../../../src/components/shop/shopSearchUtils';
 import { ShopCartView } from '../../../src/components/shop/ShopCartView';
 import { ShopOrdersView } from '../../../src/components/shop/ShopOrdersView';
 import { ProductDetailSheet } from '../../../src/components/shop/ProductDetailSheet';
 
-const WHEY_HERO_IMG = require('../../../assets/images/shop-whey-hero.png');
+const RECENT_SEARCHES_KEY = 'member_shop_recent_searches_v1';
 
 function CompanyUpiQr({ value, size = 156 }: { value: string; size?: number }) {
   const matrix = useMemo(() => {
@@ -120,8 +136,40 @@ export default function MemberShopScreen() {
   const [cart, setCart] = useState<any>(null);
   const [orders, setOrders] = useState<any[]>([]);
 
-  const [query, setQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [draftQuery, setDraftQuery] = useState('');
+  const [appliedQuery, setAppliedQuery] = useState('');
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [sort, setSort] = useState<StorefrontSortMode>('RELEVANCE');
+  const [ownGymOnly, setOwnGymOnly] = useState(false);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [allCatalogProducts, setAllCatalogProducts] = useState<ShopProductDto[]>([]);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    const saved = FastAppStorage.getObject<string[]>(RECENT_SEARCHES_KEY);
+    return Array.isArray(saved) ? saved.filter((s) => typeof s === 'string' && s.trim().length > 0).slice(0, 6) : [];
+  });
+  const [isFetching, setIsFetching] = useState(false);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const suggestionsReqRef = useRef(0);
+  const searchAbortRef = useRef<AbortController | null>(null);
+  const [suggestionsState, setSuggestionsState] = useState<{
+    scope: 'OWN_GYM' | 'ALL';
+    data: ShopSuggestionsResponseDto;
+  }>({
+    scope: 'ALL',
+    data: {
+      query: '',
+      matchMode: 'EXACT',
+      totalAvailableCount: 0,
+      products: [],
+      fallbackProducts: [],
+      brands: [],
+      categories: [],
+      querySuggestions: [],
+      trending: [],
+    },
+  });
   const [favorites, setFavorites] = useState<Record<string, boolean>>({});
 
   // Detail sheet
@@ -165,38 +213,161 @@ export default function MemberShopScreen() {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
 
-  const loadAll = useCallback(
+  const saveRecentSearch = useCallback((rawTerm: string) => {
+    const clean = rawTerm.trim();
+    if (clean.length < 2) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((t) => t.toLowerCase() !== clean.toLowerCase())].slice(0, 6);
+      FastAppStorage.setObject(RECENT_SEARCHES_KEY, next);
+      return next;
+    });
+  }, []);
+
+  const removeRecentSearch = useCallback((termToRemove: string) => {
+    setRecentSearches((prev) => {
+      const next = prev.filter((t) => t.toLowerCase() !== termToRemove.toLowerCase());
+      FastAppStorage.setObject(RECENT_SEARCHES_KEY, next);
+      return next;
+    });
+  }, []);
+
+  const clearRecentSearches = useCallback(() => {
+    setRecentSearches([]);
+    FastAppStorage.removeItem(RECENT_SEARCHES_KEY);
+  }, []);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const subShow = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
+    const subHide = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
+    return () => {
+      subShow.remove();
+      subHide.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isSearchOpen || tab !== 'browse') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      Keyboard.dismiss();
+      setIsSearchOpen(false);
+      setDraftQuery(appliedQuery);
+      return true;
+    });
+    return () => sub.remove();
+  }, [appliedQuery, isSearchOpen, tab]);
+
+  const loadSuggestions = useCallback(
+    async (rawTerm: string, scopeOwnGym: boolean) => {
+      searchAbortRef.current?.abort();
+      const controller = new AbortController();
+      searchAbortRef.current = controller;
+      const reqId = ++suggestionsReqRef.current;
+      setSuggestionsLoading(true);
+      try {
+        const expectedScope = scopeOwnGym ? 'OWN_GYM' : 'ALL';
+        const res = await memberShopService.getSuggestions(
+          {
+            q: rawTerm.trim() || undefined,
+            scope: expectedScope,
+            limit: 12,
+          },
+          { signal: controller.signal }
+        );
+        if (suggestionsReqRef.current === reqId && res) {
+          setSuggestionsState({ scope: expectedScope, data: res });
+        }
+      } catch {
+        // Keep cached client-side catalog fallback quietly on transient failure
+      } finally {
+        if (suggestionsReqRef.current === reqId) {
+          setSuggestionsLoading(false);
+        }
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (tab !== 'browse') return;
+    const clean = draftQuery.trim();
+    const delayMs = clean.length === 0 ? 0 : 120;
+    const timer = setTimeout(() => {
+      void loadSuggestions(clean, ownGymOnly);
+    }, delayMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [tab, draftQuery, ownGymOnly, isSearchOpen, loadSuggestions]);
+
+  useEffect(() => {
+    return () => {
+      searchAbortRef.current?.abort();
+    };
+  }, []);
+
+  const loadCartAndOrders = useCallback(async () => {
+    try {
+      const [c, ords] = await Promise.all([
+        memberShopService.getCart(),
+        memberShopService.listOrders(),
+      ]);
+      setCart(c);
+      setOrders(ords || []);
+    } catch {
+      // Quiet background sync error for cart/orders
+    }
+  }, []);
+
+  const loadStorefrontFeed = useCallback(
     async (silent: boolean = false) => {
       try {
-        const [feed, c, ords] = await Promise.all([
-          memberShopService.listStorefront({
-            q: query.trim() || undefined,
-            category: selectedCategory === 'ALL' ? undefined : selectedCategory,
-          }),
-          memberShopService.getCart(),
-          memberShopService.listOrders(),
-        ]);
-        setProducts(feed.items || []);
+        setIsFetching(true);
+        const feed = await memberShopService.listStorefront({
+          q: appliedQuery || undefined,
+          category: selectedCategory === 'ALL' ? undefined : selectedCategory,
+          scope: ownGymOnly ? 'OWN_GYM' : 'ALL',
+          sort,
+          limit: 50,
+        });
+        if (!feed) return;
+        const nextItems = feed.items || [];
+        setProducts(nextItems);
+        setTotalProducts(typeof feed.total === 'number' ? feed.total : nextItems.length);
         setSponsoredSlots(feed.sponsoredSlots || []);
         setLoyalty(feed.loyalty || { coinBalance: 0, xpTotal: 0 });
         setFlags(feed.flags || {});
-        setCart(c);
-        setOrders(ords || []);
+        if (!appliedQuery && selectedCategory === 'ALL' && !ownGymOnly && sort === 'RELEVANCE') {
+          setAllCatalogProducts(nextItems);
+        }
       } catch (err: any) {
         if (!silent) {
           Alert.alert('Shop', err?.message || 'Unable to load Shop.');
         }
       } finally {
+        setIsFetching(false);
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [query, selectedCategory],
+    [appliedQuery, selectedCategory, ownGymOnly, sort],
+  );
+
+  const loadAll = useCallback(
+    async (silent: boolean = false) => {
+      await Promise.all([loadStorefrontFeed(silent), loadCartAndOrders()]);
+    },
+    [loadCartAndOrders, loadStorefrontFeed],
   );
 
   useEffect(() => {
-    void loadAll(false);
-  }, [loadAll]);
+    void loadStorefrontFeed(false);
+  }, [loadStorefrontFeed]);
+
+  useEffect(() => {
+    void loadCartAndOrders();
+  }, [loadCartAndOrders]);
 
   useFocusEffect(
     useCallback(() => {
@@ -209,15 +380,18 @@ export default function MemberShopScreen() {
       if (
         evt.type === 'product.moderated' ||
         evt.type === 'product.stock_updated' ||
-        evt.type === 'flags.updated' ||
-        evt.type === 'order.updated' ||
-        evt.type === 'payment.verified'
+        evt.type === 'flags.updated'
       ) {
-        void loadAll(true);
+        void loadStorefrontFeed(true);
+        if (isSearchOpen) {
+          void loadSuggestions(draftQuery, ownGymOnly);
+        }
+      } else if (evt.type === 'order.updated' || evt.type === 'payment.verified') {
+        void loadCartAndOrders();
       }
     });
     return unsubscribe;
-  }, [loadAll]);
+  }, [draftQuery, isSearchOpen, loadCartAndOrders, loadStorefrontFeed, loadSuggestions, ownGymOnly]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
@@ -264,12 +438,9 @@ export default function MemberShopScreen() {
     setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
-  const openProductDetail = useCallback(async (p: ShopProductDto) => {
-    if (p.isSponsored && p.campaignId) {
-      memberShopService.trackAdEvent(p.campaignId, 'CLICK');
-    }
+  const openProductById = useCallback(async (productId: string) => {
     try {
-      const full = await memberShopService.getProductDetail(p.id);
+      const full = await memberShopService.getProductDetail(productId);
       setDetailProduct(full);
       setSelectedVariant(full.variants?.[0] || null);
       setDetailQty(1);
@@ -278,6 +449,25 @@ export default function MemberShopScreen() {
     }
   }, []);
 
+  const openProductDetail = useCallback(async (p: ShopProductDto) => {
+    if (p.isSponsored && p.campaignId) {
+      memberShopService.trackAdEvent(p.campaignId, 'CLICK');
+    }
+    await openProductById(p.id);
+  }, [openProductById]);
+
+  const handleQuickAddVariant = useCallback(
+    async (variantId: string) => {
+      try {
+        await memberShopService.addToCart(variantId, 1);
+        await loadCartAndOrders();
+      } catch (err: any) {
+        Alert.alert('Cart', err?.message || 'Could not add item.');
+      }
+    },
+    [loadCartAndOrders],
+  );
+
   const handleQuickAdd = useCallback(
     async (p: ShopProductDto) => {
       const firstVariant = p.variants?.[0];
@@ -285,26 +475,21 @@ export default function MemberShopScreen() {
         await openProductDetail(p);
         return;
       }
-      try {
-        await memberShopService.addToCart(firstVariant.id, 1);
-        await loadAll();
-      } catch (err: any) {
-        Alert.alert('Cart', err?.message || 'Could not add item.');
-      }
+      await handleQuickAddVariant(firstVariant.id);
     },
-    [loadAll, openProductDetail],
+    [handleQuickAddVariant, openProductDetail],
   );
 
   const handleUpdateCartItem = useCallback(
     async (itemId: string, nextQty: number) => {
       try {
         await memberShopService.updateCartItem(itemId, nextQty);
-        await loadAll();
+        await loadCartAndOrders();
       } catch (err: any) {
         Alert.alert('Cart', err?.message || 'Could not update item.');
       }
     },
-    [loadAll],
+    [loadCartAndOrders],
   );
 
   const handleAddToCart = useCallback(async () => {
@@ -312,11 +497,11 @@ export default function MemberShopScreen() {
     try {
       await memberShopService.addToCart(selectedVariant.id, detailQty);
       setDetailProduct(null);
-      await loadAll();
+      await loadCartAndOrders();
     } catch (err: any) {
       Alert.alert('Cart', err?.message || 'Could not add item.');
     }
-  }, [detailQty, loadAll, selectedVariant]);
+  }, [detailQty, loadCartAndOrders, selectedVariant]);
 
   const handlePlaceOrder = useCallback(async () => {
     if (
@@ -393,9 +578,161 @@ export default function MemberShopScreen() {
     }
   }, [loadAll, utrInput, utrModalData]);
 
+  const catalogPool = allCatalogProducts.length > 0 ? allCatalogProducts : products;
+
+  const placeholderHints = useMemo(() => {
+    const dynamic = catalogPool
+      .slice(0, 6)
+      .flatMap((p) => [p.title, p.brand])
+      .filter((s) => s && s.trim().length > 1);
+    const unique = Array.from(new Set(dynamic));
+    if (unique.length > 0) {
+      return unique.slice(0, 5);
+    }
+    return ['Supplements', 'Creatine', 'Protein', 'Gym Gear'];
+  }, [catalogPool]);
+
+  const localMatched = useMemo(
+    () => matchCatalogSuggestions(catalogPool, draftQuery, ownGymOnly),
+    [catalogPool, draftQuery, ownGymOnly]
+  );
+
+  const expectedScope = ownGymOnly ? 'OWN_GYM' : 'ALL';
+  const suggestions = suggestionsState.data;
+  const backendMatchesCurrent =
+    suggestionsState.scope === expectedScope &&
+    suggestions.query.trim().toLowerCase() === draftQuery.trim().toLowerCase();
+
+  const suggestedProducts = useMemo<ShopSuggestionProductDto[]>(() => {
+    if (backendMatchesCurrent) {
+      return suggestions.products;
+    }
+    return localMatched.items;
+  }, [backendMatchesCurrent, localMatched.items, suggestions.products]);
+
+  const activeMatchMode: 'EXACT' | 'FUZZY' =
+    backendMatchesCurrent && suggestions.matchMode
+      ? suggestions.matchMode
+      : localMatched.matchMode;
+
+  const fallbackSuggestedProducts = useMemo<ShopSuggestionProductDto[]>(() => {
+    if (backendMatchesCurrent && suggestions.fallbackProducts?.length) {
+      return suggestions.fallbackProducts;
+    }
+    const scoped = ownGymOnly ? catalogPool.filter((p) => p.isOwnGym) : catalogPool;
+    return scoped.slice(0, 6).map((p) => toSuggestionItem(p));
+  }, [backendMatchesCurrent, catalogPool, ownGymOnly, suggestions.fallbackProducts]);
+
+  const suggestedBrands = useMemo(() => {
+    const q = draftQuery.trim().toLowerCase();
+    if (!q) return [];
+    const pool = backendMatchesCurrent ? suggestions.brands : [];
+    const localBrands = localMatched.items
+      .map((p) => p.brand)
+      .filter((b) => b && b.toLowerCase().includes(q));
+    return Array.from(new Set([...pool, ...localBrands])).slice(0, 5);
+  }, [backendMatchesCurrent, draftQuery, localMatched.items, suggestions.brands]);
+
+  const suggestedCategories = useMemo(() => {
+    const q = draftQuery.trim().toLowerCase();
+    if (!q) return [];
+    const pool = backendMatchesCurrent ? suggestions.categories : [];
+    const localCats = CATEGORY_TILES.filter(
+      (c) =>
+        c.key !== 'ALL' &&
+        (c.label.toLowerCase().includes(q) ||
+          c.key.toLowerCase().includes(q) ||
+          (CATEGORY_SYNONYMS_UI[c.key] || []).some(
+            (w) => w.startsWith(q) || (q.length >= 3 && w.includes(q))
+          ))
+    ).map((c) => c.key);
+    const matchedProdCats = localMatched.items.map((p) => p.category);
+    return Array.from(new Set([...pool, ...localCats, ...matchedProdCats])).slice(0, 4);
+  }, [backendMatchesCurrent, draftQuery, localMatched.items, suggestions.categories]);
+
+  const autocompletePhrases = useMemo(
+    () =>
+      buildAutocompletePhrases(
+        draftQuery,
+        suggestedProducts,
+        backendMatchesCurrent ? suggestions.querySuggestions : undefined
+      ),
+    [backendMatchesCurrent, draftQuery, suggestedProducts, suggestions.querySuggestions]
+  );
+
+  const trendingTerms = useMemo(() => {
+    if (backendMatchesCurrent && suggestions.trending.length > 0) {
+      return suggestions.trending;
+    }
+    const scoped = ownGymOnly ? catalogPool.filter((p) => p.isOwnGym) : catalogPool;
+    const set = new Set<string>();
+    for (const p of scoped) {
+      if (p.title) set.add(p.title.trim());
+      if (p.brand) set.add(p.brand.trim());
+      const catLabel = CATEGORY_LABELS_MAP[p.category];
+      if (catLabel) set.add(catLabel);
+    }
+    return Array.from(set).slice(0, 6);
+  }, [backendMatchesCurrent, catalogPool, ownGymOnly, suggestions.trending]);
+
+  const totalAvailableCatalogCount =
+    backendMatchesCurrent && typeof suggestions.totalAvailableCount === 'number'
+      ? suggestions.totalAvailableCount
+      : (ownGymOnly ? catalogPool.filter((p) => p.isOwnGym) : catalogPool).length;
+
+  const handleOpenSearch = useCallback(() => {
+    setDraftQuery(appliedQuery);
+    setIsSearchOpen(true);
+  }, [appliedQuery]);
+
+  const handleCloseSearch = useCallback(() => {
+    Keyboard.dismiss();
+    setIsSearchOpen(false);
+    setDraftQuery(appliedQuery);
+  }, [appliedQuery]);
+
+  const handleSubmitSearch = useCallback(
+    (nextQ: string) => {
+      const clean = nextQ.trim();
+      Keyboard.dismiss();
+      setDraftQuery(clean);
+      setAppliedQuery(clean);
+      if (clean) {
+        setSelectedCategory('ALL');
+        saveRecentSearch(clean);
+      }
+      setIsSearchOpen(false);
+    },
+    [saveRecentSearch]
+  );
+
+  const handleClearAllSearch = useCallback(() => {
+    setDraftQuery('');
+    setAppliedQuery('');
+  }, []);
+
+  const handleSelectSuggestedProduct = useCallback(
+    (sp: ShopSuggestionProductDto) => {
+      if (draftQuery.trim()) {
+        saveRecentSearch(draftQuery.trim());
+      }
+      Keyboard.dismiss();
+      void openProductById(sp.id);
+    },
+    [draftQuery, openProductById, saveRecentSearch]
+  );
+
+  const handleSelectCategoryFromSearch = useCallback((catKey: string) => {
+    Keyboard.dismiss();
+    setSelectedCategory(catKey);
+    setDraftQuery('');
+    setAppliedQuery('');
+    setIsSearchOpen(false);
+  }, []);
+
   const totalCartItems = cart?.totalItems || 0;
   const firstCartThumb = resolveShopMediaUrl(
-    products.find((p) =>
+    (allCatalogProducts.length > 0 ? allCatalogProducts : products).find((p) =>
       p.variants?.some((v) => v.id === cart?.items?.[0]?.variantId),
     )?.imagesJson?.[0],
   );
@@ -404,71 +741,135 @@ export default function MemberShopScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <StatusBar barStyle="dark-content" />
 
-      {/* Clean Minimal Branded Top Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => setTab('browse')}
-          style={styles.brandBlock}
-        >
-          <Text style={styles.brandEyebrow}>GymDeck Store</Text>
-          <View style={styles.brandMainRow}>
-            <Text style={styles.brandHeadline}>
-              {tab === 'cart'
-                ? 'Your Cart'
-                : tab === 'orders'
-                ? 'Your Orders'
-                : 'Pickup in 10 mins'}
-            </Text>
+      {/* Clean Minimal Branded Top Header (hidden during active search for max suggestions room) */}
+      {!(tab === 'browse' && isSearchOpen) ? (
+        <View style={styles.header}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              setIsSearchOpen(false);
+              setTab('browse');
+            }}
+            style={styles.brandBlock}
+          >
+            <Text style={styles.brandEyebrow}>GymDeck Store</Text>
+            <View style={styles.brandMainRow}>
+              <Text style={styles.brandHeadline}>
+                {tab === 'cart'
+                  ? 'Your Cart'
+                  : tab === 'orders'
+                  ? 'Your Orders'
+                  : 'Gym Counter & Delivery'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              onPress={() => {
+                setIsSearchOpen(false);
+                setTab(tab === 'orders' ? 'browse' : 'orders');
+              }}
+              style={[styles.iconCircleBtn, tab === 'orders' && styles.iconCircleActive]}
+              accessibilityRole="button"
+              accessibilityLabel="Open Orders"
+            >
+              <Package
+                size={18}
+                color={tab === 'orders' ? '#FFFFFF' : SHOP_COLORS.ink}
+                strokeWidth={2.1}
+              />
+              {orders.length > 0 && tab !== 'orders' ? (
+                <View style={styles.ordersBadgeDot}>
+                  <Text style={styles.ordersBadgeText}>{orders.length}</Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                setIsSearchOpen(false);
+                setTab(tab === 'cart' ? 'browse' : 'cart');
+              }}
+              style={[styles.iconCircleBtn, tab === 'cart' && styles.iconCircleActive]}
+              accessibilityRole="button"
+              accessibilityLabel="Open Cart"
+            >
+              <ShoppingBag
+                size={18}
+                color={tab === 'cart' ? '#FFFFFF' : SHOP_COLORS.ink}
+                strokeWidth={2.1}
+              />
+              {totalCartItems > 0 && tab !== 'cart' ? (
+                <View style={styles.cartBadgeDot}>
+                  <Text style={styles.cartBadgeText}>{totalCartItems}</Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
           </View>
-        </TouchableOpacity>
-
-        <View style={styles.headerActions}>
-          <TouchableOpacity
-            onPress={() => setTab(tab === 'orders' ? 'browse' : 'orders')}
-            style={[styles.iconCircleBtn, tab === 'orders' && styles.iconCircleActive]}
-            accessibilityRole="button"
-            accessibilityLabel="Open Orders"
-          >
-            <Package
-              size={18}
-              color={tab === 'orders' ? '#FFFFFF' : SHOP_COLORS.ink}
-              strokeWidth={2.1}
-            />
-            {orders.length > 0 && tab !== 'orders' ? (
-              <View style={styles.ordersBadgeDot}>
-                <Text style={styles.ordersBadgeText}>{orders.length}</Text>
-              </View>
-            ) : null}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setTab(tab === 'cart' ? 'browse' : 'cart')}
-            style={[styles.iconCircleBtn, tab === 'cart' && styles.iconCircleActive]}
-            accessibilityRole="button"
-            accessibilityLabel="Open Cart"
-          >
-            <ShoppingBag
-              size={18}
-              color={tab === 'cart' ? '#FFFFFF' : SHOP_COLORS.ink}
-              strokeWidth={2.1}
-            />
-            {totalCartItems > 0 && tab !== 'cart' ? (
-              <View style={styles.cartBadgeDot}>
-                <Text style={styles.cartBadgeText}>{totalCartItems}</Text>
-              </View>
-            ) : null}
-          </TouchableOpacity>
         </View>
-      </View>
+      ) : null}
+
+      {/* Sticky Professional Search Bar on Browse Tab */}
+      {tab === 'browse' && !loading ? (
+        <ShopSearchBar
+          isSearchOpen={isSearchOpen}
+          query={draftQuery}
+          appliedQuery={appliedQuery}
+          ownGymOnly={ownGymOnly}
+          isFetching={isFetching}
+          suggestionsLoading={suggestionsLoading}
+          placeholderHints={placeholderHints}
+          totalAvailableCount={totalAvailableCatalogCount}
+          matchCount={suggestedProducts.length}
+          onOpenSearch={handleOpenSearch}
+          onCloseSearch={handleCloseSearch}
+          onChangeQuery={setDraftQuery}
+          onSubmitSearch={handleSubmitSearch}
+          onClearAllSearch={handleClearAllSearch}
+          onToggleOwnGymOnly={() => setOwnGymOnly((prev) => !prev)}
+        />
+      ) : null}
 
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={SHOP_COLORS.blueRoyal} />
           <Text style={styles.loadingText}>Loading storefront...</Text>
         </View>
+      ) : tab === 'browse' && isSearchOpen ? (
+        <KeyboardAvoidingView
+          style={styles.searchOverlayWrap}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ShopSearchOverlay
+            query={draftQuery}
+            matchMode={activeMatchMode}
+            suggestedProducts={suggestedProducts}
+            fallbackProducts={fallbackSuggestedProducts}
+            autocompletePhrases={autocompletePhrases}
+            suggestedBrands={suggestedBrands}
+            suggestedCategories={suggestedCategories}
+            trendingTerms={trendingTerms}
+            recentSearches={recentSearches}
+            suggestionsLoading={suggestionsLoading}
+            totalCatalogCount={totalAvailableCatalogCount}
+            ownGymOnly={ownGymOnly}
+            hasFloatingCartPill={totalCartItems > 0 && !keyboardVisible}
+            cartQtyByVariantId={cartQtyByVariantId}
+            onSelectProduct={handleSelectSuggestedProduct}
+            onFillQuery={setDraftQuery}
+            onSubmitTerm={handleSubmitSearch}
+            onSelectCategory={handleSelectCategoryFromSearch}
+            onRemoveRecentSearch={removeRecentSearch}
+            onClearRecentSearches={clearRecentSearches}
+            onQuickAddVariant={handleQuickAddVariant}
+            onUpdateCartItem={handleUpdateCartItem}
+            onToggleOwnGymOnly={() => setOwnGymOnly((prev) => !prev)}
+          />
+        </KeyboardAvoidingView>
       ) : (
         <ScrollView
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.scrollBody,
             tab === 'browse' && totalCartItems > 0 && { paddingBottom: 92 },
@@ -489,18 +890,33 @@ export default function MemberShopScreen() {
           {tab === 'browse' ? (
             <ShopBrowseView
               winWidth={winWidth}
-              query={query}
-              onChangeQuery={setQuery}
+              appliedQuery={appliedQuery}
               selectedCategory={selectedCategory}
               onSelectCategory={setSelectedCategory}
+              sort={sort}
+              onSelectSort={setSort}
+              ownGymOnly={ownGymOnly}
+              onToggleOwnGymOnly={() => setOwnGymOnly((prev) => !prev)}
+              onClearFilters={() => {
+                setDraftQuery('');
+                setAppliedQuery('');
+                setSelectedCategory('ALL');
+                setSort('RELEVANCE');
+                setOwnGymOnly(false);
+              }}
               products={products}
+              allCatalogProducts={allCatalogProducts}
+              totalProducts={totalProducts}
               sponsoredSlots={sponsoredSlots}
+              loyaltyCoinBalance={loyalty.coinBalance}
+              cartItemCount={totalCartItems}
               cartQtyByVariantId={cartQtyByVariantId}
               favorites={favorites}
               onToggleFavorite={toggleFavorite}
               onOpenProduct={openProductDetail}
               onQuickAdd={handleQuickAdd}
               onUpdateCartItem={handleUpdateCartItem}
+              onOpenCart={() => setTab('cart')}
             />
           ) : null}
 
@@ -579,18 +995,25 @@ export default function MemberShopScreen() {
       )}
 
       {/* Blinkit-Style Floating Green "View cart" Pill Bar */}
-      {tab === 'browse' && totalCartItems > 0 ? (
+      {tab === 'browse' && totalCartItems > 0 && (!isSearchOpen || !keyboardVisible) ? (
         <TouchableOpacity
           style={styles.floatingCartPill}
-          onPress={() => setTab('cart')}
+          onPress={() => {
+            setIsSearchOpen(false);
+            setTab('cart');
+          }}
           activeOpacity={0.92}
         >
           <View style={styles.floatingThumbCircle}>
-            <Image
-              source={firstCartThumb ? { uri: firstCartThumb } : WHEY_HERO_IMG}
-              style={styles.floatingThumbImg}
-              resizeMode="cover"
-            />
+            {firstCartThumb ? (
+              <Image
+                source={{ uri: firstCartThumb }}
+                style={styles.floatingThumbImg}
+                resizeMode="cover"
+              />
+            ) : (
+              <ShoppingBag size={18} color={SHOP_COLORS.greenAction} strokeWidth={2.2} />
+            )}
           </View>
           <View style={styles.floatingCartTextCol}>
             <Text style={styles.floatingCartTitle}>View cart</Text>
@@ -909,7 +1332,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   scrollBody: {
+    paddingTop: 6,
     paddingBottom: 32,
+  },
+  searchOverlayWrap: {
+    flex: 1,
   },
   subPagePad: {
     paddingHorizontal: 16,
