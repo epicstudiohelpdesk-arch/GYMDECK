@@ -2,7 +2,7 @@
  * GymDeck Central — Marketplace Governance, Payment Verification & Payout Settlement Routes (`/v1/central/marketplace`)
  */
 
-import { Router, Request, Response, NextFunction } from 'express';
+import express, { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { validateBody } from '../../../../shared/validation/validateRequest';
 import { centralAdminApiRateLimiter } from '../../../../shared/central-security';
@@ -18,6 +18,8 @@ import {
   marketplaceMediaService,
   marketplaceOrderService,
   marketplaceSellerService,
+  PRODUCT_CATEGORIES,
+  PRODUCT_STATUSES,
 } from '../../../../services/marketplace';
 import { recordCentralAuditLog } from '../../../../services/central';
 
@@ -447,6 +449,228 @@ router.patch(
         req.body.minBudgetMinor
       );
       res.status(200).json({ success: true, data: { rateCard } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// 8. Central Shop & Product Studio (Team Product Upload, Inventory, Top-Sellers & Seller Earnings)
+router.get(
+  '/shop-admin/analytics',
+  requireCentralPermission('central.marketplace.read'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const data = await centralMarketplaceService.getShopAdminAnalytics({
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+        category: typeof req.query.category === 'string' ? req.query.category : undefined,
+        status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        sellerId: typeof req.query.sellerId === 'string' ? req.query.sellerId : undefined,
+        sortBy: typeof req.query.sortBy === 'string' ? (req.query.sortBy as any) : undefined,
+        sortOrder:
+          req.query.sortOrder === 'asc' || req.query.sortOrder === 'desc'
+            ? req.query.sortOrder
+            : undefined,
+      });
+      res.status(200).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+const CentralShopVariantSchema = z.object({
+  id: z.string().uuid().optional(),
+  sku: z.string().min(2).max(80),
+  flavour: z.string().max(80).optional().nullable(),
+  sizeLabel: z.string().max(80).optional().nullable(),
+  mrpMinor: z.number().int().positive(),
+  priceMinor: z.number().int().positive(),
+  gstRateBps: z.number().int().min(0).max(2800).optional(),
+  hsnCode: z.string().max(16).optional().nullable(),
+  weightGrams: z.number().int().min(0).optional(),
+  stockQty: z.number().int().min(0),
+  batchNumber: z.string().max(80).optional().nullable(),
+  expiryDate: z.string().max(32).optional().nullable(),
+});
+
+router.post(
+  '/shop-admin/products',
+  requireCentralPermission('central.marketplace.products.moderate'),
+  validateBody(
+    z.object({
+      sellerId: z.string().uuid().optional(),
+      gymId: z.string().uuid().nullable().optional(),
+      title: z.string().min(2).max(255),
+      brand: z.string().min(1).max(120),
+      category: z.enum(PRODUCT_CATEGORIES),
+      description: z.string().min(5).max(5000),
+      ingredients: z.string().max(3000).optional().nullable(),
+      fssaiLicense: z.string().max(20).optional().nullable(),
+      imagesJson: z.array(z.string()).max(8).optional(),
+      supportsGymPickup: z.boolean().optional(),
+      supportsSelfDelivery: z.boolean().optional(),
+      supportsPlatformCourier: z.boolean().optional(),
+      publishImmediately: z.boolean().optional(),
+      variants: z.array(CentralShopVariantSchema).min(1).max(20),
+    })
+  ),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const admin = req.centralAdmin!;
+      const product = await centralMarketplaceService.createCentralShopProduct(
+        admin.adminUserId,
+        req.body
+      );
+      await recordCentralAuditLog({
+        actorAdminId: admin.adminUserId,
+        actorEmail: admin.email,
+        actorRoleKey: admin.roleKey,
+        action: 'marketplace.shop_admin.product.create',
+        resourceType: 'MARKETPLACE_PRODUCT',
+        resourceId: product.id,
+        ipAddress: req.ip ?? null,
+        metadata: { title: product.title, status: product.status },
+      });
+      res.status(201).json({ success: true, data: { product } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.patch(
+  '/shop-admin/products/:productId',
+  requireCentralPermission('central.marketplace.products.moderate'),
+  validateBody(
+    z.object({
+      title: z.string().min(2).max(255).optional(),
+      brand: z.string().min(1).max(120).optional(),
+      category: z.enum(PRODUCT_CATEGORIES).optional(),
+      description: z.string().min(5).max(5000).optional(),
+      ingredients: z.string().max(3000).optional().nullable(),
+      fssaiLicense: z.string().max(20).optional().nullable(),
+      gymId: z.string().uuid().nullable().optional(),
+      imagesJson: z.array(z.string()).max(8).optional(),
+      supportsGymPickup: z.boolean().optional(),
+      supportsSelfDelivery: z.boolean().optional(),
+      supportsPlatformCourier: z.boolean().optional(),
+      status: z.enum(PRODUCT_STATUSES).optional(),
+      variants: z.array(CentralShopVariantSchema).max(20).optional(),
+    })
+  ),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const admin = req.centralAdmin!;
+      const product = await centralMarketplaceService.updateCentralShopProduct(
+        admin.adminUserId,
+        req.params.productId!,
+        req.body
+      );
+      await recordCentralAuditLog({
+        actorAdminId: admin.adminUserId,
+        actorEmail: admin.email,
+        actorRoleKey: admin.roleKey,
+        action: 'marketplace.shop_admin.product.update',
+        resourceType: 'MARKETPLACE_PRODUCT',
+        resourceId: product.id,
+        ipAddress: req.ip ?? null,
+        metadata: { title: product.title, status: product.status },
+      });
+      res.status(200).json({ success: true, data: { product } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.patch(
+  '/shop-admin/variants/:variantId/stock',
+  requireCentralPermission('central.marketplace.products.moderate'),
+  validateBody(
+    z.object({
+      stockQty: z.number().int().min(0).optional(),
+      delta: z.number().int().optional(),
+    })
+  ),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const variant = await centralMarketplaceService.adjustCentralVariantStock(
+        req.params.variantId!,
+        req.body
+      );
+      res.status(200).json({ success: true, data: { variant } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.delete(
+  '/shop-admin/products/:productId',
+  requireCentralPermission('central.marketplace.products.moderate'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const admin = req.centralAdmin!;
+      const result = await centralMarketplaceService.deleteOrTakeDownCentralProduct(
+        admin.adminUserId,
+        req.params.productId!
+      );
+      await recordCentralAuditLog({
+        actorAdminId: admin.adminUserId,
+        actorEmail: admin.email,
+        actorRoleKey: admin.roleKey,
+        action: 'marketplace.shop_admin.product.delete',
+        resourceType: 'MARKETPLACE_PRODUCT',
+        resourceId: req.params.productId!,
+        ipAddress: req.ip ?? null,
+      });
+      res.status(200).json({ success: true, data: result });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.post(
+  '/shop-admin/media/init',
+  requireCentralPermission('central.marketplace.products.moderate'),
+  validateBody(
+    z.object({
+      originalName: z.string().min(1).max(255),
+      mimeType: z.string().min(3).max(80),
+      fileSizeBytes: z.number().int().positive(),
+      idempotencyKey: z.string().max(128).optional(),
+    })
+  ),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const admin = req.centralAdmin!;
+      const data = await centralMarketplaceService.initCentralProductImageUpload(
+        admin.adminUserId,
+        req.body
+      );
+      res.status(201).json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+router.put(
+  '/shop-admin/media/:assetId/upload',
+  requireCentralPermission('central.marketplace.products.moderate'),
+  express.raw({ type: '*/*', limit: '6mb' }),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const admin = req.centralAdmin!;
+      const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body || '');
+      const data = await centralMarketplaceService.uploadCentralProductImageBinary(
+        admin.adminUserId,
+        req.params.assetId!,
+        buffer
+      );
+      res.status(200).json({ success: true, data });
     } catch (err) {
       next(err);
     }

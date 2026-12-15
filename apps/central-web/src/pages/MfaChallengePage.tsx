@@ -1,141 +1,152 @@
 import React, { useState } from 'react';
-import { ShieldCheck, AlertCircle, ArrowLeft } from 'lucide-react';
+import { ArrowLeft, KeyRound, ShieldCheck } from 'lucide-react';
 import { useCentralAuth } from '../auth/AuthContext';
 import { CentralApiError } from '../api/centralClient';
+import { Banner, Button } from '../components/ui';
 
-export const MfaChallengePage: React.FC = () => {
+export function MfaChallengePage() {
   const { verifyMfa, cancelMfaChallenge, isBusy } = useCentralAuth();
   const [useRecovery, setUseRecovery] = useState(false);
-  const [totpCode, setTotpCode] = useState('');
-  const [recoveryCode, setRecoveryCode] = useState('');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    const trimmed = code.trim();
+    if (!trimmed) {
+      setError('Enter your verification code.');
+      return;
+    }
     try {
-      if (useRecovery) {
-        await verifyMfa({ recoveryCode: recoveryCode.trim() });
-        setRecoveryCode('');
-      } else {
-        await verifyMfa({ totpCode: totpCode.trim() });
-        setTotpCode('');
-      }
+      await verifyMfa(
+        useRecovery ? { recoveryCode: trimmed } : { totpCode: trimmed },
+      );
     } catch (err) {
       if (err instanceof CentralApiError) {
-        setErrorMessage(err.message);
+        setError(err.message);
       } else {
-        setErrorMessage('Failed to verify MFA code.');
+        setError('Unable to verify MFA challenge.');
       }
     }
-  };
+  }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-central-bg px-4 py-12">
-      <div className="w-full max-w-md rounded-lg border border-central-border bg-central-surface p-8 shadow-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-central-accent-soft text-central-accent">
-            <ShieldCheck className="h-5 w-5" />
+    <div className="min-h-screen grid lg:grid-cols-12 bg-central-canvas">
+      {/* Left Obsidian Security Panel */}
+      <div className="hidden lg:flex lg:col-span-5 bg-central-obsidian text-white flex-col justify-between p-10 relative overflow-hidden border-r border-central-obsidian-border">
+        <div
+          className="pointer-events-none absolute -bottom-24 -left-24 w-80 h-80 rounded-full opacity-20 blur-3xl"
+          style={{ background: 'radial-gradient(circle, #F4511E 0%, transparent 70%)' }}
+        />
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-central-accent to-orange-600 flex items-center justify-center font-extrabold text-sm">
+            GD
           </div>
           <div>
-            <h1 className="text-lg font-semibold tracking-tight text-central-ink">
-              Two-Factor Verification
-            </h1>
-            <p className="text-xs text-central-ink-subtle">
-              {useRecovery
-                ? 'Enter a single-use backup recovery code'
-                : 'Enter the 6-digit code from your authenticator app'}
-            </p>
+            <div className="text-sm font-extrabold tracking-tight">GymDeck Central</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+              Identity Checkpoint
+            </div>
           </div>
         </div>
 
-        {errorMessage && (
-          <div
-            role="alert"
-            className="mb-4 flex items-start gap-2.5 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
-          >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{errorMessage}</span>
+        <div className="relative z-10 space-y-4 my-auto">
+          <div className="w-12 h-12 rounded-2xl bg-central-accent/15 border border-central-accent/30 flex items-center justify-center text-central-accent">
+            <ShieldCheck className="w-6 h-6" />
           </div>
-        )}
+          <h1 className="text-3xl font-extrabold tracking-tight leading-tight">
+            Two-factor verification required
+          </h1>
+          <p className="text-sm text-slate-400 leading-relaxed max-w-md">
+            Confirm your session using the 6-digit rotating code from your authenticator app or a
+            single-use backup recovery code.
+          </p>
+        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {!useRecovery ? (
+        <div className="relative z-10 text-[11px] text-slate-500 border-t border-white/10 pt-5 font-mono">
+          Session Step: MFA_CHALLENGE
+        </div>
+      </div>
+
+      {/* Right Verification Card */}
+      <div className="lg:col-span-7 flex items-center justify-center p-6 sm:p-10">
+        <div className="w-full max-w-md">
+          <div className="rounded-2xl bg-white border border-central-border shadow-card p-6 sm:p-8 space-y-6">
             <div>
-              <label
-                htmlFor="central-totp"
-                className="mb-1.5 block text-xs font-medium text-central-ink"
-              >
-                Authenticator Code
-              </label>
-              <input
-                id="central-totp"
-                type="text"
-                inputMode="numeric"
-                pattern="\d{6}"
-                maxLength={6}
-                required
-                autoComplete="one-time-code"
-                value={totpCode}
-                onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="000000"
-                disabled={isBusy}
-                className="w-full rounded-md border border-central-border bg-white px-3 py-2.5 text-center font-mono text-lg tracking-[0.3em] text-central-ink placeholder:text-slate-300 focus:border-central-accent focus:outline-none focus:ring-1 focus:ring-central-accent"
-              />
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-central-accent mb-1.5">
+                <KeyRound className="w-3.5 h-3.5" />
+                {useRecovery ? 'Backup Recovery Code' : 'Authenticator TOTP'}
+              </div>
+              <h2 className="text-2xl font-extrabold tracking-tight text-central-ink">
+                Verify your identity
+              </h2>
+              <p className="text-xs text-central-muted mt-1">
+                {useRecovery
+                  ? 'Enter one of your single-use 8-character recovery codes.'
+                  : 'Enter the 6-digit code generated by your authenticator app.'}
+              </p>
             </div>
-          ) : (
-            <div>
-              <label
-                htmlFor="central-recovery"
-                className="mb-1.5 block text-xs font-medium text-central-ink"
+
+            {error && (
+              <Banner tone="error" title="Verification Error">
+                {error}
+              </Banner>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-central-ink mb-1.5">
+                  {useRecovery ? 'Recovery Code' : '6-Digit Verification Code'}
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  required
+                  inputMode={useRecovery ? 'text' : 'numeric'}
+                  maxLength={useRecovery ? 16 : 6}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder={useRecovery ? 'ABCD-EFGH' : '000000'}
+                  className="central-input font-mono text-center text-lg tracking-[0.28em] py-3"
+                />
+              </div>
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                loading={isBusy}
+                className="w-full"
               >
-                Backup Recovery Code
-              </label>
-              <input
-                id="central-recovery"
-                type="text"
-                required
-                value={recoveryCode}
-                onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())}
-                placeholder="XXXXX-XXXXX"
-                disabled={isBusy}
-                className="w-full rounded-md border border-central-border bg-white px-3 py-2.5 text-center font-mono text-sm tracking-wider text-central-ink placeholder:text-slate-300 focus:border-central-accent focus:outline-none focus:ring-1 focus:ring-central-accent"
-              />
+                {isBusy ? 'Verifying...' : 'Verify & Enter Central'}
+              </Button>
+            </form>
+
+            <div className="pt-4 border-t border-central-border flex items-center justify-between gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setUseRecovery((prev) => !prev);
+                  setCode('');
+                  setError(null);
+                }}
+                className="font-semibold text-central-accent hover:underline"
+              >
+                {useRecovery ? 'Use 6-digit authenticator code' : 'Use a recovery code instead'}
+              </button>
+              <button
+                type="button"
+                onClick={cancelMfaChallenge}
+                className="inline-flex items-center gap-1 font-semibold text-central-muted hover:text-central-ink"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back to sign in
+              </button>
             </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={isBusy}
-            className="w-full rounded-md bg-central-accent px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-central-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isBusy ? 'Verifying…' : 'Verify & Continue'}
-          </button>
-        </form>
-
-        <div className="mt-5 flex items-center justify-between border-t border-central-border pt-4 text-xs">
-          <button
-            type="button"
-            onClick={() => {
-              setErrorMessage(null);
-              setUseRecovery((prev) => !prev);
-            }}
-            className="font-medium text-central-accent hover:text-central-accent-hover"
-          >
-            {useRecovery ? 'Use authenticator code instead' : 'Use backup recovery code'}
-          </button>
-
-          <button
-            type="button"
-            onClick={cancelMfaChallenge}
-            className="inline-flex items-center gap-1 text-central-ink-subtle hover:text-central-ink"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to sign in
-          </button>
+          </div>
         </div>
       </div>
     </div>
   );
-};
+}

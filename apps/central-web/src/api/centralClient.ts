@@ -670,6 +670,129 @@ export class CentralApiClient {
       body,
     });
   }
+
+  // Central Shop & Product Studio (Team Upload, Inventory & Sales Analytics)
+  public async getShopAdminAnalytics(filters?: {
+    search?: string;
+    category?: string;
+    status?: string;
+    sellerId?: string;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+  }): Promise<any> {
+    const params = new URLSearchParams();
+    if (filters?.search) params.set('search', filters.search);
+    if (filters?.category && filters.category !== 'ALL') params.set('category', filters.category);
+    if (filters?.status && filters.status !== 'ALL') params.set('status', filters.status);
+    if (filters?.sellerId && filters.sellerId !== 'ALL') params.set('sellerId', filters.sellerId);
+    if (filters?.sortBy) params.set('sortBy', filters.sortBy);
+    if (filters?.sortOrder) params.set('sortOrder', filters.sortOrder);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return this.request<any>(`/v1/central/marketplace/shop-admin/analytics${qs}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async createShopAdminProduct(body: Record<string, unknown>): Promise<{ product: any }> {
+    return this.request<{ product: any }>('/v1/central/marketplace/shop-admin/products', {
+      method: 'POST',
+      authRequired: true,
+      body,
+    });
+  }
+
+  public async updateShopAdminProduct(
+    productId: string,
+    body: Record<string, unknown>
+  ): Promise<{ product: any }> {
+    return this.request<{ product: any }>(
+      `/v1/central/marketplace/shop-admin/products/${encodeURIComponent(productId)}`,
+      {
+        method: 'PATCH',
+        authRequired: true,
+        body,
+      }
+    );
+  }
+
+  public async adjustShopAdminVariantStock(
+    variantId: string,
+    body: { stockQty?: number; delta?: number }
+  ): Promise<{ variant: any }> {
+    return this.request<{ variant: any }>(
+      `/v1/central/marketplace/shop-admin/variants/${encodeURIComponent(variantId)}/stock`,
+      {
+        method: 'PATCH',
+        authRequired: true,
+        body,
+      }
+    );
+  }
+
+  public async deleteShopAdminProduct(
+    productId: string
+  ): Promise<{ action: 'DELETED' | 'TAKEN_DOWN'; product?: any; productId?: string }> {
+    return this.request<{ action: 'DELETED' | 'TAKEN_DOWN'; product?: any; productId?: string }>(
+      `/v1/central/marketplace/shop-admin/products/${encodeURIComponent(productId)}`,
+      {
+        method: 'DELETE',
+        authRequired: true,
+      }
+    );
+  }
+
+  public async uploadShopAdminProductImage(
+    file: File
+  ): Promise<{ assetId: string; publicUrl: string }> {
+    const init = await this.request<{ assetId: string }>(
+      '/v1/central/marketplace/shop-admin/media/init',
+      {
+        method: 'POST',
+        authRequired: true,
+        body: {
+          originalName: file.name,
+          mimeType: file.type || 'image/jpeg',
+          fileSizeBytes: file.size,
+        },
+      }
+    );
+
+    const headers: Record<string, string> = {
+      'Content-Type': file.type || 'application/octet-stream',
+    };
+    if (this.tokens?.accessToken) {
+      headers.Authorization = `Bearer ${this.tokens.accessToken}`;
+    }
+    if (this.tokens?.csrfToken) {
+      headers['x-central-csrf-token'] = this.tokens.csrfToken;
+    }
+
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/v1/central/marketplace/shop-admin/media/${encodeURIComponent(init.assetId)}/upload`,
+      {
+        method: 'PUT',
+        cache: 'no-store',
+        credentials: 'include',
+        headers,
+        body: file,
+      }
+    );
+
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => null)) as CentralApiErrorPayload | null;
+      throw new CentralApiError(
+        errBody?.error?.message || `Failed to upload image (${res.status})`,
+        res.status,
+        errBody?.error?.domain || 'CENTRAL_MEDIA_ERROR'
+      );
+    }
+
+    return {
+      assetId: init.assetId,
+      publicUrl: `/v1/media/marketplace/public/${init.assetId}`,
+    };
+  }
 }
 
 export const centralApi = new CentralApiClient();

@@ -15,6 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { centralApi, CentralApiError } from '../api/centralClient';
+import { Banner, Button, StatCard } from '../components/ui';
 
 type TabKey =
   | 'overview'
@@ -303,8 +304,8 @@ export const MarketplaceGovernancePage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5 rounded-lg border border-central-border bg-central-surface p-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-central-border bg-white p-2 shadow-card">
+        <div className="flex flex-wrap gap-1.5">
           {tabs.map((t) => {
             const Icon = t.icon;
             const active = tab === t.key;
@@ -313,18 +314,18 @@ export const MarketplaceGovernancePage: React.FC = () => {
                 key={t.key}
                 type="button"
                 onClick={() => setTab(t.key)}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   active
-                    ? 'bg-central-accent text-white shadow-sm'
-                    : 'text-central-ink-muted hover:bg-black/5 hover:text-central-ink'
+                    ? 'bg-central-obsidian text-white shadow-xs'
+                    : 'text-central-muted hover:bg-central-surface-subtle hover:text-central-ink'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span>{t.label}</span>
                 {t.badge !== undefined && t.badge > 0 ? (
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                      active ? 'bg-white/20 text-white' : 'bg-amber-500/15 text-amber-600'
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                      active ? 'bg-central-accent text-white' : 'bg-amber-500/15 text-amber-700'
                     }`}
                   >
                     {t.badge}
@@ -335,68 +336,56 @@ export const MarketplaceGovernancePage: React.FC = () => {
           })}
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => loadData(false)}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-central-border bg-central-surface px-3 py-1.5 text-xs font-semibold text-central-ink hover:bg-black/5"
+          loading={loading}
+          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
-        </button>
+        </Button>
       </div>
 
       {error ? (
-        <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <Banner tone="error" title="Marketplace Error">
           {error}
-        </div>
+        </Banner>
       ) : null}
 
       {statusBanner ? (
-        <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <Banner tone="success" title="Action Complete">
           {statusBanner}
-        </div>
+        </Banner>
       ) : null}
 
       {tab === 'overview' && overview ? (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-central-border bg-central-surface p-4">
-              <div className="text-xs font-medium text-central-ink-subtle">Total Marketplace GMV</div>
-              <div className="mt-1 text-2xl font-bold text-central-ink">
-                {formatInr(overview.financials.gmvMinor)}
-              </div>
-              <div className="mt-1 text-xs text-central-ink-muted">
-                {overview.financials.totalOrders} verified orders
-              </div>
-            </div>
-            <div className="rounded-xl border border-central-border bg-central-surface p-4">
-              <div className="text-xs font-medium text-central-ink-subtle">Platform Commission (10%)</div>
-              <div className="mt-1 text-2xl font-bold text-emerald-600">
-                {formatInr(overview.financials.commissionEarnedMinor)}
-              </div>
-              <div className="mt-1 text-xs text-central-ink-muted">
-                Ad revenue: {formatInr(overview.financials.adRevenueMinor)}
-              </div>
-            </div>
-            <div className="rounded-xl border border-central-border bg-central-surface p-4">
-              <div className="text-xs font-medium text-central-ink-subtle">In 7-Day Hold / Eligible</div>
-              <div className="mt-1 text-2xl font-bold text-central-ink">
-                {formatInr(overview.financials.pendingPayoutHoldMinor)}
-              </div>
-              <div className="mt-1 text-xs text-amber-600 font-medium">
-                Eligible now: {formatInr(overview.financials.eligiblePayoutMinor)}
-              </div>
-            </div>
-            <div className="rounded-xl border border-central-border bg-central-surface p-4">
-              <div className="text-xs font-medium text-central-ink-subtle">Seller Funnel</div>
-              <div className="mt-1 text-2xl font-bold text-central-ink">
-                {overview.funnel.approvedSellers} / {overview.funnel.appliedSellers}
-              </div>
-              <div className="mt-1 text-xs text-central-ink-muted">
-                Live catalog: {overview.funnel.sellersWithLiveProducts} · First sale: {overview.funnel.sellersWithFirstSale}
-              </div>
-            </div>
+            <StatCard
+              label="Total Marketplace GMV"
+              value={formatInr(overview.financials.gmvMinor)}
+              hint={`${overview.financials.totalOrders} verified orders`}
+              tone="obsidian"
+            />
+            <StatCard
+              label="Platform Commission (10%)"
+              value={formatInr(overview.financials.commissionEarnedMinor)}
+              hint={`Ad revenue: ${formatInr(overview.financials.adRevenueMinor)}`}
+              tone="emerald"
+            />
+            <StatCard
+              label="In 7-Day Hold / Eligible"
+              value={formatInr(overview.financials.pendingPayoutHoldMinor)}
+              hint={`Eligible now: ${formatInr(overview.financials.eligiblePayoutMinor)}`}
+              tone="amber"
+            />
+            <StatCard
+              label="Seller Funnel"
+              value={`${overview.funnel.approvedSellers} / ${overview.funnel.appliedSellers}`}
+              hint={`Live: ${overview.funnel.sellersWithLiveProducts} · First sale: ${overview.funnel.sellersWithFirstSale}`}
+              tone="accent"
+            />
           </div>
         </div>
       ) : null}

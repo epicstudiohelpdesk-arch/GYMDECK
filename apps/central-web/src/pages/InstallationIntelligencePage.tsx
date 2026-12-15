@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  AlertCircle,
   ChevronLeft,
   ChevronRight,
   HardDrive,
@@ -11,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { centralApi, CentralApiError } from '../api/centralClient';
+import { Badge, Banner, Button, Card, Select, StatCard } from '../components/ui';
 import {
   CentralDeviceDetailResponse,
   CentralDeviceItem,
@@ -179,131 +179,119 @@ export const InstallationIntelligencePage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Scope Notice & Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-central-border bg-central-surface px-4 py-3">
-        <div className="text-xs text-central-ink-muted">
-          <span className="font-semibold text-central-ink">Central-recorded installations:</span>{' '}
-          {analytics?.dataScopeNote ??
-            'Metrics reflect records reported to GymDeck Central, not public Microsoft Store or Google Play download totals.'}
+      <Card padding="sm" className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 text-xs text-central-muted">
+          <Badge tone="obsidian" dot>
+            Telemetry Scope
+          </Badge>
+          <span>
+            {analytics?.dataScopeNote ??
+              'Metrics reflect records reported to GymDeck Central, not public Microsoft Store or Google Play download totals.'}
+          </span>
         </div>
         <div className="flex items-center gap-2">
-          <select
-            aria-label="Installation trend window"
-            value={trendDays}
-            onChange={(e) => setTrendDays(Number(e.target.value))}
-            className="rounded border border-central-border bg-white px-2.5 py-1.5 text-xs text-central-ink focus:border-central-accent focus:outline-none"
-          >
-            <option value={7}>Last 7 days</option>
-            <option value={30}>Last 30 days</option>
-            <option value={90}>Last 90 days</option>
-          </select>
-          <button
-            type="button"
+          <Select
+            ariaLabel="Installation trend window"
+            value={String(trendDays)}
+            onChange={(val) => setTrendDays(Number(val))}
+            options={[
+              { value: '7', label: 'Last 7 days' },
+              { value: '30', label: 'Last 30 days' },
+              { value: '90', label: 'Last 90 days' },
+            ]}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={analyticsLoading}
             onClick={() => {
               void loadAnalytics();
               void loadInstallations();
               void loadDevices();
             }}
-            className="inline-flex items-center gap-1.5 rounded border border-central-border bg-white px-3 py-1.5 text-xs font-medium text-central-ink hover:bg-slate-50"
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${analyticsLoading ? 'animate-spin' : ''}`} />
             Refresh
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
 
       {/* Analytics Error */}
       {analyticsError && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{analyticsError}</span>
-        </div>
+        <Banner tone="error" title="Analytics Error">
+          {analyticsError}
+        </Banner>
       )}
 
       {/* 1. Summary Metrics */}
       <section aria-label="Installation Summary" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="rounded-lg border border-central-border bg-central-surface p-4">
-          <div className="text-xs text-central-ink-subtle">Central-Recorded Installs</div>
-          <div className="mt-1.5 font-mono text-2xl font-semibold text-central-ink">
-            {analytics ? analytics.summary.totalInstallations.toLocaleString() : '—'}
-          </div>
-        </div>
-        <div className="rounded-lg border border-central-border bg-central-surface p-4">
-          <div className="flex items-center justify-between text-xs text-central-ink-subtle">
-            <span>Verified Production</span>
-            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
-              PROD
-            </span>
-          </div>
-          <div className="mt-1.5 font-mono text-2xl font-semibold text-central-ink">
-            {analytics ? analytics.summary.productionInstallations.toLocaleString() : '—'}
-          </div>
-        </div>
-        <div className="rounded-lg border border-central-border bg-central-surface p-4">
-          <div className="flex items-center justify-between text-xs text-central-ink-subtle">
-            <span>Test / Pre-Release</span>
-            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
-              TEST
-            </span>
-          </div>
-          <div className="mt-1.5 font-mono text-2xl font-semibold text-central-ink">
-            {analytics ? analytics.summary.testInstallations.toLocaleString() : '—'}
-          </div>
-        </div>
-        <div className="rounded-lg border border-central-border bg-central-surface p-4">
-          <div className="text-xs text-central-ink-subtle">Registered Devices</div>
-          <div className="mt-1.5 font-mono text-2xl font-semibold text-central-ink">
-            {analytics ? analytics.summary.registeredDevices.toLocaleString() : '—'}
-          </div>
-        </div>
-        <div className="rounded-lg border border-central-border bg-central-surface p-4">
-          <div className="text-xs text-central-ink-subtle">Apps Represented</div>
-          <div className="mt-1.5 font-mono text-2xl font-semibold text-central-ink">
-            {analytics ? `${analytics.summary.applicationsRepresented} / 3` : '—'}
-          </div>
-        </div>
+        <StatCard
+          label="Central-Recorded"
+          value={analytics ? analytics.summary.totalInstallations.toLocaleString() : '—'}
+          tone="obsidian"
+        />
+        <StatCard
+          label="Verified Production"
+          value={analytics ? analytics.summary.productionInstallations.toLocaleString() : '—'}
+          tone="emerald"
+        />
+        <StatCard
+          label="Test / Pre-Release"
+          value={analytics ? analytics.summary.testInstallations.toLocaleString() : '—'}
+          tone="amber"
+        />
+        <StatCard
+          label="Registered Devices"
+          value={analytics ? analytics.summary.registeredDevices.toLocaleString() : '—'}
+          tone="blue"
+        />
+        <StatCard
+          label="Apps Represented"
+          value={analytics ? `${analytics.summary.applicationsRepresented} / 3` : '—'}
+          tone="accent"
+        />
       </section>
 
       {/* 2. Application Comparison & Version Intelligence */}
       {analytics && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {analytics.byApplication.map((app) => {
             const Icon = app.applicationKey === 'DESKTOP' ? Laptop : Smartphone;
             return (
-              <div
-                key={app.applicationKey}
-                className="rounded-lg border border-central-border bg-central-surface p-4"
-              >
+              <Card key={app.applicationKey} interactive padding="sm">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Icon className="h-4 w-4 text-central-ink-muted" />
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-central-obsidian text-white flex items-center justify-center shrink-0">
+                      <Icon className="h-4 w-4" />
+                    </div>
                     <div>
-                      <div className="text-sm font-semibold text-central-ink">{app.displayName}</div>
-                      <div className="text-[11px] text-central-ink-subtle">{app.primaryStore}</div>
+                      <div className="text-sm font-bold text-central-ink">{app.displayName}</div>
+                      <div className="text-[11px] text-central-muted">{app.primaryStore}</div>
                     </div>
                   </div>
-                  <span className="rounded border border-central-border bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-central-ink-muted">
+                  <Badge tone="neutral" mono>
                     {app.lifecycleState}
-                  </span>
+                  </Badge>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 border-t border-central-border pt-3 text-xs">
-                  <div>
-                    <div className="text-[10px] text-central-ink-subtle">Total</div>
-                    <div className="font-mono font-semibold">{app.installations.total}</div>
+                  <div className="rounded-lg bg-central-surface-subtle px-2.5 py-1.5">
+                    <div className="text-[10px] font-bold uppercase text-central-muted">Total</div>
+                    <div className="font-mono font-bold tabular-nums">{app.installations.total}</div>
                   </div>
-                  <div>
-                    <div className="text-[10px] text-central-ink-subtle">Prod</div>
-                    <div className="font-mono font-semibold text-emerald-700">
+                  <div className="rounded-lg bg-emerald-50/70 px-2.5 py-1.5">
+                    <div className="text-[10px] font-bold uppercase text-emerald-700">Prod</div>
+                    <div className="font-mono font-bold tabular-nums text-emerald-700">
                       {app.installations.production}
                     </div>
                   </div>
-                  <div>
-                    <div className="text-[10px] text-central-ink-subtle">Test</div>
-                    <div className="font-mono font-semibold text-amber-800">
+                  <div className="rounded-lg bg-amber-50/70 px-2.5 py-1.5">
+                    <div className="text-[10px] font-bold uppercase text-amber-800">Test</div>
+                    <div className="font-mono font-bold tabular-nums text-amber-800">
                       {app.installations.test}
                     </div>
                   </div>
                 </div>
-              </div>
+              </Card>
             );
           })}
         </div>
@@ -312,7 +300,7 @@ export const InstallationIntelligencePage: React.FC = () => {
       {analytics && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* Version Distribution */}
-          <section className="rounded-lg border border-central-border bg-central-surface p-5">
+          <section className="rounded-xl border border-central-border bg-white shadow-card p-5">
             <h2 className="mb-3 text-sm font-semibold text-central-ink">Version Distribution</h2>
             {analytics.byVersion.length === 0 ? (
               <div className="rounded border border-dashed border-central-border bg-slate-50/50 py-8 text-center text-xs text-central-ink-subtle">
@@ -348,7 +336,7 @@ export const InstallationIntelligencePage: React.FC = () => {
           </section>
 
           {/* Release Track & Platform Breakdown */}
-          <section className="rounded-lg border border-central-border bg-central-surface p-5">
+          <section className="rounded-xl border border-central-border bg-white shadow-card p-5">
             <h2 className="mb-3 text-sm font-semibold text-central-ink">
               Tracks & Platforms
             </h2>
@@ -389,7 +377,7 @@ export const InstallationIntelligencePage: React.FC = () => {
           </section>
 
           {/* Registrations Over Time */}
-          <section className="rounded-lg border border-central-border bg-central-surface p-5">
+          <section className="rounded-xl border border-central-border bg-white shadow-card p-5">
             <h2 className="mb-3 text-sm font-semibold text-central-ink">
               Registrations ({trendDays}d)
             </h2>
@@ -438,7 +426,7 @@ export const InstallationIntelligencePage: React.FC = () => {
       )}
 
       {/* 3. Installation Registry Table */}
-      <section className="rounded-lg border border-central-border bg-central-surface p-5">
+      <section className="rounded-xl border border-central-border bg-white shadow-card p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-central-ink">Installation Registry</h2>
@@ -463,67 +451,67 @@ export const InstallationIntelligencePage: React.FC = () => {
               />
             </div>
 
-            <select
-              aria-label="Filter installation application"
+            <Select
+              ariaLabel="Filter installation application"
               value={instApp}
-              onChange={(e) => {
+              onChange={(val) => {
                 setInstOffset(0);
-                setInstApp(e.target.value);
+                setInstApp(val);
               }}
-              className="rounded border border-central-border bg-white px-2 py-1.5 text-xs"
-            >
-              <option value="">All Apps</option>
-              <option value="DESKTOP">Desktop</option>
-              <option value="OWNER_MOBILE">Owner Mobile</option>
-              <option value="MEMBER_MOBILE">Member Mobile</option>
-            </select>
+              options={[
+                { value: '', label: 'All Apps' },
+                { value: 'DESKTOP', label: 'Desktop' },
+                { value: 'OWNER_MOBILE', label: 'Owner Mobile' },
+                { value: 'MEMBER_MOBILE', label: 'Member Mobile' },
+              ]}
+            />
 
-            <select
-              aria-label="Filter installation platform"
+            <Select
+              ariaLabel="Filter installation platform"
               value={instPlatform}
-              onChange={(e) => {
+              onChange={(val) => {
                 setInstOffset(0);
-                setInstPlatform(e.target.value);
+                setInstPlatform(val);
               }}
-              className="rounded border border-central-border bg-white px-2 py-1.5 text-xs"
-            >
-              <option value="">All Platforms</option>
-              <option value="WINDOWS">Windows</option>
-              <option value="MACOS">macOS</option>
-              <option value="LINUX">Linux</option>
-              <option value="ANDROID">Android</option>
-              <option value="IOS">iOS</option>
-            </select>
+              options={[
+                { value: '', label: 'All Platforms' },
+                { value: 'WINDOWS', label: 'Windows' },
+                { value: 'MACOS', label: 'macOS' },
+                { value: 'LINUX', label: 'Linux' },
+                { value: 'ANDROID', label: 'Android' },
+                { value: 'IOS', label: 'iOS' },
+              ]}
+            />
 
-            <select
-              aria-label="Filter installation release track"
+            <Select
+              ariaLabel="Filter installation release track"
               value={instTrack}
-              onChange={(e) => {
+              onChange={(val) => {
                 setInstOffset(0);
-                setInstTrack(e.target.value);
+                setInstTrack(val);
               }}
-              className="rounded border border-central-border bg-white px-2 py-1.5 text-xs"
-            >
-              <option value="">All Tracks</option>
-              <option value="DEV">DEV</option>
-              <option value="INTERNAL">INTERNAL</option>
-              <option value="CLOSED_TEST">CLOSED_TEST</option>
-              <option value="PRODUCTION">PRODUCTION</option>
-            </select>
+              options={[
+                { value: '', label: 'All Tracks' },
+                { value: 'DEV', label: 'DEV' },
+                { value: 'INTERNAL', label: 'INTERNAL' },
+                { value: 'CLOSED_TEST', label: 'CLOSED_TEST' },
+                { value: 'PRODUCTION', label: 'PRODUCTION' },
+              ]}
+            />
 
-            <select
-              aria-label="Filter installation environment"
+            <Select
+              ariaLabel="Filter installation environment"
               value={instEnv}
-              onChange={(e) => {
+              onChange={(val) => {
                 setInstOffset(0);
-                setInstEnv(e.target.value);
+                setInstEnv(val);
               }}
-              className="rounded border border-central-border bg-white px-2 py-1.5 text-xs"
-            >
-              <option value="">Test + Prod</option>
-              <option value="PRODUCTION">Production only</option>
-              <option value="TEST">Test only</option>
-            </select>
+              options={[
+                { value: '', label: 'Test + Prod' },
+                { value: 'PRODUCTION', label: 'Production only' },
+                { value: 'TEST', label: 'Test only' },
+              ]}
+            />
 
             <input
               type="text"
@@ -534,24 +522,26 @@ export const InstallationIntelligencePage: React.FC = () => {
                 setInstOffset(0);
                 setInstVersion(e.target.value);
               }}
-              className="w-24 rounded border border-central-border bg-white px-2 py-1.5 text-xs"
+              className="central-input w-24 h-8 text-xs"
             />
 
-            <select
-              aria-label="Sort installations"
+            <Select
+              ariaLabel="Sort installations"
+              prefixLabel="Sort"
               value={`${instSortBy}:${instSortOrder}`}
-              onChange={(e) => {
-                const [by, order] = e.target.value.split(':');
+              onChange={(val) => {
+                const [by, order] = val.split(':');
                 setInstSortBy(by || 'lastHeartbeatAt');
                 setInstSortOrder((order as 'asc' | 'desc') || 'desc');
               }}
-              className="rounded border border-central-border bg-white px-2 py-1.5 text-xs"
-            >
-              <option value="lastHeartbeatAt:desc">Last Seen (Newest)</option>
-              <option value="lastHeartbeatAt:asc">Last Seen (Oldest)</option>
-              <option value="installedAt:desc">Registered (Newest)</option>
-              <option value="appVersion:desc">Version (Desc)</option>
-            </select>
+              options={[
+                { value: 'lastHeartbeatAt:desc', label: 'Last Seen (Newest)' },
+                { value: 'lastHeartbeatAt:asc', label: 'Last Seen (Oldest)' },
+                { value: 'installedAt:desc', label: 'Registered (Newest)' },
+                { value: 'appVersion:desc', label: 'Version (Desc)' },
+              ]}
+              align="right"
+            />
           </div>
         </div>
 
@@ -656,7 +646,7 @@ export const InstallationIntelligencePage: React.FC = () => {
       </section>
 
       {/* 4. Device Registry Table */}
-      <section className="rounded-lg border border-central-border bg-central-surface p-5">
+      <section className="rounded-xl border border-central-border bg-white shadow-card p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <HardDrive className="h-4 w-4 text-central-ink-muted" />
@@ -680,36 +670,37 @@ export const InstallationIntelligencePage: React.FC = () => {
               }}
               className="w-44 rounded border border-central-border bg-white px-2.5 py-1.5 text-xs"
             />
-            <select
-              aria-label="Filter device application"
+            <Select
+              ariaLabel="Filter device application"
               value={devApp}
-              onChange={(e) => {
+              onChange={(val) => {
                 setDevOffset(0);
-                setDevApp(e.target.value);
+                setDevApp(val);
               }}
-              className="rounded border border-central-border bg-white px-2 py-1.5 text-xs"
-            >
-              <option value="">All Apps</option>
-              <option value="DESKTOP">Desktop</option>
-              <option value="OWNER_MOBILE">Owner Mobile</option>
-              <option value="MEMBER_MOBILE">Member Mobile</option>
-            </select>
-            <select
-              aria-label="Filter device platform"
+              options={[
+                { value: '', label: 'All Apps' },
+                { value: 'DESKTOP', label: 'Desktop' },
+                { value: 'OWNER_MOBILE', label: 'Owner Mobile' },
+                { value: 'MEMBER_MOBILE', label: 'Member Mobile' },
+              ]}
+            />
+            <Select
+              ariaLabel="Filter device platform"
               value={devPlatform}
-              onChange={(e) => {
+              onChange={(val) => {
                 setDevOffset(0);
-                setDevPlatform(e.target.value);
+                setDevPlatform(val);
               }}
-              className="rounded border border-central-border bg-white px-2 py-1.5 text-xs"
-            >
-              <option value="">All Platforms</option>
-              <option value="WINDOWS">Windows</option>
-              <option value="MACOS">macOS</option>
-              <option value="LINUX">Linux</option>
-              <option value="ANDROID">Android</option>
-              <option value="IOS">iOS</option>
-            </select>
+              options={[
+                { value: '', label: 'All Platforms' },
+                { value: 'WINDOWS', label: 'Windows' },
+                { value: 'MACOS', label: 'macOS' },
+                { value: 'LINUX', label: 'Linux' },
+                { value: 'ANDROID', label: 'Android' },
+                { value: 'IOS', label: 'iOS' },
+              ]}
+              align="right"
+            />
           </div>
         </div>
 

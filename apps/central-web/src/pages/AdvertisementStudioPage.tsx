@@ -18,6 +18,7 @@ import {
   Archive,
 } from 'lucide-react';
 import { centralApi } from '../api/centralClient';
+import { Badge, Button, Card, Select, StatCard } from '../components/ui';
 import { useCentralAuth } from '../auth/AuthContext';
 
 type CampaignStatus =
@@ -276,80 +277,70 @@ export const AdvertisementStudioPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Advertisement Studio
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Internal campaign lifecycle, review governance, and GYMDECK_PROMOTIONAL consent
-            eligibility.
-          </p>
+      <Card padding="sm" className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs text-central-muted">
+          Internal campaign lifecycle, review governance, and{' '}
+          <span className="font-mono font-semibold text-central-ink">GYMDECK_PROMOTIONAL</span>{' '}
+          consent eligibility.
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => void loadData()}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F4511E]/40"
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
-            <RefreshCw className="h-4 w-4" />
             Refresh
-          </button>
+          </Button>
           {canCreate && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => setActiveTab('editor')}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#F4511E] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#e04616] focus:outline-none focus:ring-2 focus:ring-[#F4511E]/50"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
             >
-              <Plus className="h-4 w-4" />
               New Campaign
-            </button>
+            </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* Overview KPIs */}
       {summary && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
           {[
-            { label: 'Total', value: summary.totalCampaigns },
-            { label: 'Draft', value: summary.byStatus.DRAFT ?? 0 },
-            { label: 'Pending Review', value: summary.byStatus.PENDING_REVIEW ?? 0 },
-            { label: 'Scheduled', value: summary.byStatus.SCHEDULED ?? 0 },
-            { label: 'Published', value: summary.byStatus.PUBLISHED ?? 0 },
-            { label: 'Paused', value: summary.byStatus.PAUSED ?? 0 },
-            { label: 'Expired', value: summary.byStatus.EXPIRED ?? 0 },
+            { label: 'Total', value: summary.totalCampaigns, tone: 'obsidian' as const },
+            { label: 'Draft', value: summary.byStatus.DRAFT ?? 0, tone: 'default' as const },
+            { label: 'Pending', value: summary.byStatus.PENDING_REVIEW ?? 0, tone: 'amber' as const },
+            { label: 'Scheduled', value: summary.byStatus.SCHEDULED ?? 0, tone: 'blue' as const },
+            { label: 'Published', value: summary.byStatus.PUBLISHED ?? 0, tone: 'emerald' as const },
+            { label: 'Paused', value: summary.byStatus.PAUSED ?? 0, tone: 'default' as const },
+            { label: 'Expired', value: summary.byStatus.EXPIRED ?? 0, tone: 'red' as const },
           ].map((kpi) => (
-            <div
-              key={kpi.label}
-              className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
-            >
-              <div className="text-xs font-medium text-slate-500">{kpi.label}</div>
-              <div className="mt-1 text-2xl font-semibold text-slate-900">{kpi.value}</div>
-            </div>
+            <StatCard key={kpi.label} label={kpi.label} value={kpi.value} tone={kpi.tone} />
           ))}
         </div>
       )}
 
       {/* Consent Eligibility Banner */}
       {summary && (
-        <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        <Card padding="sm" className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <ShieldCheck className="h-5 w-5 text-[#F4511E]" />
+            <div className="w-8 h-8 rounded-lg bg-orange-50 text-central-accent flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-4 w-4" />
+            </div>
             <div>
-              <div className="text-sm font-medium text-slate-900">
+              <div className="text-xs font-bold text-central-ink">
                 Consent Purpose: <span className="font-mono">GYMDECK_PROMOTIONAL</span>
               </div>
-              <div className="text-xs text-slate-500">
+              <div className="text-[11px] text-central-muted">
                 {summary.consentEligibility.grantedCount} granted ·{' '}
                 {summary.consentEligibility.excludedCount} excluded (DENIED / WITHDRAWN / UNKNOWN)
               </div>
             </div>
           </div>
-          <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">
-            Internal Lifecycle Only — No Client Distribution
-          </span>
-        </div>
+          <Badge tone="neutral">Internal Lifecycle Only — No Client Distribution</Badge>
+        </Card>
       )}
 
       {/* Tabs */}
@@ -421,50 +412,50 @@ export const AdvertisementStudioPage: React.FC = () => {
                   />
                 </div>
                 {activeTab === 'registry' && (
-                  <select
+                  <Select
+                    ariaLabel="Filter campaign status"
                     value={statusFilter}
-                    onChange={(e) => {
-                      setStatusFilter(e.target.value);
+                    onChange={(val) => {
+                      setStatusFilter(val);
                       setPage(0);
                     }}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-[#F4511E] focus:outline-none"
-                  >
-                    <option value="">All Statuses</option>
-                    {Object.keys(STATUS_BADGE).map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: '', label: 'All Statuses' },
+                      ...Object.keys(STATUS_BADGE).map((s) => ({ value: s, label: s })),
+                    ]}
+                  />
                 )}
-                <select
+                <Select
+                  ariaLabel="Filter application"
                   value={appFilter}
-                  onChange={(e) => {
-                    setAppFilter(e.target.value);
+                  onChange={(val) => {
+                    setAppFilter(val);
                     setPage(0);
                   }}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-[#F4511E] focus:outline-none"
-                >
-                  <option value="">All Applications</option>
-                  <option value="DESKTOP">GymDeck Desktop</option>
-                  <option value="OWNER_MOBILE">Owner Mobile</option>
-                  <option value="MEMBER_MOBILE">Member Mobile</option>
-                </select>
-                <select
+                  options={[
+                    { value: '', label: 'All Applications' },
+                    { value: 'DESKTOP', label: 'GymDeck Desktop' },
+                    { value: 'OWNER_MOBILE', label: 'Owner Mobile' },
+                    { value: 'MEMBER_MOBILE', label: 'Member Mobile' },
+                  ]}
+                />
+                <Select
+                  ariaLabel="Filter platform"
                   value={platformFilter}
-                  onChange={(e) => {
-                    setPlatformFilter(e.target.value);
+                  onChange={(val) => {
+                    setPlatformFilter(val);
                     setPage(0);
                   }}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-[#F4511E] focus:outline-none"
-                >
-                  <option value="">All Platforms</option>
-                  <option value="WINDOWS">Windows</option>
-                  <option value="MACOS">macOS</option>
-                  <option value="LINUX">Linux</option>
-                  <option value="ANDROID">Android</option>
-                  <option value="IOS">iOS</option>
-                </select>
+                  options={[
+                    { value: '', label: 'All Platforms' },
+                    { value: 'WINDOWS', label: 'Windows' },
+                    { value: 'MACOS', label: 'macOS' },
+                    { value: 'LINUX', label: 'Linux' },
+                    { value: 'ANDROID', label: 'Android' },
+                    { value: 'IOS', label: 'iOS' },
+                  ]}
+                  align="right"
+                />
               </div>
 
               <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

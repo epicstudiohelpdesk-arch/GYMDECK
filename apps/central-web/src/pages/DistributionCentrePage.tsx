@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { centralApi } from '../api/centralClient';
 import { useCentralAuth } from '../auth/AuthContext';
+import { Banner, Button, Card, Select, StatCard } from '../components/ui';
 
 type DistributionStatus = 'DRAFT' | 'SCHEDULED' | 'ACTIVE' | 'PAUSED' | 'REVOKED' | 'EXPIRED';
 
@@ -175,52 +176,44 @@ export const DistributionCentrePage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Distribution Centre
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Ed25519-signed campaign manifest delivery, installation targeting, and acknowledgement
-            telemetry.
-          </p>
+      <Card padding="sm" className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs text-central-muted">
+          Ed25519-signed campaign manifest delivery, installation targeting, and acknowledgement
+          telemetry.
         </div>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => void loadData()}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
         >
-          <RefreshCw className="h-4 w-4" />
           Refresh
-        </button>
-      </div>
+        </Button>
+      </Card>
 
       {summary && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {[
-            { label: 'Eligible Campaigns', value: summary.eligibleCampaignsCount },
-            { label: 'Active Distributions', value: summary.byStatus.ACTIVE ?? 0 },
-            { label: 'Scheduled', value: summary.byStatus.SCHEDULED ?? 0 },
+            { label: 'Eligible Campaigns', value: summary.eligibleCampaignsCount, tone: 'obsidian' as const },
+            { label: 'Active Distributions', value: summary.byStatus.ACTIVE ?? 0, tone: 'emerald' as const },
+            { label: 'Scheduled', value: summary.byStatus.SCHEDULED ?? 0, tone: 'blue' as const },
             {
               label: 'Manifests Fetched',
               value: summary.telemetryCounts.MANIFEST_FETCHED ?? 0,
+              tone: 'default' as const,
             },
             {
               label: 'Impressions',
               value: summary.telemetryCounts.IMPRESSION_RECORDED ?? 0,
+              tone: 'accent' as const,
             },
             {
               label: 'Creative Failures',
               value: summary.telemetryCounts.CREATIVE_FETCH_FAILED ?? 0,
+              tone: 'red' as const,
             },
           ].map((kpi) => (
-            <div
-              key={kpi.label}
-              className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
-            >
-              <div className="text-xs font-medium text-slate-500">{kpi.label}</div>
-              <div className="mt-1 text-2xl font-semibold text-slate-900">{kpi.value}</div>
-            </div>
+            <StatCard key={kpi.label} label={kpi.label} value={kpi.value} tone={kpi.tone} />
           ))}
         </div>
       )}
@@ -253,9 +246,9 @@ export const DistributionCentrePage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <Banner tone="error" title="Distribution Error">
           {error}
-        </div>
+        </Banner>
       )}
 
       {tab === 'registry' && (
@@ -280,34 +273,33 @@ export const DistributionCentrePage: React.FC = () => {
                     className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm focus:border-[#F4511E] focus:outline-none"
                   />
                 </div>
-                <select
+                <Select
+                  ariaLabel="Filter distribution status"
                   value={statusFilter}
-                  onChange={(e) => {
-                    setStatusFilter(e.target.value);
+                  onChange={(val) => {
+                    setStatusFilter(val);
                     setPage(0);
                   }}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-                >
-                  <option value="">All Statuses</option>
-                  {Object.keys(STATUS_BADGE).map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-                <select
+                  options={[
+                    { value: '', label: 'All Statuses' },
+                    ...Object.keys(STATUS_BADGE).map((s) => ({ value: s, label: s })),
+                  ]}
+                />
+                <Select
+                  ariaLabel="Filter application"
                   value={appFilter}
-                  onChange={(e) => {
-                    setAppFilter(e.target.value);
+                  onChange={(val) => {
+                    setAppFilter(val);
                     setPage(0);
                   }}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-                >
-                  <option value="">All Applications</option>
-                  <option value="DESKTOP">GymDeck Desktop</option>
-                  <option value="OWNER_MOBILE">Owner Mobile</option>
-                  <option value="MEMBER_MOBILE">Member Mobile</option>
-                </select>
+                  options={[
+                    { value: '', label: 'All Applications' },
+                    { value: 'DESKTOP', label: 'GymDeck Desktop' },
+                    { value: 'OWNER_MOBILE', label: 'Owner Mobile' },
+                    { value: 'MEMBER_MOBILE', label: 'Member Mobile' },
+                  ]}
+                  align="right"
+                />
               </div>
 
               <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

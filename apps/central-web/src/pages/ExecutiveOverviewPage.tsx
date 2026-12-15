@@ -1,17 +1,38 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  RefreshCw,
-  AlertCircle,
-  Users,
+  Activity,
   Building2,
-  Laptop,
-  Smartphone,
-  Clock,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  FlaskConical,
+  Laptop,
+  RefreshCw,
+  Server,
+  Smartphone,
+  Users,
 } from 'lucide-react';
 import { centralApi, CentralApiError } from '../api/centralClient';
 import { ExecutiveOverviewData } from '../types/central';
+import {
+  Badge,
+  Banner,
+  Button,
+  Card,
+  CardHeader,
+  DataTable,
+  EmptyState,
+  ExpandableCard,
+  SectionHeader,
+  Select,
+  Skeleton,
+  StatCard,
+  TableHead,
+  TableShell,
+  Td,
+  Th,
+  Tr,
+} from '../components/ui';
 
 function formatTimestamp(iso: string | null): string {
   if (!iso) return 'No activity recorded';
@@ -69,38 +90,37 @@ export const ExecutiveOverviewPage: React.FC = () => {
       <div className="space-y-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((idx) => (
-            <div
-              key={idx}
-              className="h-28 animate-pulse rounded-lg border border-central-border bg-central-surface p-5"
-            />
+            <Skeleton key={idx} className="h-28" />
           ))}
         </div>
-        <div className="h-64 animate-pulse rounded-lg border border-central-border bg-central-surface p-5" />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {[1, 2, 3].map((idx) => (
+            <Skeleton key={idx} className="h-44" />
+          ))}
+        </div>
+        <Skeleton className="h-72" />
       </div>
     );
   }
 
   if (errorMessage && !data) {
     return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-6">
-        <div className="flex items-start gap-3">
-          <AlertCircle className="mt-0.5 h-5 w-5 text-red-600" />
-          <div className="flex-1">
-            <h2 className="text-sm font-semibold text-red-900">
-              Unable to load Executive Overview
-            </h2>
-            <p className="mt-1 text-xs text-red-700">{errorMessage}</p>
-            <button
-              type="button"
-              onClick={() => void loadOverview()}
-              className="mt-3 inline-flex items-center gap-1.5 rounded border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-800 hover:bg-red-50"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Retry
-            </button>
-          </div>
-        </div>
-      </div>
+      <Banner
+        tone="error"
+        title="Unable to load Executive Overview"
+        action={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadOverview()}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+          >
+            Retry
+          </Button>
+        }
+      >
+        {errorMessage}
+      </Banner>
     );
   }
 
@@ -113,167 +133,144 @@ export const ExecutiveOverviewPage: React.FC = () => {
   );
 
   return (
-    <div className="space-y-6">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-central-ink-subtle">
-          <Clock className="h-3.5 w-3.5" />
-          <span>Snapshot: {formatTimestamp(data.generatedAt)}</span>
-          <span className="text-slate-300">|</span>
-          <span>
-            Latest installation heartbeat: {formatTimestamp(summary.installations.latestActivityAt)}
+    <div className="space-y-7">
+      {/* Telemetry Strip & Controls */}
+      <Card padding="sm" className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-central-muted">
+          <Badge tone="obsidian" dot>
+            Live Snapshot
+          </Badge>
+          <span className="inline-flex items-center gap-1.5">
+            <Clock className="h-3.5 w-3.5 text-central-accent" />
+            <span>{formatTimestamp(data.generatedAt)}</span>
+          </span>
+          <span className="hidden sm:inline text-central-border-strong">|</span>
+          <span className="inline-flex items-center gap-1.5">
+            <Activity className="h-3.5 w-3.5 text-emerald-600" />
+            <span>
+              Latest heartbeat: <strong className="text-central-ink">{formatTimestamp(summary.installations.latestActivityAt)}</strong>
+            </span>
           </span>
         </div>
 
         <div className="flex items-center gap-2">
-          <select
-            aria-label="Trend window"
-            value={trendDays}
-            onChange={(e) => setTrendDays(Number(e.target.value))}
-            className="rounded-md border border-central-border bg-white px-2.5 py-1.5 text-xs text-central-ink focus:border-central-accent focus:outline-none"
-          >
-            <option value={7}>Last 7 days</option>
-            <option value={30}>Last 30 days</option>
-            <option value={90}>Last 90 days</option>
-          </select>
+          <Select
+            ariaLabel="Trend window"
+            value={String(trendDays)}
+            onChange={(v) => setTrendDays(Number(v))}
+            options={[
+              { value: '7', label: 'Last 7 days' },
+              { value: '30', label: 'Last 30 days' },
+              { value: '90', label: 'Last 90 days' },
+            ]}
+          />
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => void loadOverview()}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-md border border-central-border bg-white px-3 py-1.5 text-xs font-medium text-central-ink hover:bg-slate-50 disabled:opacity-60"
+            loading={loading}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
 
       {/* Primary KPI Summary */}
-      <section aria-label="Ecosystem Summary" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-lg border border-central-border bg-central-surface p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-central-ink-subtle">Registered Owners</span>
-            <Users className="h-4 w-4 text-central-ink-subtle" />
-          </div>
-          <div className="mt-2 font-mono text-2xl font-semibold text-central-ink">
-            {summary.registeredOwners.toLocaleString()}
-          </div>
-          <p className="mt-1 text-[11px] text-central-ink-subtle">
-            Synced owner accounts in Central registry
-          </p>
-        </div>
-
-        <div className="rounded-lg border border-central-border bg-central-surface p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-central-ink-subtle">Registered Gyms</span>
-            <Building2 className="h-4 w-4 text-central-ink-subtle" />
-          </div>
-          <div className="mt-2 font-mono text-2xl font-semibold text-central-ink">
-            {summary.registeredGyms.toLocaleString()}
-          </div>
-          <p className="mt-1 text-[11px] text-central-ink-subtle">
-            Active gym locations in Central registry
-          </p>
-        </div>
-
-        <div className="rounded-lg border border-central-border bg-central-surface p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-central-ink-subtle">
-              Production Installations
-            </span>
-            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
-              PROD
-            </span>
-          </div>
-          <div className="mt-2 font-mono text-2xl font-semibold text-central-ink">
-            {summary.installations.production.toLocaleString()}
-          </div>
-          <p className="mt-1 text-[11px] text-central-ink-subtle">
-            Verified `PRODUCTION` track only
-          </p>
-        </div>
-
-        <div className="rounded-lg border border-central-border bg-central-surface p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-central-ink-subtle">
-              Test & Pre-Release Installs
-            </span>
-            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
-              TEST
-            </span>
-          </div>
-          <div className="mt-2 font-mono text-2xl font-semibold text-central-ink">
-            {summary.installations.test.toLocaleString()}
-          </div>
-          <p className="mt-1 text-[11px] text-central-ink-subtle">
-            Isolated from production KPIs (`is_test_installation`)
-          </p>
-        </div>
+      <section aria-label="Ecosystem Summary" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          compact
+          label="Registered Owners"
+          value={summary.registeredOwners.toLocaleString()}
+          hint="Synced owner accounts in registry"
+          icon={<Users className="h-4 w-4" />}
+          tone="obsidian"
+        />
+        <StatCard
+          compact
+          label="Registered Gyms"
+          value={summary.registeredGyms.toLocaleString()}
+          hint="Active gym locations in registry"
+          icon={<Building2 className="h-4 w-4" />}
+          tone="accent"
+        />
+        <StatCard
+          compact
+          label="Production Installs"
+          value={summary.installations.production.toLocaleString()}
+          hint="Verified PRODUCTION track only"
+          icon={<Server className="h-4 w-4" />}
+          tone="emerald"
+        />
+        <StatCard
+          compact
+          label="Test & Pre-Release"
+          value={summary.installations.test.toLocaleString()}
+          hint="Isolated from production KPIs"
+          icon={<FlaskConical className="h-4 w-4" />}
+          tone="amber"
+        />
       </section>
 
       {/* Application Distribution (Store Registry) */}
-      <section aria-label="Application Distribution">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-central-ink">
-            Application Distribution & Store Registry
-          </h2>
-          <span className="text-xs text-central-ink-subtle">
-            Reflects live `central_applications` registry state
-          </span>
-        </div>
+      <section aria-label="Application Distribution" className="space-y-3.5">
+        <SectionHeader
+          eyebrow="Store Registry"
+          title="Application Distribution"
+          subtitle="Live central_applications registry state across distribution targets"
+        />
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {applications.map((app) => {
             const Icon = APP_ICONS[app.applicationKey] ?? Laptop;
             return (
-              <div
-                key={app.applicationKey}
-                className="rounded-lg border border-central-border bg-central-surface p-5"
-              >
+              <Card key={app.applicationKey} interactive>
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-8 w-8 items-center justify-center rounded border border-central-border bg-slate-50 text-central-ink-muted">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-central-obsidian text-white shrink-0">
                       <Icon className="h-4 w-4" />
                     </div>
-                    <div>
-                      <h3 className="text-sm font-semibold text-central-ink">{app.displayName}</h3>
-                      <p className="text-[11px] text-central-ink-subtle">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-central-ink truncate">
+                        {app.displayName}
+                      </h3>
+                      <p className="text-[11px] text-central-muted truncate">
                         Target: {APP_STORE_LABELS[app.primaryStore] ?? app.primaryStore}
                       </p>
                     </div>
                   </div>
-                  <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-medium text-central-ink-muted">
+                  <Badge tone="neutral" mono>
                     {app.lifecycleState}
-                  </span>
+                  </Badge>
                 </div>
 
                 <div className="mt-4 flex items-center justify-between border-t border-central-border pt-3 text-xs">
-                  <span className="text-central-ink-subtle">Public Store Status</span>
-                  <span
-                    className={`font-medium ${
-                      app.isPubliclyPublished ? 'text-emerald-700' : 'text-central-ink-muted'
-                    }`}
-                  >
+                  <span className="text-central-muted">Public Store Status</span>
+                  <Badge tone={app.isPubliclyPublished ? 'emerald' : 'neutral'} dot>
                     {app.isPubliclyPublished ? 'Published' : 'Not publicly published'}
-                  </span>
+                  </Badge>
                 </div>
 
-                <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded border border-central-border bg-slate-50/60 px-2.5 py-1.5">
-                    <div className="text-[10px] text-central-ink-subtle">Production</div>
-                    <div className="font-mono font-semibold text-central-ink">
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  <div className="rounded-xl border border-central-border bg-central-surface-subtle px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-central-muted">
+                      Production
+                    </div>
+                    <div className="mt-0.5 font-mono text-base font-bold text-central-ink tabular-nums">
                       {app.installations.production.toLocaleString()}
                     </div>
                   </div>
-                  <div className="rounded border border-central-border bg-slate-50/60 px-2.5 py-1.5">
-                    <div className="text-[10px] text-central-ink-subtle">Test / Dev</div>
-                    <div className="font-mono font-semibold text-central-ink">
+                  <div className="rounded-xl border border-central-border bg-central-surface-subtle px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-central-muted">
+                      Test / Dev
+                    </div>
+                    <div className="mt-0.5 font-mono text-base font-bold text-central-ink tabular-nums">
                       {app.installations.test.toLocaleString()}
                     </div>
                   </div>
                 </div>
-              </div>
+              </Card>
             );
           })}
         </div>
@@ -282,34 +279,31 @@ export const ExecutiveOverviewPage: React.FC = () => {
       {/* Trends & Version Distribution */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Installation Trend */}
-        <section className="rounded-lg border border-central-border bg-central-surface p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-central-ink">
-                Installation Registrations ({trendDays}d)
-              </h2>
-              <p className="text-xs text-central-ink-subtle">
-                Daily registrations separated by test vs production
-              </p>
-            </div>
-            <div className="flex items-center gap-3 text-[11px]">
-              <span className="inline-flex items-center gap-1 text-central-ink-muted">
-                <span className="h-2 w-2 rounded-sm bg-central-accent" />
-                Production
-              </span>
-              <span className="inline-flex items-center gap-1 text-central-ink-muted">
-                <span className="h-2 w-2 rounded-sm bg-slate-400" />
-                Test
-              </span>
-            </div>
-          </div>
+        <Card>
+          <CardHeader
+            title={`Installation Registrations (${trendDays}d)`}
+            subtitle="Daily registrations separated by test vs production"
+            actions={
+              <div className="flex items-center gap-3 text-[11px] font-semibold text-central-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-central-accent" />
+                  Production
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-slate-400" />
+                  Test
+                </span>
+              </div>
+            }
+          />
 
-          {trends.installations.length === 0 ? (
-            <div className="flex h-44 items-center justify-center rounded-md border border-dashed border-central-border bg-slate-50/50 px-4 text-center text-xs text-central-ink-subtle">
-              No installation registration events recorded in the last {trendDays} days.
-            </div>
-          ) : (
-            <div className="space-y-2">
+          <div className="mt-5">
+            {trends.installations.length === 0 ? (
+              <EmptyState
+                title="No registrations yet"
+                description={`No installation registration events recorded in the last ${trendDays} days.`}
+              />
+            ) : (
               <div className="flex h-44 items-end gap-1.5 border-b border-central-border pb-2">
                 {trends.installations.map((day) => {
                   const prodPct = Math.round((day.productionCount / maxInstallTrend) * 100);
@@ -318,98 +312,94 @@ export const ExecutiveOverviewPage: React.FC = () => {
                     <div
                       key={day.date}
                       title={`${day.date}: ${day.productionCount} prod, ${day.testCount} test`}
-                      className="flex flex-1 flex-col items-center justify-end gap-0.5"
+                      className="flex flex-1 flex-col items-center justify-end gap-1"
                     >
-                      <div className="flex w-full max-w-[28px] flex-col justify-end overflow-hidden rounded-t bg-slate-100" style={{ height: '140px' }}>
+                      <div
+                        className="flex w-full max-w-[28px] flex-col justify-end overflow-hidden rounded-t-md bg-slate-100"
+                        style={{ height: '140px' }}
+                      >
                         {day.testCount > 0 && (
                           <div
-                            className="w-full bg-slate-400"
+                            className="w-full bg-slate-400 transition-all"
                             style={{ height: `${Math.max(4, testPct)}%` }}
                           />
                         )}
                         {day.productionCount > 0 && (
                           <div
-                            className="w-full bg-central-accent"
+                            className="w-full bg-central-accent transition-all"
                             style={{ height: `${Math.max(4, prodPct)}%` }}
                           />
                         )}
                       </div>
-                      <span className="truncate font-mono text-[9px] text-central-ink-subtle">
+                      <span className="truncate font-mono text-[9px] text-central-muted">
                         {day.date.slice(5)}
                       </span>
                     </div>
                   );
                 })}
               </div>
-            </div>
-          )}
-        </section>
+            )}
+          </div>
+        </Card>
 
         {/* Version Distribution */}
-        <section className="rounded-lg border border-central-border bg-central-surface p-5">
-          <div className="mb-4">
-            <h2 className="text-sm font-semibold text-central-ink">
-              Application Version Distribution
-            </h2>
-            <p className="text-xs text-central-ink-subtle">
-              Observed installation versions tagged by environment
-            </p>
-          </div>
-
+        <ExpandableCard
+          defaultExpanded
+          title="Application Version Distribution"
+          subtitle="Observed installation versions tagged by environment"
+          badge={<Badge tone="neutral" mono>{versionDistribution.length} builds</Badge>}
+        >
           {versionDistribution.length === 0 ? (
-            <div className="flex h-44 items-center justify-center rounded-md border border-dashed border-central-border bg-slate-50/50 px-4 text-center text-xs text-central-ink-subtle">
-              No installation version records exist yet.
-            </div>
+            <EmptyState
+              title="No version records"
+              description="No installation version records exist yet."
+            />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-central-border text-[11px] text-central-ink-subtle">
-                    <th className="pb-2 font-medium">Application</th>
-                    <th className="pb-2 font-medium">Version</th>
-                    <th className="pb-2 font-medium">Environment</th>
-                    <th className="pb-2 text-right font-medium">Installs</th>
+            <div className="overflow-x-auto rounded-xl border border-central-border">
+              <DataTable>
+                <TableHead>
+                  <tr>
+                    <Th>Application</Th>
+                    <Th>Version</Th>
+                    <Th>Environment</Th>
+                    <Th className="text-right">Installs</Th>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-central-border">
+                </TableHead>
+                <tbody>
                   {versionDistribution.map((row) => (
-                    <tr key={`${row.applicationKey}-${row.appVersion}-${row.isTestInstallation}`}>
-                      <td className="py-2 font-medium text-central-ink">{row.applicationKey}</td>
-                      <td className="py-2 font-mono text-central-ink-muted">{row.appVersion}</td>
-                      <td className="py-2">
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                            row.isTestInstallation
-                              ? 'bg-amber-50 text-amber-800'
-                              : 'bg-emerald-50 text-emerald-700'
-                          }`}
-                        >
+                    <Tr key={`${row.applicationKey}-${row.appVersion}-${row.isTestInstallation}`}>
+                      <Td className="font-semibold">{row.applicationKey}</Td>
+                      <Td className="font-mono text-central-muted">{row.appVersion}</Td>
+                      <Td>
+                        <Badge tone={row.isTestInstallation ? 'amber' : 'emerald'} dot>
                           {row.isTestInstallation ? 'TEST' : 'PRODUCTION'}
-                        </span>
-                      </td>
-                      <td className="py-2 text-right font-mono font-semibold text-central-ink">
+                        </Badge>
+                      </Td>
+                      <Td className="text-right font-mono font-bold tabular-nums">
                         {row.count.toLocaleString()}
-                      </td>
-                    </tr>
+                      </Td>
+                    </Tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           )}
-        </section>
+        </ExpandableCard>
       </div>
 
       {/* Recent Ecosystem Activity (Paginated, Zero PII) */}
-      <section className="rounded-lg border border-central-border bg-central-surface p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <TableShell>
+        <div className="px-5 py-4 border-b border-central-border flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-central-ink">Recent Central Activity</h2>
-            <p className="text-xs text-central-ink-subtle">
+            <h2 className="text-sm font-bold text-central-ink tracking-tight">
+              Recent Central Activity
+            </h2>
+            <p className="text-xs text-central-muted mt-0.5">
               Operational audit events (non-PII summary)
             </p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-central-ink-subtle">
-            <span>
+          <div className="flex items-center gap-2 text-xs text-central-muted">
+            <span className="font-mono tabular-nums">
               {recentActivity.pagination.total === 0
                 ? '0 events'
                 : `${recentActivity.pagination.offset + 1}–${Math.min(
@@ -417,76 +407,71 @@ export const ExecutiveOverviewPage: React.FC = () => {
                     recentActivity.pagination.total
                   )} of ${recentActivity.pagination.total}`}
             </span>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="xs"
               disabled={activityOffset === 0}
               onClick={() => setActivityOffset((prev) => Math.max(0, prev - activityLimit))}
               aria-label="Previous activity page"
-              className="rounded border border-central-border p-1 hover:bg-slate-50 disabled:opacity-40"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
+              size="xs"
               disabled={
                 activityOffset + recentActivity.items.length >= recentActivity.pagination.total
               }
               onClick={() => setActivityOffset((prev) => prev + activityLimit)}
               aria-label="Next activity page"
-              className="rounded border border-central-border p-1 hover:bg-slate-50 disabled:opacity-40"
             >
               <ChevronRight className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </div>
         </div>
 
         {recentActivity.items.length === 0 ? (
-          <div className="rounded-md border border-dashed border-central-border bg-slate-50/50 py-8 text-center text-xs text-central-ink-subtle">
-            No Central activity events recorded yet.
+          <div className="p-5">
+            <EmptyState
+              title="No Central activity recorded"
+              description="Operational audit events will appear here as operators interact with Central."
+            />
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-central-border text-[11px] text-central-ink-subtle">
-                  <th className="pb-2 font-medium">Action</th>
-                  <th className="pb-2 font-medium">Resource</th>
-                  <th className="pb-2 font-medium">Role</th>
-                  <th className="pb-2 font-medium">Outcome</th>
-                  <th className="pb-2 text-right font-medium">Timestamp</th>
+            <DataTable>
+              <TableHead>
+                <tr>
+                  <Th>Action</Th>
+                  <Th>Resource</Th>
+                  <Th>Role</Th>
+                  <Th>Outcome</Th>
+                  <Th className="text-right">Timestamp</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-central-border">
+              </TableHead>
+              <tbody>
                 {recentActivity.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="py-2 font-mono text-[11px] font-medium text-central-ink">
-                      {item.action}
-                    </td>
-                    <td className="py-2 text-central-ink-muted">{item.resourceType}</td>
-                    <td className="py-2 font-mono text-[11px] text-central-ink-subtle">
+                  <Tr key={item.id}>
+                    <Td className="font-mono text-[11px] font-semibold">{item.action}</Td>
+                    <Td className="text-central-muted">{item.resourceType}</Td>
+                    <Td className="font-mono text-[11px] text-central-muted">
                       {item.actorRoleKey ?? 'SYSTEM'}
-                    </td>
-                    <td className="py-2">
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                          item.outcome === 'SUCCESS'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-red-50 text-red-700'
-                        }`}
-                      >
+                    </Td>
+                    <Td>
+                      <Badge tone={item.outcome === 'SUCCESS' ? 'emerald' : 'red'} dot>
                         {item.outcome}
-                      </span>
-                    </td>
-                    <td className="py-2 text-right text-[11px] text-central-ink-subtle">
+                      </Badge>
+                    </Td>
+                    <Td className="text-right font-mono text-[11px] text-central-muted">
                       {formatTimestamp(item.createdAt)}
-                    </td>
-                  </tr>
+                    </Td>
+                  </Tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
-      </section>
+      </TableShell>
     </div>
   );
 };

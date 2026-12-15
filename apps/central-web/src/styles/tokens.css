@@ -1,10 +1,15 @@
 :root {
   --central-accent: #f4511e;
-  --central-accent-hover: #d84315;
-  --central-accent-soft: #fff3ef;
-  --central-bg: #f8fafc;
+  --central-accent-hover: #dc4415;
+  --central-accent-soft: #fff2ed;
+  --central-obsidian: #0b0f17;
+  --central-obsidian-elevated: #131926;
+  --central-obsidian-border: #1e293b;
+  --central-bg: #f4f6f9;
   --central-surface: #ffffff;
+  --central-surface-subtle: #f8fafc;
   --central-border: #e2e8f0;
+  --central-border-strong: #cbd5e1;
   --central-ink: #0f172a;
   --central-ink-muted: #475569;
   --central-ink-subtle: #64748b;

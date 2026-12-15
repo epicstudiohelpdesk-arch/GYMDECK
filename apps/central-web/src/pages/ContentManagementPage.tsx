@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { centralApi } from '../api/centralClient';
 import { useCentralAuth } from '../auth/AuthContext';
+import { Button, Card, Select, StatCard } from '../components/ui';
 
 type ContentStatus =
   | 'DRAFT'
@@ -222,57 +223,46 @@ export const ContentManagementPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Content Management
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Structured informational notices, product updates, help articles, and versioned
-            review workflows.
-          </p>
+      <Card padding="sm" className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs text-central-muted">
+          Structured informational notices, product updates, help articles, and versioned review
+          workflows.
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => void loadData()}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
-            <RefreshCw className="h-4 w-4" />
             Refresh
-          </button>
+          </Button>
           {canCreate && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => setTab('editor')}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#F4511E] px-3.5 py-2 text-sm font-medium text-white hover:bg-[#e04616]"
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
             >
-              <Plus className="h-4 w-4" />
               New Content
-            </button>
+            </Button>
           )}
         </div>
-      </div>
+      </Card>
 
       {summary && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
           {[
-            { label: 'Total', value: summary.totalItems },
-            { label: 'Drafts', value: summary.byStatus.DRAFT ?? 0 },
-            { label: 'Pending Review', value: summary.byStatus.PENDING_REVIEW ?? 0 },
-            { label: 'Approved', value: summary.byStatus.APPROVED ?? 0 },
-            { label: 'Scheduled', value: summary.byStatus.SCHEDULED ?? 0 },
-            { label: 'Published', value: summary.byStatus.PUBLISHED ?? 0 },
-            { label: 'Expired', value: summary.byStatus.EXPIRED ?? 0 },
-            { label: 'Archived', value: summary.byStatus.ARCHIVED ?? 0 },
+            { label: 'Total', value: summary.totalItems, tone: 'obsidian' as const },
+            { label: 'Drafts', value: summary.byStatus.DRAFT ?? 0, tone: 'default' as const },
+            { label: 'Pending', value: summary.byStatus.PENDING_REVIEW ?? 0, tone: 'amber' as const },
+            { label: 'Approved', value: summary.byStatus.APPROVED ?? 0, tone: 'blue' as const },
+            { label: 'Scheduled', value: summary.byStatus.SCHEDULED ?? 0, tone: 'blue' as const },
+            { label: 'Published', value: summary.byStatus.PUBLISHED ?? 0, tone: 'emerald' as const },
+            { label: 'Expired', value: summary.byStatus.EXPIRED ?? 0, tone: 'red' as const },
+            { label: 'Archived', value: summary.byStatus.ARCHIVED ?? 0, tone: 'default' as const },
           ].map((kpi) => (
-            <div
-              key={kpi.label}
-              className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm"
-            >
-              <div className="text-xs font-medium text-slate-500">{kpi.label}</div>
-              <div className="mt-1 text-2xl font-semibold text-slate-900">{kpi.value}</div>
-            </div>
+            <StatCard key={kpi.label} label={kpi.label} value={kpi.value} tone={kpi.tone} />
           ))}
         </div>
       )}
@@ -343,37 +333,31 @@ export const ContentManagementPage: React.FC = () => {
                     className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm"
                   />
                 </div>
-                <select
+                <Select
+                  ariaLabel="Filter category"
                   value={categoryFilter}
-                  onChange={(e) => {
-                    setCategoryFilter(e.target.value);
+                  onChange={(val) => {
+                    setCategoryFilter(val);
                     setPage(0);
                   }}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-                >
-                  <option value="">All Categories</option>
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: 'All Categories' },
+                    ...CATEGORIES.map((c) => ({ value: c, label: c })),
+                  ]}
+                />
                 {tab === 'registry' && (
-                  <select
+                  <Select
+                    ariaLabel="Filter status"
                     value={statusFilter}
-                    onChange={(e) => {
-                      setStatusFilter(e.target.value);
+                    onChange={(val) => {
+                      setStatusFilter(val);
                       setPage(0);
                     }}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-                  >
-                    <option value="">All Statuses</option>
-                    {Object.keys(STATUS_BADGE).map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: '', label: 'All Statuses' },
+                      ...Object.keys(STATUS_BADGE).map((s) => ({ value: s, label: s })),
+                    ]}
+                  />
                 )}
                 <input
                   type="text"
@@ -518,18 +502,14 @@ export const ContentManagementPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700">Category</label>
-              <select
+              <label className="block text-xs font-medium text-slate-700 mb-1">Category</label>
+              <Select
+                size="md"
+                className="w-full"
                 value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setForm({ ...form, category: val })}
+                options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+              />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700">Locale</label>

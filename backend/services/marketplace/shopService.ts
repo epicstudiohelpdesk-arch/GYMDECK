@@ -2,7 +2,7 @@
  * GymDeck Marketplace — Member Storefront, Cart & Checkout Preview Service
  */
 
-import { and, desc, eq, ilike, inArray, or, sql, SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, isNull, or, sql, SQL } from 'drizzle-orm';
 import { db } from '../../shared/database';
 import {
   gymMembers,
@@ -184,7 +184,13 @@ function buildStorefrontConditions(
   ];
 
   if (!allowCrossGym) {
-    conditions.push(or(eq(marketplaceSellers.gymId, gymId), eq(marketplaceProducts.gymId, gymId)));
+    conditions.push(
+      or(
+        eq(marketplaceSellers.gymId, gymId),
+        eq(marketplaceProducts.gymId, gymId),
+        and(eq(marketplaceSellers.sellerType, 'PLATFORM_OFFICIAL'), isNull(marketplaceProducts.gymId))
+      )
+    );
   }
   if (category) {
     conditions.push(eq(marketplaceProducts.category, category));

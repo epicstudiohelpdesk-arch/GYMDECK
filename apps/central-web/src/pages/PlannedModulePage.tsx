@@ -1,28 +1,36 @@
-import React from 'react';
-import { Layers } from 'lucide-react';
+import { Layers, ShieldCheck } from 'lucide-react';
 import { CentralNavItem } from '../auth/permissions';
+import { Badge, Card, EmptyState } from '../components/ui';
 
-export const PlannedModulePage: React.FC<{ item: CentralNavItem }> = ({ item }) => {
+interface PlannedModulePageProps {
+  item: CentralNavItem;
+}
+
+export function PlannedModulePage({ item }: PlannedModulePageProps) {
   return (
-    <div className="mx-auto max-w-2xl rounded-lg border border-central-border bg-central-surface p-8">
-      <div className="mb-4 flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-slate-100 text-central-ink-muted">
-          <Layers className="h-5 w-5" />
+    <Card padding="lg" className="max-w-3xl">
+      <div className="flex items-start justify-between gap-4 mb-6">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-xl bg-central-obsidian text-white flex items-center justify-center shrink-0">
+            <Layers className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-central-accent">
+              Module Roadmap
+            </div>
+            <h2 className="text-lg font-extrabold text-central-ink tracking-tight">
+              {item.label}
+            </h2>
+          </div>
         </div>
-        <div>
-          <span className="inline-block rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-medium text-central-ink-muted">
-            {item.plannedPhase} · Not Yet Implemented
-          </span>
-          <h2 className="mt-1 text-base font-semibold text-central-ink">{item.label}</h2>
-        </div>
+        {item.plannedPhase && <Badge tone="amber">{item.plannedPhase}</Badge>}
       </div>
 
-      <p className="text-sm leading-relaxed text-central-ink-muted">{item.summary}</p>
-
-      <div className="mt-6 rounded-md border border-central-border bg-slate-50 px-4 py-3 text-xs text-central-ink-subtle">
-        This module is intentionally scoped for {item.plannedPhase} and does not display placeholder
-        or fabricated metrics.
-      </div>
-    </div>
+      <EmptyState
+        icon={<ShieldCheck className="w-5 h-5" />}
+        title="Module Scheduled for Upcoming Sprint"
+        description={item.summary}
+      />
+    </Card>
   );
-};
+}

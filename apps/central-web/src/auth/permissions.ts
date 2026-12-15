@@ -7,6 +7,7 @@ export type CentralModuleId =
   | 'gyms'
   | 'consents'
   | 'ad-studio'
+  | 'shop-studio'
   | 'marketplace'
   | 'distribution'
   | 'content'
@@ -84,6 +85,17 @@ export const CENTRAL_NAV_ITEMS: CentralNavItem[] = [
     implemented: true,
     plannedPhase: 'Phase D5',
     summary: 'Promotional templates, creative assets, and campaign scheduling.',
+  },
+  {
+    id: 'shop-studio',
+    path: '/shop-studio',
+    label: 'Shop & Products',
+    group: 'GROWTH',
+    requiredPermissions: ['central.marketplace.read'],
+    implemented: true,
+    plannedPhase: 'Shop Studio',
+    summary:
+      'Upload & maintain Member App Shop products, live inventory, top sellers & seller earnings.',
   },
   {
     id: 'marketplace',

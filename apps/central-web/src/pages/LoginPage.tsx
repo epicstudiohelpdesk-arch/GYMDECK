@@ -1,120 +1,191 @@
 import React, { useState } from 'react';
-import { Lock, AlertCircle, Info } from 'lucide-react';
+import { ArrowRight, KeyRound, Lock, ShieldCheck, Terminal } from 'lucide-react';
 import { useCentralAuth } from '../auth/AuthContext';
 import { CentralApiError } from '../api/centralClient';
+import { Banner, Button } from '../components/ui';
 
-export const LoginPage: React.FC = () => {
+export function LoginPage() {
   const { login, isBusy, sessionNotice, clearNotice } = useCentralAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
     clearNotice();
-
     try {
       await login(email.trim(), password);
-      setPassword('');
     } catch (err) {
       if (err instanceof CentralApiError) {
-        setErrorMessage(err.message);
+        setError(err.message);
       } else {
-        setErrorMessage('Unable to reach GymDeck Central authentication service.');
+        setError('Unable to reach Central authentication service.');
       }
     }
-  };
+  }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-central-bg px-4 py-12">
-      <div className="w-full max-w-md rounded-lg border border-central-border bg-central-surface p-8 shadow-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-central-accent text-white">
-            <Lock className="h-5 w-5" />
+    <div className="min-h-screen grid lg:grid-cols-12 bg-central-canvas">
+      {/* Left Obsidian Command Panel */}
+      <div className="hidden lg:flex lg:col-span-5 bg-central-obsidian text-white flex-col justify-between p-10 relative overflow-hidden border-r border-central-obsidian-border">
+        <div
+          className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full opacity-25 blur-3xl"
+          style={{ background: 'radial-gradient(circle, #F4511E 0%, transparent 70%)' }}
+        />
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-central-accent to-orange-600 flex items-center justify-center font-extrabold text-sm shadow-sm">
+            GD
           </div>
           <div>
-            <h1 className="text-lg font-semibold tracking-tight text-central-ink">
-              GymDeck Central
-            </h1>
-            <p className="text-xs text-central-ink-subtle">
-              Internal Control Centre · Authorized Personnel Only
-            </p>
+            <div className="text-sm font-extrabold tracking-tight">GymDeck Central</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+              Executive Control Centre
+            </div>
           </div>
         </div>
 
-        {sessionNotice && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-central-ink-muted">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-central-ink-subtle" />
-            <span>{sessionNotice}</span>
+        <div className="relative z-10 space-y-6 my-auto">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] border border-white/10 px-3 py-1 text-[11px] font-semibold text-slate-300">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            Internal Platform Governance Plane
           </div>
-        )}
+          <h1 className="text-3xl xl:text-4xl font-extrabold tracking-tight leading-[1.15]">
+            Command the entire GymDeck ecosystem from one surface.
+          </h1>
+          <p className="text-sm text-slate-400 leading-relaxed max-w-md">
+            Monitor live gym installations, govern marketplace catalogs, enforce privacy consents,
+            and manage zero-trust administrative access with hardware-backed MFA.
+          </p>
 
-        {errorMessage && (
-          <div
-            role="alert"
-            className="mb-4 flex items-start gap-2.5 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
-          >
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{errorMessage}</span>
+          <div className="grid grid-cols-1 gap-3 pt-2">
+            {[
+              {
+                icon: <ShieldCheck className="w-4 h-4 text-central-accent" />,
+                title: 'Zero-Trust Admin Sessions',
+                desc: 'TOTP verification & recovery-code enforcement on every login.',
+              },
+              {
+                icon: <Terminal className="w-4 h-4 text-emerald-400" />,
+                title: 'Real-Time Telemetry & Audit',
+                desc: 'Live node heartbeats, release channels, and immutable audit trails.',
+              },
+            ].map((item) => (
+              <div
+                key={item.title}
+                className="flex items-start gap-3 rounded-xl bg-white/[0.04] border border-white/10 p-3.5"
+              >
+                <div className="w-8 h-8 rounded-lg bg-white/[0.06] flex items-center justify-center shrink-0">
+                  {item.icon}
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-white">{item.title}</div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">{item.desc}</div>
+                </div>
+              </div>
+            ))}
           </div>
-        )}
+        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="central-email"
-              className="mb-1.5 block text-xs font-medium text-central-ink"
-            >
-              Company Email
-            </label>
-            <input
-              id="central-email"
-              type="email"
-              required
-              autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@gymdeck.in"
-              disabled={isBusy}
-              className="w-full rounded-md border border-central-border bg-white px-3 py-2 text-sm text-central-ink placeholder:text-slate-400 focus:border-central-accent focus:outline-none focus:ring-1 focus:ring-central-accent disabled:bg-slate-50"
-            />
+        <div className="relative z-10 flex items-center justify-between text-[11px] text-slate-500 border-t border-white/10 pt-5">
+          <span>GymDeck Internal Operations</span>
+          <span className="font-mono">RBAC + TOTP Enforced</span>
+        </div>
+      </div>
+
+      {/* Right Sign-In Form */}
+      <div className="lg:col-span-7 flex items-center justify-center p-6 sm:p-10">
+        <div className="w-full max-w-md space-y-6">
+          <div className="lg:hidden flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-central-obsidian text-white font-extrabold flex items-center justify-center text-sm">
+              GD
+            </div>
+            <div>
+              <div className="text-base font-extrabold tracking-tight text-central-ink">
+                GymDeck Central
+              </div>
+              <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-central-muted">
+                Control Centre
+              </div>
+            </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="central-password"
-              className="mb-1.5 block text-xs font-medium text-central-ink"
-            >
-              Password
-            </label>
-            <input
-              id="central-password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
-              disabled={isBusy}
-              className="w-full rounded-md border border-central-border bg-white px-3 py-2 text-sm text-central-ink placeholder:text-slate-400 focus:border-central-accent focus:outline-none focus:ring-1 focus:ring-central-accent disabled:bg-slate-50"
-            />
+          <div className="rounded-2xl bg-white border border-central-border shadow-card p-6 sm:p-8 space-y-6">
+            <div>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-central-accent mb-1.5">
+                <Lock className="w-3.5 h-3.5" />
+                Operator Sign In
+              </div>
+              <h2 className="text-2xl font-extrabold tracking-tight text-central-ink">
+                Welcome back
+              </h2>
+              <p className="text-xs text-central-muted mt-1">
+                Sign in with your internal GymDeck Central operator credentials.
+              </p>
+            </div>
+
+            {sessionNotice && (
+              <Banner tone="warning" title="Session Notice">
+                {sessionNotice}
+              </Banner>
+            )}
+
+            {error && (
+              <Banner tone="error" title="Authentication Failed">
+                {error}
+              </Banner>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-central-ink mb-1.5">
+                  Work Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="operator@gymdeck.in"
+                  className="central-input"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-central-ink mb-1.5">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="central-input"
+                />
+              </div>
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                loading={isBusy}
+                rightIcon={<ArrowRight className="w-4 h-4" />}
+                className="w-full"
+              >
+                {isBusy ? 'Authenticating...' : 'Continue to Central'}
+              </Button>
+            </form>
+
+            <div className="pt-4 border-t border-central-border flex items-center gap-2 text-[11px] text-central-muted">
+              <KeyRound className="w-3.5 h-3.5 shrink-0 text-central-accent" />
+              <span>Multi-factor authentication is mandatory for all Central accounts.</span>
+            </div>
           </div>
-
-          <button
-            type="submit"
-            disabled={isBusy}
-            className="w-full rounded-md bg-central-accent px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-central-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isBusy ? 'Signing in…' : 'Sign in to Central'}
-          </button>
-        </form>
-
-        <p className="mt-6 border-t border-central-border pt-4 text-[11px] leading-relaxed text-central-ink-subtle">
-          Access is strictly audited and restricted to authorized GymDeck internal administrators.
-          Gym-owner or member credentials are not accepted on this portal.
-        </p>
+        </div>
       </div>
     </div>
   );
-};
+}

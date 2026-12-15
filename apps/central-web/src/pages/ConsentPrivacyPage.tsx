@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { centralApi, CentralApiError } from '../api/centralClient';
+import { Banner, Button, Select, StatCard } from '../components/ui';
 import { useCentralAuth } from '../auth/AuthContext';
 import {
   CentralConsentDetailResponse,
@@ -170,93 +171,72 @@ export const ConsentPrivacyPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Read-Only & Legal Review Notice */}
-      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-950">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-            <div>
-              <p className="font-semibold">
-                Read-Only Consent &amp; Privacy Intelligence
-              </p>
-              <p className="mt-0.5 text-xs text-amber-900/90">
-                Purposes are tracked independently and never inferred from one another.{' '}
-                <span className="font-semibold">UNKNOWN</span> is never treated as{' '}
-                <span className="font-semibold">GRANTED</span>. Central cannot override member or
-                gym consent from this console.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
+      <Banner
+        tone="warning"
+        title="Read-Only Consent & Privacy Intelligence"
+        action={
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={handleRefreshAll}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#F4511E]"
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
-            <RefreshCw className="h-3.5 w-3.5" />
             Refresh
-          </button>
-        </div>
-      </div>
+          </Button>
+        }
+      >
+        Purposes are tracked independently and never inferred from one another.{' '}
+        <span className="font-bold">UNKNOWN</span> is never treated as{' '}
+        <span className="font-bold">GRANTED</span>. Central cannot override member or gym consent
+        from this console.
+      </Banner>
 
       {/* Privacy Dashboard Summary */}
       {summaryError && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{summaryError}</span>
-        </div>
+        <Banner tone="error" title="Consent Summary Error">
+          {summaryError}
+        </Banner>
       )}
 
       {summaryLoading ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
           {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white" />
+            <div key={i} className="h-24 animate-pulse rounded-xl border border-central-border bg-white" />
           ))}
         </div>
       ) : summary ? (
         <>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                Total Records
-              </p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">
-                {summary.totals.totalRecords.toLocaleString()}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">Across 4 purposes</p>
-            </div>
-            <div className="rounded-xl border border-emerald-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-emerald-700">
-                Granted
-              </p>
-              <p className="mt-2 text-2xl font-bold text-emerald-700">
-                {summary.totals.granted.toLocaleString()}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">Explicitly recorded</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-600">Denied</p>
-              <p className="mt-2 text-2xl font-bold text-slate-800">
-                {summary.totals.denied.toLocaleString()}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">Explicit opt-out</p>
-            </div>
-            <div className="rounded-xl border border-amber-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-amber-700">
-                Withdrawn
-              </p>
-              <p className="mt-2 text-2xl font-bold text-amber-700">
-                {summary.totals.withdrawn.toLocaleString()}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">Revoked after grant</p>
-            </div>
-            <div className="rounded-xl border border-purple-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-purple-700">
-                Unknown
-              </p>
-              <p className="mt-2 text-2xl font-bold text-purple-700">
-                {summary.totals.unknown.toLocaleString()}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">Never treated as granted</p>
-            </div>
+            <StatCard
+              label="Total Records"
+              value={summary.totals.totalRecords.toLocaleString()}
+              hint="Across 4 purposes"
+              tone="obsidian"
+            />
+            <StatCard
+              label="Granted"
+              value={summary.totals.granted.toLocaleString()}
+              hint="Explicitly recorded"
+              tone="emerald"
+            />
+            <StatCard
+              label="Denied"
+              value={summary.totals.denied.toLocaleString()}
+              hint="Explicit opt-out"
+              tone="default"
+            />
+            <StatCard
+              label="Withdrawn"
+              value={summary.totals.withdrawn.toLocaleString()}
+              hint="Revoked after grant"
+              tone="amber"
+            />
+            <StatCard
+              label="Unknown"
+              value={summary.totals.unknown.toLocaleString()}
+              hint="Never treated as granted"
+              tone="accent"
+            />
           </div>
 
           {/* Purpose-wise Breakdown & Attention Strip */}
@@ -418,54 +398,53 @@ export const ConsentPrivacyPage: React.FC = () => {
                 />
               </div>
 
-              <select
-                aria-label="Filter by consent purpose"
+              <Select
+                ariaLabel="Filter by consent purpose"
                 value={purposeFilter}
-                onChange={(e) => {
-                  setPurposeFilter(e.target.value);
+                onChange={(val) => {
+                  setPurposeFilter(val);
                   setOffset(0);
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#F4511E] focus:outline-none focus:ring-2 focus:ring-[#F4511E]/20"
-              >
-                <option value="">All purposes</option>
-                <option value="GYM_OPERATIONAL">Gym Operational</option>
-                <option value="GYM_PROMOTIONAL">Gym Promotional</option>
-                <option value="GYMDECK_PROMOTIONAL">GymDeck Promotional</option>
-                <option value="MEMBER_APP_NOTIFICATIONS">Member App Notifications</option>
-              </select>
+                options={[
+                  { value: '', label: 'All purposes' },
+                  { value: 'GYM_OPERATIONAL', label: 'Gym Operational' },
+                  { value: 'GYM_PROMOTIONAL', label: 'Gym Promotional' },
+                  { value: 'GYMDECK_PROMOTIONAL', label: 'GymDeck Promotional' },
+                  { value: 'MEMBER_APP_NOTIFICATIONS', label: 'Member App Notifications' },
+                ]}
+              />
 
-              <select
-                aria-label="Filter by consent status"
+              <Select
+                ariaLabel="Filter by consent status"
                 value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
+                onChange={(val) => {
+                  setStatusFilter(val);
                   setOffset(0);
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#F4511E] focus:outline-none focus:ring-2 focus:ring-[#F4511E]/20"
-              >
-                <option value="">All statuses</option>
-                <option value="GRANTED">GRANTED</option>
-                <option value="DENIED">DENIED</option>
-                <option value="WITHDRAWN">WITHDRAWN</option>
-                <option value="UNKNOWN">UNKNOWN</option>
-              </select>
+                options={[
+                  { value: '', label: 'All statuses' },
+                  { value: 'GRANTED', label: 'GRANTED' },
+                  { value: 'DENIED', label: 'DENIED' },
+                  { value: 'WITHDRAWN', label: 'WITHDRAWN' },
+                  { value: 'UNKNOWN', label: 'UNKNOWN' },
+                ]}
+              />
 
-              <select
-                aria-label="Filter by collection source"
+              <Select
+                ariaLabel="Filter by collection source"
                 value={sourceFilter}
-                onChange={(e) => {
-                  setSourceFilter(e.target.value);
+                onChange={(val) => {
+                  setSourceFilter(val);
                   setOffset(0);
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-[#F4511E] focus:outline-none focus:ring-2 focus:ring-[#F4511E]/20"
-              >
-                <option value="">All sources</option>
-                {(summary?.bySource ?? []).map((src) => (
-                  <option key={src.collectionSource} value={src.collectionSource}>
-                    {src.collectionSource} ({src.count})
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: 'All sources' },
+                  ...(summary?.bySource ?? []).map((src) => ({
+                    value: src.collectionSource,
+                    label: `${src.collectionSource} (${src.count})`,
+                  })),
+                ]}
+              />
 
               <button
                 type="button"
@@ -511,26 +490,27 @@ export const ConsentPrivacyPage: React.FC = () => {
                   className="rounded-md border border-slate-300 px-2 py-1 text-xs focus:border-[#F4511E] focus:outline-none"
                 />
               </label>
-              <label className="ml-auto flex items-center gap-1.5">
-                <span>Sort</span>
-                <select
-                  aria-label="Sort consent records"
+              <div className="ml-auto flex items-center gap-1.5">
+                <Select
+                  ariaLabel="Sort consent records"
+                  prefixLabel="Sort"
                   value={`${sortBy}:${sortOrder}`}
-                  onChange={(e) => {
-                    const [by, ord] = e.target.value.split(':');
+                  onChange={(val) => {
+                    const [by, ord] = val.split(':');
                     setSortBy(by ?? 'recordedAt');
                     setSortOrder((ord as 'asc' | 'desc') ?? 'desc');
                     setOffset(0);
                   }}
-                  className="rounded-md border border-slate-300 px-2 py-1 text-xs focus:border-[#F4511E] focus:outline-none"
-                >
-                  <option value="recordedAt:desc">Newest recorded</option>
-                  <option value="updatedAt:desc">Recently updated</option>
-                  <option value="withdrawnAt:desc">Recently withdrawn</option>
-                  <option value="purpose:asc">Purpose (A-Z)</option>
-                  <option value="status:asc">Status (A-Z)</option>
-                </select>
-              </label>
+                  options={[
+                    { value: 'recordedAt:desc', label: 'Newest recorded' },
+                    { value: 'updatedAt:desc', label: 'Recently updated' },
+                    { value: 'withdrawnAt:desc', label: 'Recently withdrawn' },
+                    { value: 'purpose:asc', label: 'Purpose (A-Z)' },
+                    { value: 'status:asc', label: 'Status (A-Z)' },
+                  ]}
+                  align="right"
+                />
+              </div>
             </div>
           </div>
 
