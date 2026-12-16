@@ -11,6 +11,7 @@ import { resourceRateLimiter } from '../../../shared/security/rateLimiter';
 import { verifyPostalWebhookSignature } from '../../../services/email/postalWebhookAuth';
 import { postalWebhookService } from '../../../services/email/webhookService';
 import { verifyBrevoWebhookAuth, brevoWebhookService } from '../../../services/email/brevoWebhookService';
+import { youpiGatewayService } from '../../../services/payments/youpiGatewayService';
 import { AppError } from '../../../shared/errors';
 
 const router: Router = Router();
@@ -81,6 +82,31 @@ router.post(
 
       await brevoWebhookService.handleWebhook(req.body);
       res.status(200).json({ status: 'ok' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * YouPI-PG payment webhook callback (POST).
+ *
+ * Canonical endpoint: POST /v1/webhooks/youpi
+ * Authenticated via `x-gateway-signature: sha256=<hex>` over exact rawBody.
+ */
+router.post(
+  '/youpi',
+  resourceRateLimiter.webhookIngress,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const rawBody = (req as any).rawBody || JSON.stringify(req.body || {});
+      const signature = req.headers['x-gateway-signature'] as string | undefined;
+      const result = await youpiGatewayService.handleWebhook({
+        rawBody,
+        signatureHeader: signature,
+        payload: req.body || {},
+      });
+      res.status(200).json(result);
     } catch (err) {
       next(err);
     }

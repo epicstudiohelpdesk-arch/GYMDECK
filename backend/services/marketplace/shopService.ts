@@ -35,6 +35,7 @@ import {
   storefrontCatalogCache,
 } from './cacheAndEvents';
 import { dashboardService } from '../member/dashboardService';
+import { config } from '../../shared/config';
 
 export type StorefrontSort = 'RELEVANCE' | 'PRICE_ASC' | 'PRICE_DESC' | 'RATING' | 'DISCOUNT';
 
@@ -1300,12 +1301,87 @@ export class MarketplaceShopService {
     return this.getCart(gymId, memberId);
   }
 
+  private async buildDirectCheckoutCart(
+    gymId: string,
+    directItems: Array<{ variantId: string; qty: number }>
+  ) {
+    const qtyByVariant = new Map<string, number>();
+    for (const item of directItems) {
+      if (!Number.isInteger(item.qty) || item.qty < 1 || item.qty > 20) {
+        throw AppError.validation('Quantity must be between 1 and 20.');
+      }
+      qtyByVariant.set(item.variantId, (qtyByVariant.get(item.variantId) || 0) + item.qty);
+    }
+
+    const variantIds = Array.from(qtyByVariant.keys());
+    const rows = await db
+      .select({
+        variant: marketplaceProductVariants,
+        product: marketplaceProducts,
+        sellerName: marketplaceSellers.displayName,
+        sellerStatus: marketplaceSellers.status,
+      })
+      .from(marketplaceProductVariants)
+      .innerJoin(marketplaceProducts, eq(marketplaceProductVariants.productId, marketplaceProducts.id))
+      .innerJoin(marketplaceSellers, eq(marketplaceProducts.sellerId, marketplaceSellers.id))
+      .where(inArray(marketplaceProductVariants.id, variantIds));
+
+    if (rows.length !== variantIds.length) {
+      throw AppError.notFound('Selected product variant was not found.');
+    }
+
+    const enriched = rows.map((row) => {
+      const qty = qtyByVariant.get(row.variant.id) || 1;
+      if (row.sellerStatus !== 'APPROVED' || row.product.status !== 'LIVE') {
+        throw AppError.conflict(`"${row.product.title}" is currently unavailable for purchase.`);
+      }
+      const availableQty = Math.max(0, row.variant.stockQty - row.variant.reservedQty);
+      if (qty > availableQty) {
+        throw AppError.conflict(`Only ${availableQty} unit(s) available for "${row.product.title}".`);
+      }
+      return {
+        id: `direct-${row.variant.id}`,
+        variantId: row.variant.id,
+        productId: row.product.id,
+        sellerId: row.product.sellerId,
+        sellerName: row.sellerName,
+        title: row.product.title,
+        sku: row.variant.sku,
+        flavour: row.variant.flavour,
+        sizeLabel: row.variant.sizeLabel,
+        imageUrl: row.product.imagesJson?.[0] || null,
+        qty,
+        unitPriceMinor: row.variant.priceMinor,
+        mrpMinor: row.variant.mrpMinor,
+        lineTotalMinor: row.variant.priceMinor * qty,
+        availableQty,
+        supportsGymPickup: row.product.supportsGymPickup && row.product.gymId === gymId,
+        supportsSelfDelivery: row.product.supportsSelfDelivery,
+        supportsPlatformCourier: row.product.supportsPlatformCourier,
+      };
+    });
+
+    const subtotalMinor = enriched.reduce((sum, i) => sum + i.lineTotalMinor, 0);
+    return {
+      cartId: null,
+      items: enriched,
+      subtotalMinor,
+      totalItems: enriched.reduce((sum, i) => sum + i.qty, 0),
+    };
+  }
+
   async previewCheckout(
     gymId: string,
     memberId: string,
-    params: { redeemCoins?: number; fulfilmentMode?: 'GYM_PICKUP' | 'SELLER_SELF_DELIVERY' | 'PLATFORM_COURIER' }
+    params: {
+      redeemCoins?: number;
+      fulfilmentMode?: 'GYM_PICKUP' | 'SELLER_SELF_DELIVERY' | 'PLATFORM_COURIER';
+      directItems?: Array<{ variantId: string; qty: number }>;
+    }
   ) {
-    const cart = await this.getCart(gymId, memberId);
+    const cart = params.directItems?.length
+      ? await this.buildDirectCheckoutCart(gymId, params.directItems)
+      : await this.getCart(gymId, memberId);
     if (cart.items.length === 0) {
       throw AppError.validation('Your cart is empty.');
     }
@@ -1359,7 +1435,10 @@ export class MarketplaceShopService {
       shippingMinor,
       totalMinor,
       flags,
+      youpiEnabled: Boolean(config.YOUPI_ENABLED),
       allowedPaymentMethods: [
+        ...(config.YOUPI_ENABLED ? ['YOUPI_UPI'] : []),
+        ...(params.fulfilmentMode && params.fulfilmentMode !== 'GYM_PICKUP' ? ['COD'] : []),
         ...(params.fulfilmentMode === 'GYM_PICKUP' || !params.fulfilmentMode ? ['PAY_AT_COUNTER'] : []),
         ...(flags.phaseP2Enabled ? ['COMPANY_UPI', 'COMPANY_BANK_TRANSFER'] : []),
       ],

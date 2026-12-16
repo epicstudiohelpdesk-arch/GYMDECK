@@ -13,6 +13,10 @@ import { whatsappWorker } from '../../services/whatsapp/worker';
 import { startEmailWorker, stopEmailWorker } from '../../services/email/deliveryWorker';
 import { cctvSignalingService } from '../../services/cctv/cctvSignalingService';
 import { marketplaceRealtimeHub } from '../../services/marketplace';
+import {
+  startLogisticsReconciliationWorker,
+  stopLogisticsReconciliationWorker,
+} from '../../services/logistics';
 
 let server: Server | null = null;
 let wss: WebSocketServer | null = null;
@@ -59,6 +63,8 @@ export function startServer(): Server {
       whatsappWorker.start();
       // Persistent Email outbox worker for Postal dispatch
       startEmailWorker();
+      // Logistics tracking reconciliation fallback worker
+      startLogisticsReconciliationWorker();
     }
   });
 
@@ -69,6 +75,7 @@ export function startServer(): Server {
 async function handleShutdown(signal: string): Promise<void> {
   logger.info(`[Lifecycle] Received ${signal}. Commencing graceful shutdown...`);
   marketplaceRealtimeHub.shutdown();
+  stopLogisticsReconciliationWorker();
   stopEmailWorker();
   whatsappWorker.stop();
   communicationRetentionWorker.stop();

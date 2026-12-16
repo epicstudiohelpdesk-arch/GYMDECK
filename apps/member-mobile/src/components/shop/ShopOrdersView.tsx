@@ -4,12 +4,44 @@
 
 import React from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Package } from 'lucide-react-native';
+import { Package, Smartphone, Truck } from 'lucide-react-native';
 import { formatInr, SHOP_COLORS } from './shopTokens';
+
+function formatPaymentMethodLabel(method?: string): string {
+  switch (method) {
+    case 'YOUPI_UPI':
+      return 'YouPI Instant UPI';
+    case 'COD':
+      return 'Cash on Delivery';
+    case 'PAY_AT_COUNTER':
+      return 'Pay at Gym Counter';
+    case 'COMPANY_UPI':
+      return 'Company UPI (QR)';
+    case 'COMPANY_BANK_TRANSFER':
+      return 'Bank Transfer';
+    default:
+      return method || 'Online';
+  }
+}
+
+function formatFulfilmentLabel(mode?: string): string {
+  switch (mode) {
+    case 'GYM_PICKUP':
+      return 'Gym Pickup';
+    case 'PLATFORM_COURIER':
+      return 'Courier Delivery';
+    case 'SELLER_SELF_DELIVERY':
+      return 'Seller Delivery';
+    default:
+      return mode || 'Delivery';
+  }
+}
 
 interface ShopOrdersViewProps {
   orders: any[];
   onOpenUtrModal: (ord: any) => void;
+  onPayWithYoupi: (ord: any) => void;
+  onTrackOrder: (ord: any) => void;
   onCancelOrder: (orderId: string) => void;
   onOpenReturnModal: (ord: any) => void;
   onOpenReviewModal: (ord: any) => void;
@@ -19,6 +51,8 @@ interface ShopOrdersViewProps {
 export const ShopOrdersView = React.memo(function ShopOrdersView({
   orders,
   onOpenUtrModal,
+  onPayWithYoupi,
+  onTrackOrder,
   onCancelOrder,
   onOpenReturnModal,
   onOpenReviewModal,
@@ -57,8 +91,43 @@ export const ShopOrdersView = React.memo(function ShopOrdersView({
           </View>
 
           <Text style={styles.metaText}>
-            {formatInr(ord.totalMinor)} · {ord.fulfilmentMode} · {ord.paymentMethod}
+            {formatInr(ord.totalMinor)} · {formatFulfilmentLabel(ord.fulfilmentMode)} ·{' '}
+            {formatPaymentMethodLabel(ord.paymentMethod)}
           </Text>
+
+          {ord.items?.length ? (
+            <Text style={styles.itemsLine} numberOfLines={2}>
+              {ord.items.map((it: any) => `${it.titleSnapshot} × ${it.qty}`).join(', ')}
+            </Text>
+          ) : null}
+
+          {ord.shipment && (ord.shipment.courierName || ord.shipment.awbNumber) ? (
+            <View
+              style={{
+                marginTop: 8,
+                padding: 10,
+                borderRadius: 10,
+                backgroundColor: '#F8FAFC',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                gap: 3,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>
+                Courier: {ord.shipment.courierName || ord.shipment.provider || 'Assigned Partner'}
+              </Text>
+              {ord.shipment.awbNumber ? (
+                <Text style={{ fontSize: 11, color: '#475569' }}>
+                  AWB: {ord.shipment.awbNumber} · Status: {ord.shipment.status}
+                </Text>
+              ) : null}
+              {ord.shipment.estimatedDeliveryAt ? (
+                <Text style={{ fontSize: 11, color: '#059669', fontWeight: '600' }}>
+                  Est. Delivery: {new Date(ord.shipment.estimatedDeliveryAt).toLocaleDateString()}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
 
           {ord.pickupOtp && ord.fulfilmentMode === 'GYM_PICKUP' ? (
             <View style={styles.otpBox}>
@@ -69,7 +138,21 @@ export const ShopOrdersView = React.memo(function ShopOrdersView({
           ) : null}
 
           {ord.payment &&
-          ord.paymentMethod !== 'PAY_AT_COUNTER' &&
+          ord.paymentMethod === 'YOUPI_UPI' &&
+          ord.status === 'PLACED' &&
+          ord.payment.status !== 'APPROVED' ? (
+            <TouchableOpacity
+              onPress={() => onPayWithYoupi(ord)}
+              style={styles.youpiPayBtn}
+              activeOpacity={0.88}
+            >
+              <Smartphone size={15} color="#FFFFFF" strokeWidth={2.2} />
+              <Text style={styles.primaryPillText}>Complete Payment via YouPI-PG</Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {ord.payment &&
+          (ord.paymentMethod === 'COMPANY_UPI' || ord.paymentMethod === 'COMPANY_BANK_TRANSFER') &&
           (ord.payment.status === 'AWAITING_UTR' || ord.payment.status === 'REJECTED') ? (
             <TouchableOpacity
               onPress={() => onOpenUtrModal(ord)}
@@ -80,6 +163,17 @@ export const ShopOrdersView = React.memo(function ShopOrdersView({
                   ? 'Re-submit UTR'
                   : 'Submit Company UPI UTR'}
               </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          {ord.fulfilmentMode !== 'GYM_PICKUP' || ord.shipment?.awbNumber ? (
+            <TouchableOpacity
+              onPress={() => onTrackOrder(ord)}
+              style={styles.trackBtn}
+              activeOpacity={0.85}
+            >
+              <Truck size={14} color={SHOP_COLORS.blueRoyal} strokeWidth={2.2} />
+              <Text style={styles.trackBtnText}>Track Shipment Timeline</Text>
             </TouchableOpacity>
           ) : null}
 
@@ -212,6 +306,36 @@ const styles = StyleSheet.create({
     color: SHOP_COLORS.inkMuted,
     fontSize: 12,
     fontWeight: '600',
+  },
+  itemsLine: {
+    color: SHOP_COLORS.inkSecondary,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  youpiPayBtn: {
+    backgroundColor: SHOP_COLORS.orange,
+    borderRadius: 12,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  trackBtn: {
+    borderRadius: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  trackBtnText: {
+    color: SHOP_COLORS.blueRoyal,
+    fontSize: 12.5,
+    fontWeight: '800',
   },
   otpBox: {
     backgroundColor: SHOP_COLORS.emeraldBg,

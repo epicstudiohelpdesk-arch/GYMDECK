@@ -75,6 +75,10 @@ import {
 import { ShopCartView } from '../../../src/components/shop/ShopCartView';
 import { ShopOrdersView } from '../../../src/components/shop/ShopOrdersView';
 import { ProductDetailSheet } from '../../../src/components/shop/ProductDetailSheet';
+import {
+  BuyNowTarget,
+  ShopCheckoutModal,
+} from '../../../src/components/shop/ShopCheckoutModal';
 
 const RECENT_SEARCHES_KEY = 'member_shop_recent_searches_v1';
 
@@ -177,18 +181,21 @@ export default function MemberShopScreen() {
   const [selectedVariant, setSelectedVariant] = useState<ShopVariantDto | null>(null);
   const [detailQty, setDetailQty] = useState(1);
 
-  // Checkout state
-  const [fulfilmentMode, setFulfilmentMode] = useState<
-    'GYM_PICKUP' | 'SELLER_SELF_DELIVERY' | 'PLATFORM_COURIER'
-  >('GYM_PICKUP');
-  const [paymentMethod, setPaymentMethod] = useState<
-    'PAY_AT_COUNTER' | 'COMPANY_UPI' | 'COMPANY_BANK_TRANSFER'
-  >('COMPANY_UPI');
-  const [redeemCoins, setRedeemCoins] = useState('0');
-  const [addrLine1, setAddrLine1] = useState('');
-  const [addrCity, setAddrCity] = useState('');
-  const [addrPincode, setAddrPincode] = useState('');
+  // Checkout modal & preview state
   const [checkoutPreview, setCheckoutPreview] = useState<any>(null);
+  const [checkoutModal, setCheckoutModal] = useState<{
+    visible: boolean;
+    mode: 'buy_now' | 'cart';
+    buyNowItem: BuyNowTarget | null;
+  }>({
+    visible: false,
+    mode: 'cart',
+    buyNowItem: null,
+  });
+  const [trackingModal, setTrackingModal] = useState<{
+    orderNumber: string;
+    data: any;
+  } | null>(null);
 
   // Company UPI UTR submission modal
   const [utrModalData, setUtrModalData] = useState<{
@@ -408,15 +415,12 @@ export default function MemberShopScreen() {
       return;
     }
     try {
-      const prev = await memberShopService.previewCheckout({
-        redeemCoins: Math.max(0, Number(redeemCoins) || 0),
-        fulfilmentMode,
-      });
+      const prev = await memberShopService.previewCheckout({});
       setCheckoutPreview(prev);
     } catch {
       // Ignore transient preview errors while typing
     }
-  }, [cart?.items?.length, redeemCoins, fulfilmentMode]);
+  }, [cart?.items?.length]);
 
   useEffect(() => {
     if (tab === 'cart') {
@@ -503,62 +507,121 @@ export default function MemberShopScreen() {
     }
   }, [detailQty, loadCartAndOrders, selectedVariant]);
 
-  const handlePlaceOrder = useCallback(async () => {
-    if (
-      fulfilmentMode !== 'GYM_PICKUP' &&
-      (!addrLine1.trim() || !addrPincode.trim())
-    ) {
-      Alert.alert(
-        'Delivery Address Required',
-        'Please enter your delivery address and PIN code.',
-      );
-      return;
-    }
-    try {
-      const result = await memberShopService.placeOrder({
-        fulfilmentMode,
-        paymentMethod,
-        redeemCoins: Math.max(0, Number(redeemCoins) || 0),
-        shippingAddress:
-          fulfilmentMode !== 'GYM_PICKUP'
-            ? {
-                line1: addrLine1.trim(),
-                city: addrCity.trim() || undefined,
-                pincode: addrPincode.trim(),
-              }
-            : undefined,
-      });
-
-      await loadAll();
-
-      if (paymentMethod === 'PAY_AT_COUNTER') {
-        Alert.alert(
-          'Order Placed!',
-          `Pay ${formatInr(result.order?.totalMinor)} at the gym counter. Check Orders for your 6-digit Pickup OTP.`,
-        );
-        setTab('orders');
-      } else if (result.paymentInstructions) {
-        setUtrModalData({
-          paymentId: result.payment?.id,
-          totalMinor: result.paymentInstructions.amountMinor,
-          companyUpiVpa: result.paymentInstructions.companyUpiVpa,
-          beneficiaryName: result.paymentInstructions.beneficiaryName,
-          upiIntentUrl: result.paymentInstructions.upiIntentUrl,
-        });
-        setUtrInput('');
+  const handleBuyNowFromProduct = useCallback(
+    async (p: ShopProductDto) => {
+      const targetVariant =
+        p.variants?.find((v) => v.availableQty > 0) || p.variants?.[0];
+      if (!targetVariant || !p.inStock) {
+        await openProductDetail(p);
+        return;
       }
-    } catch (err: any) {
-      Alert.alert('Checkout Failed', err?.message || 'Unable to place order.');
+      setIsSearchOpen(false);
+      setCheckoutModal({
+        visible: true,
+        mode: 'buy_now',
+        buyNowItem: {
+          productId: p.id,
+          title: p.title,
+          brand: p.brand,
+          sellerName: p.sellerName,
+          imageUrl: p.imagesJson?.[0] || null,
+          variantId: targetVariant.id,
+          variantLabel:
+            [targetVariant.flavour, targetVariant.sizeLabel].filter(Boolean).join(' · ') ||
+            targetVariant.sku,
+          sku: targetVariant.sku,
+          unitPriceMinor: targetVariant.priceMinor,
+          mrpMinor: targetVariant.mrpMinor,
+          availableQty: targetVariant.availableQty,
+          qty: 1,
+          supportsGymPickup: p.supportsGymPickup,
+          supportsSelfDelivery: p.supportsSelfDelivery,
+          supportsPlatformCourier: p.supportsPlatformCourier,
+        },
+      });
+    },
+    [openProductDetail],
+  );
+
+  const handleBuyNowFromDetail = useCallback(() => {
+    if (!detailProduct || !selectedVariant) return;
+    if (selectedVariant.availableQty <= 0) return;
+    const item: BuyNowTarget = {
+      productId: detailProduct.id,
+      title: detailProduct.title,
+      brand: detailProduct.brand,
+      sellerName: detailProduct.sellerName,
+      imageUrl: detailProduct.imagesJson?.[0] || null,
+      variantId: selectedVariant.id,
+      variantLabel:
+        [selectedVariant.flavour, selectedVariant.sizeLabel].filter(Boolean).join(' · ') ||
+        selectedVariant.sku,
+      sku: selectedVariant.sku,
+      unitPriceMinor: selectedVariant.priceMinor,
+      mrpMinor: selectedVariant.mrpMinor,
+      availableQty: selectedVariant.availableQty,
+      qty: detailQty,
+      supportsGymPickup: Boolean(detailProduct.supportsGymPickup),
+      supportsSelfDelivery: Boolean(detailProduct.supportsSelfDelivery),
+      supportsPlatformCourier: Boolean(detailProduct.supportsPlatformCourier),
+    };
+    setDetailProduct(null);
+    setCheckoutModal({
+      visible: true,
+      mode: 'buy_now',
+      buyNowItem: item,
+    });
+  }, [detailProduct, detailQty, selectedVariant]);
+
+  const handleOpenCartCheckout = useCallback(() => {
+    if (!cart?.items?.length) return;
+    setCheckoutModal({
+      visible: true,
+      mode: 'cart',
+      buyNowItem: null,
+    });
+  }, [cart?.items?.length]);
+
+  const handlePayWithYoupiOrder = useCallback(
+    async (ord: any) => {
+      if (!ord?.payment?.id) return;
+      try {
+        const res = await memberShopService.createYoupiCheckoutSession(ord.payment.id, 'UPI');
+        const url = res?.session?.checkoutUrl;
+        if (url) {
+          await Linking.openURL(url);
+        } else {
+          Alert.alert('Payment Session', 'YouPI payment session created.');
+        }
+        await loadAll();
+      } catch (err: any) {
+        Alert.alert('Payment Error', err?.message || 'Could not start YouPI-PG checkout.');
+      }
+    },
+    [loadAll],
+  );
+
+  const handleTrackOrder = useCallback(async (ord: any) => {
+    try {
+      const data = await memberShopService.getCheckoutTracking(ord.checkoutGroupId);
+      setTrackingModal({ orderNumber: ord.orderNumber, data });
+    } catch {
+      setTrackingModal({
+        orderNumber: ord.orderNumber,
+        data: {
+          parentStatus: ord.status,
+          shipments: ord.shipment
+            ? [
+                {
+                  shipment: ord.shipment,
+                  events: [],
+                },
+              ]
+            : [],
+        },
+      });
     }
-  }, [
-    addrCity,
-    addrLine1,
-    addrPincode,
-    fulfilmentMode,
-    loadAll,
-    paymentMethod,
-    redeemCoins,
-  ]);
+  }, []);
 
   const handleSubmitUtr = useCallback(async () => {
     if (!utrModalData) return;
@@ -915,6 +978,7 @@ export default function MemberShopScreen() {
               onToggleFavorite={toggleFavorite}
               onOpenProduct={openProductDetail}
               onQuickAdd={handleQuickAdd}
+              onBuyNow={handleBuyNowFromProduct}
               onUpdateCartItem={handleUpdateCartItem}
               onOpenCart={() => setTab('cart')}
             />
@@ -924,28 +988,9 @@ export default function MemberShopScreen() {
             <View style={styles.subPagePad}>
               <ShopCartView
                 cart={cart}
-                flags={flags}
-                loyaltyCoinBalance={loyalty.coinBalance}
-                fulfilmentMode={fulfilmentMode}
-                onChangeFulfilmentMode={(m) => {
-                  setFulfilmentMode(m);
-                  if (m !== 'GYM_PICKUP' && paymentMethod === 'PAY_AT_COUNTER') {
-                    setPaymentMethod('COMPANY_UPI');
-                  }
-                }}
-                paymentMethod={paymentMethod}
-                onChangePaymentMethod={setPaymentMethod}
-                redeemCoins={redeemCoins}
-                onChangeRedeemCoins={setRedeemCoins}
-                addrLine1={addrLine1}
-                onChangeAddrLine1={setAddrLine1}
-                addrCity={addrCity}
-                onChangeAddrCity={setAddrCity}
-                addrPincode={addrPincode}
-                onChangeAddrPincode={setAddrPincode}
                 checkoutPreview={checkoutPreview}
                 onUpdateQty={handleUpdateCartItem}
-                onPlaceOrder={handlePlaceOrder}
+                onProceedToCheckout={handleOpenCartCheckout}
                 onBrowseStore={() => setTab('browse')}
               />
             </View>
@@ -965,6 +1010,8 @@ export default function MemberShopScreen() {
                   });
                   setUtrInput('');
                 }}
+                onPayWithYoupi={handlePayWithYoupiOrder}
+                onTrackOrder={handleTrackOrder}
                 onCancelOrder={async (orderId) => {
                   try {
                     await memberShopService.cancelOrder(
@@ -1037,8 +1084,105 @@ export default function MemberShopScreen() {
         onSelectVariant={setSelectedVariant}
         onChangeQty={(delta) => setDetailQty((q) => Math.max(1, q + delta))}
         onAddToCart={handleAddToCart}
+        onBuyNow={handleBuyNowFromDetail}
         onClose={() => setDetailProduct(null)}
       />
+
+      {/* Flipkart-Style Multi-Step Checkout & Payment Modal */}
+      <ShopCheckoutModal
+        visible={checkoutModal.visible}
+        mode={checkoutModal.mode}
+        buyNowItem={checkoutModal.buyNowItem}
+        onChangeBuyNowQty={(nextQty) =>
+          setCheckoutModal((prev) =>
+            prev.buyNowItem
+              ? { ...prev, buyNowItem: { ...prev.buyNowItem, qty: nextQty } }
+              : prev,
+          )
+        }
+        cart={cart}
+        onUpdateCartItemQty={handleUpdateCartItem}
+        flags={flags}
+        loyaltyCoinBalance={loyalty.coinBalance}
+        onClose={() =>
+          setCheckoutModal({ visible: false, mode: 'cart', buyNowItem: null })
+        }
+        onOrderCompleted={async (res) => {
+          await loadAll();
+          if (res.companyUpiPayload) {
+            setUtrModalData(res.companyUpiPayload);
+            setUtrInput('');
+          }
+        }}
+        onGoToOrders={() => setTab('orders')}
+      />
+
+      {/* Multi-Shipment Logistics Tracking Timeline Modal */}
+      <Modal visible={Boolean(trackingModal)} animationType="slide" transparent>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.cardTopRow}>
+              <Text style={styles.modalTitle}>
+                Track {trackingModal?.orderNumber}
+              </Text>
+              <TouchableOpacity onPress={() => setTrackingModal(null)}>
+                <X size={20} color={SHOP_COLORS.ink} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 12 }}>
+              {(trackingModal?.data?.shipments || []).length === 0 ? (
+                <Text style={{ color: SHOP_COLORS.inkMuted, fontSize: 13 }}>
+                  Shipment is being prepared by the seller. Tracking events will appear once courier pickup is scheduled.
+                </Text>
+              ) : (
+                (trackingModal?.data?.shipments || []).map((entry: any, idx: number) => {
+                  const shp = entry.shipment || entry;
+                  const events = entry.events || [];
+                  return (
+                    <View
+                      key={shp.id || idx}
+                      style={{
+                        backgroundColor: SHOP_COLORS.subtle,
+                        borderRadius: 14,
+                        padding: 12,
+                        gap: 6,
+                      }}
+                    >
+                      <Text style={{ color: SHOP_COLORS.ink, fontSize: 13.5, fontWeight: '800' }}>
+                        {shp.courierName || shp.provider || 'Courier Partner'} · {shp.status}
+                      </Text>
+                      {shp.awbNumber ? (
+                        <Text style={{ color: SHOP_COLORS.inkSecondary, fontSize: 12 }}>
+                          AWB: {shp.awbNumber}
+                        </Text>
+                      ) : null}
+                      {events.length > 0 ? (
+                        <View style={{ gap: 6, marginTop: 4 }}>
+                          {events.map((ev: any, eIdx: number) => (
+                            <View key={ev.id || eIdx} style={{ flexDirection: 'row', gap: 8 }}>
+                              <Text style={{ color: SHOP_COLORS.emerald, fontWeight: '900' }}>•</Text>
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ color: SHOP_COLORS.ink, fontSize: 12, fontWeight: '700' }}>
+                                  {ev.normalizedStatus || ev.rawStatus}
+                                </Text>
+                                {ev.location ? (
+                                  <Text style={{ color: SHOP_COLORS.inkMuted, fontSize: 11 }}>
+                                    {ev.location}
+                                  </Text>
+                                ) : null}
+                              </View>
+                            </View>
+                          ))}
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       {/* Company UPI Payment QR + UTR Modal */}
       <Modal visible={Boolean(utrModalData)} animationType="slide" transparent>

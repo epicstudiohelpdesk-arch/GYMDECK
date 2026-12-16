@@ -20,3 +20,5 @@ export * from './cctv';
 export * from './whatsapp';
 export * from './email';
 export * from './marketplace';
+export * from './logistics';
+export * from './youpi';

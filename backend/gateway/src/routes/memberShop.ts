@@ -149,6 +149,11 @@ router.delete('/cart/items/:itemId', async (req, res, next) => {
   }
 });
 
+const DirectCheckoutItemSchema = z.object({
+  variantId: z.string().uuid(),
+  qty: z.number().int().min(1).max(20),
+});
+
 router.post(
   '/checkout/preview',
   validateBody(
@@ -157,6 +162,7 @@ router.post(
       fulfilmentMode: z
         .enum(['GYM_PICKUP', 'SELLER_SELF_DELIVERY', 'PLATFORM_COURIER'])
         .optional(),
+      directItems: z.array(DirectCheckoutItemSchema).min(1).max(20).optional(),
     })
   ),
   async (req, res, next) => {
@@ -175,10 +181,19 @@ router.post(
   validateBody(
     z.object({
       fulfilmentMode: z.enum(['GYM_PICKUP', 'SELLER_SELF_DELIVERY', 'PLATFORM_COURIER']),
-      paymentMethod: z.enum(['PAY_AT_COUNTER', 'COMPANY_UPI', 'COMPANY_BANK_TRANSFER']),
+      paymentMethod: z.enum([
+        'PAY_AT_COUNTER',
+        'COMPANY_UPI',
+        'COMPANY_BANK_TRANSFER',
+        'YOUPI_UPI',
+        'COD',
+      ]),
       redeemCoins: z.number().int().min(0).optional(),
+      directItems: z.array(DirectCheckoutItemSchema).min(1).max(20).optional(),
       shippingAddress: z
         .object({
+          fullName: z.string().min(2).max(120).optional(),
+          phone: z.string().min(6).max(24).optional(),
           line1: z.string().min(2).max(255),
           line2: z.string().max(255).optional(),
           city: z.string().max(100).optional(),

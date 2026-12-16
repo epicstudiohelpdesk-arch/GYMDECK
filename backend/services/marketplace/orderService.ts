@@ -40,12 +40,16 @@ import {
   marketplaceRealtimeHub,
 } from './cacheAndEvents';
 import { decryptField } from '../../shared/security/fieldEncryption';
+import { config } from '../../shared/config';
 
 export interface CheckoutPlaceOrderInput {
   fulfilmentMode: FulfilmentMode;
   paymentMethod: MarketplacePaymentMethod;
   redeemCoins?: number;
+  directItems?: Array<{ variantId: string; qty: number }>;
   shippingAddress?: {
+    fullName?: string;
+    phone?: string;
     line1?: string;
     line2?: string;
     city?: string;
@@ -129,6 +133,15 @@ export class MarketplaceOrderService {
     ) {
       throw AppError.validation('Pay at Counter is only valid for Gym Pickup orders.');
     }
+    if (
+      input.paymentMethod === 'COD' &&
+      input.fulfilmentMode === 'GYM_PICKUP'
+    ) {
+      throw AppError.validation('Cash on Delivery is for doorstep delivery. Use Pay at Counter for Gym Pickup.');
+    }
+    if (input.paymentMethod === 'YOUPI_UPI' && !config.YOUPI_ENABLED) {
+      throw AppError.forbidden('YouPI Instant UPI is currently disabled.');
+    }
 
     await this.releaseExpiredReservations();
 
@@ -139,24 +152,40 @@ export class MarketplaceOrderService {
       .limit(1);
     if (!member) throw AppError.notFound('Member record not found for gym.');
 
-    const [activeCart] = await db
-      .select()
-      .from(marketplaceCarts)
-      .where(
-        and(
-          eq(marketplaceCarts.gymId, gymId),
-          eq(marketplaceCarts.memberId, memberId),
-          eq(marketplaceCarts.status, 'ACTIVE')
-        )
-      )
-      .limit(1);
-    if (!activeCart) throw AppError.validation('Cart is empty.');
+    let activeCartId: string | null = null;
+    const qtyByVariant = new Map<string, number>();
 
-    const cartItems = await db
-      .select()
-      .from(marketplaceCartItems)
-      .where(eq(marketplaceCartItems.cartId, activeCart.id));
-    if (cartItems.length === 0) throw AppError.validation('Cart is empty.');
+    if (input.directItems && input.directItems.length > 0) {
+      for (const item of input.directItems) {
+        if (!Number.isInteger(item.qty) || item.qty < 1 || item.qty > 20) {
+          throw AppError.validation('Quantity must be between 1 and 20.');
+        }
+        qtyByVariant.set(item.variantId, (qtyByVariant.get(item.variantId) || 0) + item.qty);
+      }
+    } else {
+      const [activeCart] = await db
+        .select()
+        .from(marketplaceCarts)
+        .where(
+          and(
+            eq(marketplaceCarts.gymId, gymId),
+            eq(marketplaceCarts.memberId, memberId),
+            eq(marketplaceCarts.status, 'ACTIVE')
+          )
+        )
+        .limit(1);
+      if (!activeCart) throw AppError.validation('Cart is empty.');
+
+      const cartItems = await db
+        .select()
+        .from(marketplaceCartItems)
+        .where(eq(marketplaceCartItems.cartId, activeCart.id));
+      if (cartItems.length === 0) throw AppError.validation('Cart is empty.');
+      activeCartId = activeCart.id;
+      for (const ci of cartItems) {
+        qtyByVariant.set(ci.variantId, (qtyByVariant.get(ci.variantId) || 0) + ci.qty);
+      }
+    }
 
     if (
       (input.fulfilmentMode === 'SELLER_SELF_DELIVERY' ||
@@ -179,8 +208,7 @@ export class MarketplaceOrderService {
       streakDays = 0;
     }
 
-    const sortedVariantIds = cartItems.map((i) => i.variantId).sort();
-    const qtyByVariant = new Map(cartItems.map((i) => [i.variantId, i.qty]));
+    const sortedVariantIds = Array.from(qtyByVariant.keys()).sort();
 
     const checkoutGroupId = crypto.randomUUID();
     const pool = getDatabasePool();
@@ -274,7 +302,10 @@ export class MarketplaceOrderService {
         coinsPer100Inr: loyaltyRule.coinsPer100Inr,
       });
 
-      const reservationMinutes = input.paymentMethod === 'PAY_AT_COUNTER' ? 60 * 24 : 30;
+      const reservationMinutes =
+        input.paymentMethod === 'PAY_AT_COUNTER' || input.paymentMethod === 'COD'
+          ? 60 * 24
+          : 30;
       const holdExpiresAt = new Date(Date.now() + reservationMinutes * 60 * 1000);
 
       let totalPayableAcrossOrders = 0;
@@ -363,8 +394,10 @@ export class MarketplaceOrderService {
             sellerCommissionBps,
             commission.commissionMinor,
             commission.netSellerPayableMinor,
-            member.fullName,
-            member.phone,
+            member.fullName && input.shippingAddress?.fullName
+              ? input.shippingAddress.fullName.trim()
+              : member.fullName,
+            input.shippingAddress?.phone?.trim() || member.phone,
             JSON.stringify(input.shippingAddress || {}),
           ]
         );
@@ -446,8 +479,8 @@ export class MarketplaceOrderService {
         });
       }
 
-      const initialPaymentStatus =
-        input.paymentMethod === 'PAY_AT_COUNTER' ? 'AWAITING_UTR' : 'AWAITING_UTR';
+      const usesCompanyUpiAccount =
+        input.paymentMethod === 'COMPANY_UPI' || input.paymentMethod === 'COMPANY_BANK_TRANSFER';
 
       const paymentRes = await client.query<{ id: string }>(
         `INSERT INTO marketplace_payments (
@@ -460,10 +493,10 @@ export class MarketplaceOrderService {
           memberId,
           gymId,
           input.paymentMethod,
-          input.paymentMethod === 'PAY_AT_COUNTER' ? null : companyUpi.id,
-          input.paymentMethod === 'PAY_AT_COUNTER' ? null : companyUpi.upiVpa,
+          usesCompanyUpiAccount ? companyUpi.id : null,
+          usesCompanyUpiAccount ? companyUpi.upiVpa : null,
           totalPayableAcrossOrders,
-          initialPaymentStatus,
+          'AWAITING_UTR',
         ]
       );
 
@@ -475,14 +508,24 @@ export class MarketplaceOrderService {
         await this.syncProductAvailabilityTx(client, pid);
       }
 
-      // Clear cart items after successful order placement
-      await client.query(`DELETE FROM marketplace_cart_items WHERE cart_id = $1`, [activeCart.id]);
+      // Clear cart items only when checking out from active cart (Buy Now leaves cart untouched)
+      if (activeCartId) {
+        await client.query(`DELETE FROM marketplace_cart_items WHERE cart_id = $1`, [activeCartId]);
+      }
 
       await client.query('COMMIT');
 
-      // Notify sellers immediately on every new order (Counter Pickup OR Company UPI / Bank)
+      // Notify sellers immediately on every new order
       for (const s of sellerNotifications) {
         const isCounter = input.paymentMethod === 'PAY_AT_COUNTER';
+        const isCod = input.paymentMethod === 'COD';
+        const methodLabel = isCounter
+          ? 'Pay at Counter'
+          : isCod
+            ? 'Cash on Delivery'
+            : input.paymentMethod === 'YOUPI_UPI'
+              ? 'YouPI Instant UPI'
+              : 'Company UPI / Bank';
         await emitMarketplaceNotification({
           gymId: s.sellerGymId || gymId,
           recipientType: 'OWNER',
@@ -493,22 +536,21 @@ export class MarketplaceOrderService {
             : `New Shop Order ${s.orderNumber}`,
           body: `${member.fullName} placed a shop order worth ₹${(
             s.totalMinor / 100
-          ).toFixed(2)} (${isCounter ? 'Pay at Counter' : 'Company UPI / Online'}).`,
+          ).toFixed(2)} (${methodLabel}).`,
           payload: { entityType: 'ORDER', entityId: s.orderId },
           priority: 'HIGH',
         });
       }
 
-      const upiIntentUrl =
-        input.paymentMethod === 'PAY_AT_COUNTER'
-          ? null
-          : buildCompanyUpiIntent({
-              upiVpa: companyUpi.upiVpa,
-              beneficiaryName: companyUpi.beneficiaryName,
-              amountMinor: totalPayableAcrossOrders,
-              transactionNote: `Order ${createdOrders[0]!.orderNumber}`,
-              orderRef: checkoutGroupId.slice(0, 12),
-            });
+      const upiIntentUrl = usesCompanyUpiAccount
+        ? buildCompanyUpiIntent({
+            upiVpa: companyUpi.upiVpa,
+            beneficiaryName: companyUpi.beneficiaryName,
+            amountMinor: totalPayableAcrossOrders,
+            transactionNote: `Order ${createdOrders[0]!.orderNumber}`,
+            orderRef: checkoutGroupId.slice(0, 12),
+          })
+        : null;
 
       invalidateMarketplaceCatalogCaches();
       marketplaceRealtimeHub.publish({
@@ -526,19 +568,39 @@ export class MarketplaceOrderService {
         });
       }
 
+      const paymentId = paymentRes.rows[0]!.id;
+      let youpiSession: any = null;
+      let youpiSessionError: string | null = null;
+      if (input.paymentMethod === 'YOUPI_UPI') {
+        try {
+          const { youpiGatewayService } = await import('../payments/youpiGatewayService.js');
+          const created = await youpiGatewayService.createSessionForTarget({
+            gymId,
+            targetType: 'MARKETPLACE_PAYMENT',
+            targetId: paymentId,
+            method: 'UPI',
+          });
+          youpiSession = created.session;
+        } catch (err) {
+          youpiSessionError =
+            err instanceof Error ? err.message : 'Unable to initiate YouPI-PG checkout session.';
+        }
+      }
+
       return {
         checkoutGroupId,
-        paymentId: paymentRes.rows[0]!.id,
+        paymentId,
         paymentMethod: input.paymentMethod,
         totalMinor: totalPayableAcrossOrders,
         orders: createdOrders,
-        companyReceivingAccount:
-          input.paymentMethod === 'PAY_AT_COUNTER'
-            ? null
-            : {
-                ...companyUpi,
-                upiIntentUrl,
-              },
+        youpiSession,
+        youpiSessionError,
+        companyReceivingAccount: usesCompanyUpiAccount
+          ? {
+              ...companyUpi,
+              upiIntentUrl,
+            }
+          : null,
       };
     } catch (err) {
       await client.query('ROLLBACK');
@@ -767,102 +829,206 @@ export class MarketplaceOrderService {
       }
 
       // APPROVE path
-      await client.query(
-        `UPDATE marketplace_payments
-         SET status = 'APPROVED',
-             verified_by_admin_id = $2,
-             verified_at = NOW(),
-             updated_at = NOW()
-         WHERE id = $1`,
-        [payment.id, params.adminId]
-      );
-
-      const ordersRes = await client.query<{
-        id: string;
-        order_number: string;
-        seller_id: string;
-        total_minor: string;
-        commission_minor: string;
-        xp_earned: number;
-        coins_earned: number;
-        owner_user_id: string | null;
-        seller_gym_id: string | null;
-      }>(
-        `SELECT o.id, o.order_number, o.seller_id, o.total_minor, o.commission_minor,
-                o.xp_earned, o.coins_earned, s.owner_user_id, s.gym_id AS seller_gym_id
-         FROM marketplace_orders o
-         INNER JOIN marketplace_sellers s ON s.id = o.seller_id
-         WHERE o.checkout_group_id = $1
-         FOR UPDATE OF o`,
-        [payment.checkout_group_id]
-      );
-
-      for (const ord of ordersRes.rows) {
-        await client.query(
-          `UPDATE marketplace_orders SET status = 'PAID', updated_at = NOW() WHERE id = $1`,
-          [ord.id]
-        );
-        await this.commitOrderInventoryTx(client, ord.id, ord.seller_id, {
-          orderNumber: ord.order_number,
-          totalMinor: Number(ord.total_minor),
-          commissionMinor: Number(ord.commission_minor),
-          gymId: payment.gym_id,
-          memberId: payment.member_id,
-          xpEarned: ord.xp_earned,
-          coinsEarned: ord.coins_earned,
-        });
-
-        notifyTargets.push({
-          gymId: ord.seller_gym_id || payment.gym_id,
-          ownerUserId: ord.owner_user_id,
-          memberId: payment.member_id,
-          orderId: ord.id,
-          orderNumber: ord.order_number,
-          totalMinor: Number(ord.total_minor),
-        });
-      }
+      await this.finalizePaymentApprovalTx(client, {
+        paymentId: payment.id,
+        checkoutGroupId: payment.checkout_group_id,
+        gymId: payment.gym_id,
+        memberId: payment.member_id,
+        utrReference: payment.utr_reference,
+        verifiedByAdminId: params.adminId,
+        notifyTargets,
+      });
 
       await client.query('COMMIT');
+      await this.publishApprovalNotifications(payment.gym_id, payment.utr_reference, notifyTargets);
 
-      // Notify sellers immediately so they accept, pack, and dispatch!
-      for (const n of notifyTargets) {
-        await emitMarketplaceNotification({
-          gymId: n.gymId,
-          recipientType: 'OWNER',
-          recipientId: n.ownerUserId,
-          type: 'MARKETPLACE_ORDER_PAID',
-          title: `Payment Verified: Dispatch ${n.orderNumber}`,
-          body: `GymDeck verified payment of ₹${(n.totalMinor / 100).toFixed(
-            2
-          )} for order ${n.orderNumber}. Please accept and pack.`,
-          payload: { entityType: 'ORDER', entityId: n.orderId },
-          priority: 'HIGH',
-        });
-        await emitMarketplaceNotification({
-          gymId: payment.gym_id,
-          recipientType: 'MEMBER',
-          recipientId: n.memberId,
-          type: 'MARKETPLACE_PAYMENT_APPROVED',
-          title: `Payment Confirmed for ${n.orderNumber}`,
-          body: `Your Company UPI payment (UTR ${payment.utr_reference}) is verified. The seller has been notified.`,
-          payload: { entityType: 'ORDER', entityId: n.orderId },
-          priority: 'HIGH',
-        });
-        marketplaceRealtimeHub.publish({
-          type: 'payment.verified',
-          gymId: n.gymId,
-          memberId: n.memberId,
-          orderId: n.orderId,
-          status: 'APPROVED',
-        });
-      }
-
-      return { paymentId: payment.id, status: 'APPROVED', verifiedOrders: ordersRes.rows.length };
+      return { paymentId: payment.id, status: 'APPROVED', verifiedOrders: notifyTargets.length };
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
     } finally {
       client.release();
+    }
+  }
+
+  /**
+   * Authoritative settlement commit for YouPI-PG reconciled marketplace payments.
+   * Idempotent: safely returns if payment is already APPROVED.
+   */
+  async commitReconciledGatewayPayment(paymentId: string, utrReference?: string | null) {
+    const pool = getDatabasePool();
+    const client = await pool.connect();
+    const notifyTargets: Array<{
+      gymId: string;
+      ownerUserId: string | null;
+      memberId: string;
+      orderId: string;
+      orderNumber: string;
+      totalMinor: number;
+    }> = [];
+
+    try {
+      await client.query('BEGIN');
+      const payRes = await client.query<{
+        id: string;
+        checkout_group_id: string;
+        member_id: string;
+        gym_id: string;
+        status: string;
+        utr_reference: string | null;
+      }>(`SELECT * FROM marketplace_payments WHERE id = $1 FOR UPDATE`, [paymentId]);
+      const payment = payRes.rows[0];
+      if (!payment) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+      if (payment.status === 'APPROVED') {
+        await client.query('COMMIT');
+        return { paymentId: payment.id, status: 'APPROVED', alreadyCommitted: true };
+      }
+
+      const finalUtr = utrReference?.trim() || payment.utr_reference;
+      await this.finalizePaymentApprovalTx(client, {
+        paymentId: payment.id,
+        checkoutGroupId: payment.checkout_group_id,
+        gymId: payment.gym_id,
+        memberId: payment.member_id,
+        utrReference: finalUtr,
+        verifiedByAdminId: null,
+        notifyTargets,
+      });
+
+      await client.query('COMMIT');
+      invalidateMarketplaceCatalogCaches();
+      await this.publishApprovalNotifications(payment.gym_id, finalUtr, notifyTargets);
+      return { paymentId: payment.id, status: 'APPROVED', verifiedOrders: notifyTargets.length };
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  private async finalizePaymentApprovalTx(
+    client: PoolClient,
+    params: {
+      paymentId: string;
+      checkoutGroupId: string;
+      gymId: string;
+      memberId: string;
+      utrReference: string | null;
+      verifiedByAdminId: string | null;
+      notifyTargets: Array<{
+        gymId: string;
+        ownerUserId: string | null;
+        memberId: string;
+        orderId: string;
+        orderNumber: string;
+        totalMinor: number;
+      }>;
+    }
+  ) {
+    await client.query(
+      `UPDATE marketplace_payments
+       SET status = 'APPROVED',
+           utr_reference = COALESCE($2, utr_reference),
+           verified_by_admin_id = COALESCE($3, verified_by_admin_id),
+           verified_at = NOW(),
+           updated_at = NOW()
+       WHERE id = $1`,
+      [params.paymentId, params.utrReference, params.verifiedByAdminId]
+    );
+
+    const ordersRes = await client.query<{
+      id: string;
+      order_number: string;
+      seller_id: string;
+      total_minor: string;
+      commission_minor: string;
+      xp_earned: number;
+      coins_earned: number;
+      owner_user_id: string | null;
+      seller_gym_id: string | null;
+    }>(
+      `SELECT o.id, o.order_number, o.seller_id, o.total_minor, o.commission_minor,
+              o.xp_earned, o.coins_earned, s.owner_user_id, s.gym_id AS seller_gym_id
+       FROM marketplace_orders o
+       INNER JOIN marketplace_sellers s ON s.id = o.seller_id
+       WHERE o.checkout_group_id = $1
+         AND o.status IN ('PLACED', 'PAYMENT_UNDER_REVIEW')
+       FOR UPDATE OF o`,
+      [params.checkoutGroupId]
+    );
+
+    for (const ord of ordersRes.rows) {
+      await client.query(
+        `UPDATE marketplace_orders SET status = 'PAID', updated_at = NOW() WHERE id = $1`,
+        [ord.id]
+      );
+      await this.commitOrderInventoryTx(client, ord.id, ord.seller_id, {
+        orderNumber: ord.order_number,
+        totalMinor: Number(ord.total_minor),
+        commissionMinor: Number(ord.commission_minor),
+        gymId: params.gymId,
+        memberId: params.memberId,
+        xpEarned: ord.xp_earned,
+        coinsEarned: ord.coins_earned,
+      });
+
+      params.notifyTargets.push({
+        gymId: ord.seller_gym_id || params.gymId,
+        ownerUserId: ord.owner_user_id,
+        memberId: params.memberId,
+        orderId: ord.id,
+        orderNumber: ord.order_number,
+        totalMinor: Number(ord.total_minor),
+      });
+    }
+  }
+
+  private async publishApprovalNotifications(
+    buyerGymId: string,
+    utrReference: string | null,
+    notifyTargets: Array<{
+      gymId: string;
+      ownerUserId: string | null;
+      memberId: string;
+      orderId: string;
+      orderNumber: string;
+      totalMinor: number;
+    }>
+  ) {
+    for (const n of notifyTargets) {
+      await emitMarketplaceNotification({
+        gymId: n.gymId,
+        recipientType: 'OWNER',
+        recipientId: n.ownerUserId,
+        type: 'MARKETPLACE_ORDER_PAID',
+        title: `Payment Verified: Dispatch ${n.orderNumber}`,
+        body: `GymDeck verified payment of ₹${(n.totalMinor / 100).toFixed(
+          2
+        )} for order ${n.orderNumber}. Please accept and pack.`,
+        payload: { entityType: 'ORDER', entityId: n.orderId },
+        priority: 'HIGH',
+      });
+      await emitMarketplaceNotification({
+        gymId: buyerGymId,
+        recipientType: 'MEMBER',
+        recipientId: n.memberId,
+        type: 'MARKETPLACE_PAYMENT_APPROVED',
+        title: `Payment Confirmed for ${n.orderNumber}`,
+        body: `Your online payment${utrReference ? ` (UTR ${utrReference})` : ''} is verified. The seller has been notified.`,
+        payload: { entityType: 'ORDER', entityId: n.orderId },
+        priority: 'HIGH',
+      });
+      marketplaceRealtimeHub.publish({
+        type: 'payment.verified',
+        gymId: n.gymId,
+        memberId: n.memberId,
+        orderId: n.orderId,
+        status: 'APPROVED',
+      });
     }
   }
 

@@ -48,6 +48,18 @@ export interface ShopProductDto {
 }
 
 export type StorefrontSortMode = 'RELEVANCE' | 'PRICE_ASC' | 'PRICE_DESC' | 'RATING' | 'DISCOUNT';
+export type ShopFulfilmentMode = 'GYM_PICKUP' | 'SELLER_SELF_DELIVERY' | 'PLATFORM_COURIER';
+export type ShopPaymentMethod =
+  | 'YOUPI_UPI'
+  | 'COD'
+  | 'PAY_AT_COUNTER'
+  | 'COMPANY_UPI'
+  | 'COMPANY_BANK_TRANSFER';
+
+export interface DirectCheckoutItemDto {
+  variantId: string;
+  qty: number;
+}
 
 export interface ShopSuggestionProductDto {
   id: string;
@@ -182,7 +194,8 @@ class MemberShopService {
 
   public async previewCheckout(payload: {
     redeemCoins?: number;
-    fulfilmentMode?: 'GYM_PICKUP' | 'SELLER_SELF_DELIVERY' | 'PLATFORM_COURIER';
+    fulfilmentMode?: ShopFulfilmentMode;
+    directItems?: DirectCheckoutItemDto[];
   }) {
     try {
       const res = await apiClient.post<ApiResponse<any>>('/member/shop/checkout/preview', payload);
@@ -193,10 +206,19 @@ class MemberShopService {
   }
 
   public async placeOrder(payload: {
-    fulfilmentMode: 'GYM_PICKUP' | 'SELLER_SELF_DELIVERY' | 'PLATFORM_COURIER';
-    paymentMethod: 'PAY_AT_COUNTER' | 'COMPANY_UPI' | 'COMPANY_BANK_TRANSFER';
+    fulfilmentMode: ShopFulfilmentMode;
+    paymentMethod: ShopPaymentMethod;
     redeemCoins?: number;
-    shippingAddress?: { line1: string; city?: string; pincode: string };
+    directItems?: DirectCheckoutItemDto[];
+    shippingAddress?: {
+      fullName?: string;
+      phone?: string;
+      line1: string;
+      city?: string;
+      state?: string;
+      pincode: string;
+      landmark?: string;
+    };
   }) {
     try {
       const res = await apiClient.post<ApiResponse<any>>('/member/shop/checkout', payload);
@@ -256,6 +278,44 @@ class MemberShopService {
   }) {
     try {
       const res = await apiClient.post<ApiResponse<any>>('/member/shop/reviews', payload);
+      return res.data.data;
+    } catch (err) {
+      throw normalizeAxiosError(err);
+    }
+  }
+
+  public async getCheckoutTracking(checkoutGroupId: string) {
+    try {
+      const res = await apiClient.get<ApiResponse<any>>(
+        `/logistics/member/orders/${encodeURIComponent(checkoutGroupId)}/tracking`
+      );
+      return res.data.data;
+    } catch (err) {
+      throw normalizeAxiosError(err);
+    }
+  }
+
+  public async createYoupiCheckoutSession(
+    marketplacePaymentId: string,
+    method: 'UPI' | 'MANUAL_UPI' = 'UPI'
+  ) {
+    try {
+      const res = await apiClient.post<ApiResponse<any>>('/payments/youpi/sessions', {
+        targetType: 'MARKETPLACE_PAYMENT',
+        targetId: marketplacePaymentId,
+        method,
+      });
+      return res.data.data;
+    } catch (err) {
+      throw normalizeAxiosError(err);
+    }
+  }
+
+  public async getYoupiSessionStatus(youpiPaymentId: string) {
+    try {
+      const res = await apiClient.get<ApiResponse<any>>(
+        `/payments/youpi/sessions/${encodeURIComponent(youpiPaymentId)}`
+      );
       return res.data.data;
     } catch (err) {
       throw normalizeAxiosError(err);

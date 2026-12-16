@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Store,
+  Truck,
   Users,
   X,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ const MODULE_ICONS: Record<CentralModuleId, React.ReactNode> = {
   consents: <ShieldCheck className="w-4 h-4" />,
   'ad-studio': <Megaphone className="w-4 h-4" />,
   'shop-studio': <Package className="w-4 h-4" />,
+  logistics: <Truck className="w-4 h-4" />,
   marketplace: <ShoppingBag className="w-4 h-4" />,
   distribution: <Store className="w-4 h-4" />,
   content: <FileText className="w-4 h-4" />,

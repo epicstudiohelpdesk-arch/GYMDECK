@@ -4,60 +4,28 @@
 
 import React from 'react';
 import {
+  Image,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Award, Minus, Plus, ShoppingCart } from 'lucide-react-native';
-import { formatInr, SHOP_COLORS } from './shopTokens';
+import { ChevronRight, Minus, Plus, ShieldCheck, ShoppingBag, ShoppingCart } from 'lucide-react-native';
+import { formatInr, resolveShopMediaUrl, SHOP_COLORS } from './shopTokens';
 
 interface ShopCartViewProps {
   cart: any;
-  flags: any;
-  loyaltyCoinBalance: number;
-  fulfilmentMode: 'GYM_PICKUP' | 'SELLER_SELF_DELIVERY' | 'PLATFORM_COURIER';
-  onChangeFulfilmentMode: (
-    mode: 'GYM_PICKUP' | 'SELLER_SELF_DELIVERY' | 'PLATFORM_COURIER',
-  ) => void;
-  paymentMethod: 'PAY_AT_COUNTER' | 'COMPANY_UPI' | 'COMPANY_BANK_TRANSFER';
-  onChangePaymentMethod: (
-    method: 'PAY_AT_COUNTER' | 'COMPANY_UPI' | 'COMPANY_BANK_TRANSFER',
-  ) => void;
-  redeemCoins: string;
-  onChangeRedeemCoins: (v: string) => void;
-  addrLine1: string;
-  onChangeAddrLine1: (v: string) => void;
-  addrCity: string;
-  onChangeAddrCity: (v: string) => void;
-  addrPincode: string;
-  onChangeAddrPincode: (v: string) => void;
   checkoutPreview: any;
   onUpdateQty: (itemId: string, qty: number) => void;
-  onPlaceOrder: () => void;
+  onProceedToCheckout: () => void;
   onBrowseStore: () => void;
 }
 
 export const ShopCartView = React.memo(function ShopCartView({
   cart,
-  flags,
-  loyaltyCoinBalance,
-  fulfilmentMode,
-  onChangeFulfilmentMode,
-  paymentMethod,
-  onChangePaymentMethod,
-  redeemCoins,
-  onChangeRedeemCoins,
-  addrLine1,
-  onChangeAddrLine1,
-  addrCity,
-  onChangeAddrCity,
-  addrPincode,
-  onChangeAddrPincode,
   checkoutPreview,
   onUpdateQty,
-  onPlaceOrder,
+  onProceedToCheckout,
   onBrowseStore,
 }: ShopCartViewProps) {
   if (!cart?.items?.length) {
@@ -77,23 +45,11 @@ export const ShopCartView = React.memo(function ShopCartView({
     );
   }
 
-  const fulfilmentModes = [
-    { k: 'GYM_PICKUP', label: 'Gym Counter Pickup' },
-    ...(flags.phaseP2Enabled
-      ? [{ k: 'SELLER_SELF_DELIVERY', label: 'Seller Delivery' }]
-      : []),
-    ...(flags.allowPlatformCourier
-      ? [{ k: 'PLATFORM_COURIER', label: 'Courier' }]
-      : []),
-  ] as const;
-
-  const paymentMethods = [
-    ...(fulfilmentMode === 'GYM_PICKUP'
-      ? [{ k: 'PAY_AT_COUNTER', label: 'Pay at Counter' }]
-      : []),
-    { k: 'COMPANY_UPI', label: 'Company UPI (QR)' },
-    { k: 'COMPANY_BANK_TRANSFER', label: 'Bank Transfer' },
-  ] as const;
+  const subtotalMinor = checkoutPreview?.subtotalMinor ?? cart.subtotalMinor ?? 0;
+  const discountMinor =
+    (checkoutPreview?.streakDiscountMinor || 0) + (checkoutPreview?.coinDiscountMinor || 0);
+  const shippingMinor = checkoutPreview?.shippingMinor ?? 0;
+  const totalMinor = checkoutPreview?.totalMinor ?? Math.max(100, subtotalMinor - discountMinor);
 
   return (
     <View style={{ gap: 14 }}>
@@ -102,161 +58,95 @@ export const ShopCartView = React.memo(function ShopCartView({
         <Text style={styles.backToStoreText}>← Back to Store</Text>
       </TouchableOpacity>
 
-      {cart.items.map((item: any) => (
-        <View key={item.id} style={styles.itemCard}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.itemTitle} numberOfLines={2}>
-              {item.title}
-            </Text>
-            <Text style={styles.itemSub}>
-              SKU: {item.sku} · {item.sellerName}
-            </Text>
-            <Text style={styles.itemPrice}>{formatInr(item.lineTotalMinor)}</Text>
-          </View>
+      {cart.items.map((item: any) => {
+        const thumb = resolveShopMediaUrl(item.imageUrl);
+        const variantLabel = [item.flavour, item.sizeLabel].filter(Boolean).join(' · ');
+        return (
+          <View key={item.id} style={styles.itemCard}>
+            <View style={styles.thumbBox}>
+              {thumb ? (
+                <Image source={{ uri: thumb }} style={styles.thumbImg} resizeMode="cover" />
+              ) : (
+                <ShoppingBag size={20} color={SHOP_COLORS.inkMuted} />
+              )}
+            </View>
 
-          <View style={styles.qtyPill}>
-            <TouchableOpacity
-              onPress={() => onUpdateQty(item.id, item.qty - 1)}
-              style={styles.qtyCircleBtn}
-            >
-              <Minus size={14} color={SHOP_COLORS.ink} strokeWidth={2.4} />
-            </TouchableOpacity>
-            <Text style={styles.qtyNum}>{item.qty}</Text>
-            <TouchableOpacity
-              onPress={() => onUpdateQty(item.id, item.qty + 1)}
-              style={styles.qtyCircleBtn}
-            >
-              <Plus size={14} color={SHOP_COLORS.ink} strokeWidth={2.4} />
-            </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.itemTitle} numberOfLines={2}>
+                {item.title}
+              </Text>
+              <Text style={styles.itemSub} numberOfLines={1}>
+                {variantLabel ? `${variantLabel} · ` : ''}
+                {item.sellerName}
+              </Text>
+              <Text style={styles.itemPrice}>{formatInr(item.lineTotalMinor)}</Text>
+            </View>
+
+            <View style={styles.qtyPill}>
+              <TouchableOpacity
+                onPress={() => onUpdateQty(item.id, item.qty - 1)}
+                style={styles.qtyCircleBtn}
+              >
+                <Minus size={14} color={SHOP_COLORS.ink} strokeWidth={2.4} />
+              </TouchableOpacity>
+              <Text style={styles.qtyNum}>{item.qty}</Text>
+              <TouchableOpacity
+                onPress={() => onUpdateQty(item.id, item.qty + 1)}
+                style={styles.qtyCircleBtn}
+              >
+                <Plus size={14} color={SHOP_COLORS.ink} strokeWidth={2.4} />
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
-      ))}
+        );
+      })}
 
       <View style={styles.checkoutCard}>
-        <Text style={styles.sectionTitle}>Fulfilment Method</Text>
-        <View style={styles.chipGroup}>
-          {fulfilmentModes.map((m) => {
-            const active = fulfilmentMode === m.k;
-            return (
-              <TouchableOpacity
-                key={m.k}
-                onPress={() => onChangeFulfilmentMode(m.k as any)}
-                style={[styles.modePill, active && styles.modePillActive]}
-              >
-                <Text style={[styles.modeText, active && styles.modeTextActive]}>
-                  {m.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {fulfilmentMode !== 'GYM_PICKUP' ? (
-          <View style={{ gap: 8, marginTop: 12 }}>
-            <TextInput
-              value={addrLine1}
-              onChangeText={onChangeAddrLine1}
-              placeholder="Delivery street / flat / landmark"
-              placeholderTextColor={SHOP_COLORS.inkMuted}
-              style={styles.input}
-            />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TextInput
-                value={addrCity}
-                onChangeText={onChangeAddrCity}
-                placeholder="City"
-                placeholderTextColor={SHOP_COLORS.inkMuted}
-                style={[styles.input, { flex: 1 }]}
-              />
-              <TextInput
-                value={addrPincode}
-                onChangeText={onChangeAddrPincode}
-                placeholder="PIN Code"
-                keyboardType="number-pad"
-                placeholderTextColor={SHOP_COLORS.inkMuted}
-                style={[styles.input, { flex: 1 }]}
-              />
-            </View>
-          </View>
-        ) : null}
-
-        <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Payment Method</Text>
-        <View style={styles.chipGroup}>
-          {paymentMethods.map((pm) => {
-            const active = paymentMethod === pm.k;
-            return (
-              <TouchableOpacity
-                key={pm.k}
-                onPress={() => onChangePaymentMethod(pm.k as any)}
-                style={[styles.modePill, active && styles.modePillActive]}
-              >
-                <Text style={[styles.modeText, active && styles.modeTextActive]}>
-                  {pm.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <View style={styles.coinsRow}>
-          <View style={styles.coinsLabelRow}>
-            <Award size={14} color={SHOP_COLORS.orange} strokeWidth={2.3} />
-            <Text style={styles.coinsLabel}>
-              Redeem GymCoins (Available: {loyaltyCoinBalance} · max 20%)
+        <Text style={styles.sectionTitle}>Price Details</Text>
+        <View style={styles.summaryBox}>
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryLbl}>
+              Price ({cart.totalItems} {cart.totalItems === 1 ? 'item' : 'items'})
             </Text>
+            <Text style={styles.summaryVal}>{formatInr(subtotalMinor)}</Text>
           </View>
-          <TextInput
-            value={redeemCoins}
-            onChangeText={onChangeRedeemCoins}
-            keyboardType="number-pad"
-            placeholder="0"
-            placeholderTextColor={SHOP_COLORS.inkMuted}
-            style={styles.input}
-          />
-        </View>
-
-        {checkoutPreview ? (
-          <View style={styles.summaryBox}>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLbl}>Subtotal</Text>
-              <Text style={styles.summaryVal}>
-                {formatInr(checkoutPreview.subtotalMinor)}
-              </Text>
-            </View>
+          {discountMinor > 0 ? (
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLbl}>Streak / Loyalty Discount</Text>
               <Text style={[styles.summaryVal, { color: SHOP_COLORS.emerald }]}>
-                -
-                {formatInr(
-                  (checkoutPreview.streakDiscountMinor || 0) +
-                    (checkoutPreview.coinDiscountMinor || 0),
-                )}
+                -{formatInr(discountMinor)}
               </Text>
             </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLbl}>Shipping</Text>
-              <Text style={styles.summaryVal}>
-                {checkoutPreview.shippingMinor === 0
-                  ? 'FREE'
-                  : formatInr(checkoutPreview.shippingMinor)}
-              </Text>
-            </View>
-            <View style={styles.summaryDivider} />
-            <View style={styles.summaryRow}>
-              <Text style={styles.totalLbl}>Total Payable</Text>
-              <Text style={styles.totalVal}>
-                {formatInr(checkoutPreview.totalMinor)}
-              </Text>
-            </View>
+          ) : null}
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryLbl}>Estimated Delivery</Text>
+            <Text style={[styles.summaryVal, shippingMinor === 0 && { color: SHOP_COLORS.emerald }]}>
+              {shippingMinor === 0 ? 'FREE' : formatInr(shippingMinor)}
+            </Text>
           </View>
-        ) : null}
+          <View style={styles.summaryDivider} />
+          <View style={styles.summaryRow}>
+            <Text style={styles.totalLbl}>Total Payable</Text>
+            <Text style={styles.totalVal}>{formatInr(totalMinor)}</Text>
+          </View>
+        </View>
+
+        <View style={styles.trustRow}>
+          <ShieldCheck size={14} color={SHOP_COLORS.emerald} strokeWidth={2.4} />
+          <Text style={styles.trustText}>
+            Select Delivery Address, YouPI UPI or COD on the next step
+          </Text>
+        </View>
 
         <TouchableOpacity
-          onPress={onPlaceOrder}
+          onPress={onProceedToCheckout}
           style={styles.placeOrderPill}
-          activeOpacity={0.88}
+          activeOpacity={0.9}
         >
-          <Text style={styles.placeOrderText}>Place Order</Text>
+          <Text style={styles.placeOrderText}>
+            Proceed to Buy · {formatInr(totalMinor)}
+          </Text>
+          <ChevronRight size={18} color="#FFFFFF" strokeWidth={2.6} />
         </TouchableOpacity>
       </View>
     </View>
@@ -323,6 +213,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: SHOP_COLORS.border,
     gap: 12,
+  },
+  thumbBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: SHOP_COLORS.subtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  thumbImg: {
+    width: '100%',
+    height: '100%',
   },
   itemTitle: {
     color: SHOP_COLORS.ink,
@@ -464,13 +367,27 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '900',
   },
+  trustRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 12,
+  },
+  trustText: {
+    color: SHOP_COLORS.inkMuted,
+    fontSize: 11.5,
+    fontWeight: '600',
+    flex: 1,
+  },
   placeOrderPill: {
     backgroundColor: SHOP_COLORS.orange,
-    borderRadius: 999,
+    borderRadius: 14,
     paddingVertical: 15,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 16,
+    gap: 6,
+    marginTop: 12,
   },
   placeOrderText: {
     color: '#FFFFFF',

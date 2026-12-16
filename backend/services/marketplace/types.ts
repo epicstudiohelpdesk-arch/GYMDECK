@@ -42,6 +42,8 @@ export const PAYMENT_METHODS = [
   'PAY_AT_COUNTER',
   'COMPANY_UPI',
   'COMPANY_BANK_TRANSFER',
+  'YOUPI_UPI',
+  'COD',
 ] as const;
 export type MarketplacePaymentMethod = (typeof PAYMENT_METHODS)[number];
 

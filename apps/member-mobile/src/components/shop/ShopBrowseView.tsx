@@ -108,6 +108,7 @@ interface ShopBrowseViewProps {
   onToggleFavorite: (id: string) => void;
   onOpenProduct: (p: ShopProductDto) => void;
   onQuickAdd: (p: ShopProductDto) => void;
+  onBuyNow: (p: ShopProductDto) => void;
   onUpdateCartItem: (itemId: string, nextQty: number) => void;
   onOpenCart: () => void;
 }
@@ -133,6 +134,7 @@ export const ShopBrowseView = React.memo(function ShopBrowseView({
   onToggleFavorite,
   onOpenProduct,
   onQuickAdd,
+  onBuyNow,
   onUpdateCartItem,
   onOpenCart,
 }: ShopBrowseViewProps) {
@@ -799,6 +801,36 @@ export const ShopBrowseView = React.memo(function ShopBrowseView({
                         </>
                       ) : null}
                     </View>
+
+                    <TouchableOpacity
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        if (p.inStock) {
+                          onBuyNow(p);
+                        } else {
+                          onOpenProduct(p);
+                        }
+                      }}
+                      activeOpacity={0.86}
+                      style={[
+                        styles.cardBuyNowBtn,
+                        !p.inStock && styles.cardBuyNowBtnDisabled,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Buy ${p.title} now`}
+                    >
+                      {p.inStock ? (
+                        <Zap size={12} color="#FFFFFF" fill="#FFFFFF" strokeWidth={2.2} />
+                      ) : null}
+                      <Text
+                        style={[
+                          styles.cardBuyNowText,
+                          !p.inStock && styles.cardBuyNowTextDisabled,
+                        ]}
+                      >
+                        {p.inStock ? 'Buy Now' : 'Out of Stock'}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 </TouchableOpacity>
               );
@@ -1364,6 +1396,31 @@ const styles = StyleSheet.create({
     color: SHOP_COLORS.greenAction,
     fontSize: 11,
     fontWeight: '800',
+  },
+  cardBuyNowBtn: {
+    marginTop: 6,
+    backgroundColor: SHOP_COLORS.orange,
+    borderRadius: 10,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  cardBuyNowBtnDisabled: {
+    backgroundColor: SHOP_COLORS.subtle,
+    borderWidth: 1,
+    borderColor: SHOP_COLORS.border,
+  },
+  cardBuyNowText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 0.1,
+  },
+  cardBuyNowTextDisabled: {
+    color: SHOP_COLORS.inkMuted,
   },
   emptyCard: {
     backgroundColor: SHOP_COLORS.canvasSubtle,

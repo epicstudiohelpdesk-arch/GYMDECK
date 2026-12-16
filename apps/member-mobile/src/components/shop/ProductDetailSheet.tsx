@@ -31,6 +31,7 @@ import {
   ShoppingBag,
   Star,
   X,
+  Zap,
 } from 'lucide-react-native';
 import { ShopVariantDto } from '../../services/api/memberShopService';
 import { formatInr, resolveShopMediaUrl, SHOP_COLORS } from './shopTokens';
@@ -44,6 +45,7 @@ interface ProductDetailSheetProps {
   onSelectVariant: (variant: ShopVariantDto) => void;
   onChangeQty: (delta: number) => void;
   onAddToCart: () => void;
+  onBuyNow: () => void;
   onClose: () => void;
 }
 
@@ -56,6 +58,7 @@ export const ProductDetailSheet = React.memo(function ProductDetailSheet({
   onSelectVariant,
   onChangeQty,
   onAddToCart,
+  onBuyNow,
   onClose,
 }: ProductDetailSheetProps) {
   const ingredientBullets = useMemo(() => {
@@ -259,40 +262,62 @@ export const ProductDetailSheet = React.memo(function ProductDetailSheet({
                 </View>
               </ScrollView>
 
-              {/* Sticky Full-Width Orange CTA Pill with Embedded Qty Stepper */}
+              {/* Flipkart-Style Sticky Dual CTA Footer: Qty + Add to Cart + Buy Now */}
               <View style={styles.footer}>
-                <TouchableOpacity
-                  onPress={onAddToCart}
-                  disabled={outOfStock}
-                  activeOpacity={0.88}
-                  style={[styles.addToCartPill, outOfStock && styles.addToCartDisabled]}
-                >
-                  <Text style={styles.addToCartText}>
-                    {outOfStock
-                      ? 'Out of Stock'
-                      : `Add to cart · ${formatInr(activePriceMinor * qty)}`}
-                  </Text>
+                {outOfStock ? (
+                  <View style={[styles.addToCartPill, styles.addToCartDisabled]}>
+                    <Text style={styles.addToCartText}>Out of Stock</Text>
+                  </View>
+                ) : (
+                  <View style={styles.footerStack}>
+                    <View style={styles.qtyRow}>
+                      <Text style={styles.qtyLabel}>Quantity</Text>
+                      <View style={styles.qtyControl}>
+                        <TouchableOpacity
+                          onPress={() => onChangeQty(-1)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          style={styles.qtyCircle}
+                        >
+                          <Minus size={14} color={SHOP_COLORS.ink} strokeWidth={2.5} />
+                        </TouchableOpacity>
+                        <Text style={styles.qtyValue}>{qty}</Text>
+                        <TouchableOpacity
+                          onPress={() => onChangeQty(1)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          style={styles.qtyCircle}
+                        >
+                          <Plus size={14} color={SHOP_COLORS.ink} strokeWidth={2.5} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
 
-                  {!outOfStock ? (
-                    <View style={styles.embeddedStepper}>
+                    <View style={styles.dualCtaRow}>
                       <TouchableOpacity
-                        onPress={() => onChangeQty(-1)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 6 }}
-                        style={styles.stepperTouch}
+                        onPress={onAddToCart}
+                        activeOpacity={0.86}
+                        style={styles.addCartSecondaryBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Add to cart"
                       >
-                        <Minus size={14} color="#FFFFFF" strokeWidth={2.5} />
+                        <ShoppingBag size={16} color={SHOP_COLORS.ink} strokeWidth={2.2} />
+                        <Text style={styles.addCartSecondaryText}>Add to Cart</Text>
                       </TouchableOpacity>
-                      <Text style={styles.stepperNum}>{qty}</Text>
+
                       <TouchableOpacity
-                        onPress={() => onChangeQty(1)}
-                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
-                        style={styles.stepperTouch}
+                        onPress={onBuyNow}
+                        activeOpacity={0.9}
+                        style={styles.buyNowPrimaryBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Buy now"
                       >
-                        <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
+                        <Zap size={16} color="#FFFFFF" fill="#FFFFFF" strokeWidth={2.2} />
+                        <Text style={styles.buyNowPrimaryText}>
+                          Buy Now · {formatInr(activePriceMinor * qty)}
+                        </Text>
                       </TouchableOpacity>
                     </View>
-                  ) : null}
-                </TouchableOpacity>
+                  </View>
+                )}
               </View>
             </>
           ) : null}
@@ -541,10 +566,88 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   footer: {
-    paddingTop: 12,
+    paddingTop: 10,
     paddingBottom: Platform.OS === 'ios' ? 28 : 16,
     borderTopWidth: 1,
     borderTopColor: SHOP_COLORS.border,
+  },
+  footerStack: {
+    gap: 10,
+  },
+  qtyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  qtyLabel: {
+    color: SHOP_COLORS.inkSecondary,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  qtyControl: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: SHOP_COLORS.subtle,
+    borderRadius: 999,
+    padding: 3,
+    gap: 10,
+  },
+  qtyCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: SHOP_COLORS.border,
+  },
+  qtyValue: {
+    color: SHOP_COLORS.ink,
+    fontSize: 13.5,
+    fontWeight: '800',
+    minWidth: 18,
+    textAlign: 'center',
+  },
+  dualCtaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  addCartSecondaryBtn: {
+    flex: 0.9,
+    minHeight: 50,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: SHOP_COLORS.ink,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
+  },
+  addCartSecondaryText: {
+    color: SHOP_COLORS.ink,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  buyNowPrimaryBtn: {
+    flex: 1.25,
+    minHeight: 50,
+    borderRadius: 16,
+    backgroundColor: SHOP_COLORS.orange,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+  },
+  buyNowPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 14.5,
+    fontWeight: '900',
   },
   addToCartPill: {
     backgroundColor: SHOP_COLORS.orange,

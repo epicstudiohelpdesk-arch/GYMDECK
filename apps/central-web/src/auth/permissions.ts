@@ -8,6 +8,7 @@ export type CentralModuleId =
   | 'consents'
   | 'ad-studio'
   | 'shop-studio'
+  | 'logistics'
   | 'marketplace'
   | 'distribution'
   | 'content'
@@ -96,6 +97,17 @@ export const CENTRAL_NAV_ITEMS: CentralNavItem[] = [
     plannedPhase: 'Shop Studio',
     summary:
       'Upload & maintain Member App Shop products, live inventory, top sellers & seller earnings.',
+  },
+  {
+    id: 'logistics',
+    path: '/logistics',
+    label: 'Logistics & Couriers',
+    group: 'OPERATIONS',
+    requiredPermissions: ['central.marketplace.read'],
+    implemented: true,
+    plannedPhase: 'GLG Shiprocket',
+    summary:
+      'Shiprocket health, pickup locations, PIN serviceability, multi-vendor shipments, COD & NDR/RTO.',
   },
   {
     id: 'marketplace',

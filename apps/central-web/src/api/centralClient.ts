@@ -793,6 +793,155 @@ export class CentralApiClient {
       publicUrl: `/v1/media/marketplace/public/${init.assetId}`,
     };
   }
+
+  // GymDeck Logistics Gateway (GLG)
+  public async getLogisticsOverview(): Promise<any> {
+    return this.request<any>('/v1/central/logistics/overview', {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async testLogisticsProviderHealth(providerKey: string = 'SHIPROCKET'): Promise<any> {
+    return this.request<any>(
+      `/v1/central/logistics/providers/${encodeURIComponent(providerKey)}/health-check`,
+      {
+        method: 'POST',
+        authRequired: true,
+        body: {},
+      }
+    );
+  }
+
+  public async listProviderPickupLocations(
+    providerKey: string = 'SHIPROCKET'
+  ): Promise<{ locations: any[] }> {
+    return this.request<{ locations: any[] }>(
+      `/v1/central/logistics/providers/${encodeURIComponent(providerKey)}/pickup-locations`,
+      {
+        method: 'GET',
+        authRequired: true,
+      }
+    );
+  }
+
+  public async checkLogisticsServiceability(body: {
+    providerKey?: string;
+    pickupPincode: string;
+    deliveryPincode: string;
+    weightGrams: number;
+    lengthCm?: number;
+    breadthCm?: number;
+    heightCm?: number;
+    isCod: boolean;
+    orderSubtotalMinor?: number;
+    strategy?: 'LOWEST_COST' | 'FASTEST' | 'BALANCED' | 'MANUAL';
+  }): Promise<any> {
+    return this.request<any>('/v1/central/logistics/serviceability', {
+      method: 'POST',
+      authRequired: true,
+      body,
+    });
+  }
+
+  public async listLogisticsShipments(filters?: {
+    search?: string;
+    status?: string;
+  }): Promise<{ shipments: any[] }> {
+    const params = new URLSearchParams();
+    if (filters?.search) params.set('search', filters.search);
+    if (filters?.status && filters.status !== 'ALL') params.set('status', filters.status);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return this.request<{ shipments: any[] }>(`/v1/central/logistics/shipments${qs}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async getLogisticsShipmentDetail(shipmentId: string): Promise<any> {
+    return this.request<any>(
+      `/v1/central/logistics/shipments/${encodeURIComponent(shipmentId)}`,
+      {
+        method: 'GET',
+        authRequired: true,
+      }
+    );
+  }
+
+  public async scheduleLogisticsPickup(shipmentId: string): Promise<any> {
+    return this.request<any>(
+      `/v1/central/logistics/shipments/${encodeURIComponent(shipmentId)}/pickup`,
+      {
+        method: 'POST',
+        authRequired: true,
+        body: {},
+      }
+    );
+  }
+
+  public async listCodTransactions(status?: string): Promise<{ transactions: any[] }> {
+    const qs = status && status !== 'ALL' ? `?status=${encodeURIComponent(status)}` : '';
+    return this.request<{ transactions: any[] }>(`/v1/central/logistics/cod${qs}`, {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async reconcileCodTransaction(
+    codId: string,
+    body: {
+      remittedMinor: number;
+      providerFeeMinor?: number;
+      remittanceRef: string;
+      notes?: string;
+    }
+  ): Promise<any> {
+    return this.request<any>(
+      `/v1/central/logistics/cod/${encodeURIComponent(codId)}/reconcile`,
+      {
+        method: 'POST',
+        authRequired: true,
+        body,
+      }
+    );
+  }
+
+  public async listLogisticsNdr(): Promise<{ ndr: any[] }> {
+    return this.request<{ ndr: any[] }>('/v1/central/logistics/ndr', {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async listLogisticsRto(): Promise<{ rto: any[] }> {
+    return this.request<{ rto: any[] }>('/v1/central/logistics/rto', {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async listShippingPolicies(): Promise<{ policies: any[] }> {
+    return this.request<{ policies: any[] }>('/v1/central/logistics/policies', {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  // YouPI-PG Payment Gateway Control
+  public async getYoupiOverview(): Promise<any> {
+    return this.request<any>('/v1/central/youpi/overview', {
+      method: 'GET',
+      authRequired: true,
+    });
+  }
+
+  public async testYoupiHealth(): Promise<any> {
+    return this.request<any>('/v1/central/youpi/health-check', {
+      method: 'POST',
+      authRequired: true,
+      body: {},
+    });
+  }
 }
 
 export const centralApi = new CentralApiClient();

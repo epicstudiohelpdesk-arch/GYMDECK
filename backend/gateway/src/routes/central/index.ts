@@ -22,6 +22,8 @@ import contentRoutes from './content';
 import engineeringRoutes from './engineering';
 import companyRoutes from './company';
 import marketplaceRoutes from './marketplace';
+import logisticsRoutes from './logistics';
+import youpiRoutes from './youpi';
 
 const router: Router = Router();
 
@@ -71,5 +73,7 @@ router.use('/content', contentRoutes);
 router.use('/engineering', engineeringRoutes);
 router.use('/company', companyRoutes);
 router.use('/marketplace', marketplaceRoutes);
+router.use('/logistics', logisticsRoutes);
+router.use('/youpi', youpiRoutes);
 
 export default router;

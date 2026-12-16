@@ -12,6 +12,8 @@ import mediaMarketplaceRouter from './mediaMarketplace';
 import paymentConfigRouter from './paymentConfig';
 import cctvRouter from './cctv';
 import emailRouter from './email';
+import logisticsRouter from './logistics';
+import youpiRouter from './youpi';
 
 const router: Router = Router();
 
@@ -19,6 +21,7 @@ const router: Router = Router();
 router.use('/', healthRouter);
 
 // Payment Configuration & Onboarding API (/v1/payments)
+router.use('/v1/payments/youpi', youpiRouter);
 router.use('/v1/payments', paymentConfigRouter);
 
 // Security & CCTV API (/v1/cctv)
@@ -44,6 +47,10 @@ router.use('/v1/webhooks', webhookRouter);
 
 // Marketplace Media Delivery (/v1/media/marketplace)
 router.use('/v1/media/marketplace', mediaMarketplaceRouter);
+
+// GymDeck Logistics Gateway API (/v1/logistics + webhook alias)
+router.use('/v1/logistics', logisticsRouter);
+router.use('/api/v1/logistics', logisticsRouter);
 
 // GymDeck Central Internal Control Plane API (/v1/central)
 router.use('/v1/central', centralRouter);

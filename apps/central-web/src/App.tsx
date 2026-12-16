@@ -17,6 +17,7 @@ import { EngineeringHealthPage } from './pages/EngineeringHealthPage';
 import { CompanyAdministrationPage } from './pages/CompanyAdministrationPage';
 import { MarketplaceGovernancePage } from './pages/MarketplaceGovernancePage';
 import { ShopManagementPage } from './pages/ShopManagementPage';
+import { LogisticsControlPage } from './pages/LogisticsControlPage';
 import { PlannedModulePage } from './pages/PlannedModulePage';
 
 const CentralWorkspace: React.FC = () => {
@@ -62,6 +63,8 @@ const CentralWorkspace: React.FC = () => {
         <AdvertisementStudioPage />
       ) : currentItem.id === 'shop-studio' ? (
         <ShopManagementPage />
+      ) : currentItem.id === 'logistics' ? (
+        <LogisticsControlPage />
       ) : currentItem.id === 'marketplace' ? (
         <MarketplaceGovernancePage />
       ) : currentItem.id === 'distribution' ? (

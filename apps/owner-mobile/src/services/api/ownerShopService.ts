@@ -312,4 +312,79 @@ export class OwnerShopService {
     const res = await apiClient.get<ApiResponse<any>>('/owner/shop/payouts');
     return res.data.data;
   }
+
+  // GymDeck Logistics Gateway (GLG) Seller Fulfilment Endpoints
+  public static async checkServiceability(payload: {
+    pickupPincode: string;
+    deliveryPincode: string;
+    weightGrams: number;
+    lengthCm?: number;
+    breadthCm?: number;
+    heightCm?: number;
+    isCod: boolean;
+    orderSubtotalMinor?: number;
+    strategy?: 'LOWEST_COST' | 'FASTEST' | 'BALANCED' | 'MANUAL';
+  }) {
+    const res = await apiClient.post<ApiResponse<any>>('/logistics/serviceability', payload);
+    return res.data.data;
+  }
+
+  public static async listSellerShipments() {
+    const res = await apiClient.get<ApiResponse<{ shipments: any[] }>>('/logistics/seller/shipments');
+    return res.data.data.shipments;
+  }
+
+  public static async bookOrderShipment(
+    orderId: string,
+    payload: {
+      courierCompanyId?: string;
+      strategy?: 'LOWEST_COST' | 'FASTEST' | 'BALANCED' | 'MANUAL';
+      weightGrams?: number;
+      lengthCm?: number;
+      breadthCm?: number;
+      heightCm?: number;
+      pickupLocationId?: string;
+      idempotencyKey?: string;
+    }
+  ) {
+    const res = await apiClient.post<ApiResponse<any>>(
+      `/logistics/seller/orders/${encodeURIComponent(orderId)}/book`,
+      payload
+    );
+    return res.data.data;
+  }
+
+  public static async scheduleShipmentPickup(shipmentId: string) {
+    const res = await apiClient.post<ApiResponse<any>>(
+      `/logistics/seller/shipments/${encodeURIComponent(shipmentId)}/pickup`,
+      {}
+    );
+    return res.data.data.shipment;
+  }
+
+  public static async listPickupLocations() {
+    const res = await apiClient.get<ApiResponse<{ locations: any[] }>>(
+      '/logistics/seller/pickup-locations'
+    );
+    return res.data.data.locations;
+  }
+
+  public static async registerPickupLocation(payload: {
+    pickupLocationCode: string;
+    contactName: string;
+    contactEmail: string;
+    contactPhone: string;
+    addressLine1: string;
+    addressLine2?: string;
+    city: string;
+    state: string;
+    pincode: string;
+    isPrimary?: boolean;
+  }) {
+    const res = await apiClient.post<ApiResponse<{ location: any }>>(
+      '/logistics/seller/pickup-locations',
+      payload
+    );
+    return res.data.data.location;
+  }
 }

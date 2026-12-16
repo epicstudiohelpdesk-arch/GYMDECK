@@ -41,7 +41,8 @@ export class MarketplaceFulfilmentService {
 
   async acceptOrder(sellerId: string, orderId: string) {
     const order = await this.getSellerOrderOrThrow(sellerId, orderId);
-    if (order.status !== 'PAID') {
+    const isCodPlaced = order.paymentMethod === 'COD' && order.status === 'PLACED';
+    if (order.status !== 'PAID' && !isCodPlaced) {
       throw AppError.conflict(`Order must be PAID before accepting (current: ${order.status}).`);
     }
 
@@ -75,7 +76,7 @@ export class MarketplaceFulfilmentService {
 
   async packOrder(sellerId: string, orderId: string) {
     const order = await this.getSellerOrderOrThrow(sellerId, orderId);
-    if (!['PAID', 'SELLER_ACCEPTED'].includes(order.status)) {
+    if (!['PAID', 'SELLER_ACCEPTED'].includes(order.status) && !(order.paymentMethod === 'COD' && order.status === 'PLACED')) {
       throw AppError.conflict(`Order in status '${order.status}' cannot be marked packed.`);
     }
 

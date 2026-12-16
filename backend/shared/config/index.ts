@@ -130,6 +130,43 @@ export const EnvironmentSchema = z.object({
   // Provider Dispatch Mode
   NOTIFICATION_PROVIDER_MODE: z.enum(['live', 'sandbox', 'mock']).default('sandbox'),
 
+  // GymDeck Logistics Gateway (Shiprocket Primary Provider)
+  SHIPROCKET_ENABLED: z
+    .preprocess((val) => {
+      if (typeof val === 'string') return val.toLowerCase() === 'true';
+      return Boolean(val);
+    }, z.boolean())
+    .default(false),
+  SHIPROCKET_API_BASE_URL: z
+    .string()
+    .url()
+    .default('https://apiv2.shiprocket.in/v1/external'),
+  SHIPROCKET_EMAIL: z.string().optional().default(''),
+  SHIPROCKET_PASSWORD: z.string().optional().default(''),
+  SHIPROCKET_WEBHOOK_SECRET: z.string().optional().default(''),
+  SHIPROCKET_MODE: z.enum(['mock', 'sandbox', 'live']).default('sandbox'),
+  SHIPROCKET_LIVE_BOOKING_ENABLED: z
+    .preprocess((val) => {
+      if (typeof val === 'string') return val.toLowerCase() === 'true';
+      return Boolean(val);
+    }, z.boolean())
+    .default(false),
+  LOGISTICS_RECONCILIATION_INTERVAL_MS: z.coerce.number().min(5000).max(3600000).default(120000),
+
+  // YouPI-PG Payment Gateway Integration
+  YOUPI_ENABLED: z
+    .preprocess((val) => {
+      if (typeof val === 'string') return val.toLowerCase() === 'true';
+      return Boolean(val);
+    }, z.boolean())
+    .default(false),
+  YOUPI_API_URL: z.string().url().default('http://127.0.0.1:6100'),
+  YOUPI_MERCHANT_ID: z.string().optional().default(''),
+  YOUPI_MERCHANT_API_KEY: z.string().optional().default(''),
+  YOUPI_WEBHOOK_SECRET: z.string().optional().default(''),
+  YOUPI_RETURN_URL: z.string().optional().default('http://localhost:5173/checkout/complete'),
+  YOUPI_MODE: z.enum(['mock', 'sandbox', 'live']).default('mock'),
+
   // Redis Cache
   REDIS_URL: z.string().optional(),
 }).superRefine((data, ctx) => {
