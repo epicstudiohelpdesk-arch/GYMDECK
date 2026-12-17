@@ -46,11 +46,16 @@ import {
   LoggedWorkoutSet,
 } from '../../src/services/ai/types';
 
-const BG = '#F4F5F7';
-const CARD_DARK = '#FFFFFF';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD_DARK = M_COLORS.surface;
+const LIME = M_COLORS.lime;
+const LIME_INK = M_COLORS.limeInk;
+const INK = M_COLORS.darkInk;
+const LAV_INK = M_COLORS.lavenderInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 const EXERCISES: ExerciseType[] = [
   'SQUAT',
@@ -225,7 +230,7 @@ export default function AiRepCounterScreen() {
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>AI Pose & Rep Coach</Text>
           <View style={styles.offlinePill}>
-            <Activity size={11} color={LIME} />
+            <Activity size={11} color={LIME_INK} />
             <Text style={styles.offlineText}>BiLSTM + MediaPipe Offline</Text>
           </View>
         </View>
@@ -238,7 +243,7 @@ export default function AiRepCounterScreen() {
         >
           <MessageSquare
             size={18}
-            color={section === 'chat' ? BG : WHITE}
+            color={section === 'chat' ? INK : WHITE}
           />
         </TouchableOpacity>
       </View>
@@ -291,11 +296,11 @@ export default function AiRepCounterScreen() {
               style={[styles.exPill, autoClassify && styles.exPillAuto]}
               onPress={() => setAutoClassify((v) => !v)}
             >
-              <Sparkles size={13} color={autoClassify ? BG : LIME} />
+              <Sparkles size={13} color={autoClassify ? INK : LIME_INK} />
               <Text
                 style={[
                   styles.exPillText,
-                  autoClassify && { color: BG },
+                  autoClassify && { color: INK },
                 ]}
               >
                 Auto-Classify {autoClassify ? 'ON' : 'OFF'}
@@ -341,12 +346,12 @@ export default function AiRepCounterScreen() {
             >
               <Camera
                 size={14}
-                color={trackingMode === 'CAMERA' ? BG : MUTED}
+                color={trackingMode === 'CAMERA' ? M_COLORS.white : MUTED}
               />
               <Text
                 style={[
                   styles.modeBtnText,
-                  trackingMode === 'CAMERA' && { color: BG },
+                  trackingMode === 'CAMERA' && { color: M_COLORS.white },
                 ]}
               >
                 Camera HUD
@@ -362,12 +367,12 @@ export default function AiRepCounterScreen() {
             >
               <Activity
                 size={14}
-                color={trackingMode === 'SIMULATION' ? BG : MUTED}
+                color={trackingMode === 'SIMULATION' ? M_COLORS.white : MUTED}
               />
               <Text
                 style={[
                   styles.modeBtnText,
-                  trackingMode === 'SIMULATION' && { color: BG },
+                  trackingMode === 'SIMULATION' && { color: M_COLORS.white },
                 ]}
               >
                 Kinematic Pacer
@@ -410,7 +415,7 @@ export default function AiRepCounterScreen() {
                 </CameraView>
               ) : (
                 <View style={styles.permBox}>
-                  <Camera size={32} color={LIME} />
+                  <Camera size={32} color={LAV_INK} />
                   <Text style={styles.permTitle}>Camera Access Required</Text>
                   <Text style={styles.permSub}>
                     Allow camera to overlay joint angles in real time.
@@ -430,13 +435,13 @@ export default function AiRepCounterScreen() {
                     cx={75}
                     cy={75}
                     r={58}
-                    stroke="#282B30"
+                    stroke={M_COLORS.surfaceMuted}
                     strokeWidth={10}
                     fill="none"
                   />
                   <Path
                     d="M 28 110 A 58 58 0 1 1 122 110"
-                    stroke={LIME}
+                    stroke={LAV_INK}
                     strokeWidth={10}
                     strokeLinecap="round"
                     fill="none"
@@ -488,11 +493,11 @@ export default function AiRepCounterScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.resetBtn} onPress={handleReset}>
-                <RotateCcw size={18} color={BG} />
+                <RotateCcw size={18} color={INK} />
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.saveSetBtn} onPress={handleSaveSet}>
-                <CheckCircle2 size={18} color={BG} />
+                <CheckCircle2 size={18} color={INK} />
                 <Text style={styles.saveSetText}>Save Set</Text>
               </TouchableOpacity>
             </View>
@@ -555,7 +560,7 @@ export default function AiRepCounterScreen() {
                 <Text
                   style={[
                     styles.msgText,
-                    msg.sender === 'user' && { color: BG, fontWeight: '600' },
+                    msg.sender === 'user' && { color: INK, fontWeight: '600' },
                   ]}
                 >
                   {msg.text}
@@ -604,7 +609,7 @@ export default function AiRepCounterScreen() {
               style={styles.sendBtn}
               onPress={() => handleSendChat()}
             >
-              <Send size={18} color={BG} />
+              <Send size={18} color={INK} />
             </TouchableOpacity>
           </View>
         </View>
@@ -622,20 +627,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E2024',
+    borderBottomColor: M_COLORS.border,
   },
   iconBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerCenter: { alignItems: 'center' },
   headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
   offlinePill: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
-  offlineText: { color: LIME, fontSize: 11, fontWeight: '600' },
+  offlineText: { color: LIME_INK, fontSize: 11, fontWeight: '600' },
   topTabs: {
     flexDirection: 'row',
     gap: 8,
@@ -647,25 +654,29 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 14,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
   },
-  topTabActive: { backgroundColor: LIME },
+  topTabActive: { backgroundColor: LIME, borderColor: LIME },
   topTabText: { color: MUTED, fontSize: 12, fontWeight: '700' },
-  topTabTextActive: { color: BG },
+  topTabTextActive: { color: INK },
   scrollContent: { padding: 16, gap: 14 },
   exPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: 14,
   },
-  exPillAuto: { backgroundColor: LIME },
-  exPillActive: { backgroundColor: WHITE },
+  exPillAuto: { backgroundColor: LIME, borderColor: LIME },
+  exPillActive: { backgroundColor: INK, borderColor: INK },
   exPillText: { color: WHITE, fontSize: 12, fontWeight: '700' },
-  exPillTextActive: { color: BG },
+  exPillTextActive: { color: M_COLORS.white },
   modeRow: { flexDirection: 'row', gap: 10 },
   modeBtn: {
     flex: 1,
@@ -674,16 +685,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     paddingVertical: 10,
     borderRadius: 14,
   },
-  modeBtnActive: { backgroundColor: WHITE },
+  modeBtnActive: { backgroundColor: INK, borderColor: INK },
   modeBtnText: { color: MUTED, fontSize: 12, fontWeight: '700' },
   hudContainer: {
     height: 240,
     borderRadius: 24,
     overflow: 'hidden',
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
   },
   cameraView: { flex: 1 },
   cameraHudOverlay: {
@@ -707,7 +722,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: LIME },
-  liveTagText: { color: WHITE, fontSize: 11, fontWeight: '700' },
+  liveTagText: { color: M_COLORS.white, fontSize: 11, fontWeight: '700' },
   flipBtn: {
     width: 36,
     height: 36,
@@ -724,7 +739,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   angleHudVal: { color: LIME, fontSize: 22, fontWeight: '800' },
-  angleHudLbl: { color: WHITE, fontSize: 11, fontWeight: '600' },
+  angleHudLbl: { color: M_COLORS.white, fontSize: 11, fontWeight: '600' },
   permBox: {
     flex: 1,
     alignItems: 'center',
@@ -741,7 +756,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     marginTop: 4,
   },
-  permBtnText: { color: BG, fontSize: 13, fontWeight: '800' },
+  permBtnText: { color: INK, fontSize: 13, fontWeight: '800' },
   pacerBox: {
     flex: 1,
     alignItems: 'center',
@@ -750,7 +765,7 @@ const styles = StyleSheet.create({
   },
   pacerCenter: { position: 'absolute', alignItems: 'center' },
   pacerAngle: { color: WHITE, fontSize: 28, fontWeight: '800' },
-  pacerStage: { color: LIME, fontSize: 12, fontWeight: '800' },
+  pacerStage: { color: LAV_INK, fontSize: 12, fontWeight: '800' },
   telemetryCard: {
     backgroundColor: LIME,
     borderRadius: 24,
@@ -768,7 +783,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.7,
   },
-  teleCount: { color: BG, fontSize: 42, fontWeight: '900', lineHeight: 46 },
+  teleCount: { color: INK, fontSize: 42, fontWeight: '900', lineHeight: 46 },
   teleRight: { alignItems: 'flex-end', gap: 6 },
   telePill: {
     backgroundColor: 'rgba(18,19,21,0.12)',
@@ -776,29 +791,29 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 12,
   },
-  telePillText: { color: BG, fontSize: 12, fontWeight: '800' },
+  telePillText: { color: INK, fontSize: 12, fontWeight: '800' },
   burnPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: BG,
+    backgroundColor: INK,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 12,
   },
-  burnText: { color: WHITE, fontSize: 12, fontWeight: '700' },
+  burnText: { color: M_COLORS.white, fontSize: 12, fontWeight: '700' },
   cueBanner: {
     backgroundColor: 'rgba(18,19,21,0.1)',
     borderRadius: 12,
     padding: 10,
-    color: BG,
+    color: INK,
     fontSize: 13,
     fontWeight: '700',
   },
   controlsRow: { flexDirection: 'row', gap: 8 },
   playBtn: {
     flex: 1.2,
-    backgroundColor: BG,
+    backgroundColor: INK,
     borderRadius: 14,
     paddingVertical: 12,
     flexDirection: 'row',
@@ -806,7 +821,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  playBtnText: { color: WHITE, fontSize: 14, fontWeight: '800' },
+  playBtnText: { color: M_COLORS.white, fontSize: 14, fontWeight: '800' },
   resetBtn: {
     width: 48,
     backgroundColor: 'rgba(18,19,21,0.14)',
@@ -816,7 +831,7 @@ const styles = StyleSheet.create({
   },
   saveSetBtn: {
     flex: 1,
-    backgroundColor: WHITE,
+    backgroundColor: M_COLORS.white,
     borderRadius: 14,
     paddingVertical: 12,
     flexDirection: 'row',
@@ -824,25 +839,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  saveSetText: { color: BG, fontSize: 14, fontWeight: '800' },
+  saveSetText: { color: INK, fontSize: 14, fontWeight: '800' },
   detailCard: {
     backgroundColor: CARD_DARK,
     borderRadius: 22,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     padding: 16,
     gap: 8,
   },
   detailTitle: { color: WHITE, fontSize: 15, fontWeight: '700' },
-  detailSub: { color: '#D1D5DB', fontSize: 13, lineHeight: 18 },
+  detailSub: { color: MUTED, fontSize: 13, lineHeight: 18 },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: M_COLORS.border,
   },
   setName: { color: WHITE, fontSize: 14, fontWeight: '600' },
   setSub: { color: MUTED, fontSize: 12, marginTop: 2 },
-  setCal: { color: LIME, fontSize: 14, fontWeight: '800' },
+  setCal: { color: LIME_INK, fontSize: 14, fontWeight: '800' },
   chatContainer: { flex: 1 },
   chatList: { padding: 16, gap: 10 },
   msgBubble: {
@@ -854,19 +871,19 @@ const styles = StyleSheet.create({
   msgUser: { backgroundColor: LIME, alignSelf: 'flex-end' },
   msgText: { color: WHITE, fontSize: 13, lineHeight: 19 },
   quickQ: {
-    backgroundColor: '#282B30',
+    backgroundColor: M_COLORS.surfaceElevated,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 14,
   },
-  quickQText: { color: '#E5E7EB', fontSize: 12, fontWeight: '600' },
+  quickQText: { color: M_COLORS.textSecondary, fontSize: 12, fontWeight: '600' },
   chatBar: {
     flexDirection: 'row',
     gap: 8,
     paddingHorizontal: 16,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#1E2024',
+    borderTopColor: M_COLORS.border,
     backgroundColor: BG,
   },
   chatInput: {

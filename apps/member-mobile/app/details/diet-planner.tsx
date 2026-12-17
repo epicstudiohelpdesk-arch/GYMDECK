@@ -22,12 +22,14 @@ import { SyncOutbox } from '../../src/services/storage/syncOutbox';
 import { analyzeMealText, saveMealLog } from '../../src/services/offlineFoodAi';
 import type { MealType } from '../../src/services/ai/types';
 
-const BG = '#F4F5F7';
-const CARD = '#FFFFFF';
-const BORDER = '#E5E7EB';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS, M_RADII } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD = M_COLORS.surface;
+const BORDER = M_COLORS.border;
+const LIME = M_COLORS.lime;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 type MealSlot = 'Breakfast' | 'Lunch' | 'Dinner' | 'Snacks';
 
@@ -208,7 +210,7 @@ export default function DietPlannerScreen() {
             />
           </View>
           <TouchableOpacity style={styles.primaryBtn} onPress={handleAdd}>
-            <Plus size={16} color={BG} />
+            <Plus size={16} color={M_COLORS.darkInk} />
             <Text style={styles.primaryBtnText}>Add to {slot}</Text>
           </TouchableOpacity>
         </View>
@@ -218,7 +220,7 @@ export default function DietPlannerScreen() {
           return (
             <View key={s} style={styles.card}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Utensils size={15} color={LIME} />
+                <Utensils size={15} color={M_COLORS.limeInk} />
                 <Text style={styles.cardTitle}>{s}</Text>
               </View>
               {slotItems.length === 0 ? (
@@ -235,7 +237,7 @@ export default function DietPlannerScreen() {
                     <TouchableOpacity
                       onPress={() => handleLogToday(it)}
                       style={{
-                        backgroundColor: 'rgba(212, 247, 78, 0.14)',
+                        backgroundColor: M_COLORS.limeSoft,
                         paddingHorizontal: 9,
                         paddingVertical: 5,
                         borderRadius: 8,
@@ -244,8 +246,8 @@ export default function DietPlannerScreen() {
                         gap: 4,
                       }}
                     >
-                      <CheckCircle2 size={13} color={LIME} />
-                      <Text style={{ color: LIME, fontSize: 11, fontWeight: '700' }}>
+                      <CheckCircle2 size={13} color={M_COLORS.limeInk} />
+                      <Text style={{ color: M_COLORS.limeInk, fontSize: 11, fontWeight: '700' }}>
                         Log
                       </Text>
                     </TouchableOpacity>
@@ -284,7 +286,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: BORDER,
   },
-  tag: { color: LIME, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
+  tag: { color: M_COLORS.limeInk, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
   headerTitle: { color: WHITE, fontSize: 16, fontWeight: '800' },
   scroll: { padding: 16, gap: 12 },
   summaryCard: {
@@ -298,7 +300,7 @@ const styles = StyleSheet.create({
   summaryTitle: { color: WHITE, fontSize: 15, fontWeight: '800' },
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },
   stat: { alignItems: 'center' },
-  statVal: { color: LIME, fontSize: 18, fontWeight: '800' },
+  statVal: { color: M_COLORS.lavenderInk, fontSize: 18, fontWeight: '800' },
   statLbl: { color: MUTED, fontSize: 11 },
   disclaimer: { color: MUTED, fontSize: 11 },
   card: {
@@ -313,18 +315,18 @@ const styles = StyleSheet.create({
   slotRow: { flexDirection: 'row', gap: 6 },
   slotChip: {
     flex: 1,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: M_RADII.pill,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: BORDER,
   },
   slotChipActive: { backgroundColor: LIME, borderColor: LIME },
   slotText: { color: MUTED, fontSize: 11.5, fontWeight: '700' },
-  slotTextActive: { color: BG, fontWeight: '800' },
+  slotTextActive: { color: M_COLORS.darkInk, fontWeight: '800' },
   input: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     borderWidth: 1,
     borderColor: BORDER,
     borderRadius: 12,
@@ -336,14 +338,14 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   primaryBtn: {
     backgroundColor: LIME,
-    borderRadius: 12,
-    paddingVertical: 12,
+    borderRadius: M_RADII.pill,
+    paddingVertical: 13,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
-  primaryBtnText: { color: BG, fontSize: 13.5, fontWeight: '800' },
+  primaryBtnText: { color: M_COLORS.darkInk, fontSize: 13.5, fontWeight: '800' },
   emptyText: { color: MUTED, fontSize: 12 },
   itemRow: {
     flexDirection: 'row',

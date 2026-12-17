@@ -25,6 +25,7 @@ import {
 } from 'react-native';
 import { ArrowLeft, MapPin, Search, Sparkles, X } from 'lucide-react-native';
 import { SHOP_COLORS } from './shopTokens';
+import { M_COLORS } from '../../theme/memberTheme';
 
 interface ShopSearchBarProps {
   isSearchOpen: boolean;
@@ -141,7 +142,7 @@ export const ShopSearchBar = React.memo(function ShopSearchBar({
           <View style={[styles.dockIconWrap, hasApplied && styles.dockIconWrapActive]}>
             <Search
               size={17}
-              color={hasApplied ? '#FFFFFF' : SHOP_COLORS.ink}
+              color={hasApplied ? M_COLORS.darkInk : M_COLORS.text}
               strokeWidth={2.3}
             />
           </View>
@@ -311,35 +312,24 @@ const styles = StyleSheet.create({
   dockWrapper: {
     paddingHorizontal: 16,
     paddingTop: 2,
-    paddingBottom: 10,
-    backgroundColor: SHOP_COLORS.bg,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F2F4',
+    paddingBottom: 12,
+    backgroundColor: M_COLORS.bg,
   },
   dockBar: {
     height: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#F4F5F8',
-    borderRadius: 15,
+    backgroundColor: M_COLORS.surface,
+    borderRadius: 16,
     paddingHorizontal: 10,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
   },
   dockBarActiveFilter: {
-    backgroundColor: '#FFFFFF',
-    borderColor: SHOP_COLORS.ink,
+    backgroundColor: M_COLORS.surfaceElevated,
+    borderColor: M_COLORS.lime,
     borderWidth: 1.5,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#0F172A',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.06,
-        shadowRadius: 8,
-      },
-      android: { elevation: 2 },
-    }),
   },
   dockBarPressed: {
     opacity: 0.88,
@@ -349,22 +339,22 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: M_COLORS.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E8EAEE',
+    borderColor: M_COLORS.border,
   },
   dockIconWrapActive: {
-    backgroundColor: SHOP_COLORS.ink,
-    borderColor: SHOP_COLORS.ink,
+    backgroundColor: M_COLORS.lime,
+    borderColor: M_COLORS.lime,
   },
   dockTextRegion: {
     flex: 1,
     justifyContent: 'center',
   },
   dockAppliedText: {
-    color: SHOP_COLORS.ink,
+    color: M_COLORS.text,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -374,13 +364,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   tickerPrefix: {
-    color: SHOP_COLORS.inkMuted,
+    color: M_COLORS.textMuted,
     fontSize: 14,
     fontWeight: '500',
   },
   tickerHint: {
     flexShrink: 1,
-    color: SHOP_COLORS.inkSecondary,
+    color: M_COLORS.textSecondary,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -388,7 +378,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#EEF0F4',
+    backgroundColor: M_COLORS.lavender,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -396,13 +386,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: SHOP_COLORS.greenBg,
+    backgroundColor: M_COLORS.limeSoft,
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
   scopeBadgeMiniText: {
-    color: SHOP_COLORS.greenAction,
+    color: M_COLORS.limeInk,
     fontSize: 10.5,
     fontWeight: '800',
   },

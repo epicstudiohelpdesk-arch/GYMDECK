@@ -1,7 +1,7 @@
 /**
  * GymDeck Member Mobile - Gym Machine Classifier & Video Tutorial Screen
  * Ported from GYMDECK_AI_ML_MODEL/Gym-Machines-Classifier-main
- * Styled in Matte Charcoal (#121315) + Volt-Lime (#D4F74E) + White Bento UI
+ * Styled in Obsidian Charcoal (#121315) + Volt-Lime (#D5EC60) + Soft Lavender (#C7B8FA) Bento UI
  */
 
 import React, { useState, useRef } from 'react';
@@ -44,12 +44,16 @@ import {
   GymMachineCategory,
   MachinePredictionResult,
 } from '../../src/services/ai/types';
+import { M_COLORS } from '../../src/theme/memberTheme';
 
-const BG = '#F4F5F7';
-const CARD_DARK = '#FFFFFF';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+const BG = M_COLORS.bg;
+const CARD_DARK = M_COLORS.surface;
+const LIME = M_COLORS.lime;
+const LIME_INK = M_COLORS.limeInk;
+const INK = M_COLORS.darkInk;
+const LAV_INK = M_COLORS.lavenderInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 const VISUAL_CUES = [
   'Lat Pulldown',
@@ -159,7 +163,7 @@ export default function AiEquipmentScreen() {
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>Machine Classifier AI</Text>
           <View style={styles.offlinePill}>
-            <Sparkles size={11} color={LIME} />
+            <Sparkles size={11} color={LIME_INK} />
             <Text style={styles.offlineText}>16-Class Offline CNN</Text>
           </View>
         </View>
@@ -181,25 +185,25 @@ export default function AiEquipmentScreen() {
             onPress={handleOpenCamera}
             activeOpacity={0.82}
           >
-            <View style={[styles.actionIcon, { backgroundColor: BG }]}>
+            <View style={[styles.actionIcon, { backgroundColor: INK }]}>
               <Camera size={22} color={LIME} />
             </View>
-            <Text style={[styles.actionTitle, { color: BG }]}>Scan Camera</Text>
+            <Text style={[styles.actionTitle, { color: INK }]}>Scan Camera</Text>
             <Text style={[styles.actionSub, { color: '#343A26' }]}>
               Live Viewfinder
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.actionCard, { backgroundColor: WHITE }]}
+            style={[styles.actionCard, { backgroundColor: M_COLORS.lavender }]}
             onPress={handleUploadGallery}
             activeOpacity={0.82}
           >
-            <View style={[styles.actionIcon, { backgroundColor: LIME }]}>
-              <ImageIcon size={22} color={BG} />
+            <View style={[styles.actionIcon, { backgroundColor: M_COLORS.white }]}>
+              <ImageIcon size={22} color={M_COLORS.darkInk} />
             </View>
-            <Text style={[styles.actionTitle, { color: BG }]}>Upload Photo</Text>
-            <Text style={[styles.actionSub, { color: '#5A606B' }]}>
+            <Text style={[styles.actionTitle, { color: M_COLORS.darkInk }]}>Upload Photo</Text>
+            <Text style={[styles.actionSub, { color: '#3F3859' }]}>
               From Library
             </Text>
           </TouchableOpacity>
@@ -259,7 +263,7 @@ export default function AiEquipmentScreen() {
 
         {isScanning && (
           <View style={styles.loadingCard}>
-            <ActivityIndicator color={LIME} />
+            <ActivityIndicator color={LAV_INK} />
             <Text style={styles.loadingText}>
               Running EfficientNet-B0 class probabilities...
             </Text>
@@ -360,7 +364,7 @@ export default function AiEquipmentScreen() {
                     style={styles.exChip}
                     onPress={() => router.push('/details/exercise-library' as any)}
                   >
-                    <Dumbbell size={13} color={LIME} />
+                    <Dumbbell size={13} color={LAV_INK} />
                     <Text style={styles.exChipText}>{ex!.name}</Text>
                   </TouchableOpacity>
                 ))}
@@ -421,7 +425,7 @@ export default function AiEquipmentScreen() {
                 onPress={() => setSelectedMachine(m)}
               >
                 {thumb && (
-                  <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: '#F4F5F7', padding: 4, marginRight: 10, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: M_COLORS.offWhite, padding: 4, marginRight: 10, alignItems: 'center', justifyContent: 'center' }}>
                     <Image
                       source={thumb}
                       style={{ width: '100%', height: '100%' }}
@@ -444,7 +448,7 @@ export default function AiEquipmentScreen() {
                   <Text
                     style={[
                       styles.selectBadgeText,
-                      active && { color: BG },
+                      active && { color: INK },
                     ]}
                   >
                     {active ? 'Viewing' : 'Inspect'}
@@ -476,7 +480,7 @@ export default function AiEquipmentScreen() {
                 style={styles.camShutter}
                 onPress={handleSnapLiveCamera}
               >
-                <Camera size={26} color={BG} />
+                <Camera size={26} color={INK} />
               </TouchableOpacity>
             </View>
           </CameraView>
@@ -495,13 +499,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E2024',
+    borderBottomColor: M_COLORS.border,
   },
   iconBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -509,7 +515,7 @@ const styles = StyleSheet.create({
   headerCenter: { alignItems: 'center' },
   headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
   offlinePill: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
-  offlineText: { color: LIME, fontSize: 11, fontWeight: '600' },
+  offlineText: { color: LIME_INK, fontSize: 11, fontWeight: '600' },
   scrollContent: { padding: 16, gap: 14 },
   actionRow: { flexDirection: 'row', gap: 12 },
   actionCard: { flex: 1, borderRadius: 22, padding: 16, gap: 8 },
@@ -522,13 +528,22 @@ const styles = StyleSheet.create({
   },
   actionTitle: { fontSize: 15, fontWeight: '800' },
   actionSub: { fontSize: 12, fontWeight: '600' },
-  cueCard: { backgroundColor: CARD_DARK, borderRadius: 22, padding: 16, gap: 10 },
+  cueCard: {
+    backgroundColor: CARD_DARK,
+    borderRadius: 22,
+    padding: 16,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
+  },
   cueTitle: { color: WHITE, fontSize: 13, fontWeight: '700' },
   cueRow: { flexDirection: 'row', gap: 8 },
   cueInput: {
     flex: 1,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     paddingHorizontal: 12,
     paddingVertical: 10,
     color: WHITE,
@@ -540,14 +555,16 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     justifyContent: 'center',
   },
-  classifyBtnText: { color: BG, fontSize: 13, fontWeight: '800' },
+  classifyBtnText: { color: INK, fontSize: 13, fontWeight: '800' },
   cueChip: {
-    backgroundColor: '#282B30',
+    backgroundColor: M_COLORS.surfaceElevated,
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 11,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
   },
-  cueChipText: { color: '#D1D5DB', fontSize: 12, fontWeight: '600' },
+  cueChipText: { color: M_COLORS.textSecondary, fontSize: 12, fontWeight: '600' },
   previewWrap: {
     borderRadius: 20,
     overflow: 'hidden',
@@ -585,33 +602,40 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: BG,
+    backgroundColor: INK,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 10,
   },
   predBadgeText: { color: LIME, fontSize: 12, fontWeight: '800' },
   predCanon: { color: '#343A26', fontSize: 11, fontWeight: '700' },
-  predName: { color: BG, fontSize: 19, fontWeight: '800' },
+  predName: { color: INK, fontSize: 19, fontWeight: '800' },
   altChip: {
     backgroundColor: 'rgba(18,19,21,0.12)',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 10,
   },
-  altChipText: { color: BG, fontSize: 11, fontWeight: '700' },
-  detailCard: { backgroundColor: CARD_DARK, borderRadius: 22, padding: 16, gap: 10 },
+  altChipText: { color: INK, fontSize: 11, fontWeight: '700' },
+  detailCard: {
+    backgroundColor: CARD_DARK,
+    borderRadius: 22,
+    padding: 16,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
+  },
   detailTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   typePill: {
-    backgroundColor: '#282B30',
+    backgroundColor: M_COLORS.lavenderSoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 9,
   },
-  typePillText: { color: LIME, fontSize: 11, fontWeight: '800' },
+  typePillText: { color: LAV_INK, fontSize: 11, fontWeight: '800' },
   targetText: { color: MUTED, fontSize: 12, fontWeight: '600' },
   machineTitle: { color: WHITE, fontSize: 18, fontWeight: '800' },
-  machineDesc: { color: '#D1D5DB', fontSize: 13, lineHeight: 19 },
+  machineDesc: { color: M_COLORS.textSecondary, fontSize: 13, lineHeight: 19 },
   videoBtn: {
     backgroundColor: LIME,
     borderRadius: 14,
@@ -622,63 +646,76 @@ const styles = StyleSheet.create({
     gap: 8,
     marginVertical: 4,
   },
-  videoBtnText: { color: BG, fontSize: 14, fontWeight: '800' },
+  videoBtnText: { color: INK, fontSize: 14, fontWeight: '800' },
   subHeading: { color: WHITE, fontSize: 13, fontWeight: '700', marginTop: 4 },
   stepRow: { flexDirection: 'row', gap: 8 },
-  stepNum: { color: LIME, fontSize: 13, fontWeight: '800' },
-  stepText: { flex: 1, color: '#D1D5DB', fontSize: 13, lineHeight: 18 },
+  stepNum: { color: LIME_INK, fontSize: 13, fontWeight: '800' },
+  stepText: { flex: 1, color: M_COLORS.textSecondary, fontSize: 13, lineHeight: 18 },
   safetyBox: {
     flexDirection: 'row',
     gap: 8,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     padding: 12,
     borderRadius: 14,
     alignItems: 'flex-start',
   },
-  safetyText: { flex: 1, color: '#FBBF24', fontSize: 12, lineHeight: 17 },
+  safetyText: { flex: 1, color: M_COLORS.warning, fontSize: 12, lineHeight: 17 },
   exChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 12,
   },
   exChipText: { color: WHITE, fontSize: 12, fontWeight: '600' },
-  catalogCard: { backgroundColor: CARD_DARK, borderRadius: 22, padding: 16, gap: 12 },
+  catalogCard: {
+    backgroundColor: CARD_DARK,
+    borderRadius: 22,
+    padding: 16,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
+  },
   detailTitle: { color: WHITE, fontSize: 15, fontWeight: '700' },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
   searchInput: { flex: 1, color: WHITE, fontSize: 13 },
   filterPill: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: 12,
   },
   filterPillActive: { backgroundColor: LIME },
   filterText: { color: MUTED, fontSize: 12, fontWeight: '700' },
-  filterTextActive: { color: BG },
+  filterTextActive: { color: INK },
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: M_COLORS.border,
   },
-  listRowActive: { backgroundColor: 'rgba(212,247,78,0.06)', borderRadius: 12, paddingHorizontal: 8 },
+  listRowActive: { backgroundColor: M_COLORS.limeSoft, borderRadius: 12, paddingHorizontal: 8 },
   listName: { color: WHITE, fontSize: 14, fontWeight: '700' },
   listSub: { color: MUTED, fontSize: 12, marginTop: 2 },
   selectBadge: {
-    backgroundColor: '#282B30',
+    backgroundColor: M_COLORS.surfaceElevated,
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 10,

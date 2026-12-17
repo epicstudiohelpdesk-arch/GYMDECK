@@ -1,5 +1,6 @@
 /**
- * GymDeck Member Mobile - Document Vault Screen
+ * GymDeck Member Mobile — Document Vault Screen
+ * Obsidian Command Shell + Warm Bone Encryption Banner + Lavender Document Cards
  */
 
 import React, { useState } from 'react';
@@ -11,25 +12,22 @@ import {
   TouchableOpacity,
   Alert,
   RefreshControl,
+  ActivityIndicator,
+  StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  ArrowLeft,
   FileText,
-  Download,
   ShieldCheck,
-  Calendar,
   ExternalLink,
 } from 'lucide-react-native';
-import { useTheme } from '../../src/theme';
 import { useDocuments, useGetDocumentSecureUrl } from '../../src/hooks';
-import { SkeletonLoader, EmptyState } from '../../src/components';
 import { MemberDocument } from '../../src/types';
+import { MemberSubHeader } from '../../src/components/common/MemberChrome';
+import { M_COLORS, M_RADII } from '../../src/theme/memberTheme';
 
 export default function DocumentsScreen() {
-  const { colors, radii, spacing } = useTheme();
-  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { data: documents, isLoading, refetch, isRefetching } = useDocuments();
   const getSecureUrlMutation = useGetDocumentSecureUrl();
   const [openingDocId, setOpeningDocId] = useState<string | null>(null);
@@ -37,13 +35,13 @@ export default function DocumentsScreen() {
   const handleOpenDocument = async (doc: MemberDocument) => {
     setOpeningDocId(doc.id);
     try {
-      const { signedUrl } = await getSecureUrlMutation.mutateAsync(doc.id);
+      await getSecureUrlMutation.mutateAsync(doc.id);
       Alert.alert(
         'Authorized Document Access',
         `Secure viewing session generated for:\n"${doc.title}"\n\nAccess expires in 10 minutes.`,
-        [{ text: 'Close', style: 'cancel' }]
+        [{ text: 'Close', style: 'cancel' }],
       );
-    } catch (err) {
+    } catch {
       Alert.alert('Error', 'Unable to retrieve document authorization from server.');
     } finally {
       setOpeningDocId(null);
@@ -52,46 +50,30 @@ export default function DocumentsScreen() {
 
   if (isLoading && !documents) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-        <View style={{ padding: spacing.lg }}>
-          <SkeletonLoader height={36} width={160} style={{ marginBottom: 20 }} />
-          <SkeletonLoader height={90} borderRadius={16} style={{ marginBottom: 14 }} />
-          <SkeletonLoader height={90} borderRadius={16} />
-        </View>
-      </SafeAreaView>
+      <View style={[styles.root, styles.center]}>
+        <StatusBar barStyle="dark-content" />
+        <ActivityIndicator size="large" color={M_COLORS.lavenderInk} />
+      </View>
     );
   }
 
   const docList = documents || [];
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-      <View
-        style={[
-          styles.topBar,
-          {
-            backgroundColor: colors.surface,
-            borderBottomColor: colors.border,
-            paddingHorizontal: spacing.lg,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <ArrowLeft size={20} color={colors.textPrimary} />
-        </TouchableOpacity>
+    <View style={styles.root}>
+      <StatusBar barStyle="dark-content" />
 
-        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
-          Document Vault
-        </Text>
-      </View>
+      <MemberSubHeader
+        eyebrow="RECORDS"
+        title="Document Vault"
+        topInset={insets.top}
+      />
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { padding: spacing.lg }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 20, 32) },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -99,26 +81,29 @@ export default function DocumentsScreen() {
             onRefresh={() => {
               void refetch();
             }}
-            tintColor={colors.brand.primary}
-            colors={[colors.brand.primary]}
+            tintColor={M_COLORS.lavenderInk}
           />
         }
       >
-        <View style={[styles.vaultNotice, { backgroundColor: colors.surfaceSubtle, borderRadius: radii.md }]}>
-          <ShieldCheck size={16} color={colors.status.success} />
-          <Text style={[styles.vaultNoticeText, { color: colors.textSecondary }]}>
+        <View style={styles.vaultNotice}>
+          <ShieldCheck size={17} color={M_COLORS.mintDeep} />
+          <Text style={styles.vaultNoticeText}>
             All membership contracts, tax invoices, and waivers are encrypted and authorized by your gym.
           </Text>
         </View>
 
         {docList.length === 0 ? (
-          <EmptyState
-            icon={<FileText size={32} color={colors.brand.primary} />}
-            title="No Documents Available"
-            description="You currently have no issued documents or agreements in your vault."
-          />
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyCircle}>
+              <FileText size={28} color={M_COLORS.darkInk} />
+            </View>
+            <Text style={styles.emptyTitle}>No Documents Available</Text>
+            <Text style={styles.emptyDesc}>
+              You currently have no issued documents or agreements in your vault.
+            </Text>
+          </View>
         ) : (
-          <View style={[styles.docsList, { gap: spacing.md }]}>
+          <View style={styles.docsList}>
             {docList.map((doc) => {
               const formattedDate = new Date(doc.createdAt).toLocaleDateString('en-US', {
                 month: 'short',
@@ -127,39 +112,19 @@ export default function DocumentsScreen() {
               });
 
               return (
-                <View
-                  key={doc.id}
-                  style={[
-                    styles.docCard,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      borderRadius: radii.lg,
-                      padding: spacing.lg,
-                    },
-                  ]}
-                >
+                <View key={doc.id} style={styles.docCard}>
                   <View style={styles.docTopRow}>
-                    <View style={[styles.docIconPill, { backgroundColor: colors.surfaceSubtle }]}>
-                      <FileText size={20} color={colors.brand.primary} />
+                    <View style={styles.docIconPill}>
+                      <FileText size={20} color={M_COLORS.darkInk} />
                     </View>
 
                     <View style={styles.docMainInfo}>
-                      <Text style={[styles.docTitle, { color: colors.textPrimary }]}>
-                        {doc.title}
-                      </Text>
+                      <Text style={styles.docTitle}>{doc.title}</Text>
                       <View style={styles.docMetaRow}>
-                        <View
-                          style={[
-                            styles.typeBadge,
-                            { backgroundColor: colors.surfaceSubtle, borderRadius: radii.sm },
-                          ]}
-                        >
-                          <Text style={[styles.typeText, { color: colors.brand.secondary }]}>
-                            {doc.documentType}
-                          </Text>
+                        <View style={styles.typeBadge}>
+                          <Text style={styles.typeText}>{doc.documentType}</Text>
                         </View>
-                        <Text style={[styles.metaText, { color: colors.textMuted }]}>
+                        <Text style={styles.metaText}>
                           {doc.fileSizeText} · {formattedDate}
                         </Text>
                       </View>
@@ -168,19 +133,13 @@ export default function DocumentsScreen() {
 
                   <TouchableOpacity
                     onPress={() => handleOpenDocument(doc)}
-                    style={[
-                      styles.viewBtn,
-                      {
-                        backgroundColor: colors.surfaceSubtle,
-                        borderColor: colors.border,
-                        borderRadius: radii.md,
-                      },
-                    ]}
+                    style={styles.viewBtn}
                     accessibilityRole="button"
                     accessibilityLabel={`View document: ${doc.title}`}
+                    activeOpacity={0.82}
                   >
-                    <ExternalLink size={15} color={colors.brand.primary} />
-                    <Text style={[styles.viewBtnText, { color: colors.brand.primary }]}>
+                    <ExternalLink size={15} color={M_COLORS.darkInk} strokeWidth={2.3} />
+                    <Text style={styles.viewBtnText}>
                       {openingDocId === doc.id ? 'Authorizing...' : 'View Secure File'}
                     </Text>
                   </TouchableOpacity>
@@ -189,100 +148,135 @@ export default function DocumentsScreen() {
             })}
           </View>
         )}
-
-        <View style={{ height: spacing.xl }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
+    backgroundColor: M_COLORS.bg,
   },
-  topBar: {
-    flexDirection: 'row',
+  center: {
     alignItems: 'center',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-  },
-  backBtn: {
-    padding: 6,
-    marginRight: 10,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
+    justifyContent: 'center',
   },
   scrollContent: {
-    flexGrow: 1,
+    paddingHorizontal: 18,
+    paddingTop: 6,
   },
   vaultNotice: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    gap: 8,
+    backgroundColor: M_COLORS.bone,
+    borderRadius: 16,
+    padding: 13,
+    gap: 10,
     marginBottom: 16,
   },
   vaultNoticeText: {
-    fontSize: 12,
-    lineHeight: 16,
     flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: M_COLORS.boneInk,
+    lineHeight: 17.5,
+  },
+  emptyCard: {
+    backgroundColor: M_COLORS.surface,
+    borderRadius: M_RADII.xl,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
+    padding: 28,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  emptyCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: M_COLORS.lavender,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: M_COLORS.text,
+  },
+  emptyDesc: {
+    fontSize: 13.5,
+    color: M_COLORS.textSecondary,
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 19,
   },
   docsList: {
-    width: '100%',
+    gap: 12,
   },
   docCard: {
-    width: '100%',
+    backgroundColor: M_COLORS.surface,
     borderWidth: 1,
+    borderColor: M_COLORS.border,
+    borderRadius: M_RADII.lg,
+    padding: 16,
+    gap: 14,
   },
   docTopRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
-    marginBottom: 14,
   },
   docIconPill: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    justifyContent: 'center',
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: M_COLORS.lavender,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   docMainInfo: {
     flex: 1,
   },
   docTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 4,
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: M_COLORS.text,
   },
   docMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginTop: 4,
   },
   typeBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    backgroundColor: M_COLORS.surfaceElevated,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   typeText: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    color: M_COLORS.lavenderInk,
   },
   metaText: {
-    fontSize: 11,
+    fontSize: 11.5,
+    color: M_COLORS.textSecondary,
   },
   viewBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderWidth: 1,
-    gap: 6,
+    gap: 7,
+    backgroundColor: M_COLORS.lime,
+    borderRadius: M_RADII.pill,
+    paddingVertical: 11,
   },
   viewBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: M_COLORS.darkInk,
   },
 });

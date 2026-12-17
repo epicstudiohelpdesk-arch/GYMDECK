@@ -1,6 +1,6 @@
 /**
- * GymDeck Member Mobile - Check-in Pass ("GO!") Screen
- * Matte Charcoal (#121315) + Volt-Lime (#D4F74E) + Crisp White (#FFFFFF)
+ * GymDeck Member Mobile — Check-in Pass ("GO!") Tab
+ * Obsidian Charcoal (#121315) + Volt-Lime Gate Pass + Lavender & Bone Bento Info
  */
 
 import React from 'react';
@@ -17,6 +17,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QrCode, RefreshCw, ShieldCheck, MapPin, Clock } from 'lucide-react-native';
 import { useCheckInPass, useMemberDashboard } from '../../../src/hooks';
 import { useAuthStore } from '../../../src/store';
+import { GradientPanel } from '../../../src/components/common/MemberChrome';
+import { M_COLORS, M_RADII, M_SHADOW } from '../../../src/theme/memberTheme';
 
 export default function CheckInScreen() {
   const insets = useSafeAreaInsets();
@@ -25,12 +27,16 @@ export default function CheckInScreen() {
   const { data: qrPass, refetch, isRefetching } = useCheckInPass();
 
   const topPad = Math.max(insets.top + 8, 20);
-  const bottomPad = 24;
+  const bottomPad = 28;
 
   const memberName = dashboard?.member?.fullName || authUser?.fullName || 'GymDeck Member';
-  const memberCode = qrPass?.memberCode || dashboard?.member?.id?.slice(0, 8).toUpperCase() || 'MEM-2026';
-  const gymName = qrPass?.gymName || dashboard?.gym?.name || 'Flagship Gym';
-  const passToken = qrPass?.passToken || 'GD-PASS-ACTIVE-2026';
+  const memberCode =
+    qrPass?.memberCode || dashboard?.member?.id?.slice(0, 8).toUpperCase() || 'MEM-PASS';
+  const gymName = qrPass?.gymName || dashboard?.gym?.name || 'No Gym Connected';
+  const passToken = qrPass?.passToken || 'GD-PASS-UNLINKED';
+  const lastCheckin = dashboard?.attendanceSummary?.lastCheckin
+    ? new Date(dashboard.attendanceSummary.lastCheckin).toLocaleString()
+    : 'No check-ins recorded';
 
   return (
     <View style={styles.root}>
@@ -43,10 +49,13 @@ export default function CheckInScreen() {
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor="#D4F74E" />
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => { refetch(); }}
+            tintColor={M_COLORS.limeInk}
+          />
         }
       >
-        {/* Header */}
         <View style={styles.headerRow}>
           <View>
             <Text style={styles.eyebrow}>ACCESS PASS</Text>
@@ -54,25 +63,30 @@ export default function CheckInScreen() {
           </View>
           <View style={styles.activePill}>
             <View style={styles.activeDot} />
-            <Text style={styles.activeText}>ACTIVE</Text>
+            <Text style={styles.activeText}>
+              {dashboard?.gym?.name ? 'ACTIVE' : 'READY'}
+            </Text>
           </View>
         </View>
 
-        {/* Volt-Lime & White Pass Card */}
-        <View style={styles.passCard}>
+        {/* Volt-Lime & White QR Gate Pass Card */}
+        <GradientPanel
+          colors={[M_COLORS.lime, M_COLORS.limeEnd]}
+          borderRadius={M_RADII.xl}
+          style={styles.passCard}
+        >
           <View style={styles.passTop}>
-            <View>
-              <Text style={styles.passGym}>{gymName}</Text>
-              <Text style={styles.passMember}>{memberName}</Text>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={styles.passGym} numberOfLines={1}>{gymName}</Text>
+              <Text style={styles.passMember} numberOfLines={1}>{memberName}</Text>
             </View>
             <View style={styles.codeBadge}>
               <Text style={styles.codeBadgeText}>{memberCode}</Text>
             </View>
           </View>
 
-          {/* High-Contrast QR Box */}
           <View style={styles.qrFrame}>
-            <QrCode size={172} color="#111318" strokeWidth={1.6} />
+            <QrCode size={172} color={M_COLORS.darkInk} strokeWidth={1.6} />
             <Text style={styles.tokenText} numberOfLines={1}>
               {passToken}
             </Text>
@@ -83,29 +97,31 @@ export default function CheckInScreen() {
             onPress={() => refetch()}
             activeOpacity={0.85}
           >
-            <RefreshCw size={16} color="#111318" strokeWidth={2.3} />
+            <RefreshCw size={16} color={M_COLORS.lime} strokeWidth={2.3} />
             <Text style={styles.refreshBtnText}>Refresh Entry Pass</Text>
           </TouchableOpacity>
-        </View>
+        </GradientPanel>
 
-        {/* Info Bento Row */}
+        {/* Info Bento Row (Lavender + Bone Tactile Tiles) */}
         <View style={styles.infoRow}>
-          <View style={styles.infoCard}>
-            <MapPin size={18} color="#3F6212" />
+          <View style={[styles.infoCard, { backgroundColor: M_COLORS.lavenderSoft }]}>
+            <MapPin size={18} color={M_COLORS.darkInk} />
             <Text style={styles.infoLabel}>Location</Text>
             <Text style={styles.infoVal} numberOfLines={1}>
               {gymName}
             </Text>
           </View>
-          <View style={styles.infoCard}>
-            <Clock size={18} color="#3F6212" />
+          <View style={[styles.infoCard, { backgroundColor: M_COLORS.bone }]}>
+            <Clock size={18} color={M_COLORS.coral} />
             <Text style={styles.infoLabel}>Last Check-in</Text>
-            <Text style={styles.infoVal}>Today, 07:15 AM</Text>
+            <Text style={styles.infoVal} numberOfLines={1}>
+              {lastCheckin}
+            </Text>
           </View>
         </View>
 
         <View style={styles.securityNote}>
-          <ShieldCheck size={16} color="#3F6212" />
+          <ShieldCheck size={16} color={M_COLORS.limeInk} />
           <Text style={styles.securityText}>
             Scan this pass at the front desk or turnstile to log your daily visit.
           </Text>
@@ -118,7 +134,7 @@ export default function CheckInScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F4F5F7',
+    backgroundColor: M_COLORS.bg,
   },
   scrollContent: {
     paddingHorizontal: 18,
@@ -127,47 +143,45 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   eyebrow: {
-    color: '#4D7C0F',
+    color: M_COLORS.limeInk,
     fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.2,
+    fontWeight: '800',
+    letterSpacing: 1.4,
   },
   title: {
-    color: '#111318',
+    color: M_COLORS.text,
     fontSize: 26,
-    fontWeight: '800',
+    fontWeight: '900',
     letterSpacing: -0.5,
     marginTop: 2,
   },
   activePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ECFCCB',
+    backgroundColor: M_COLORS.limeSoft,
     borderWidth: 1,
-    borderColor: '#BEF264',
+    borderColor: 'rgba(213, 236, 96, 0.35)',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 999,
+    borderRadius: M_RADII.pill,
     gap: 6,
   },
   activeDot: {
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: '#4D7C0F',
+    backgroundColor: M_COLORS.limeInk,
   },
   activeText: {
-    color: '#3F6212',
+    color: M_COLORS.limeInk,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.6,
   },
   passCard: {
-    backgroundColor: '#D4F74E',
-    borderRadius: 28,
     padding: 20,
     marginBottom: 14,
   },
@@ -175,34 +189,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 18,
+    marginBottom: 16,
   },
   passGym: {
-    color: 'rgba(17, 19, 24, 0.7)',
+    color: 'rgba(18, 19, 21, 0.72)',
     fontSize: 12,
     fontWeight: '700',
   },
   passMember: {
-    color: '#111318',
+    color: M_COLORS.darkInk,
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '900',
     letterSpacing: -0.4,
     marginTop: 2,
   },
   codeBadge: {
-    backgroundColor: '#111318',
-    paddingHorizontal: 10,
+    backgroundColor: M_COLORS.darkInk,
+    paddingHorizontal: 11,
     paddingVertical: 5,
-    borderRadius: 10,
+    borderRadius: M_RADII.pill,
   },
   codeBadgeText: {
-    color: '#D4F74E',
+    color: M_COLORS.lime,
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '800',
     letterSpacing: 0.5,
   },
   qrFrame: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: M_COLORS.white,
     borderRadius: 22,
     paddingVertical: 24,
     paddingHorizontal: 16,
@@ -211,9 +225,9 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   tokenText: {
-    color: '#71717A',
+    color: M_COLORS.boneMuted,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
     marginTop: 10,
     letterSpacing: 0.8,
   },
@@ -221,15 +235,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(17, 19, 24, 0.1)',
-    borderRadius: 14,
+    backgroundColor: M_COLORS.darkInk,
+    borderRadius: M_RADII.pill,
     paddingVertical: 13,
     gap: 8,
   },
   refreshBtnText: {
-    color: '#111318',
+    color: M_COLORS.offWhite,
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   infoRow: {
     flexDirection: 'row',
@@ -238,37 +252,35 @@ const styles = StyleSheet.create({
   },
   infoCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
     borderRadius: 20,
-    padding: 14,
+    padding: 15,
   },
   infoLabel: {
-    color: '#6B7280',
+    color: 'rgba(18, 19, 21, 0.65)',
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
     marginTop: 8,
   },
   infoVal: {
-    color: '#111318',
-    fontSize: 14,
-    fontWeight: '700',
+    color: M_COLORS.darkInk,
+    fontSize: 13.5,
+    fontWeight: '900',
     marginTop: 2,
   },
   securityNote: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: M_COLORS.surface,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 16,
+    borderColor: M_COLORS.border,
+    borderRadius: 18,
     padding: 14,
     gap: 10,
+    ...M_SHADOW.card,
   },
   securityText: {
     flex: 1,
-    color: '#52525B',
+    color: M_COLORS.textSecondary,
     fontSize: 12.5,
     lineHeight: 18,
   },

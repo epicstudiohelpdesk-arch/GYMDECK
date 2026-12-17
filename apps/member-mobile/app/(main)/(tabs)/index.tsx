@@ -1,75 +1,133 @@
 /**
- * GymDeck Member Mobile - Home / Body Tracker Dashboard
- * Matches the two-state light anatomical Body Tracker + Yearly Stats + Your Workouts design:
- *  - Top Hero: Interactive BodyTrackerHero (toggles seamlessly between Body Tracker overview
- *    with staggered muscle recovery cards and Focused Muscle view like Chest + 52% Remaining)
- *  - Middle: Yearly Stats card with "See All" pill and 5 vertical pill bars (Jan-May)
- *  - Bottom: Your Workouts horizontal cards (Warm Up, Chest Press) with play buttons & progress
+ * GymDeck Member Mobile - Redesigned Personal Fitness Command Centre (Home Tab)
+ * Integrates the unmodified 3D Z-Anatomy human model prominently alongside
+ * adaptive daily fitness status, AI nutrition, training discovery, body progress,
+ * weekly activity, conditional GymDeck Connect, and verified marketplace preview.
  */
 
-import React, { useMemo, useState, useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  StatusBar,
   ActivityIndicator,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
   useWindowDimensions,
-  Image,
-  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
-import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'react-native-svg';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { AlertCircle, RefreshCw } from 'lucide-react-native';
+import { M_COLORS } from '../../../src/theme/memberTheme';
+
 import {
-  ChevronRight,
-  Play,
-  Footprints,
-  Utensils,
-  Sparkles,
-  QrCode,
-} from 'lucide-react-native';
-import { useMemberDashboard, useWorkouts } from '../../../src/hooks';
+  useBodyMeasurements,
+  useMemberDashboard,
+  useMilestones,
+  useNetworkStatus,
+  useWeightHistory,
+  useWorkoutHistory,
+  useWorkouts,
+} from '../../../src/hooks';
+import { useAuthStore } from '../../../src/store';
+import { useNutritionStore } from '../../../src/store/nutritionStore';
+import { FastAppStorage } from '../../../src/services/storage/FastAppStorage';
 import { getTodayMealTotals } from '../../../src/services/offlineFoodAi';
-import { PoseCoachService } from '../../../src/services/ai/poseCoachService';
 import { StepsyService } from '../../../src/services/stepsyService';
+import { OpenGymEngine, type OpenGymRoutine } from '../../../src/services/opengym/openGymEngine';
+import { EXERCISE_DATABASE } from '../../../src/services/ai/exerciseDbService';
 import {
-  BodyTrackerHero,
-  type TrackerMuscleId,
-} from '../../../src/components/BodyTrackerHero';
+  TransformationMediaService,
+  type TransformationMediaRecord,
+} from '../../../src/services/media/TransformationMediaService';
+import { memberShopService } from '../../../src/services/api/memberShopService';
+import {
+  BodyProgressSection,
+  DailyFitnessOverview,
+  GymConnectSection,
+  HomeHeader,
+  NutritionHomeSection,
+  ShopPreviewSection,
+  WeeklyActivitySection,
+  WorkoutDiscoverySection,
+  type AdaptivePrimaryAction,
+  type DailyActivityBar,
+} from '../../../src/components/home';
 
-const WARMUP_THUMB = require('../../../assets/tutorials/split_squat_with_dumbbells_0.png');
-const CHEST_PRESS_THUMB = require('../../../assets/tutorials/dumbbell_bench_press_0.png');
+type HomeSectionKey =
+  | 'training'
+  | 'nutrition'
+  | 'progress'
+  | 'activity'
+  | 'gym'
+  | 'shop';
 
-const YEARLY_BARS = [
-  { month: 'Jan', ratio: 0.68 },
-  { month: 'Feb', ratio: 0.96 },
-  { month: 'Mar', ratio: 0.56 },
-  { month: 'Apr', ratio: 0.62 },
-  { month: 'May', ratio: 0.72 },
-];
+const DISMISS_GYM_CONNECT_KEY = 'gymdeck_dismiss_gym_connect_v1';
+const ONBOARDING_PROFILE_KEY = 'member_onboarding_profile_v1';
 
 export default function MemberDashboardScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { data: dashboard, isLoading, refetch, isRefetching } = useMemberDashboard();
-  const { data: workouts } = useWorkouts();
 
-  const [heroMode, setHeroMode] = useState<'tracker' | 'focus'>('tracker');
-  const [selectedMuscle, setSelectedMuscle] = useState<TrackerMuscleId>('Torso');
-  const [isInteractingWith3D, setIsInteractingWith3D] = useState(false);
-  const [activeMonth, setActiveMonth] = useState<string>('Feb');
-  const [mealCalories, setMealCalories] = useState(0);
+  const { user, activeGymId, isOnboarded } = useAuthStore();
+  const network = useNetworkStatus();
+  const isOffline = !network.isConnected;
+  const {
+    data: dashboard,
+    isLoading,
+    isError,
+    refetch,
+    isRefetching,
+  } = useMemberDashboard();
+  const { data: workouts } = useWorkouts();
+  const { data: workoutHistory } = useWorkoutHistory();
+  const { data: weightHistory } = useWeightHistory();
+  const { data: bodyMeasurements } = useBodyMeasurements();
+  const { data: milestones } = useMilestones();
+
+  const {
+    targetCalories,
+    targetProtein,
+    targetCarbs,
+    targetFat,
+    getDailySummary,
+  } = useNutritionStore();
+
+  const {
+    data: shopPreview,
+    isLoading: isShopLoading,
+    refetch: refetchShop,
+  } = useQuery({
+    queryKey: ['member', 'shop', 'home-preview'],
+    queryFn: () =>
+      memberShopService.listStorefront({
+        scope: 'ALL',
+        sort: 'RELEVANCE',
+        limit: 6,
+      }),
+    staleTime: 1000 * 60 * 5,
+    enabled: !isOffline,
+  });
+
   const [stepsCount, setStepsCount] = useState(() => StepsyService.getTodayEntry().steps);
+  const [offlineMealTotals, setOfflineMealTotals] = useState(() => getTodayMealTotals());
+  const [openGymState, setOpenGymState] = useState(() => OpenGymEngine.getState());
+  const [transformPhotos, setTransformPhotos] = useState<TransformationMediaRecord[]>(() =>
+    TransformationMediaService.listPhotos(),
+  );
+  const [gymBannerDismissed, setGymBannerDismissed] = useState<boolean>(
+    () => FastAppStorage.getBoolean(DISMISS_GYM_CONNECT_KEY) ?? false,
+  );
 
   useFocusEffect(
     useCallback(() => {
-      setMealCalories(getTodayMealTotals().calories);
-      PoseCoachService.getTodayBurnedCalories();
+      setOfflineMealTotals(getTodayMealTotals());
+      setOpenGymState(OpenGymEngine.getState());
+      setTransformPhotos(TransformationMediaService.listPhotos());
       setStepsCount(StepsyService.getTodayEntry().steps);
       StepsyService.syncHardwarePedometer().then((res) => {
         setStepsCount(res.today.steps);
@@ -83,299 +141,396 @@ export default function MemberDashboardScreen() {
     });
   }, []);
 
-  const bestDateLabel = useMemo(() => {
-    const streak = dashboard?.attendanceSummary?.currentStreak ?? 0;
-    if (streak > 0) return `${streak} Day Streak`;
-    return '25 November';
-  }, [dashboard?.attendanceSummary?.currentStreak]);
+  const onboardingProfile = useMemo(() => {
+    const raw = FastAppStorage.getString(ONBOARDING_PROFILE_KEY);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as { heightCm?: number; weightKg?: number };
+    } catch {
+      return null;
+    }
+  }, []);
 
-  const workoutCards = useMemo(() => {
-    const firstTitle = workouts?.[0]?.title || 'Warm Up';
-    const secondTitle = workouts?.[1]?.title || 'Chest Press';
-    return [
-      {
-        id: workouts?.[0]?.id || 'warmup',
-        title: firstTitle.length > 16 ? 'Warm Up' : firstTitle,
-        thumb: WARMUP_THUMB,
-        progress: 0.66,
-      },
-      {
-        id: workouts?.[1]?.id || 'chest-press',
-        title: secondTitle.length > 16 ? 'Chest Press' : secondTitle,
-        thumb: CHEST_PRESS_THUMB,
-        progress: 0.42,
-      },
-    ];
-  }, [workouts]);
+  const firstName = useMemo(() => {
+    const full = dashboard?.member?.fullName || user?.fullName;
+    if (!full) return null;
+    return full.trim().split(/\s+/)[0] || null;
+  }, [dashboard?.member?.fullName, user?.fullName]);
 
-  const topPad = Math.max(insets.top + 8, 20);
-  const contentWidth = Math.min(width, 460);
+  const isConnectedToGym = Boolean(
+    activeGymId || user?.gymId || dashboard?.gym?.id,
+  );
 
-  if (isLoading && !dashboard) {
+  // Consolidate nutrition from MMKV store + offline food diary
+  const nutritionSummary = useMemo(() => {
+    const storeSummary = getDailySummary();
+    const calories = Math.max(storeSummary.consumedCalories, offlineMealTotals.calories);
+    const protein = Math.max(storeSummary.consumedProtein, Math.round(offlineMealTotals.proteinG));
+    const carbs = Math.max(storeSummary.consumedCarbs, Math.round(offlineMealTotals.carbsG));
+    const fat = Math.max(storeSummary.consumedFat, Math.round(offlineMealTotals.fatG));
+    return {
+      calories,
+      protein,
+      carbs,
+      fat,
+      mealsCount: storeSummary.meals.length + offlineMealTotals.count,
+    };
+  }, [getDailySummary, offlineMealTotals]);
+
+  const activeOpenGymRoutine: OpenGymRoutine | null = useMemo(() => {
+    const draftRaw = FastAppStorage.getString('opengym_active_draft_v1');
+    if (!draftRaw) return null;
+    try {
+      const draft = JSON.parse(draftRaw);
+      if (!draft?.routineId) return null;
+      return (
+        openGymState.routines.find((r) => r.id === draft.routineId) || null
+      );
+    } catch {
+      return null;
+    }
+  }, [openGymState]);
+
+  const todayWorkout = dashboard?.todayWorkout || workouts?.[0];
+
+  const workoutsCompletedToday = useMemo(() => {
+    const todayKey = new Date().toISOString().split('T')[0];
+    const apiToday = (workoutHistory || []).filter((w) =>
+      w.date?.startsWith(todayKey),
+    ).length;
+    const localToday = (openGymState.history || []).filter((l) =>
+      l.startedAt?.startsWith(todayKey),
+    ).length;
+    return apiToday + localToday;
+  }, [workoutHistory, openGymState.history]);
+
+  // Adaptive Primary Action & Contextual Greeting Subtitle
+  const primaryAction: AdaptivePrimaryAction = useMemo(() => {
+    if (!isOnboarded) {
+      return {
+        label: 'Complete Fitness Setup',
+        contextTitle: 'Finish your fitness profile',
+        contextSubtitle:
+          'Add your basic metrics so workouts and nutrition targets adapt to you.',
+        onPress: () => router.push('/(onboarding)/setup' as any),
+      };
+    }
+    if (activeOpenGymRoutine) {
+      return {
+        label: 'Continue Workout',
+        contextTitle: `${activeOpenGymRoutine.name} in progress`,
+        contextSubtitle: 'Pick up right where you left off in your current session.',
+        onPress: () => router.push('/details/opengym-session' as any),
+      };
+    }
+    if (todayWorkout) {
+      return {
+        label: 'Start Workout',
+        contextTitle: todayWorkout.title,
+        contextSubtitle: `${todayWorkout.exerciseCount} exercises · ~${todayWorkout.estimatedMinutes} min scheduled today`,
+        onPress: () =>
+          router.push({
+            pathname: '/details/workout-session' as any,
+            params: { workoutId: todayWorkout.id },
+          }),
+      };
+    }
+    if (workoutsCompletedToday > 0) {
+      return {
+        label: 'Explore Recovery',
+        contextTitle: 'Session complete for today',
+        contextSubtitle: 'Review muscle recovery or log a high-protein meal.',
+        onPress: () => router.push('/details/gymmane-bodymap' as any),
+      };
+    }
+    return {
+      label: 'Create Workout Plan',
+      contextTitle: 'Ready to make progress today?',
+      contextSubtitle:
+        'Build a custom routine or tap any muscle below to explore exercises.',
+      onPress: () => router.push('/details/opengym-planner' as any),
+    };
+  }, [
+    isOnboarded,
+    activeOpenGymRoutine,
+    todayWorkout,
+    workoutsCompletedToday,
+    router,
+  ]);
+
+  // Weekly 7-day activity computed strictly from real workoutHistory + OpenGym logs
+  const weeklyActivity = useMemo(() => {
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const today = new Date();
+    const bars: DailyActivityBar[] = [];
+    let totalSessions = 0;
+    let totalMinutes = 0;
+
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - offset);
+      const isoPrefix = d.toISOString().split('T')[0];
+
+      const apiItems = (workoutHistory || []).filter((w) =>
+        w.date?.startsWith(isoPrefix),
+      );
+      const localItems = (openGymState.history || []).filter((l) =>
+        l.startedAt?.startsWith(isoPrefix),
+      );
+
+      const mins =
+        apiItems.reduce((sum, w) => sum + (w.durationMinutes || 0), 0) +
+        localItems.reduce((sum, l) => sum + Math.round((l.durationSec || 0) / 60), 0);
+
+      totalSessions += apiItems.length + localItems.length;
+      totalMinutes += mins;
+
+      bars.push({
+        dayLabel: dayNames[d.getDay()],
+        minutes: mins,
+        isToday: offset === 0,
+      });
+    }
+
+    return {
+      bars,
+      totalSessions,
+      totalMinutes,
+      streak: dashboard?.attendanceSummary?.currentStreak ?? 0,
+    };
+  }, [workoutHistory, openGymState.history, dashboard?.attendanceSummary?.currentStreak]);
+
+  // Adaptive Recommended Exercises (tailored to gym access & home/bodyweight preference)
+  const { recommendedExercises, recommendationContext } = useMemo(() => {
+    if (!isConnectedToGym && !todayWorkout) {
+      const homeSet = EXERCISE_DATABASE.filter(
+        (ex) => ex.equipment === 'Bodyweight' || ex.equipment === 'Dumbbells',
+      ).slice(0, 6);
+      return {
+        recommendedExercises: homeSet,
+        recommendationContext: 'Home & bodyweight friendly',
+      };
+    }
+    return {
+      recommendedExercises: EXERCISE_DATABASE.slice(0, 6),
+      recommendationContext: 'Matched to your training profile',
+    };
+  }, [isConnectedToGym, todayWorkout]);
+
+  // Rule-based adaptive section ordering (Home leads directly with Progress Hero + Your Plan)
+  const sectionOrder: HomeSectionKey[] = useMemo(() => {
+    if (!isOnboarded) {
+      return ['training', 'progress', 'nutrition', 'activity', 'gym', 'shop'];
+    }
+    if (isConnectedToGym) {
+      return ['training', 'gym', 'nutrition', 'progress', 'activity', 'shop'];
+    }
+    const trackingNutritionOrWeight =
+      nutritionSummary.mealsCount > 0 || (weightHistory?.length ?? 0) > 0;
+    if (trackingNutritionOrWeight && !todayWorkout) {
+      return ['nutrition', 'training', 'progress', 'activity', 'gym', 'shop'];
+    }
+    return ['training', 'nutrition', 'progress', 'activity', 'gym', 'shop'];
+  }, [isOnboarded, isConnectedToGym, nutritionSummary.mealsCount, weightHistory?.length, todayWorkout]);
+
+  const latestWeight = weightHistory && weightHistory.length > 0 ? weightHistory[0] : null;
+  const latestMeasurement =
+    bodyMeasurements && bodyMeasurements.length > 0 ? bodyMeasurements[0] : null;
+  const latestMilestone = milestones && milestones.length > 0 ? milestones[0] : null;
+  const heightCm = onboardingProfile?.heightCm ?? null;
+
+  const contentWidth = Math.min(width, 480);
+
+  const handleRefreshAll = useCallback(() => {
+    refetch();
+    if (!isOffline) refetchShop();
+  }, [refetch, refetchShop, isOffline]);
+
+  if (isLoading && !dashboard && !user) {
     return (
-      <View style={[styles.root, styles.loadingCenter]}>
+      <View style={[styles.root, styles.centerState]}>
         <StatusBar barStyle="dark-content" />
-        <ActivityIndicator size="large" color="#E06443" />
-        <Text style={styles.loadingText}>Loading Body Tracker...</Text>
+        <ActivityIndicator size="large" color={M_COLORS.lavenderInk} />
+        <Text style={styles.loadingText}>Loading your fitness dashboard...</Text>
       </View>
     );
   }
+
+  const renderSection = (key: HomeSectionKey) => {
+    switch (key) {
+      case 'nutrition':
+        return (
+          <NutritionHomeSection
+            key="nutrition"
+            caloriesConsumed={nutritionSummary.calories}
+            calorieTarget={targetCalories}
+            proteinG={nutritionSummary.protein}
+            proteinTargetG={targetProtein}
+            carbsG={nutritionSummary.carbs}
+            carbsTargetG={targetCarbs}
+            fatG={nutritionSummary.fat}
+            fatTargetG={targetFat}
+            mealsLoggedCount={nutritionSummary.mealsCount}
+            onScanMeal={() => router.push('/details/meal-tracker' as any)}
+            onVoiceLog={() => router.push('/details/meal-tracker' as any)}
+            onManualSearch={() => router.push('/details/meal-tracker' as any)}
+            onOpenFoodDiary={() => router.push('/details/meal-tracker' as any)}
+            onOpenDietPlan={() => router.push('/details/diet-planner' as any)}
+          />
+        );
+      case 'training':
+        return (
+          <WorkoutDiscoverySection
+            key="training"
+            activeOpenGymRoutine={activeOpenGymRoutine}
+            todayWorkout={todayWorkout}
+            allWorkouts={workouts}
+            openGymRoutines={openGymState.routines}
+            recommendedExercises={recommendedExercises}
+            recommendationContext={recommendationContext}
+            onContinueActiveWorkout={() => router.push('/details/opengym-session' as any)}
+            onStartTodayWorkout={(workout) =>
+              router.push({
+                pathname: '/details/workout-session' as any,
+                params: { workoutId: workout.id },
+              })
+            }
+            onStartOpenGymRoutine={(routine) =>
+              router.push({
+                pathname: '/details/opengym-session' as any,
+                params: { routineId: routine.id },
+              })
+            }
+            onBuildWorkoutPlan={() => router.push('/details/opengym-planner' as any)}
+            onOpenExerciseDetail={(ex) =>
+              router.push({
+                pathname: '/details/exercise-detail' as any,
+                params: { id: ex.id },
+              })
+            }
+            onOpenExerciseLibrary={() => router.push('/details/exercise-library' as any)}
+          />
+        );
+      case 'progress':
+        return (
+          <BodyProgressSection
+            key="progress"
+            latestWeight={latestWeight}
+            heightCm={heightCm}
+            latestMeasurement={latestMeasurement}
+            transformationPhotos={transformPhotos}
+            onOpenBodyAnalytics={() => router.push('/details/progress' as any)}
+            onOpenTransformation={() => router.push('/details/transformation' as any)}
+          />
+        );
+      case 'activity':
+        return (
+          <WeeklyActivitySection
+            key="activity"
+            weeklyBars={weeklyActivity.bars}
+            totalSessions={weeklyActivity.totalSessions}
+            totalMinutes={weeklyActivity.totalMinutes}
+            currentStreak={weeklyActivity.streak}
+            latestMilestone={latestMilestone}
+            onOpenAnalytics={() => router.push('/details/opengym-analytics' as any)}
+          />
+        );
+      case 'gym':
+        return (
+          <GymConnectSection
+            key="gym"
+            isConnectedToGym={isConnectedToGym}
+            isDismissed={gymBannerDismissed}
+            gym={dashboard?.gym}
+            membership={dashboard?.membership}
+            attendance={dashboard?.attendanceSummary}
+            dues={dashboard?.outstandingDues}
+            isLoadingGymData={isLoading}
+            isOffline={isOffline}
+            onConnectGym={() => router.push('/(onboarding)/gym-linking' as any)}
+            onDismiss={() => {
+              FastAppStorage.setBoolean(DISMISS_GYM_CONNECT_KEY, true);
+              setGymBannerDismissed(true);
+            }}
+            onOpenCheckIn={() => router.push('/(main)/(tabs)/check-in' as any)}
+            onOpenMembership={() => router.push('/(main)/(tabs)/membership' as any)}
+            onOpenPayments={() => router.push('/details/gym-payments' as any)}
+            onOpenAnnouncements={() => router.push('/details/notifications' as any)}
+          />
+        );
+      case 'shop':
+        return (
+          <ShopPreviewSection
+            key="shop"
+            products={shopPreview?.items || []}
+            isLoading={isShopLoading}
+            isOffline={isOffline}
+            onOpenShop={() => router.push('/(main)/(tabs)/shop' as any)}
+          />
+        );
+    }
+  };
 
   return (
     <View style={styles.root}>
       <StatusBar barStyle="dark-content" />
 
       <ScrollView
-        scrollEnabled={!isInteractingWith3D}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
-            onRefresh={() => {
-              refetch();
-            }}
-            tintColor="#E06443"
+            onRefresh={handleRefreshAll}
+            tintColor={M_COLORS.lavenderInk}
           />
         }
       >
-        {/* Top Interactive Muscle Anatomy Hero (Body Tracker <-> Muscle Focus) */}
-        <BodyTrackerHero
-          mode={heroMode}
-          selectedMuscle={selectedMuscle}
-          bestDateLabel={bestDateLabel}
-          onSelectMuscle={(id) => setSelectedMuscle(id)}
-          onToggleMode={(next) => setHeroMode(next)}
-          onOpenSettings={() => router.push('/(main)/(tabs)/profile' as any)}
-          onOpenAllResults={() => router.push('/details/progress' as any)}
-          onInteractionChange={setIsInteractingWith3D}
-          topPadding={topPad}
-          width={contentWidth}
-        />
+        <View style={[styles.centeredColumn, { maxWidth: contentWidth }]}>
+          {/* Section 01: Personalized Header */}
+          <HomeHeader
+            firstName={firstName}
+            avatarUrl={dashboard?.member?.avatarUrl || user?.avatarUrl}
+            unreadNotifications={dashboard?.unreadNotificationCount ?? 0}
+            isOffline={isOffline}
+            subtitle={
+              isConnectedToGym && dashboard?.gym?.name
+                ? `${dashboard.gym.name} · Ready to train`
+                : 'Ready to make progress today?'
+            }
+            topInset={insets.top}
+            onPressNotifications={() => router.push('/details/notifications' as any)}
+            onPressProfile={() => router.push('/(main)/(tabs)/profile' as any)}
+          />
 
-        {/* Subtle Quick View Pill Bar */}
-        <View style={styles.viewToggleRow}>
-          <TouchableOpacity
-            style={[
-              styles.viewPill,
-              heroMode === 'tracker' && styles.viewPillActive,
-            ]}
-            onPress={() => setHeroMode('tracker')}
-            activeOpacity={0.8}
-          >
-            <Text
-              style={[
-                styles.viewPillText,
-                heroMode === 'tracker' && styles.viewPillTextActive,
-              ]}
-            >
-              Body Tracker
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.viewPill,
-              heroMode === 'focus' && styles.viewPillActive,
-            ]}
-            onPress={() => {
-              if (heroMode === 'tracker' && selectedMuscle === 'Torso') {
-                setSelectedMuscle('Chest');
-              }
-              setHeroMode('focus');
-            }}
-            activeOpacity={0.8}
-          >
-            <Text
-              style={[
-                styles.viewPillText,
-                heroMode === 'focus' && styles.viewPillTextActive,
-              ]}
-            >
-              Muscle Focus ({selectedMuscle === 'Torso' && heroMode === 'tracker' ? 'Chest' : selectedMuscle})
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Middle Section: Yearly Stats Card */}
-        <View style={styles.sectionPad}>
-          <View style={styles.yearlyCard}>
-            <View style={styles.yearlyLeft}>
-              <Text style={styles.yearlyTitle}>Yearly Stats</Text>
-              <TouchableOpacity
-                style={styles.seeAllBtn}
-                onPress={() => router.push('/details/progress' as any)}
-                activeOpacity={0.82}
-              >
-                <Text style={styles.seeAllText}>See All</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.barsRow}>
-              {YEARLY_BARS.map((bar) => {
-                const isActive = bar.month === activeMonth;
-                const maxBarHeight = 86;
-                const barHeight = Math.round(maxBarHeight * bar.ratio);
-                const gradId = isActive ? 'coralBarGrad' : 'mutedBarGrad';
-
-                return (
-                  <TouchableOpacity
-                    key={bar.month}
-                    style={styles.barCol}
-                    activeOpacity={0.85}
-                    onPress={() => setActiveMonth(bar.month)}
-                  >
-                    <View style={styles.barTrack}>
-                      <Svg width={20} height={barHeight}>
-                        <Defs>
-                          <SvgLinearGradient
-                            id="coralBarGrad"
-                            x1="0"
-                            y1="0"
-                            x2="0"
-                            y2="1"
-                          >
-                            <Stop offset="0%" stopColor="#EF7148" />
-                            <Stop offset="100%" stopColor="#DC5229" />
-                          </SvgLinearGradient>
-                          <SvgLinearGradient
-                            id="mutedBarGrad"
-                            x1="0"
-                            y1="0"
-                            x2="0"
-                            y2="1"
-                          >
-                            <Stop offset="0%" stopColor="#CECAC7" />
-                            <Stop offset="100%" stopColor="#E9E5E2" />
-                          </SvgLinearGradient>
-                        </Defs>
-                        <Rect
-                          x="0"
-                          y="0"
-                          width={20}
-                          height={barHeight}
-                          rx={10}
-                          fill={`url(#${gradId})`}
-                        />
-                      </Svg>
-                    </View>
-                    <Text
-                      style={[
-                        styles.barMonth,
-                        isActive && styles.barMonthActive,
-                      ]}
-                    >
-                      {bar.month}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-
-        {/* Bottom Section: Your Workouts */}
-        <View style={styles.sectionPad}>
-          <View style={styles.workoutsHeader}>
-            <Text style={styles.workoutsTitle}>Your Workouts</Text>
+          {/* Non-blocking sync/error banner if remote dashboard failed */}
+          {isError && !isOffline && (
             <TouchableOpacity
-              style={styles.workoutsArrowBtn}
-              onPress={() => router.push('/(main)/(tabs)/workouts' as any)}
+              style={styles.errorBanner}
+              onPress={() => refetch()}
               activeOpacity={0.85}
-              accessibilityLabel="View all workouts"
             >
-              <ChevronRight size={15} color="#FFFFFF" strokeWidth={2.5} />
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.workoutsRow}>
-            {workoutCards.map((card) => (
-              <TouchableOpacity
-                key={card.id}
-                style={styles.workoutCard}
-                activeOpacity={0.88}
-                onPress={() =>
-                  router.push({
-                    pathname: '/details/workout-session' as any,
-                    params: { workoutId: card.id },
-                  })
-                }
-              >
-                <View style={styles.workoutImgWrap}>
-                  <Image
-                    source={card.thumb}
-                    style={styles.workoutImg}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.playCircle}>
-                    <Play
-                      size={11}
-                      color="#FFFFFF"
-                      fill="#FFFFFF"
-                      style={{ marginLeft: 1 }}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.workoutFooter}>
-                  <Text style={styles.workoutCardTitle} numberOfLines={1}>
-                    {card.title}
-                  </Text>
-                  <View style={styles.miniProgressTrack}>
-                    <View
-                      style={[
-                        styles.miniProgressFill,
-                        { width: `${Math.round(card.progress * 100)}%` },
-                      ]}
-                    />
-                  </View>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* Compact Light Utility Strip (Steps, Meal AI, AI Coach, Check-In) */}
-        <View style={[styles.sectionPad, { marginTop: 14 }]}>
-          <View style={styles.quickStrip}>
-            <TouchableOpacity
-              style={styles.quickPill}
-              onPress={() => router.push('/details/steps-tracker' as any)}
-              activeOpacity={0.8}
-            >
-              <Footprints size={14} color="#46C152" />
-              <Text style={styles.quickPillText}>
-                {stepsCount.toLocaleString()} steps
+              <AlertCircle size={15} color={M_COLORS.coralHot} />
+              <Text style={styles.errorBannerText}>
+                Could not sync latest server data. Tap to retry.
               </Text>
+              <RefreshCw size={13} color={M_COLORS.coralHot} />
             </TouchableOpacity>
+          )}
 
-            <TouchableOpacity
-              style={styles.quickPill}
-              onPress={() => router.push('/details/meal-tracker' as any)}
-              activeOpacity={0.8}
-            >
-              <Utensils size={14} color="#E06443" />
-              <Text style={styles.quickPillText}>{mealCalories} kcal</Text>
-            </TouchableOpacity>
+          {/* Section 02: Daily Fitness Overview */}
+          <DailyFitnessOverview
+            stepsCount={stepsCount}
+            caloriesConsumed={nutritionSummary.calories}
+            calorieTarget={targetCalories}
+            workoutsCompletedToday={workoutsCompletedToday}
+            primaryAction={primaryAction}
+            onPressSteps={() => router.push('/details/steps-tracker' as any)}
+            onPressNutrition={() => router.push('/details/meal-tracker' as any)}
+          />
 
-            <TouchableOpacity
-              style={styles.quickPill}
-              onPress={() => router.push('/details/ai-hub' as any)}
-              activeOpacity={0.8}
-            >
-              <Sparkles size={14} color="#1A1918" />
-              <Text style={styles.quickPillText}>AI Hub</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.quickPill}
-              onPress={() => router.push('/(main)/(tabs)/check-in' as any)}
-              activeOpacity={0.8}
-            >
-              <QrCode size={14} color="#1A1918" />
-              <Text style={styles.quickPillText}>Pass</Text>
-            </TouchableOpacity>
-          </View>
+          {/* Adaptive Sections 04 - 10 */}
+          {sectionOrder.map(renderSection)}
         </View>
       </ScrollView>
     </View>
@@ -385,220 +540,42 @@ export default function MemberDashboardScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F3EFEC',
+    backgroundColor: M_COLORS.bg,
   },
-  loadingCenter: {
+  centerState: {
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
   },
   loadingText: {
-    color: '#6C6865',
+    color: M_COLORS.textSecondary,
     fontSize: 14,
     fontWeight: '600',
   },
   scrollContent: {
-    paddingBottom: 26,
+    paddingBottom: 28,
+    alignItems: 'center',
   },
-  viewToggleRow: {
+  centeredColumn: {
+    width: '100%',
+  },
+  errorBanner: {
+    marginHorizontal: 18,
+    marginBottom: 10,
+    backgroundColor: M_COLORS.coralSoft,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(244, 81, 30, 0.35)',
     flexDirection: 'row',
-    alignSelf: 'center',
-    backgroundColor: '#E7E2DF',
-    borderRadius: 999,
-    padding: 3,
-    marginTop: 12,
-    marginBottom: 4,
-    gap: 4,
+    alignItems: 'center',
+    gap: 8,
   },
-  viewPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  viewPillActive: {
-    backgroundColor: '#FFFFFF',
-    ...Platform.select({
-      ios: {
-        shadowColor: '#8B7E77',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.12,
-        shadowRadius: 4,
-      },
-      android: { elevation: 2 },
-    }),
-  },
-  viewPillText: {
-    color: '#6E6A67',
+  errorBannerText: {
+    flex: 1,
     fontSize: 12,
     fontWeight: '600',
-  },
-  viewPillTextActive: {
-    color: '#1A1918',
-    fontWeight: '700',
-  },
-  sectionPad: {
-    paddingHorizontal: 18,
-    marginTop: 14,
-  },
-  yearlyCard: {
-    backgroundColor: '#EBE7E4',
-    borderRadius: 24,
-    paddingHorizontal: 18,
-    paddingVertical: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.7)',
-  },
-  yearlyLeft: {
-    justifyContent: 'space-between',
-    gap: 18,
-    paddingRight: 10,
-  },
-  yearlyTitle: {
-    color: '#1A1918',
-    fontSize: 16.5,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-  },
-  seeAllBtn: {
-    backgroundColor: '#6E6A67',
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 12,
-    alignSelf: 'flex-start',
-  },
-  seeAllText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '600',
-  },
-  barsRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    paddingLeft: 10,
-  },
-  barCol: {
-    alignItems: 'center',
-    gap: 8,
-  },
-  barTrack: {
-    height: 86,
-    justifyContent: 'flex-end',
-  },
-  barMonth: {
-    color: '#9C9693',
-    fontSize: 11.5,
-    fontWeight: '600',
-  },
-  barMonthActive: {
-    color: '#E06443',
-    fontWeight: '700',
-  },
-  workoutsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  workoutsTitle: {
-    color: '#1A1918',
-    fontSize: 21,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  workoutsArrowBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#1A1918',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  workoutsRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  workoutCard: {
-    flex: 1,
-    backgroundColor: '#E8E4E1',
-    borderRadius: 22,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.75)',
-  },
-  workoutImgWrap: {
-    height: 116,
-    backgroundColor: '#DEDAD6',
-    position: 'relative',
-  },
-  workoutImg: {
-    width: '100%',
-    height: '100%',
-  },
-  playCircle: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(130, 125, 120, 0.55)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  workoutFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    gap: 8,
-  },
-  workoutCardTitle: {
-    color: '#1A1918',
-    fontSize: 13,
-    fontWeight: '700',
-    flex: 1,
-  },
-  miniProgressTrack: {
-    width: 42,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#D2CECA',
-    overflow: 'hidden',
-  },
-  miniProgressFill: {
-    height: '100%',
-    borderRadius: 3,
-    backgroundColor: '#E06443',
-  },
-  quickStrip: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  quickPill: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#EBE7E4',
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    gap: 5,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.75)',
-  },
-  quickPillText: {
-    color: '#1A1918',
-    fontSize: 11,
-    fontWeight: '700',
+    color: M_COLORS.coralHot,
   },
 });

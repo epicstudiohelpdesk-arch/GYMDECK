@@ -41,11 +41,16 @@ import { ExerciseTutorialPlayer } from '../../src/components/ai/ExerciseTutorial
 import { FastAppStorage } from '../../src/services/storage';
 import { SyncOutbox } from '../../src/services/storage/syncOutbox';
 
-const BG = '#F4F5F7';
-const CARD_DARK = '#FFFFFF';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS, M_FONT, M_RADII, M_SHADOW } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD_DARK = M_COLORS.surface;
+const LIME = M_COLORS.lime;
+const LIME_INK = M_COLORS.limeInk;
+const INK = M_COLORS.darkInk;
+const LAV_INK = M_COLORS.lavenderInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 interface SessionExercise {
   exerciseId: string;
@@ -270,18 +275,15 @@ export default function OpenGymSessionScreen() {
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <StatusBar barStyle="dark-content" />
 
-      {/* Header */}
+      {/* Top Sticky "Your Workout" Hero Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
-          <ChevronLeft size={22} color={WHITE} />
+          <ChevronLeft size={22} color={INK} />
         </TouchableOpacity>
         <View style={styles.headerCenter}>
+          <Text style={styles.headerKicker}>YOUR WORKOUT</Text>
           <Text style={styles.headerTitle} numberOfLines={1}>
             {routine?.name ?? 'Guided Session'}
-          </Text>
-          <Text style={styles.headerSub}>
-            {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')} •{' '}
-            {totalVolume} {state.unit} vol {totalPrs > 0 ? `• ${totalPrs} PR` : ''}
           </Text>
         </View>
         <TouchableOpacity style={styles.finishPill} onPress={handleFinishSession}>
@@ -289,173 +291,202 @@ export default function OpenGymSessionScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Rest Timer Banner */}
-      {restRemaining > 0 && (
-        <View style={styles.restBanner}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Timer size={16} color={BG} />
-            <Text style={styles.restBannerText}>
-              Rest Timer: {Math.floor(restRemaining / 60)}:
-              {String(restRemaining % 60).padStart(2, '0')}
+      {/* Pure White Curved Sheet Telemetry Drawer */}
+      <View style={styles.drawerWrap}>
+        <View style={styles.grabHandle} />
+        <View style={styles.whiteSheet}>
+          <View style={styles.teleItem}>
+            <Text style={styles.teleLbl}>Elapsed</Text>
+            <Text style={[styles.teleSubVal, M_FONT.tabular]}>
+              {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
             </Text>
           </View>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TouchableOpacity
-              style={styles.restChip}
-              onPress={() => setRestRemaining((r) => r + 15)}
-            >
-              <Text style={styles.restChipText}>+15s</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.restChip}
-              onPress={() => setRestRemaining(0)}
-            >
-              <Text style={styles.restChipText}>Skip</Text>
-            </TouchableOpacity>
+          <View style={styles.teleDivider} />
+          <View style={styles.teleItem}>
+            <Text style={styles.teleLbl}>
+              {restRemaining > 0 ? 'Rest Timer' : 'Volume'}
+            </Text>
+            <Text style={[styles.teleHeroVal, M_FONT.tabular]}>
+              {restRemaining > 0
+                ? `${String(Math.floor(restRemaining / 60)).padStart(2, '0')}:${String(restRemaining % 60).padStart(2, '0')}`
+                : `${totalVolume} ${state.unit}`}
+            </Text>
+          </View>
+          <View style={styles.teleDivider} />
+          <View style={styles.teleItem}>
+            <Text style={styles.teleLbl}>PRs</Text>
+            <Text style={[styles.teleSubVal, M_FONT.tabular]}>{totalPrs}</Text>
           </View>
         </View>
-      )}
 
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: insets.bottom + 36 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        {exercises.map((ex, exIdx) => {
-          const isBarbell = ex.equipment.toLowerCase().includes('barbell');
-          const firstWeight = ex.sets[0]?.weight ?? 0;
-          const showTutorial = expandedTutorialId === ex.exerciseId;
-
-          return (
-            <View key={`${ex.exerciseId}_${exIdx}`} style={styles.exCard}>
-              <View style={styles.exHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.exTitle}>{ex.exerciseName}</Text>
-                  <Text style={styles.exHint}>{ex.progressionHint}</Text>
-                </View>
-
-                <TouchableOpacity
-                  style={styles.smallBtn}
-                  onPress={() =>
-                    setExpandedTutorialId(showTutorial ? null : ex.exerciseId)
-                  }
-                >
-                  <Eye size={14} color={LIME} />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.smallBtn}
-                  onPress={() => setSwapTargetIdx(exIdx)}
-                >
-                  <RefreshCw size={14} color={WHITE} />
-                </TouchableOpacity>
-              </View>
-
-              {isBarbell && firstWeight > 0 && (
-                <View style={styles.platePill}>
-                  <Dumbbell size={12} color={LIME} />
-                  <Text style={styles.platePillText}>
-                    Plate Math: {formatPlateText(firstWeight, activeGym)}
-                  </Text>
-                </View>
-              )}
-
-              {showTutorial && (
-                <ExerciseTutorialPlayer
-                  itemId={ex.exerciseId}
-                  height={200}
-                  instructions={ex.instructions}
-                  tips={ex.tips}
-                />
-              )}
-
-              {/* Set Table Header */}
-              <View style={styles.setHeaderRow}>
-                <Text style={[styles.colHdr, { width: 32 }]}>SET</Text>
-                <Text style={[styles.colHdr, { flex: 1 }]}>
-                  {state.unit.toUpperCase()}
-                </Text>
-                <Text style={[styles.colHdr, { flex: 1 }]}>REPS</Text>
-                <Text style={[styles.colHdr, { width: 52, textAlign: 'center' }]}>
-                  RIR
-                </Text>
-                <Text style={[styles.colHdr, { width: 42, textAlign: 'center' }]}>
-                  DONE
-                </Text>
-              </View>
-
-              {ex.sets.map((s, setIdx) => {
-                const rirMeta =
-                  RIR_OPTIONS.find((r) => r.rir === (s.rir ?? 2)) ?? RIR_OPTIONS[2];
-                return (
-                  <View
-                    key={s.setNumber}
-                    style={[styles.setRow, s.completed && styles.setRowDone]}
-                  >
-                    <View style={{ width: 32, alignItems: 'center' }}>
-                      <Text style={styles.setNum}>{s.setNumber}</Text>
-                      {s.completed && s.isPr && <Trophy size={10} color={LIME} />}
-                    </View>
-
-                    <TextInput
-                      style={styles.numInput}
-                      keyboardType="decimal-pad"
-                      value={String(s.weight)}
-                      onChangeText={(val) =>
-                        updateSet(exIdx, setIdx, { weight: Number(val) || 0 })
-                      }
-                    />
-
-                    <TextInput
-                      style={styles.numInput}
-                      keyboardType="number-pad"
-                      value={String(s.reps)}
-                      onChangeText={(val) =>
-                        updateSet(exIdx, setIdx, { reps: Number(val) || 0 })
-                      }
-                    />
-
-                    <TouchableOpacity
-                      style={[
-                        styles.rirBadge,
-                        { borderColor: rirMeta.color },
-                      ]}
-                      onPress={() => setRirModal({ exIdx, setIdx })}
-                    >
-                      <Text style={[styles.rirText, { color: rirMeta.color }]}>
-                        {s.rir ?? 2}
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={[
-                        styles.doneBtn,
-                        s.completed && styles.doneBtnActive,
-                      ]}
-                      onPress={() => toggleCompleteSet(exIdx, setIdx)}
-                    >
-                      <Check
-                        size={15}
-                        color={s.completed ? BG : MUTED}
-                      />
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
-
+        {/* Rest Timer Banner */}
+        {restRemaining > 0 && (
+          <View style={styles.restBanner}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Timer size={16} color={INK} />
+              <Text style={styles.restBannerText}>
+                Rest Timer: {Math.floor(restRemaining / 60)}:
+                {String(restRemaining % 60).padStart(2, '0')}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity
-                style={styles.addSetBtn}
-                onPress={() => addSet(exIdx)}
+                style={styles.restChip}
+                onPress={() => setRestRemaining((r) => r + 15)}
               >
-                <Plus size={14} color={LIME} />
-                <Text style={styles.addSetText}>Add Set</Text>
+                <Text style={styles.restChipText}>+15s</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.restChip}
+                onPress={() => setRestRemaining(0)}
+              >
+                <Text style={styles.restChipText}>Skip</Text>
               </TouchableOpacity>
             </View>
-          );
-        })}
-      </ScrollView>
+          </View>
+        )}
+
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: insets.bottom + 36 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          {exercises.map((ex, exIdx) => {
+            const isBarbell = ex.equipment.toLowerCase().includes('barbell');
+            const firstWeight = ex.sets[0]?.weight ?? 0;
+            const showTutorial = expandedTutorialId === ex.exerciseId;
+
+            return (
+              <View key={`${ex.exerciseId}_${exIdx}`} style={styles.exCard}>
+                <View style={styles.exHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.exTitle}>{ex.exerciseName}</Text>
+                    <Text style={styles.exHint}>{ex.progressionHint}</Text>
+                  </View>
+
+                  <TouchableOpacity
+                    style={styles.smallBtn}
+                    onPress={() =>
+                      setExpandedTutorialId(showTutorial ? null : ex.exerciseId)
+                    }
+                  >
+                    <Eye size={14} color={LAV_INK} />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.smallBtn}
+                    onPress={() => setSwapTargetIdx(exIdx)}
+                  >
+                    <RefreshCw size={14} color={INK} />
+                  </TouchableOpacity>
+                </View>
+
+                {isBarbell && firstWeight > 0 && (
+                  <View style={styles.platePill}>
+                    <Dumbbell size={12} color={LAV_INK} />
+                    <Text style={styles.platePillText}>
+                      Plate Math: {formatPlateText(firstWeight, activeGym)}
+                    </Text>
+                  </View>
+                )}
+
+                {showTutorial && (
+                  <ExerciseTutorialPlayer
+                    itemId={ex.exerciseId}
+                    height={200}
+                    instructions={ex.instructions}
+                    tips={ex.tips}
+                  />
+                )}
+
+                {/* Set Table Header */}
+                <View style={styles.setHeaderRow}>
+                  <Text style={[styles.colHdr, { width: 32 }]}>SET</Text>
+                  <Text style={[styles.colHdr, { flex: 1 }]}>
+                    {state.unit.toUpperCase()}
+                  </Text>
+                  <Text style={[styles.colHdr, { flex: 1 }]}>REPS</Text>
+                  <Text style={[styles.colHdr, { width: 52, textAlign: 'center' }]}>
+                    RIR
+                  </Text>
+                  <Text style={[styles.colHdr, { width: 42, textAlign: 'center' }]}>
+                    DONE
+                  </Text>
+                </View>
+
+                {ex.sets.map((s, setIdx) => {
+                  const rirMeta =
+                    RIR_OPTIONS.find((r) => r.rir === (s.rir ?? 2)) ?? RIR_OPTIONS[2];
+                  return (
+                    <View
+                      key={s.setNumber}
+                      style={[styles.setRow, s.completed && styles.setRowDone]}
+                    >
+                      <View style={{ width: 32, alignItems: 'center' }}>
+                        <Text style={styles.setNum}>{s.setNumber}</Text>
+                        {s.completed && s.isPr && <Trophy size={10} color={LIME_INK} />}
+                      </View>
+
+                      <TextInput
+                        style={styles.numInput}
+                        keyboardType="decimal-pad"
+                        value={String(s.weight)}
+                        onChangeText={(val) =>
+                          updateSet(exIdx, setIdx, { weight: Number(val) || 0 })
+                        }
+                      />
+
+                      <TextInput
+                        style={styles.numInput}
+                        keyboardType="number-pad"
+                        value={String(s.reps)}
+                        onChangeText={(val) =>
+                          updateSet(exIdx, setIdx, { reps: Number(val) || 0 })
+                        }
+                      />
+
+                      <TouchableOpacity
+                        style={[
+                          styles.rirBadge,
+                          { borderColor: rirMeta.color },
+                        ]}
+                        onPress={() => setRirModal({ exIdx, setIdx })}
+                      >
+                        <Text style={[styles.rirText, { color: rirMeta.color }]}>
+                          {s.rir ?? 2}
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={[
+                          styles.doneBtn,
+                          s.completed && styles.doneBtnActive,
+                        ]}
+                        onPress={() => toggleCompleteSet(exIdx, setIdx)}
+                      >
+                        <Check
+                          size={15}
+                          color={s.completed ? INK : MUTED}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+
+                <TouchableOpacity
+                  style={styles.addSetBtn}
+                  onPress={() => addSet(exIdx)}
+                >
+                  <Plus size={14} color={LAV_INK} />
+                  <Text style={styles.addSetText}>Add Set</Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       {/* RIR / RPE Effort Picker Modal */}
       <Modal
@@ -536,67 +567,129 @@ export default function OpenGymSessionScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: BG },
+  root: { flex: 1, backgroundColor: M_COLORS.bgDeep },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E2024',
+    paddingVertical: 10,
   },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: CARD_DARK,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: M_COLORS.white,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
+    ...M_SHADOW.card,
   },
   headerCenter: { alignItems: 'center', flex: 1, paddingHorizontal: 8 },
-  headerTitle: { color: WHITE, fontSize: 16, fontWeight: '700' },
-  headerSub: { color: LIME, fontSize: 11, fontWeight: '600', marginTop: 2 },
+  headerKicker: {
+    color: LAV_INK,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+  },
+  headerTitle: { color: WHITE, fontSize: 17, fontWeight: '800' },
   finishPill: {
     backgroundColor: LIME,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 9,
+    borderRadius: M_RADII.pill,
   },
-  finishPillText: { color: BG, fontSize: 12.5, fontWeight: '800' },
+  finishPillText: { color: INK, fontSize: 13, fontWeight: '900' },
+  drawerWrap: {
+    flex: 1,
+    backgroundColor: M_COLORS.white,
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
+    borderTopWidth: 1,
+    borderColor: M_COLORS.border,
+    paddingTop: 10,
+    ...M_SHADOW.dock,
+  },
+  grabHandle: {
+    width: 42,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#D1D5DB',
+    alignSelf: 'center',
+    marginBottom: 8,
+  },
+  whiteSheet: {
+    paddingHorizontal: 18,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: M_COLORS.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  teleItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  teleDivider: {
+    width: 1,
+    height: 26,
+    backgroundColor: M_COLORS.border,
+  },
+  teleLbl: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: M_COLORS.textSecondary,
+  },
+  teleSubVal: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: INK,
+  },
+  teleHeroVal: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: INK,
+  },
   restBanner: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    borderRadius: 16,
     backgroundColor: LIME,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  restBannerText: { color: BG, fontSize: 14, fontWeight: '900' },
+  restBannerText: { color: INK, fontSize: 14, fontWeight: '900' },
   restChip: {
-    backgroundColor: BG,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    backgroundColor: INK,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: M_RADII.pill,
   },
   restChipText: { color: LIME, fontSize: 11.5, fontWeight: '800' },
   scrollContent: { padding: 16, gap: 14 },
   exCard: {
-    backgroundColor: CARD_DARK,
-    borderRadius: 18,
-    padding: 14,
+    backgroundColor: BG,
+    borderRadius: M_RADII.lg,
+    padding: 15,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
   },
   exHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   exTitle: { color: WHITE, fontSize: 15.5, fontWeight: '800' },
-  exHint: { color: LIME, fontSize: 11.5, marginTop: 2 },
+  exHint: { color: LAV_INK, fontSize: 11.5, marginTop: 2, fontWeight: '600' },
   smallBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: BG,
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: M_COLORS.white,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -604,47 +697,49 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.lavenderSoft,
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
+    paddingVertical: 7,
+    borderRadius: 12,
   },
-  platePillText: { color: '#D1D5DB', fontSize: 11.5, fontWeight: '600' },
+  platePillText: { color: LAV_INK, fontSize: 11.5, fontWeight: '700' },
   setHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 4 },
   colHdr: { color: MUTED, fontSize: 10, fontWeight: '800', letterSpacing: 0.7 },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.white,
     padding: 6,
-    borderRadius: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
   },
-  setRowDone: { borderWidth: 1, borderColor: 'rgba(212, 247, 78, 0.4)' },
+  setRowDone: { borderColor: M_COLORS.limeInk, backgroundColor: M_COLORS.limeSoft },
   setNum: { color: WHITE, fontSize: 13, fontWeight: '800' },
   numInput: {
     flex: 1,
-    backgroundColor: CARD_DARK,
+    backgroundColor: M_COLORS.surfaceElevated,
     color: WHITE,
     fontSize: 14,
     fontWeight: '700',
     textAlign: 'center',
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingVertical: 7,
+    borderRadius: 10,
   },
   rirBadge: {
     width: 52,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
   },
   rirText: { fontSize: 12.5, fontWeight: '800' },
   doneBtn: {
     width: 42,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: CARD_DARK,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: M_COLORS.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -654,18 +749,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 6,
+    paddingVertical: 7,
   },
-  addSetText: { color: LIME, fontSize: 12.5, fontWeight: '700' },
+  addSetText: { color: LAV_INK, fontSize: 12.5, fontWeight: '800' },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.72)',
+    backgroundColor: 'rgba(17, 19, 24, 0.5)',
     justifyContent: 'center',
     padding: 20,
   },
   modalCard: {
     backgroundColor: CARD_DARK,
-    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
+    borderRadius: M_RADII.lg,
     padding: 18,
     gap: 10,
   },
@@ -680,17 +777,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     padding: 12,
-    borderRadius: 12,
+    borderRadius: 14,
   },
   rirDot: { width: 12, height: 12, borderRadius: 6 },
   rirOptTitle: { color: WHITE, fontSize: 13.5, fontWeight: '700' },
   rirOptDesc: { color: MUTED, fontSize: 11.5, marginTop: 2 },
   swapRow: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     padding: 12,
-    borderRadius: 12,
+    borderRadius: 14,
   },
   swapTitle: { color: WHITE, fontSize: 14, fontWeight: '700' },
   swapSub: { color: MUTED, fontSize: 11.5, marginTop: 2 },

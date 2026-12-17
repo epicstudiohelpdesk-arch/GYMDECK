@@ -62,6 +62,7 @@ import {
   SHOP_COLORS,
   ShopViewTab,
 } from '../../../src/components/shop/shopTokens';
+import { M_COLORS } from '../../../src/theme/memberTheme';
 import { ShopBrowseView } from '../../../src/components/shop/ShopBrowseView';
 import { ShopSearchBar } from '../../../src/components/shop/ShopSearchBar';
 import { ShopSearchOverlay } from '../../../src/components/shop/ShopSearchOverlay';
@@ -804,7 +805,7 @@ export default function MemberShopScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <StatusBar barStyle="dark-content" />
 
-      {/* Clean Minimal Branded Top Header (hidden during active search for max suggestions room) */}
+      {/* Clean Minimal Branded Top Header on Obsidian Shell */}
       {!(tab === 'browse' && isSearchOpen) ? (
         <View style={styles.header}>
           <TouchableOpacity
@@ -815,7 +816,7 @@ export default function MemberShopScreen() {
             }}
             style={styles.brandBlock}
           >
-            <Text style={styles.brandEyebrow}>GymDeck Store</Text>
+            <Text style={styles.brandEyebrow}>GYMDECK STORE</Text>
             <View style={styles.brandMainRow}>
               <Text style={styles.brandHeadline}>
                 {tab === 'cart'
@@ -839,7 +840,7 @@ export default function MemberShopScreen() {
             >
               <Package
                 size={18}
-                color={tab === 'orders' ? '#FFFFFF' : SHOP_COLORS.ink}
+                color={tab === 'orders' ? M_COLORS.darkInk : M_COLORS.text}
                 strokeWidth={2.1}
               />
               {orders.length > 0 && tab !== 'orders' ? (
@@ -860,7 +861,7 @@ export default function MemberShopScreen() {
             >
               <ShoppingBag
                 size={18}
-                color={tab === 'cart' ? '#FFFFFF' : SHOP_COLORS.ink}
+                color={tab === 'cart' ? M_COLORS.darkInk : M_COLORS.text}
                 strokeWidth={2.1}
               />
               {totalCartItems > 0 && tab !== 'cart' ? (
@@ -896,7 +897,7 @@ export default function MemberShopScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={SHOP_COLORS.blueRoyal} />
+          <ActivityIndicator size="large" color={M_COLORS.lavenderInk} />
           <Text style={styles.loadingText}>Loading storefront...</Text>
         </View>
       ) : tab === 'browse' && isSearchOpen ? (
@@ -933,6 +934,7 @@ export default function MemberShopScreen() {
       ) : (
         <ScrollView
           keyboardShouldPersistTaps="handled"
+          style={styles.storeSheet}
           contentContainerStyle={[
             styles.scrollBody,
             tab === 'browse' && totalCartItems > 0 && { paddingBottom: 92 },
@@ -941,8 +943,8 @@ export default function MemberShopScreen() {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              tintColor={SHOP_COLORS.blueRoyal}
-              colors={[SHOP_COLORS.blueRoyal]}
+              tintColor={M_COLORS.coral}
+              colors={[M_COLORS.coral]}
               onRefresh={() => {
                 setRefreshing(true);
                 loadAll();
@@ -1380,7 +1382,13 @@ export default function MemberShopScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: M_COLORS.bg,
+  },
+  storeSheet: {
+    flex: 1,
     backgroundColor: SHOP_COLORS.bg,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
   },
   header: {
     flexDirection: 'row',
@@ -1390,14 +1398,16 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     paddingBottom: 10,
     gap: 10,
+    backgroundColor: M_COLORS.bg,
   },
   brandBlock: {
     flex: 1,
   },
   brandEyebrow: {
-    color: SHOP_COLORS.inkSecondary,
-    fontSize: 11.5,
-    fontWeight: '700',
+    color: M_COLORS.lavenderInk,
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 1.3,
   },
   brandMainRow: {
     flexDirection: 'row',
@@ -1405,7 +1415,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   brandHeadline: {
-    color: SHOP_COLORS.ink,
+    color: M_COLORS.text,
     fontSize: 21,
     fontWeight: '900',
     letterSpacing: -0.5,
@@ -1416,19 +1426,19 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   iconCircleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: SHOP_COLORS.canvasSubtle,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: M_COLORS.surface,
     borderWidth: 1,
-    borderColor: SHOP_COLORS.border,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   iconCircleActive: {
-    backgroundColor: SHOP_COLORS.ink,
-    borderColor: SHOP_COLORS.ink,
+    backgroundColor: M_COLORS.lime,
+    borderColor: M_COLORS.lime,
   },
   ordersBadgeDot: {
     position: 'absolute',
@@ -1437,13 +1447,13 @@ const styles = StyleSheet.create({
     minWidth: 17,
     height: 17,
     borderRadius: 8.5,
-    backgroundColor: SHOP_COLORS.ink,
+    backgroundColor: M_COLORS.lavender,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
   ordersBadgeText: {
-    color: '#FFFFFF',
+    color: M_COLORS.darkInk,
     fontSize: 9.5,
     fontWeight: '900',
   },
@@ -1454,13 +1464,13 @@ const styles = StyleSheet.create({
     minWidth: 17,
     height: 17,
     borderRadius: 8.5,
-    backgroundColor: SHOP_COLORS.greenBright,
+    backgroundColor: M_COLORS.lime,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
   cartBadgeText: {
-    color: '#FFFFFF',
+    color: M_COLORS.darkInk,
     fontSize: 9.5,
     fontWeight: '900',
   },
@@ -1471,16 +1481,20 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   loadingText: {
-    color: SHOP_COLORS.inkMuted,
+    color: M_COLORS.textSecondary,
     fontSize: 13,
     fontWeight: '600',
   },
   scrollBody: {
-    paddingTop: 6,
+    paddingTop: 12,
     paddingBottom: 32,
   },
   searchOverlayWrap: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: 'hidden',
   },
   subPagePad: {
     paddingHorizontal: 16,
@@ -1489,8 +1503,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     alignSelf: 'center',
     bottom: 14,
-    backgroundColor: '#16A34A',
+    backgroundColor: M_COLORS.lime,
     borderRadius: 999,
+    borderWidth: 2,
+    borderColor: M_COLORS.darkInk,
     paddingLeft: 8,
     paddingRight: 8,
     paddingVertical: 7,
@@ -1501,7 +1517,7 @@ const styles = StyleSheet.create({
       ios: {
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.22,
+        shadowOpacity: 0.25,
         shadowRadius: 12,
       },
       android: { elevation: 8 },
@@ -1524,21 +1540,21 @@ const styles = StyleSheet.create({
     paddingRight: 6,
   },
   floatingCartTitle: {
-    color: '#FFFFFF',
+    color: M_COLORS.darkInk,
     fontSize: 14,
     fontWeight: '900',
     lineHeight: 16,
   },
   floatingCartSub: {
-    color: 'rgba(255,255,255,0.9)',
+    color: 'rgba(18,19,21,0.72)',
     fontSize: 11.5,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   floatingArrowCircle: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: 'rgba(0, 0, 0, 0.16)',
+    backgroundColor: 'rgba(18, 19, 21, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -43,11 +43,15 @@ import {
   estimatedStepLengthCm,
 } from '../../src/services/stepsyService';
 
-const BG = '#F4F5F7';
-const CARD_DARK = '#FFFFFF';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD_DARK = M_COLORS.surface;
+const LIME = M_COLORS.lavender;
+const INK = M_COLORS.darkInk;
+const LAV_INK = M_COLORS.lavenderInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 export default function StepsTrackerScreen() {
   const insets = useSafeAreaInsets();
@@ -175,7 +179,7 @@ export default function StepsTrackerScreen() {
             <View
               style={[
                 styles.statusDot,
-                { backgroundColor: settings.isPaused ? '#F59E0B' : hwStatus === 'live' ? LIME : '#9CA3AF' },
+                { backgroundColor: settings.isPaused ? '#D97706' : hwStatus === 'live' ? LAV_INK : '#9CA3AF' },
               ]}
             />
             <Text style={styles.statusText}>
@@ -278,14 +282,14 @@ export default function StepsTrackerScreen() {
                   onPress={() => handleTogglePause()}
                 >
                   {settings.isPaused ? (
-                    <Play size={15} color={BG} />
+                    <Play size={15} color={INK} />
                   ) : (
-                    <Pause size={15} color={WHITE} />
+                    <Pause size={15} color={M_COLORS.white} />
                   )}
                   <Text
                     style={[
                       styles.pauseBtnText,
-                      settings.isPaused && { color: BG },
+                      settings.isPaused && { color: INK },
                     ]}
                   >
                     {settings.isPaused ? 'Resume' : 'Pause'}
@@ -298,7 +302,7 @@ export default function StepsTrackerScreen() {
                     style={styles.addStepBtn}
                     onPress={() => handleAddSteps(amt)}
                   >
-                    <Plus size={12} color={BG} />
+                    <Plus size={12} color={INK} />
                     <Text style={styles.addStepText}>{amt}</Text>
                   </TouchableOpacity>
                 ))}
@@ -344,10 +348,10 @@ export default function StepsTrackerScreen() {
                           {
                             height: `${pct}%`,
                             backgroundColor: isSel
-                              ? WHITE
+                              ? INK
                               : val > 0
-                              ? LIME
-                              : '#2A2D34',
+                              ? LAV_INK
+                              : '#E5E8F0',
                           },
                         ]}
                       />
@@ -460,7 +464,7 @@ export default function StepsTrackerScreen() {
                               styles.repBar,
                               {
                                 height: `${hPct}%`,
-                                backgroundColor: hit ? LIME : WHITE,
+                                backgroundColor: hit ? LAV_INK : '#CBD5E1',
                               },
                             ]}
                           />
@@ -609,7 +613,7 @@ export default function StepsTrackerScreen() {
                     <Text
                       style={[
                         styles.badgeLbl,
-                        m.unlocked && { color: LIME },
+                        m.unlocked && { color: LAV_INK },
                       ]}
                     >
                       {m.label}
@@ -735,7 +739,7 @@ export default function StepsTrackerScreen() {
             <View style={styles.darkCard}>
               <View style={styles.cardTopRow}>
                 <Text style={styles.cardTitle}>Timed Pause</Text>
-                <Clock size={16} color={LIME} />
+                <Clock size={16} color={LAV_INK} />
               </View>
               <View style={styles.presetRow}>
                 {[15, 60, 120].map((mins) => (
@@ -767,14 +771,14 @@ export default function StepsTrackerScreen() {
                   style={styles.exportBtn}
                   onPress={() => handleExport('json')}
                 >
-                  <Download size={16} color={BG} />
+                  <Download size={16} color={INK} />
                   <Text style={styles.exportBtnText}>Export JSON</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.exportBtn, { backgroundColor: WHITE }]}
+                  style={[styles.exportBtn, { backgroundColor: M_COLORS.lime }]}
                   onPress={() => handleExport('csv')}
                 >
-                  <Download size={16} color={BG} />
+                  <Download size={16} color={INK} />
                   <Text style={styles.exportBtnText}>Export CSV</Text>
                 </TouchableOpacity>
               </View>
@@ -795,13 +799,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E2024',
+    borderBottomColor: M_COLORS.border,
   },
   iconBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -809,7 +815,7 @@ const styles = StyleSheet.create({
   headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
-  statusText: { color: LIME, fontSize: 11, fontWeight: '600' },
+  statusText: { color: LAV_INK, fontSize: 11, fontWeight: '600' },
   tabBar: {
     flexDirection: 'row',
     gap: 8,
@@ -822,11 +828,13 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 14,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
   },
-  tabPillActive: { backgroundColor: LIME },
+  tabPillActive: { backgroundColor: LIME, borderColor: LIME },
   tabText: { color: MUTED, fontSize: 12, fontWeight: '700' },
-  tabTextActive: { color: BG },
+  tabTextActive: { color: INK },
   scrollContent: { padding: 16, gap: 14 },
   heroCard: {
     backgroundColor: LIME,
@@ -843,14 +851,14 @@ const styles = StyleSheet.create({
   },
   heroDate: { color: '#343A26', fontSize: 12, fontWeight: '700' },
   multPill: {
-    backgroundColor: BG,
+    backgroundColor: INK,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 10,
   },
   multText: { color: LIME, fontSize: 12, fontWeight: '800' },
   heroSteps: {
-    color: BG,
+    color: INK,
     fontSize: 48,
     fontWeight: '900',
     letterSpacing: -1,
@@ -870,7 +878,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginTop: 4,
   },
-  goalFill: { height: '100%', backgroundColor: BG, borderRadius: 5 },
+  goalFill: { height: '100%', backgroundColor: INK, borderRadius: 5 },
   metricsRow: {
     width: '100%',
     flexDirection: 'row',
@@ -884,12 +892,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    backgroundColor: BG,
+    backgroundColor: INK,
     paddingVertical: 8,
     paddingHorizontal: 8,
     borderRadius: 14,
   },
-  metricChipText: { color: WHITE, fontSize: 12, fontWeight: '700' },
+  metricChipText: { color: M_COLORS.white, fontSize: 12, fontWeight: '700' },
   heroActions: {
     width: '100%',
     flexDirection: 'row',
@@ -902,12 +910,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    backgroundColor: BG,
+    backgroundColor: INK,
     borderRadius: 12,
     paddingVertical: 10,
   },
-  pauseBtnResume: { backgroundColor: WHITE },
-  pauseBtnText: { color: WHITE, fontSize: 12, fontWeight: '800' },
+  pauseBtnResume: { backgroundColor: M_COLORS.white },
+  pauseBtnText: { color: M_COLORS.white, fontSize: 12, fontWeight: '800' },
   addStepBtn: {
     flex: 1,
     flexDirection: 'row',
@@ -918,12 +926,14 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 10,
   },
-  addStepText: { color: BG, fontSize: 12, fontWeight: '800' },
+  addStepText: { color: INK, fontSize: 12, fontWeight: '800' },
   streakBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     borderRadius: 18,
     padding: 14,
   },
@@ -931,6 +941,8 @@ const styles = StyleSheet.create({
   streakText: { flex: 1, color: WHITE, fontSize: 13, fontWeight: '600' },
   darkCard: {
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     borderRadius: 24,
     padding: 16,
     gap: 12,
@@ -941,7 +953,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cardTitle: { color: WHITE, fontSize: 15, fontWeight: '800' },
-  hourInspect: { color: LIME, fontSize: 11, fontWeight: '700' },
+  hourInspect: { color: LAV_INK, fontSize: 11, fontWeight: '700' },
   hourChart: {
     height: 110,
     flexDirection: 'row',
@@ -959,27 +971,29 @@ const styles = StyleSheet.create({
   hourAxis: { flexDirection: 'row', justifyContent: 'space-between' },
   axisLbl: { color: MUTED, fontSize: 10, fontWeight: '600' },
   partRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  partLabel: { width: 70, color: '#D1D5DB', fontSize: 12, fontWeight: '600' },
+  partLabel: { width: 70, color: MUTED, fontSize: 12, fontWeight: '600' },
   partTrack: {
     flex: 1,
     height: 8,
     borderRadius: 4,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     overflow: 'hidden',
   },
-  partFill: { height: '100%', backgroundColor: LIME, borderRadius: 4 },
+  partFill: { height: '100%', backgroundColor: LAV_INK, borderRadius: 4 },
   partVal: { width: 92, color: WHITE, fontSize: 11, fontWeight: '700', textAlign: 'right' },
   periodRow: { flexDirection: 'row', gap: 8 },
   periodBtn: {
     flex: 1,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     paddingVertical: 10,
     borderRadius: 14,
     alignItems: 'center',
   },
-  periodBtnActive: { backgroundColor: WHITE },
+  periodBtnActive: { backgroundColor: INK, borderColor: INK },
   periodText: { color: MUTED, fontSize: 13, fontWeight: '700' },
-  periodTextActive: { color: BG },
+  periodTextActive: { color: M_COLORS.white },
   reportHero: {
     backgroundColor: LIME,
     borderRadius: 22,
@@ -988,7 +1002,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   repStat: { flex: 1, alignItems: 'center' },
-  repVal: { color: BG, fontSize: 20, fontWeight: '900' },
+  repVal: { color: INK, fontSize: 20, fontWeight: '900' },
   repLbl: { color: '#343A26', fontSize: 11, fontWeight: '700', marginTop: 2 },
   repChart: {
     height: 130,
@@ -1006,18 +1020,18 @@ const styles = StyleSheet.create({
   },
   repBar: { width: '72%', borderRadius: 4 },
   repDayLbl: { color: MUTED, fontSize: 9.5, fontWeight: '600' },
-  insightLine: { color: '#D1D5DB', fontSize: 13, lineHeight: 19 },
+  insightLine: { color: MUTED, fontSize: 13, lineHeight: 19 },
   recordRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: M_COLORS.border,
   },
   recTitle: { color: WHITE, fontSize: 14, fontWeight: '700' },
   recSub: { color: MUTED, fontSize: 11, marginTop: 2 },
-  recVal: { color: LIME, fontSize: 15, fontWeight: '800' },
+  recVal: { color: LAV_INK, fontSize: 15, fontWeight: '800' },
   nextBadgeCard: {
     backgroundColor: LIME,
     borderRadius: 22,
@@ -1028,12 +1042,12 @@ const styles = StyleSheet.create({
   },
   nextBadgeLeft: { flex: 1, gap: 6 },
   nextEyebrow: { color: '#343A26', fontSize: 10, fontWeight: '800' },
-  nextStepsLeft: { color: BG, fontSize: 15, fontWeight: '800' },
+  nextStepsLeft: { color: INK, fontSize: 15, fontWeight: '800' },
   nextBadgeIcon: {
     width: 56,
     height: 56,
     borderRadius: 18,
-    backgroundColor: BG,
+    backgroundColor: INK,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1042,31 +1056,32 @@ const styles = StyleSheet.create({
     width: '23%',
     aspectRatio: 1,
     borderRadius: 16,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
   },
   badgeTileUnlocked: {
     borderWidth: 1,
-    borderColor: 'rgba(212, 247, 78, 0.35)',
+    borderColor: LAV_INK,
+    backgroundColor: M_COLORS.lavenderSoft,
   },
   badgeLbl: { color: MUTED, fontSize: 11, fontWeight: '800' },
   presetRow: { flexDirection: 'row', gap: 8 },
   presetBtn: {
     flex: 1,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     paddingVertical: 10,
     borderRadius: 12,
     alignItems: 'center',
   },
   presetBtnActive: { backgroundColor: LIME },
   presetText: { color: WHITE, fontSize: 12, fontWeight: '700' },
-  presetTextActive: { color: BG },
+  presetTextActive: { color: INK },
   inputRow: { flexDirection: 'row', gap: 8 },
   input: {
     flex: 1,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -1079,17 +1094,17 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     justifyContent: 'center',
   },
-  applyBtnText: { color: BG, fontSize: 13, fontWeight: '800' },
+  applyBtnText: { color: INK, fontSize: 13, fontWeight: '800' },
   calNote: { color: MUTED, fontSize: 12, lineHeight: 17 },
   twoCol: { flexDirection: 'row', gap: 10 },
-  fieldLbl: { color: '#D1D5DB', fontSize: 12, fontWeight: '600' },
+  fieldLbl: { color: MUTED, fontSize: 12, fontWeight: '600' },
   saveCalBtn: {
     backgroundColor: LIME,
     borderRadius: 14,
     paddingVertical: 12,
     alignItems: 'center',
   },
-  saveCalText: { color: BG, fontSize: 14, fontWeight: '800' },
+  saveCalText: { color: INK, fontSize: 14, fontWeight: '800' },
   exportBtn: {
     flex: 1,
     backgroundColor: LIME,
@@ -1100,5 +1115,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  exportBtnText: { color: BG, fontSize: 13, fontWeight: '800' },
+  exportBtnText: { color: INK, fontSize: 13, fontWeight: '800' },
 });

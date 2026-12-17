@@ -20,12 +20,16 @@ import { useRouter } from 'expo-router';
 import { ChevronLeft, Clock, Send } from 'lucide-react-native';
 import { SyncOutbox } from '../../src/services/storage/syncOutbox';
 
-const BG = '#F4F5F7';
-const CARD = '#FFFFFF';
-const BORDER = '#E5E7EB';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS, M_RADII } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD = M_COLORS.surface;
+const BORDER = M_COLORS.border;
+const LIME = M_COLORS.lime;
+const LIME_INK = M_COLORS.limeInk;
+const INK = M_COLORS.darkInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 export default function GymPaymentsScreen() {
   const insets = useSafeAreaInsets();
@@ -94,7 +98,7 @@ export default function GymPaymentsScreen() {
             style={styles.input}
           />
           <TouchableOpacity style={styles.primaryBtn} onPress={handleSubmitProof}>
-            <Send size={16} color={BG} />
+            <Send size={16} color={INK} />
             <Text style={styles.primaryBtnText}>Submit for Verification</Text>
           </TouchableOpacity>
         </View>
@@ -131,7 +135,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: BORDER,
   },
-  tag: { color: LIME, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
+  tag: { color: LIME_INK, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
   headerTitle: { color: WHITE, fontSize: 16, fontWeight: '800' },
   scroll: { padding: 16, gap: 12 },
   card: {
@@ -146,26 +150,26 @@ const styles = StyleSheet.create({
   sub: { color: MUTED, fontSize: 12.5, lineHeight: 18 },
   label: { color: WHITE, fontSize: 12.5, fontWeight: '700' },
   input: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     borderWidth: 1,
     borderColor: BORDER,
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    borderRadius: 14,
+    paddingHorizontal: 13,
     paddingVertical: 11,
     color: WHITE,
     fontSize: 14,
   },
   primaryBtn: {
     backgroundColor: LIME,
-    borderRadius: 12,
-    paddingVertical: 13,
+    borderRadius: M_RADII.pill,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     marginTop: 4,
   },
-  primaryBtnText: { color: BG, fontSize: 14, fontWeight: '800' },
+  primaryBtnText: { color: INK, fontSize: 14, fontWeight: '800' },
   pendingBanner: {
     backgroundColor: CARD,
     borderRadius: 14,

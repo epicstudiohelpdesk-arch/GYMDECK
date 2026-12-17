@@ -39,11 +39,16 @@ import {
   computeDotsScore,
 } from '../../src/services/gymmane/gymManeEngine';
 
-const BG = '#F4F5F7';
-const CARD_DARK = '#FFFFFF';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS, M_RADII } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD_DARK = M_COLORS.surface;
+const LIME = M_COLORS.lime;
+const LIME_INK = M_COLORS.limeInk;
+const INK = M_COLORS.darkInk;
+const LAV_INK = M_COLORS.lavenderInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 export default function GymManeToolsScreen() {
   const insets = useSafeAreaInsets();
@@ -241,7 +246,7 @@ export default function GymManeToolsScreen() {
                   <Text style={styles.recapTitle}>{recap.monthLabel}</Text>
                 </View>
                 <TouchableOpacity style={styles.shareBtn} onPress={handleShareRecap}>
-                  <Share2 size={16} color={BG} />
+                  <Share2 size={16} color={INK} />
                 </TouchableOpacity>
               </View>
               <View style={styles.recapGrid}>
@@ -400,9 +405,9 @@ export default function GymManeToolsScreen() {
                 onPress={() => setCircuitRunning((r) => !r)}
               >
                 {circuitRunning ? (
-                  <Square size={16} color={BG} fill={BG} />
+                  <Square size={16} color={INK} fill={INK} />
                 ) : (
-                  <Play size={16} color={BG} fill={BG} />
+                  <Play size={16} color={INK} fill={INK} />
                 )}
                 <Text style={styles.primaryBtnText}>
                   {circuitRunning ? 'Pause Timer' : 'Start 8-Round Circuit'}
@@ -475,19 +480,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E2024',
+    borderBottomColor: M_COLORS.border,
   },
   iconBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerCenter: { alignItems: 'center' },
   headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
-  headerSub: { color: LIME, fontSize: 11, fontWeight: '600', marginTop: 2 },
+  headerSub: { color: LAV_INK, fontSize: 11, fontWeight: '600', marginTop: 2 },
   tabRow: {
     flexDirection: 'row',
     gap: 6,
@@ -499,11 +506,13 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 12,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
   },
-  tabPillActive: { backgroundColor: LIME },
+  tabPillActive: { backgroundColor: LIME, borderColor: LIME },
   tabText: { color: MUTED, fontSize: 12, fontWeight: '700' },
-  tabTextActive: { color: BG, fontWeight: '800' },
+  tabTextActive: { color: INK, fontWeight: '800' },
   scrollContent: { padding: 16, gap: 12 },
   rowBetween: {
     flexDirection: 'row',
@@ -516,9 +525,9 @@ const styles = StyleSheet.create({
     padding: 18,
     gap: 14,
     borderWidth: 1,
-    borderColor: LIME,
+    borderColor: M_COLORS.border,
   },
-  recapKicker: { color: LIME, fontSize: 10.5, fontWeight: '800', letterSpacing: 1 },
+  recapKicker: { color: LIME_INK, fontSize: 10.5, fontWeight: '800', letterSpacing: 1 },
   recapTitle: { color: WHITE, fontSize: 20, fontWeight: '900', marginTop: 2 },
   shareBtn: {
     width: 36,
@@ -536,31 +545,33 @@ const styles = StyleSheet.create({
   awardCard: {
     backgroundColor: CARD_DARK,
     borderRadius: 16,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     opacity: 0.65,
   },
-  awardCardUnlocked: { opacity: 1, borderWidth: 1, borderColor: LIME },
+  awardCardUnlocked: { opacity: 1, borderWidth: 1, borderColor: LIME_INK },
   awardBadge: { fontSize: 24 },
   awardTitle: { color: WHITE, fontSize: 14.5, fontWeight: '800' },
   awardDesc: { color: MUTED, fontSize: 12, marginTop: 2 },
-  awardProg: { color: LIME, fontSize: 11, fontWeight: '800' },
+  awardProg: { color: LIME_INK, fontSize: 11, fontWeight: '800' },
   card: {
     backgroundColor: CARD_DARK,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: M_RADII.lg,
+    padding: 15,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
   },
   grid2: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   inputHalf: {
     width: '48.5%',
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     color: WHITE,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13.5,
@@ -568,49 +579,49 @@ const styles = StyleSheet.create({
   grid3: { flexDirection: 'row', gap: 8 },
   inputThird: {
     flex: 1,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     color: WHITE,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 10,
     fontSize: 13.5,
   },
   input: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     color: WHITE,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 13.5,
   },
   primaryBtn: {
     backgroundColor: LIME,
-    borderRadius: 13,
-    paddingVertical: 12,
+    borderRadius: M_RADII.pill,
+    paddingVertical: 13,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  primaryBtnText: { color: BG, fontSize: 14, fontWeight: '800' },
-  measureDate: { color: LIME, fontSize: 12, fontWeight: '800' },
-  measureText: { color: '#D1D5DB', fontSize: 13, lineHeight: 19 },
+  primaryBtnText: { color: INK, fontSize: 14, fontWeight: '900' },
+  measureDate: { color: LAV_INK, fontSize: 12, fontWeight: '800' },
+  measureText: { color: MUTED, fontSize: 13, lineHeight: 19 },
   tagRow: { flexDirection: 'row', gap: 6 },
   tagChip: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 9,
+    borderRadius: M_RADII.pill,
   },
   tagChipActive: { backgroundColor: LIME },
   tagText: { color: MUTED, fontSize: 11.5, fontWeight: '700' },
-  tagTextActive: { color: BG, fontWeight: '800' },
+  tagTextActive: { color: INK, fontWeight: '800' },
   noteTitle: { color: WHITE, fontSize: 14.5, fontWeight: '800' },
-  noteMeta: { color: LIME, fontSize: 11, fontWeight: '600' },
-  noteBody: { color: '#D1D5DB', fontSize: 13, lineHeight: 19 },
-  timerBig: { color: LIME, fontSize: 28, fontWeight: '900' },
-  calcRowText: { color: '#D1D5DB', fontSize: 13 },
-  calcRowVal: { color: LIME, fontSize: 13, fontWeight: '800' },
-  calcHighlight: { color: LIME, fontSize: 14, fontWeight: '800' },
+  noteMeta: { color: LAV_INK, fontSize: 11, fontWeight: '600' },
+  noteBody: { color: MUTED, fontSize: 13, lineHeight: 19 },
+  timerBig: { color: LAV_INK, fontSize: 28, fontWeight: '900' },
+  calcRowText: { color: MUTED, fontSize: 13 },
+  calcRowVal: { color: LIME_INK, fontSize: 13, fontWeight: '800' },
+  calcHighlight: { color: LAV_INK, fontSize: 14, fontWeight: '800' },
   calcSub: { color: MUTED, fontSize: 12 },
 });

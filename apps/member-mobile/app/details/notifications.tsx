@@ -1,5 +1,6 @@
 /**
- * GymDeck Member Mobile - Notification Center Screen
+ * GymDeck Member Mobile — Notification Center Screen
+ * Obsidian Command Shell + Volt-Lime Unread Accents + Category Icon Badges
  */
 
 import React from 'react';
@@ -10,11 +11,11 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
+  ActivityIndicator,
+  StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  ArrowLeft,
   Bell,
   CheckCheck,
   Dumbbell,
@@ -22,18 +23,16 @@ import {
   Megaphone,
   Award,
 } from 'lucide-react-native';
-import { useTheme } from '../../src/theme';
 import {
   useNotifications,
   useMarkNotificationAsRead,
   useMarkAllNotificationsAsRead,
 } from '../../src/hooks';
-import { SkeletonLoader, EmptyState } from '../../src/components';
-import { MemberNotification } from '../../src/types';
+import { MemberSubHeader } from '../../src/components/common/MemberChrome';
+import { M_COLORS, M_RADII } from '../../src/theme/memberTheme';
 
 export default function NotificationsScreen() {
-  const { colors, radii, spacing } = useTheme();
-  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { data: notifications, isLoading, refetch, isRefetching } = useNotifications();
   const markAsReadMutation = useMarkNotificationAsRead();
   const markAllMutation = useMarkAllNotificationsAsRead();
@@ -41,25 +40,22 @@ export default function NotificationsScreen() {
   const getCategoryIcon = (category: string) => {
     switch (category) {
       case 'WORKOUT':
-        return <Dumbbell size={16} color={colors.brand.primary} />;
+        return <Dumbbell size={16} color={M_COLORS.limeInk} />;
       case 'TRAINER':
-        return <UserCheck size={16} color={colors.brand.secondary} />;
+        return <UserCheck size={16} color={M_COLORS.lavenderInk} />;
       case 'MEMBERSHIP':
-        return <Award size={16} color={colors.status.success} />;
+        return <Award size={16} color={M_COLORS.mintDeep} />;
       default:
-        return <Megaphone size={16} color="#F59E0B" />;
+        return <Megaphone size={16} color={M_COLORS.coral} />;
     }
   };
 
   if (isLoading && !notifications) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-        <View style={{ padding: spacing.lg }}>
-          <SkeletonLoader height={36} width={160} style={{ marginBottom: 20 }} />
-          <SkeletonLoader height={80} borderRadius={20} style={{ marginBottom: 12 }} />
-          <SkeletonLoader height={80} borderRadius={20} />
-        </View>
-      </SafeAreaView>
+      <View style={[styles.root, styles.center]}>
+        <StatusBar barStyle="dark-content" />
+        <ActivityIndicator size="large" color={M_COLORS.lavenderInk} />
+      </View>
     );
   }
 
@@ -67,47 +63,33 @@ export default function NotificationsScreen() {
   const unreadCount = items.filter((n) => !n.isRead).length;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-      <View
-        style={[
-          styles.topBar,
-          {
-            backgroundColor: colors.surface,
-            borderBottomColor: colors.border,
-            paddingHorizontal: spacing.lg,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <ArrowLeft size={20} color={colors.textPrimary} />
-        </TouchableOpacity>
+    <View style={styles.root}>
+      <StatusBar barStyle="dark-content" />
 
-        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
-          Notifications
-        </Text>
-
-        {unreadCount > 0 && (
-          <TouchableOpacity
-            onPress={() => markAllMutation.mutate()}
-            style={styles.markAllBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Mark all notifications as read"
-          >
-            <CheckCheck size={16} color={colors.brand.primary} />
-            <Text style={[styles.markAllText, { color: colors.brand.primary }]}>
-              Read all
-            </Text>
-          </TouchableOpacity>
-        )}
-      </View>
+      <MemberSubHeader
+        eyebrow="INBOX"
+        title="Notifications"
+        topInset={insets.top}
+        rightElement={
+          unreadCount > 0 ? (
+            <TouchableOpacity
+              onPress={() => markAllMutation.mutate()}
+              style={styles.markAllBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Mark all notifications as read"
+            >
+              <CheckCheck size={14} color={M_COLORS.darkInk} strokeWidth={2.4} />
+              <Text style={styles.markAllText}>Read all</Text>
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { padding: spacing.lg }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 20, 32) },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -115,19 +97,22 @@ export default function NotificationsScreen() {
             onRefresh={() => {
               void refetch();
             }}
-            tintColor={colors.brand.primary}
-            colors={[colors.brand.primary]}
+            tintColor={M_COLORS.lavenderInk}
           />
         }
       >
         {items.length === 0 ? (
-          <EmptyState
-            icon={<Bell size={32} color={colors.brand.primary} />}
-            title="No Notifications"
-            description="You're all caught up! Club announcements and program updates will appear here."
-          />
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyCircle}>
+              <Bell size={28} color={M_COLORS.darkInk} />
+            </View>
+            <Text style={styles.emptyTitle}>No Notifications</Text>
+            <Text style={styles.emptyDesc}>
+              You&apos;re all caught up! Club announcements and program updates will appear here.
+            </Text>
+          </View>
         ) : (
-          <View style={[styles.listContainer, { gap: spacing.md }]}>
+          <View style={styles.listContainer}>
             {items.map((item) => (
               <TouchableOpacity
                 key={item.id}
@@ -136,52 +121,31 @@ export default function NotificationsScreen() {
                     markAsReadMutation.mutate(item.id);
                   }
                 }}
-                activeOpacity={0.75}
+                activeOpacity={0.78}
                 style={[
                   styles.notifCard,
-                  {
-                    backgroundColor: item.isRead ? colors.surface : colors.surfaceElevated,
-                    borderColor: item.isRead ? colors.border : colors.brand.primary,
-                    borderRadius: radii.lg,
-                    padding: spacing.lg,
-                  },
+                  !item.isRead && styles.notifCardUnread,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel={`${item.title}, ${item.isRead ? 'read' : 'unread'}`}
               >
                 <View style={styles.cardHeaderRow}>
                   <View style={styles.categoryRow}>
-                    <View
-                      style={[
-                        styles.catIconCircle,
-                        { backgroundColor: colors.surfaceSubtle },
-                      ]}
-                    >
+                    <View style={styles.catIconCircle}>
                       {getCategoryIcon(item.category)}
                     </View>
-                    <Text style={[styles.catLabel, { color: colors.textSecondary }]}>
+                    <Text style={styles.catLabel}>
                       {item.category.replace('_', ' ')}
                     </Text>
                   </View>
 
-                  {!item.isRead && (
-                    <View
-                      style={[
-                        styles.unreadDot,
-                        { backgroundColor: colors.brand.primary },
-                      ]}
-                    />
-                  )}
+                  {!item.isRead && <View style={styles.unreadDot} />}
                 </View>
 
-                <Text style={[styles.notifTitle, { color: colors.textPrimary }]}>
-                  {item.title}
-                </Text>
-                <Text style={[styles.notifMessage, { color: colors.textSecondary }]}>
-                  {item.message}
-                </Text>
+                <Text style={styles.notifTitle}>{item.title}</Text>
+                <Text style={styles.notifMessage}>{item.message}</Text>
 
-                <Text style={[styles.timeText, { color: colors.textMuted }]}>
+                <Text style={styles.timeText}>
                   {new Date(item.createdAt).toLocaleDateString('en-US', {
                     month: 'short',
                     day: 'numeric',
@@ -193,91 +157,129 @@ export default function NotificationsScreen() {
             ))}
           </View>
         )}
-
-        <View style={{ height: spacing.xl }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
+    backgroundColor: M_COLORS.bg,
   },
-  topBar: {
-    flexDirection: 'row',
+  center: {
     alignItems: 'center',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
+    justifyContent: 'center',
   },
-  backBtn: {
-    padding: 6,
-    marginRight: 10,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    flex: 1,
+  scrollContent: {
+    paddingHorizontal: 18,
+    paddingTop: 6,
   },
   markAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    padding: 6,
+    gap: 5,
+    backgroundColor: M_COLORS.lime,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: M_RADII.pill,
   },
   markAllText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
+    color: M_COLORS.darkInk,
   },
-  scrollContent: {
-    flexGrow: 1,
+  emptyCard: {
+    backgroundColor: M_COLORS.surface,
+    borderRadius: M_RADII.xl,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
+    padding: 28,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  emptyCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: M_COLORS.lavender,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: M_COLORS.text,
+  },
+  emptyDesc: {
+    fontSize: 13.5,
+    color: M_COLORS.textSecondary,
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 19,
   },
   listContainer: {
-    width: '100%',
+    gap: 10,
   },
   notifCard: {
-    width: '100%',
+    backgroundColor: M_COLORS.surface,
     borderWidth: 1,
+    borderColor: M_COLORS.border,
+    borderRadius: M_RADII.lg,
+    padding: 16,
+  },
+  notifCardUnread: {
+    backgroundColor: M_COLORS.limeSoft,
+    borderColor: M_COLORS.lime,
   },
   cardHeaderRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 8,
   },
   categoryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   catIconCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    justifyContent: 'center',
+    width: 32,
+    height: 32,
+    borderRadius: 11,
+    backgroundColor: M_COLORS.bgDeep,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   catLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    letterSpacing: 0.7,
+    color: M_COLORS.textSecondary,
+    textTransform: 'uppercase',
   },
   unreadDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
+    backgroundColor: M_COLORS.lime,
   },
   notifTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 4,
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: M_COLORS.text,
   },
   notifMessage: {
     fontSize: 13,
-    lineHeight: 18,
-    marginBottom: 8,
+    color: M_COLORS.textSecondary,
+    marginTop: 4,
+    lineHeight: 18.5,
   },
   timeText: {
     fontSize: 11,
+    fontWeight: '600',
+    color: M_COLORS.textMuted,
+    marginTop: 10,
   },
 });

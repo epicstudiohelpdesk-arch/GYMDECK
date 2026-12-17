@@ -31,11 +31,16 @@ import {
   estimate1RM,
 } from '../../src/services/opengym/openGymEngine';
 
-const BG = '#F4F5F7';
-const CARD_DARK = '#FFFFFF';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS, M_RADII } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD_DARK = M_COLORS.surface;
+const LIME = M_COLORS.lime;
+const LIME_INK = M_COLORS.limeInk;
+const INK = M_COLORS.darkInk;
+const LAV_INK = M_COLORS.lavenderInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 const FORMULA_OPTIONS: Array<{ id: OneRmFormula; label: string }> = [
   { id: 'epley', label: 'Epley' },
@@ -139,17 +144,17 @@ export default function OpenGymAnalyticsScreen() {
         {/* 84-Day Activity Heatmap */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <Flame size={17} color={LIME} />
+            <Flame size={17} color={M_COLORS.coral} />
             <Text style={styles.cardTitle}>12-Week Activity Heatmap</Text>
           </View>
           <View style={styles.heatmapGrid}>
             {heatmap.map((cell) => {
               const bg =
                 cell.count === 0
-                  ? '#121315'
+                  ? M_COLORS.boneDeep
                   : cell.volume > 5000
-                    ? LIME
-                    : 'rgba(212, 247, 78, 0.45)';
+                    ? M_COLORS.coral
+                    : 'rgba(244, 81, 30, 0.45)';
               return (
                 <View
                   key={cell.date}
@@ -163,7 +168,7 @@ export default function OpenGymAnalyticsScreen() {
         {/* Muscle Volume & Recovery Map (Last 7 Days) */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <Activity size={17} color={LIME} />
+            <Activity size={17} color={LAV_INK} />
             <Text style={styles.cardTitle}>7-Day Muscle Volume & Recovery</Text>
           </View>
           {Object.entries(muscleVolume).map(([muscle, sets]) => {
@@ -193,7 +198,7 @@ export default function OpenGymAnalyticsScreen() {
         {/* Estimated 1RM Calculator */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <Trophy size={17} color={LIME} />
+            <Trophy size={17} color={LIME_INK} />
             <Text style={styles.cardTitle}>Estimated 1RM Calculator</Text>
           </View>
 
@@ -261,7 +266,7 @@ export default function OpenGymAnalyticsScreen() {
         {/* Body Weight Tracker */}
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <Scale size={17} color={LIME} />
+            <Scale size={17} color={LAV_INK} />
             <Text style={styles.cardTitle}>Body Weight Log</Text>
           </View>
           <View style={styles.weightRow}>
@@ -288,11 +293,11 @@ export default function OpenGymAnalyticsScreen() {
         {/* Export CSV / JSON */}
         <View style={styles.exportRow}>
           <TouchableOpacity style={styles.exportBtn} onPress={handleExportCsv}>
-            <Download size={16} color={BG} />
+            <Download size={16} color={INK} />
             <Text style={styles.exportText}>Export CSV</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.exportBtnSecondary} onPress={handleExportJson}>
-            <Download size={16} color={LIME} />
+            <Download size={16} color={LAV_INK} />
             <Text style={styles.exportTextSecondary}>Export JSON</Text>
           </TouchableOpacity>
         </View>
@@ -309,101 +314,104 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E2024',
   },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: CARD_DARK,
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    backgroundColor: M_COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerCenter: { alignItems: 'center' },
-  headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
-  headerSub: { color: LIME, fontSize: 11, fontWeight: '600', marginTop: 2 },
-  scrollContent: { padding: 16, gap: 12 },
+  headerTitle: { color: WHITE, fontSize: 18, fontWeight: '800' },
+  headerSub: { color: LAV_INK, fontSize: 11.5, fontWeight: '700', marginTop: 2 },
+  scrollContent: { padding: 16, gap: 14 },
   card: {
     backgroundColor: CARD_DARK,
-    borderRadius: 18,
+    borderRadius: M_RADII.lg,
     padding: 16,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
   },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardTitle: { color: WHITE, fontSize: 15, fontWeight: '800' },
+  cardTitle: { color: WHITE, fontSize: 15.5, fontWeight: '800' },
   heatmapGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 4,
+    backgroundColor: M_COLORS.bone,
+    padding: 10,
+    borderRadius: 14,
   },
   heatCell: {
     width: 14,
     height: 14,
-    borderRadius: 3,
+    borderRadius: 4,
   },
-  barWrap: { gap: 4 },
+  barWrap: { gap: 5 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
   barLabel: { color: WHITE, fontSize: 13, fontWeight: '700' },
   barValue: { color: MUTED, fontSize: 12 },
   barTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: BG,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: M_COLORS.surfaceElevated,
     overflow: 'hidden',
   },
-  barFill: { height: '100%', backgroundColor: LIME },
+  barFill: { height: '100%', backgroundColor: M_COLORS.lavender, borderRadius: 4 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
-    backgroundColor: BG,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
+    backgroundColor: M_COLORS.surfaceElevated,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: M_RADII.pill,
   },
   chipActive: { backgroundColor: LIME },
   chipText: { color: MUTED, fontSize: 11.5, fontWeight: '700' },
-  chipTextActive: { color: BG, fontWeight: '800' },
+  chipTextActive: { color: INK, fontWeight: '800' },
   calcRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-end' },
   inputLbl: { color: MUTED, fontSize: 11, marginBottom: 4 },
   input: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     color: WHITE,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
     fontWeight: '700',
   },
   estBox: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.lavender,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: 'center',
   },
-  estLbl: { color: MUTED, fontSize: 10, fontWeight: '800' },
-  estVal: { color: LIME, fontSize: 16, fontWeight: '900', marginTop: 2 },
+  estLbl: { color: 'rgba(18,19,21,0.72)', fontSize: 10, fontWeight: '800' },
+  estVal: { color: M_COLORS.darkInk, fontSize: 16, fontWeight: '900', marginTop: 2 },
   balanceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    paddingTop: 8,
+    borderTopColor: M_COLORS.border,
+    paddingTop: 10,
   },
   balanceLabel: { color: WHITE, fontSize: 13.5, fontWeight: '700' },
   balanceDetail: { color: MUTED, fontSize: 11.5, marginTop: 2 },
-  balanceActual: { color: LIME, fontSize: 13.5, fontWeight: '800' },
+  balanceActual: { color: LIME_INK, fontSize: 13.5, fontWeight: '800' },
   weightRow: { flexDirection: 'row', gap: 8 },
   logBtn: {
     backgroundColor: LIME,
     paddingHorizontal: 18,
-    borderRadius: 10,
+    borderRadius: M_RADII.pill,
     justifyContent: 'center',
   },
-  logBtnText: { color: BG, fontSize: 13.5, fontWeight: '800' },
+  logBtnText: { color: INK, fontSize: 13.5, fontWeight: '900' },
   bwRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -415,25 +423,25 @@ const styles = StyleSheet.create({
   exportBtn: {
     flex: 1,
     backgroundColor: LIME,
-    borderRadius: 14,
-    paddingVertical: 13,
+    borderRadius: M_RADII.pill,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  exportText: { color: BG, fontSize: 13.5, fontWeight: '800' },
+  exportText: { color: INK, fontSize: 13.5, fontWeight: '900' },
   exportBtnSecondary: {
     flex: 1,
     backgroundColor: CARD_DARK,
-    borderRadius: 14,
-    paddingVertical: 13,
+    borderRadius: M_RADII.pill,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: '#2E3238',
+    borderColor: M_COLORS.border,
   },
-  exportTextSecondary: { color: LIME, fontSize: 13.5, fontWeight: '800' },
+  exportTextSecondary: { color: LAV_INK, fontSize: 13.5, fontWeight: '800' },
 });

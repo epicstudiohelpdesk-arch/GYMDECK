@@ -1,5 +1,6 @@
 /**
- * GymDeck Member Mobile - Workout History Screen
+ * GymDeck Member Mobile — Workout History Screen
+ * Obsidian Command Shell + Lavender/Lime Stats Cards
  */
 
 import React from 'react';
@@ -8,64 +9,46 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
   RefreshControl,
+  ActivityIndicator,
+  StatusBar,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { ArrowLeft, Dumbbell, Calendar, Clock, Flame, CheckCircle } from 'lucide-react-native';
-import { useTheme } from '../../src/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Dumbbell, Calendar, Clock, CheckCircle } from 'lucide-react-native';
 import { useWorkoutHistory } from '../../src/hooks';
-import { SkeletonLoader, EmptyState, PrimaryButton } from '../../src/components';
+import { MemberSubHeader } from '../../src/components/common/MemberChrome';
+import { M_COLORS, M_FONT, M_RADII } from '../../src/theme/memberTheme';
 
 export default function WorkoutHistoryScreen() {
-  const { colors, radii, spacing } = useTheme();
-  const router = useRouter();
-  const { data: history, isLoading, error, refetch, isRefetching } = useWorkoutHistory();
+  const insets = useSafeAreaInsets();
+  const { data: history, isLoading, refetch, isRefetching } = useWorkoutHistory();
 
   if (isLoading && !history) {
     return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-        <View style={{ padding: spacing.lg }}>
-          <SkeletonLoader height={36} width={160} style={{ marginBottom: 20 }} />
-          <SkeletonLoader height={100} borderRadius={20} style={{ marginBottom: 14 }} />
-          <SkeletonLoader height={100} borderRadius={20} />
-        </View>
-      </SafeAreaView>
+      <View style={[styles.root, styles.center]}>
+        <StatusBar barStyle="dark-content" />
+        <ActivityIndicator size="large" color={M_COLORS.lavenderInk} />
+      </View>
     );
   }
 
   const items = history || [];
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top', 'bottom']}>
-      {/* Top Header */}
-      <View
-        style={[
-          styles.topBar,
-          {
-            backgroundColor: colors.surface,
-            borderBottomColor: colors.border,
-            paddingHorizontal: spacing.lg,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <ArrowLeft size={20} color={colors.textPrimary} />
-        </TouchableOpacity>
+    <View style={styles.root}>
+      <StatusBar barStyle="dark-content" />
 
-        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
-          Workout History
-        </Text>
-      </View>
+      <MemberSubHeader
+        eyebrow="TRAINING LOGS"
+        title="Workout History"
+        topInset={insets.top}
+      />
 
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, { padding: spacing.lg }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom + 20, 32) },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -73,19 +56,22 @@ export default function WorkoutHistoryScreen() {
             onRefresh={() => {
               void refetch();
             }}
-            tintColor={colors.brand.primary}
-            colors={[colors.brand.primary]}
+            tintColor={M_COLORS.lavenderInk}
           />
         }
       >
         {items.length === 0 ? (
-          <EmptyState
-            icon={<Dumbbell size={32} color={colors.brand.primary} />}
-            title="No Workout History"
-            description="You haven't completed any tracked workout sessions yet. Start a session from the Workouts tab to record your sets."
-          />
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyIconCircle}>
+              <Dumbbell size={28} color={M_COLORS.darkInk} />
+            </View>
+            <Text style={styles.emptyTitle}>No Workout History</Text>
+            <Text style={styles.emptyDesc}>
+              You haven&apos;t completed any tracked workout sessions yet. Start a workout from Home or Activity to record your sets.
+            </Text>
+          </View>
         ) : (
-          <View style={[styles.historyList, { gap: spacing.md }]}>
+          <View style={styles.historyList}>
             {items.map((item) => {
               const formattedDate = new Date(item.date).toLocaleDateString('en-US', {
                 weekday: 'short',
@@ -95,73 +81,41 @@ export default function WorkoutHistoryScreen() {
               });
 
               return (
-                <View
-                  key={item.id}
-                  style={[
-                    styles.historyCard,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      borderRadius: radii.lg,
-                      padding: spacing.lg,
-                    },
-                  ]}
-                >
+                <View key={item.id} style={styles.historyCard}>
                   <View style={styles.cardHeaderRow}>
-                    <Text style={[styles.routineTitle, { color: colors.textPrimary }]}>
-                      {item.routineTitle}
-                    </Text>
-                    <View
-                      style={[
-                        styles.completedPill,
-                        { backgroundColor: colors.status.successBg },
-                      ]}
-                    >
-                      <CheckCircle size={12} color={colors.status.success} />
-                      <Text style={[styles.completedText, { color: colors.status.success }]}>
-                        LOGGED
-                      </Text>
+                    <Text style={styles.routineTitle}>{item.routineTitle}</Text>
+                    <View style={styles.completedPill}>
+                      <CheckCircle size={12} color={M_COLORS.limeInk} />
+                      <Text style={styles.completedText}>LOGGED</Text>
                     </View>
                   </View>
 
                   <View style={styles.metaRow}>
                     <View style={styles.metaItem}>
-                      <Calendar size={13} color={colors.textMuted} />
-                      <Text style={[styles.metaText, { color: colors.textMuted }]}>
-                        {formattedDate}
-                      </Text>
+                      <Calendar size={13} color={M_COLORS.textSecondary} />
+                      <Text style={styles.metaText}>{formattedDate}</Text>
                     </View>
-
                     <View style={styles.metaItem}>
-                      <Clock size={13} color={colors.textMuted} />
-                      <Text style={[styles.metaText, { color: colors.textMuted }]}>
+                      <Clock size={13} color={M_COLORS.textSecondary} />
+                      <Text style={[styles.metaText, M_FONT.tabular]}>
                         {item.durationMinutes} mins
                       </Text>
                     </View>
                   </View>
 
-                  <View
-                    style={[
-                      styles.statsBanner,
-                      { backgroundColor: colors.surfaceSubtle, borderRadius: radii.md },
-                    ]}
-                  >
+                  <View style={styles.statsBanner}>
                     <View style={styles.statCol}>
-                      <Text style={[styles.statNum, { color: colors.brand.primary }]}>
+                      <Text style={[styles.statNum, M_FONT.tabular, { color: M_COLORS.limeInk }]}>
                         {item.totalSetsCompleted}
                       </Text>
-                      <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                        Sets Completed
-                      </Text>
+                      <Text style={styles.statLabel}>Sets Completed</Text>
                     </View>
-
+                    <View style={styles.statDivider} />
                     <View style={styles.statCol}>
-                      <Text style={[styles.statNum, { color: colors.brand.secondary }]}>
+                      <Text style={[styles.statNum, M_FONT.tabular, { color: M_COLORS.lavenderInk }]}>
                         {item.totalVolumeKg.toLocaleString()} kg
                       </Text>
-                      <Text style={[styles.statLabel, { color: colors.textSecondary }]}>
-                        Total Volume
-                      </Text>
+                      <Text style={styles.statLabel}>Total Volume</Text>
                     </View>
                   </View>
                 </View>
@@ -169,93 +123,130 @@ export default function WorkoutHistoryScreen() {
             })}
           </View>
         )}
-
-        <View style={{ height: spacing.xl }} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
+    backgroundColor: M_COLORS.bg,
   },
-  topBar: {
-    flexDirection: 'row',
+  center: {
     alignItems: 'center',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-  },
-  backBtn: {
-    padding: 6,
-    marginRight: 10,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '800',
+    justifyContent: 'center',
   },
   scrollContent: {
-    flexGrow: 1,
+    paddingHorizontal: 18,
+    paddingTop: 6,
+  },
+  emptyCard: {
+    backgroundColor: M_COLORS.surface,
+    borderRadius: M_RADII.xl,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
+    padding: 28,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  emptyIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: M_COLORS.lavender,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: M_COLORS.text,
+  },
+  emptyDesc: {
+    fontSize: 13.5,
+    color: M_COLORS.textSecondary,
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 19,
   },
   historyList: {
-    width: '100%',
+    gap: 12,
   },
   historyCard: {
-    width: '100%',
+    backgroundColor: M_COLORS.surface,
+    borderColor: M_COLORS.border,
     borderWidth: 1,
+    borderRadius: M_RADII.lg,
+    padding: 16,
   },
   cardHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    gap: 8,
   },
   routineTitle: {
-    fontSize: 16,
-    fontWeight: '800',
     flex: 1,
+    fontSize: 16.5,
+    fontWeight: '800',
+    color: M_COLORS.text,
   },
   completedPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    backgroundColor: M_COLORS.limeSoft,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: M_RADII.pill,
   },
   completedText: {
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    color: M_COLORS.limeInk,
   },
   metaRow: {
     flexDirection: 'row',
-    gap: 14,
-    marginBottom: 14,
+    alignItems: 'center',
+    gap: 16,
+    marginTop: 8,
   },
   metaItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
   metaText: {
-    fontSize: 12,
+    fontSize: 12.5,
+    color: M_COLORS.textSecondary,
   },
   statsBanner: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    alignItems: 'center',
+    backgroundColor: M_COLORS.surfaceElevated,
+    borderRadius: 16,
     paddingVertical: 12,
+    marginTop: 12,
   },
   statCol: {
+    flex: 1,
     alignItems: 'center',
   },
+  statDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: M_COLORS.border,
+  },
   statNum: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 18,
+    fontWeight: '900',
   },
   statLabel: {
     fontSize: 11,
-    fontWeight: '500',
+    fontWeight: '600',
+    color: M_COLORS.textSecondary,
     marginTop: 2,
   },
 });

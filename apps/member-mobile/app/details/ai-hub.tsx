@@ -37,11 +37,16 @@ import { PoseCoachService } from '../../src/services/ai/poseCoachService';
 import { EXERCISE_DATABASE } from '../../src/services/ai/exerciseDbService';
 import { GYM_EQUIPMENT_CATALOG } from '../../src/services/ai/gymMachineService';
 
-const BG = '#F4F5F7';
-const CARD_DARK = '#FFFFFF';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD_DARK = M_COLORS.surface;
+const LIME = M_COLORS.lime;
+const LIME_INK = M_COLORS.limeInk;
+const INK = M_COLORS.darkInk;
+const LAV_INK = M_COLORS.lavenderInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 export default function AiHubScreen() {
   const insets = useSafeAreaInsets();
@@ -125,7 +130,7 @@ export default function AiHubScreen() {
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>GymDeck AI Studio</Text>
           <View style={styles.offlinePill}>
-            <Sparkles size={11} color={LIME} />
+            <Sparkles size={11} color={LAV_INK} />
             <Text style={styles.offlineText}>5 Offline ML Engines Ready</Text>
           </View>
         </View>
@@ -184,8 +189,8 @@ export default function AiHubScreen() {
                   styles.moduleCard,
                   { width: colWidth },
                   isLime && { backgroundColor: LIME },
-                  isWhite && { backgroundColor: WHITE },
-                  isDark && { backgroundColor: CARD_DARK },
+                  isWhite && { backgroundColor: M_COLORS.lavender },
+                  isDark && { backgroundColor: CARD_DARK, borderWidth: 1, borderColor: M_COLORS.border },
                 ]}
                 onPress={() => router.push(mod.route as any)}
                 activeOpacity={0.85}
@@ -195,11 +200,11 @@ export default function AiHubScreen() {
                     style={[
                       styles.moduleIconWrap,
                       {
-                        backgroundColor: isDark ? LIME : BG,
+                        backgroundColor: isDark ? LIME : M_COLORS.white,
                       },
                     ]}
                   >
-                    <Icon size={20} color={isDark ? BG : LIME} />
+                    <Icon size={20} color={INK} />
                   </View>
                   <ChevronRight
                     size={18}
@@ -213,15 +218,15 @@ export default function AiHubScreen() {
                       styles.modBadge,
                       {
                         backgroundColor: isDark
-                          ? 'rgba(212,247,78,0.14)'
-                          : 'rgba(18,19,21,0.1)',
+                          ? M_COLORS.limeSoft
+                          : 'rgba(17,19,24,0.1)',
                       },
                     ]}
                   >
                     <Text
                       style={[
                         styles.modBadgeText,
-                        { color: isDark ? LIME : BG },
+                        { color: isDark ? LIME_INK : INK },
                       ]}
                     >
                       {mod.badge}
@@ -230,7 +235,7 @@ export default function AiHubScreen() {
                   <Text
                     style={[
                       styles.moduleTitle,
-                      { color: isDark ? WHITE : BG },
+                      { color: isDark ? WHITE : INK },
                     ]}
                   >
                     {mod.title}
@@ -238,7 +243,7 @@ export default function AiHubScreen() {
                   <Text
                     style={[
                       styles.moduleSub,
-                      { color: isDark ? MUTED : '#4B5563' },
+                      { color: isDark ? MUTED : '#3F3A4D' },
                     ]}
                   >
                     {mod.subtitle}
@@ -252,7 +257,7 @@ export default function AiHubScreen() {
         {/* Quick Offline AI Trainer Chat */}
         <View style={styles.chatCard}>
           <View style={styles.chatHeader}>
-            <MessageSquare size={16} color={LIME} />
+            <MessageSquare size={16} color={LAV_INK} />
             <Text style={styles.chatTitle}>Ask AI Trainer (Offline)</Text>
           </View>
           <Text style={styles.chatBubble}>{coachReply}</Text>
@@ -267,7 +272,7 @@ export default function AiHubScreen() {
               returnKeyType="send"
             />
             <TouchableOpacity style={styles.sendBtn} onPress={handleAskCoach}>
-              <Send size={16} color={BG} />
+              <Send size={16} color={INK} />
             </TouchableOpacity>
           </View>
         </View>
@@ -284,14 +289,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E2024',
   },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: CARD_DARK,
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    backgroundColor: M_COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -299,7 +304,7 @@ const styles = StyleSheet.create({
   headerCenter: { alignItems: 'center' },
   headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
   offlinePill: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
-  offlineText: { color: LIME, fontSize: 11, fontWeight: '600' },
+  offlineText: { color: LAV_INK, fontSize: 11, fontWeight: '600' },
   scrollContent: { padding: 16, gap: 14 },
   heroCard: {
     backgroundColor: LIME,
@@ -318,20 +323,20 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.7,
   },
-  heroTitle: { color: BG, fontSize: 20, fontWeight: '800', marginTop: 2 },
+  heroTitle: { color: INK, fontSize: 20, fontWeight: '800', marginTop: 2 },
   burnBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: BG,
+    backgroundColor: INK,
     paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 14,
   },
-  burnBadgeText: { color: WHITE, fontSize: 12, fontWeight: '700' },
+  burnBadgeText: { color: M_COLORS.white, fontSize: 12, fontWeight: '700' },
   heroStats: { flexDirection: 'row', justifyContent: 'space-between' },
   heroStatCol: { flex: 1 },
-  heroStatVal: { color: BG, fontSize: 20, fontWeight: '800' },
+  heroStatVal: { color: INK, fontSize: 20, fontWeight: '800' },
   heroStatLbl: { color: '#343A26', fontSize: 11, fontWeight: '700', marginTop: 2 },
   bentoGrid: {
     flexDirection: 'row',
@@ -368,23 +373,25 @@ const styles = StyleSheet.create({
   chatCard: {
     backgroundColor: CARD_DARK,
     borderRadius: 24,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     padding: 16,
     gap: 12,
   },
   chatHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chatTitle: { color: WHITE, fontSize: 15, fontWeight: '700' },
   chatBubble: {
-    color: '#D1D5DB',
-    fontSize: 13,
+    color: M_COLORS.text,
+    fontSize: 13.5,
     lineHeight: 19,
-    backgroundColor: BG,
-    padding: 12,
+    backgroundColor: M_COLORS.surfaceElevated,
+    padding: 13,
     borderRadius: 14,
   },
   chatInputRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   chatInput: {
     flex: 1,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 11,

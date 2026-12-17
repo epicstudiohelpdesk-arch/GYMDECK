@@ -39,11 +39,16 @@ import {
 } from '../../src/services/opengym/openGymEngine';
 import { EXERCISE_DATABASE } from '../../src/services/ai/exerciseDbService';
 
-const BG = '#F4F5F7';
-const CARD_DARK = '#FFFFFF';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS, M_RADII } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD_DARK = M_COLORS.surface;
+const LIME = M_COLORS.lime;
+const LIME_INK = M_COLORS.limeInk;
+const INK = M_COLORS.darkInk;
+const LAV_INK = M_COLORS.lavenderInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 export default function OpenGymPlannerScreen() {
   const insets = useSafeAreaInsets();
@@ -183,7 +188,7 @@ export default function OpenGymPlannerScreen() {
           onPress={() => router.push('/details/opengym-analytics' as any)}
           style={styles.iconBtn}
         >
-          <BarChart3 size={19} color={LIME} />
+          <BarChart3 size={19} color={LAV_INK} />
         </TouchableOpacity>
       </View>
 
@@ -232,7 +237,7 @@ export default function OpenGymPlannerScreen() {
               >
                 <RefreshCw
                   size={14}
-                  color={state.scheduleMode === 'rotation' ? BG : MUTED}
+                  color={state.scheduleMode === 'rotation' ? INK : MUTED}
                 />
                 <Text
                   style={[
@@ -253,7 +258,7 @@ export default function OpenGymPlannerScreen() {
               >
                 <Calendar
                   size={14}
-                  color={state.scheduleMode === 'weekly' ? BG : MUTED}
+                  color={state.scheduleMode === 'weekly' ? INK : MUTED}
                 />
                 <Text
                   style={[
@@ -300,7 +305,7 @@ export default function OpenGymPlannerScreen() {
                   onPress={() => startSession(nextRoutine.id)}
                   activeOpacity={0.85}
                 >
-                  <Play size={18} color={BG} fill={BG} />
+                  <Play size={18} color={INK} fill={INK} />
                   <Text style={styles.startBtnText}>Start Guided Session</Text>
                 </TouchableOpacity>
               </View>
@@ -314,7 +319,7 @@ export default function OpenGymPlannerScreen() {
                   style={styles.startBtn}
                   onPress={() => startSession(state.routines[0]?.id)}
                 >
-                  <Play size={18} color={BG} fill={BG} />
+                  <Play size={18} color={INK} fill={INK} />
                   <Text style={styles.startBtnText}>Start Freestyle Session</Text>
                 </TouchableOpacity>
               </View>
@@ -325,7 +330,7 @@ export default function OpenGymPlannerScreen() {
               style={styles.analyticsLinkCard}
               onPress={() => router.push('/details/opengym-analytics' as any)}
             >
-              <BarChart3 size={20} color={LIME} />
+              <BarChart3 size={20} color={M_COLORS.coral} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.analyticsTitle}>
                   1RM Curves, Structural Balance & Muscle Map
@@ -373,7 +378,7 @@ export default function OpenGymPlannerScreen() {
                 style={styles.addBtn}
                 onPress={() => setShowCreateModal(true)}
               >
-                <Plus size={15} color={BG} />
+                <Plus size={15} color={INK} />
                 <Text style={styles.addBtnText}>New Routine</Text>
               </TouchableOpacity>
             </View>
@@ -389,7 +394,7 @@ export default function OpenGymPlannerScreen() {
                       style={styles.smallStartBtn}
                       onPress={() => startSession(rt.id)}
                     >
-                      <Play size={13} color={BG} fill={BG} />
+                      <Play size={13} color={INK} fill={INK} />
                       <Text style={styles.smallStartText}>Train</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -457,7 +462,7 @@ export default function OpenGymPlannerScreen() {
                       <Dumbbell size={18} color={active ? LIME : MUTED} />
                       <Text style={styles.gymName}>{g.name}</Text>
                     </View>
-                    {active && <Check size={17} color={LIME} />}
+                    {active && <Check size={17} color={LIME_INK} />}
                   </View>
                   <Text style={styles.gymMeta}>
                     Barbell: {g.barWeight} {g.unit} • Unit: {g.unit.toUpperCase()}
@@ -560,7 +565,7 @@ export default function OpenGymPlannerScreen() {
                         {ex.bodyPart} • {ex.equipment}
                       </Text>
                     </View>
-                    {selected && <Check size={17} color={LIME} />}
+                    {selected && <Check size={17} color={LIME_INK} />}
                   </TouchableOpacity>
                 );
               })}
@@ -584,20 +589,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E2024',
   },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: CARD_DARK,
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    backgroundColor: M_COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerCenter: { alignItems: 'center' },
   headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
-  headerSub: { color: LIME, fontSize: 11, fontWeight: '600', marginTop: 2 },
+  headerSub: { color: LAV_INK, fontSize: 11, fontWeight: '600', marginTop: 2 },
   tabRow: {
     flexDirection: 'row',
     gap: 6,
@@ -609,11 +614,13 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 12,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
   },
-  tabPillActive: { backgroundColor: LIME },
+  tabPillActive: { backgroundColor: LIME, borderColor: LIME },
   tabText: { color: MUTED, fontSize: 11.5, fontWeight: '700' },
-  tabTextActive: { color: BG, fontWeight: '800' },
+  tabTextActive: { color: INK, fontWeight: '800' },
   scrollContent: { padding: 16, gap: 12 },
   modeSwitchRow: { flexDirection: 'row', gap: 8 },
   modeBtn: {
@@ -623,37 +630,37 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     paddingVertical: 10,
     borderRadius: 12,
   },
-  modeBtnActive: { backgroundColor: LIME },
+  modeBtnActive: { backgroundColor: LIME, borderColor: LIME },
   modeBtnText: { color: MUTED, fontSize: 12.5, fontWeight: '700' },
-  modeBtnTextActive: { color: BG, fontWeight: '800' },
+  modeBtnTextActive: { color: INK, fontWeight: '800' },
   heroCard: {
-    backgroundColor: CARD_DARK,
-    borderRadius: 20,
+    backgroundColor: M_COLORS.lavender,
+    borderRadius: M_RADII.xl,
     padding: 18,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
     gap: 10,
   },
-  heroKicker: { color: LIME, fontSize: 10.5, fontWeight: '800', letterSpacing: 1 },
-  heroTitle: { color: WHITE, fontSize: 22, fontWeight: '900' },
-  heroMeta: { color: MUTED, fontSize: 12.5 },
+  heroKicker: { color: 'rgba(18,19,21,0.72)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1 },
+  heroTitle: { color: M_COLORS.darkInk, fontSize: 22, fontWeight: '900' },
+  heroMeta: { color: 'rgba(18,19,21,0.75)', fontSize: 12.5, fontWeight: '600' },
   previewList: { gap: 6, marginVertical: 4 },
   previewRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: BG,
+    backgroundColor: 'rgba(255,255,255,0.52)',
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingVertical: 9,
+    borderRadius: 12,
   },
-  previewName: { color: WHITE, fontSize: 13, fontWeight: '600', flex: 1, marginRight: 8 },
-  previewTarget: { color: LIME, fontSize: 12.5, fontWeight: '700' },
+  previewName: { color: M_COLORS.darkInk, fontSize: 13, fontWeight: '700', flex: 1, marginRight: 8 },
+  previewTarget: { color: M_COLORS.coral, fontSize: 12.5, fontWeight: '800' },
   startBtn: {
-    backgroundColor: LIME,
-    borderRadius: 15,
+    backgroundColor: M_COLORS.lime,
+    borderRadius: M_RADII.pill,
     paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -661,47 +668,49 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 4,
   },
-  startBtnText: { color: BG, fontSize: 15, fontWeight: '800' },
+  startBtnText: { color: INK, fontSize: 15, fontWeight: '900' },
   restCard: {
     backgroundColor: CARD_DARK,
-    borderRadius: 20,
+    borderRadius: M_RADII.lg,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     padding: 18,
     gap: 10,
   },
   restTitle: { color: WHITE, fontSize: 20, fontWeight: '800' },
   restSub: { color: MUTED, fontSize: 13 },
   analyticsLinkCard: {
-    backgroundColor: CARD_DARK,
-    borderRadius: 16,
-    padding: 14,
+    backgroundColor: M_COLORS.bone,
+    borderRadius: 18,
+    padding: 15,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.boneBorder,
   },
-  analyticsTitle: { color: WHITE, fontSize: 14, fontWeight: '700' },
-  analyticsSub: { color: MUTED, fontSize: 12, marginTop: 2 },
+  analyticsTitle: { color: M_COLORS.boneInk, fontSize: 14, fontWeight: '800' },
+  analyticsSub: { color: M_COLORS.boneMuted, fontSize: 12, marginTop: 2 },
   sectionTitle: { color: WHITE, fontSize: 15, fontWeight: '800' },
   planCard: {
     backgroundColor: CARD_DARK,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 18,
+    padding: 15,
     gap: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
   },
   planTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   planTitle: { color: WHITE, fontSize: 16, fontWeight: '800' },
-  planMeta: { color: LIME, fontSize: 11.5, fontWeight: '700', marginTop: 2 },
-  planDesc: { color: '#D1D5DB', fontSize: 12.5, lineHeight: 18 },
+  planMeta: { color: LAV_INK, fontSize: 11.5, fontWeight: '700', marginTop: 2 },
+  planDesc: { color: MUTED, fontSize: 12.5, lineHeight: 18 },
   loadPlanBtn: {
     backgroundColor: LIME,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: M_RADII.pill,
   },
-  loadPlanText: { color: BG, fontSize: 12.5, fontWeight: '800' },
+  loadPlanText: { color: INK, fontSize: 12.5, fontWeight: '900' },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -712,18 +721,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: M_RADII.pill,
   },
-  addBtnText: { color: BG, fontSize: 12, fontWeight: '800' },
+  addBtnText: { color: INK, fontSize: 12, fontWeight: '900' },
   routineCard: {
     backgroundColor: CARD_DARK,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 18,
+    padding: 15,
     gap: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
   },
   routineTitle: { color: WHITE, fontSize: 15, fontWeight: '800' },
   routineSub: { color: MUTED, fontSize: 12, lineHeight: 17 },
@@ -732,43 +741,45 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: 9,
+    borderRadius: M_RADII.pill,
   },
-  smallStartText: { color: BG, fontSize: 12, fontWeight: '800' },
+  smallStartText: { color: INK, fontSize: 12, fontWeight: '900' },
   smallTrashBtn: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     padding: 7,
-    borderRadius: 9,
+    borderRadius: 10,
   },
   dayAssignRow: { flexDirection: 'row', gap: 4, marginTop: 4 },
   dayChip: {
     flex: 1,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     alignItems: 'center',
   },
   dayChipActive: { backgroundColor: LIME },
   dayChipText: { color: MUTED, fontSize: 10.5, fontWeight: '700' },
-  dayChipTextActive: { color: BG, fontWeight: '800' },
+  dayChipTextActive: { color: INK, fontWeight: '900' },
   gymCard: {
     backgroundColor: CARD_DARK,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 18,
+    padding: 15,
     gap: 4,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
   },
   gymCardActive: { borderColor: LIME },
   gymName: { color: WHITE, fontSize: 15, fontWeight: '800' },
   gymMeta: { color: MUTED, fontSize: 12, marginTop: 2 },
   platesCard: {
     backgroundColor: CARD_DARK,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 18,
+    padding: 15,
     gap: 8,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
   },
   plateHint: { color: MUTED, fontSize: 12, marginBottom: 4 },
   plateRow: {
@@ -777,7 +788,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 6,
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
+    borderTopColor: M_COLORS.border,
   },
   plateSize: { color: WHITE, fontSize: 13.5, fontWeight: '700' },
   plateControls: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -785,12 +796,12 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 8,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  plateStepText: { color: LIME, fontSize: 16, fontWeight: '800' },
-  plateCount: { color: '#D1D5DB', fontSize: 12.5, width: 58, textAlign: 'center' },
+  plateStepText: { color: LIME_INK, fontSize: 16, fontWeight: '800' },
+  plateCount: { color: WHITE, fontSize: 12.5, width: 58, textAlign: 'center', fontWeight: '700' },
   modalRoot: { flex: 1, backgroundColor: BG },
   modalHeader: {
     flexDirection: 'row',
@@ -802,20 +813,22 @@ const styles = StyleSheet.create({
   modalTitle: { color: WHITE, fontSize: 18, fontWeight: '800' },
   input: {
     backgroundColor: CARD_DARK,
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
     color: WHITE,
     fontSize: 14,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
   },
   pickRow: {
     backgroundColor: CARD_DARK,
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
   },
   pickRowActive: { borderColor: LIME },
   pickName: { color: WHITE, fontSize: 13.5, fontWeight: '700' },

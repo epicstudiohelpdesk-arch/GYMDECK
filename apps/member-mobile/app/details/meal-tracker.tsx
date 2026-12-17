@@ -10,6 +10,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -42,11 +43,16 @@ import {
 } from '../../src/services/offlineFoodAi';
 import type { MealType } from '../../src/services/ai/types';
 
-const BG = '#F4F5F7';
-const CARD_DARK = '#FFFFFF';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS, M_RADII } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD_DARK = M_COLORS.surface;
+const LIME = M_COLORS.lime;
+const LIME_INK = M_COLORS.limeInk;
+const INK = M_COLORS.darkInk;
+const LAV_INK = M_COLORS.lavenderInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 const QUICK_PROMPTS = [
   '2 eggs, 80g oats, 1 banana',
@@ -277,6 +283,7 @@ export default function MealTrackerScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
+      <StatusBar barStyle="dark-content" />
       {/* Fixed Header */}
       <View style={styles.header}>
         <TouchableOpacity
@@ -379,7 +386,7 @@ export default function MealTrackerScreen() {
                   activeOpacity={0.82}
                 >
                   <View style={styles.actionIconLight}>
-                    <ImageIcon size={22} color={BG} />
+                    <ImageIcon size={22} color={INK} />
                   </View>
                   <Text style={styles.actionTitleLight}>Upload Photo</Text>
                   <Text style={styles.actionSubLight}>Gallery Scan</Text>
@@ -439,7 +446,7 @@ export default function MealTrackerScreen() {
                     style={styles.contextPhotoBtn}
                     onPress={() => handleUploadImage(true)}
                   >
-                    <Plus size={16} color={LIME} />
+                    <Plus size={16} color={LIME_INK} />
                     <Text style={styles.contextPhotoText}>Label</Text>
                   </TouchableOpacity>
                 </View>
@@ -468,7 +475,7 @@ export default function MealTrackerScreen() {
                   onPress={() => handleAnalyzeText()}
                   activeOpacity={0.85}
                 >
-                  <Sparkles size={18} color={BG} />
+                  <Sparkles size={18} color={INK} />
                   <Text style={styles.analyzeBtnText}>Analyze Proportionate Nutrition</Text>
                 </TouchableOpacity>
               </View>
@@ -577,11 +584,11 @@ export default function MealTrackerScreen() {
                         activeOpacity={0.85}
                       >
                         {justSaved ? (
-                          <CheckCircle2 size={18} color={BG} />
+                          <CheckCircle2 size={18} color={INK} />
                         ) : (
-                          <PlusCircle size={18} color={WHITE} />
+                          <PlusCircle size={18} color={M_COLORS.white} />
                         )}
-                        <Text style={[styles.saveBtnText, justSaved && { color: BG }]}>
+                        <Text style={[styles.saveBtnText, justSaved && { color: INK }]}>
                           {justSaved ? 'Recorded' : 'Record Meal'}
                         </Text>
                       </TouchableOpacity>
@@ -589,7 +596,7 @@ export default function MealTrackerScreen() {
                         style={styles.tplSaveBtn}
                         onPress={handleSaveTemplate}
                       >
-                        <BookmarkPlus size={18} color={BG} />
+                        <BookmarkPlus size={18} color={INK} />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -738,14 +745,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E2024',
   },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: CARD_DARK,
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    backgroundColor: M_COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -753,8 +760,8 @@ const styles = StyleSheet.create({
   headerCenter: { alignItems: 'center' },
   headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
   offlinePill: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
-  offlineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: LIME },
-  offlineText: { color: LIME, fontSize: 11, fontWeight: '600' },
+  offlineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: LIME_INK },
+  offlineText: { color: LIME_INK, fontSize: 11, fontWeight: '600' },
   tabBar: {
     flexDirection: 'row',
     gap: 8,
@@ -767,30 +774,34 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 14,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
   },
-  tabPillActive: { backgroundColor: LIME },
+  tabPillActive: { backgroundColor: LIME, borderColor: LIME },
   tabPillText: { color: MUTED, fontSize: 12, fontWeight: '700' },
-  tabPillTextActive: { color: BG },
+  tabPillTextActive: { color: INK },
   scrollContent: { padding: 16, gap: 14 },
   mealTypeChip: {
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 14,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
   },
-  mealTypeChipActive: { backgroundColor: WHITE },
+  mealTypeChipActive: { backgroundColor: INK, borderColor: INK },
   mealTypeText: { color: MUTED, fontSize: 12, fontWeight: '700' },
-  mealTypeTextActive: { color: BG },
+  mealTypeTextActive: { color: M_COLORS.white },
   actionRow: { flexDirection: 'row', gap: 12 },
   actionCard: { flex: 1, borderRadius: 22, padding: 16, gap: 8 },
   actionCardLime: { backgroundColor: LIME },
-  actionCardDark: { backgroundColor: WHITE },
+  actionCardDark: { backgroundColor: M_COLORS.lavender },
   actionIconDark: {
     width: 40,
     height: 40,
     borderRadius: 14,
-    backgroundColor: BG,
+    backgroundColor: INK,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -798,14 +809,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 14,
-    backgroundColor: LIME,
+    backgroundColor: M_COLORS.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actionTitleDark: { color: BG, fontSize: 15, fontWeight: '800' },
-  actionSubDark: { color: '#343A26', fontSize: 12, fontWeight: '600' },
-  actionTitleLight: { color: BG, fontSize: 15, fontWeight: '800' },
-  actionSubLight: { color: '#5A606B', fontSize: 12, fontWeight: '600' },
+  actionTitleDark: { color: INK, fontSize: 15, fontWeight: '800' },
+  actionSubDark: { color: 'rgba(18,19,21,0.72)', fontSize: 12, fontWeight: '600' },
+  actionTitleLight: { color: INK, fontSize: 15, fontWeight: '800' },
+  actionSubLight: { color: 'rgba(18,19,21,0.72)', fontSize: 12, fontWeight: '600' },
   previewRow: { flexDirection: 'row', gap: 10 },
   previewCard: {
     flex: 1,
@@ -828,13 +839,15 @@ const styles = StyleSheet.create({
   },
   inputCard: {
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     borderRadius: 22,
     padding: 16,
     gap: 11,
   },
   sectionLabel: { color: WHITE, fontSize: 14, fontWeight: '700' },
   textInput: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     borderRadius: 14,
     padding: 12,
     color: WHITE,
@@ -845,7 +858,7 @@ const styles = StyleSheet.create({
   contextRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   contextInput: {
     flex: 1,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -856,32 +869,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#2F343C',
+    borderColor: M_COLORS.border,
   },
-  contextPhotoText: { color: LIME, fontSize: 12, fontWeight: '700' },
+  contextPhotoText: { color: LIME_INK, fontSize: 12, fontWeight: '700' },
   chipsRow: { gap: 8 },
   chip: {
-    backgroundColor: '#282B30',
+    backgroundColor: M_COLORS.surfaceElevated,
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 12,
+    borderRadius: M_RADII.pill,
   },
-  chipText: { color: '#D1D5DB', fontSize: 12, fontWeight: '500' },
+  chipText: { color: MUTED, fontSize: 12, fontWeight: '600' },
   analyzeBtn: {
     backgroundColor: LIME,
-    borderRadius: 14,
+    borderRadius: M_RADII.pill,
     paddingVertical: 13,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  analyzeBtnText: { color: BG, fontSize: 15, fontWeight: '800' },
+  analyzeBtnText: { color: INK, fontSize: 15, fontWeight: '800' },
   reportSection: { gap: 14 },
   macroCard: { backgroundColor: LIME, borderRadius: 24, padding: 18, gap: 13 },
   macroHeader: {
@@ -903,17 +916,17 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 8,
   },
-  scoreText: { color: BG, fontSize: 10, fontWeight: '800' },
-  macroTitle: { color: BG, fontSize: 17, fontWeight: '800', marginTop: 3 },
+  scoreText: { color: INK, fontSize: 10, fontWeight: '800' },
+  macroTitle: { color: INK, fontSize: 17, fontWeight: '800', marginTop: 3 },
   calBadge: {
-    backgroundColor: BG,
+    backgroundColor: INK,
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 8,
     alignItems: 'center',
   },
   calBadgeNum: { color: LIME, fontSize: 18, fontWeight: '800' },
-  calBadgeUnit: { color: WHITE, fontSize: 10, fontWeight: '600' },
+  calBadgeUnit: { color: M_COLORS.white, fontSize: 10, fontWeight: '600' },
   multRow: { flexDirection: 'row', gap: 6 },
   multBtn: {
     flex: 1,
@@ -922,8 +935,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(18,19,21,0.1)',
     alignItems: 'center',
   },
-  multBtnActive: { backgroundColor: BG },
-  multText: { color: BG, fontSize: 12, fontWeight: '700' },
+  multBtnActive: { backgroundColor: INK },
+  multText: { color: INK, fontSize: 12, fontWeight: '700' },
   multTextActive: { color: LIME },
   ratioBar: {
     height: 10,
@@ -935,11 +948,11 @@ const styles = StyleSheet.create({
   ratioSeg: { height: '100%', borderRadius: 4 },
   macroGrid: { flexDirection: 'row', justifyContent: 'space-between' },
   macroBox: { flex: 1 },
-  macroVal: { color: BG, fontSize: 17, fontWeight: '800' },
+  macroVal: { color: INK, fontSize: 17, fontWeight: '800' },
   macroName: { color: '#343A26', fontSize: 11, fontWeight: '700' },
   reportActionsRow: { flexDirection: 'row', gap: 8 },
   saveBtn: {
-    backgroundColor: BG,
+    backgroundColor: INK,
     borderRadius: 14,
     paddingVertical: 12,
     flexDirection: 'row',
@@ -947,8 +960,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  saveBtnDone: { backgroundColor: WHITE },
-  saveBtnText: { color: WHITE, fontSize: 14, fontWeight: '700' },
+  saveBtnDone: { backgroundColor: M_COLORS.white },
+  saveBtnText: { color: M_COLORS.white, fontSize: 14, fontWeight: '700' },
   tplSaveBtn: {
     width: 46,
     borderRadius: 14,
@@ -958,6 +971,8 @@ const styles = StyleSheet.create({
   },
   detailCard: {
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     borderRadius: 22,
     padding: 16,
     gap: 12,
@@ -969,33 +984,33 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: M_COLORS.border,
   },
   itemName: { color: WHITE, fontSize: 14, fontWeight: '600' },
   itemSub: { color: MUTED, fontSize: 12, marginTop: 2 },
-  itemCal: { color: LIME, fontSize: 14, fontWeight: '700', marginLeft: 8 },
+  itemCal: { color: LIME_INK, fontSize: 14, fontWeight: '700', marginLeft: 8 },
   microRow: { gap: 5 },
   microTop: { flexDirection: 'row', justifyContent: 'space-between' },
-  microLabel: { color: '#D1D5DB', fontSize: 12, fontWeight: '600' },
-  microVal: { color: LIME, fontSize: 12, fontWeight: '700' },
-  microTrack: { height: 6, borderRadius: 3, backgroundColor: BG, overflow: 'hidden' },
-  microFill: { height: '100%', borderRadius: 3, backgroundColor: LIME },
+  microLabel: { color: MUTED, fontSize: 12, fontWeight: '600' },
+  microVal: { color: LAV_INK, fontSize: 12, fontWeight: '700' },
+  microTrack: { height: 6, borderRadius: 3, backgroundColor: M_COLORS.surfaceElevated, overflow: 'hidden' },
+  microFill: { height: '100%', borderRadius: 3, backgroundColor: LAV_INK },
   tplRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: M_COLORS.border,
     gap: 10,
   },
-  tplMacros: { color: LIME, fontSize: 12, fontWeight: '700', marginTop: 3 },
+  tplMacros: { color: LAV_INK, fontSize: 12, fontWeight: '700', marginTop: 3 },
   useTplPill: {
     backgroundColor: LIME,
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 12,
   },
-  useTplText: { color: BG, fontSize: 12, fontWeight: '800' },
+  useTplText: { color: INK, fontSize: 12, fontWeight: '800' },
   weekChart: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -1009,14 +1024,16 @@ const styles = StyleSheet.create({
     width: 18,
     height: 92,
     borderRadius: 9,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     justifyContent: 'flex-end',
     overflow: 'hidden',
   },
-  weekFill: { width: '100%', backgroundColor: LIME, borderRadius: 9 },
+  weekFill: { width: '100%', backgroundColor: M_COLORS.coral, borderRadius: 9 },
   weekDay: { color: WHITE, fontSize: 11, fontWeight: '700' },
   historyCard: {
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     borderRadius: 22,
     padding: 16,
     gap: 10,
@@ -1027,7 +1044,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: M_COLORS.border,
   },
   deleteBtn: { padding: 6 },
 });

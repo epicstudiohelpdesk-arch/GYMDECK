@@ -6,6 +6,7 @@ export * from './common/ErrorBanner';
 export * from './common/SkeletonLoader';
 export * from './common/EmptyState';
 export * from './common/QrCodeView';
+export * from './common/MemberChrome';
 export * from './dashboard/MemberHeader';
 export * from './dashboard/MembershipCard';
 export * from './dashboard/AttendanceStreakCard';

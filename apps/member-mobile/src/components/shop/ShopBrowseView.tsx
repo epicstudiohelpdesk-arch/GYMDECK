@@ -81,10 +81,10 @@ const CATEGORY_ICON_CONFIG: Record<
     bg: string;
   }
 > = {
-  SUPPLEMENTS: { icon: Zap, color: '#D97706', bg: '#FEF3C7' },
-  APPAREL: { icon: Shirt, color: '#1D4ED8', bg: '#DBEAFE' },
+  SUPPLEMENTS: { icon: Zap, color: '#121315', bg: '#D5EC60' },
+  APPAREL: { icon: Shirt, color: '#121315', bg: '#DFCEFA' },
   EQUIPMENT: { icon: Dumbbell, color: '#15803D', bg: '#DCFCE7' },
-  BEVERAGES: { icon: Droplets, color: '#0284C7', bg: '#E0F2FE' },
+  BEVERAGES: { icon: Droplets, color: '#F4511E', bg: '#FFEBE4' },
 };
 
 interface ShopBrowseViewProps {
@@ -901,7 +901,7 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   bentoEyebrow: {
-    color: '#BFDBFE',
+    color: '#D5EC60',
     fontSize: 9.5,
     fontWeight: '800',
     letterSpacing: 0.8,
@@ -978,7 +978,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   bentoFeaturedPill: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#DFCEFA',
     borderRadius: 6,
     paddingHorizontal: 7,
     paddingVertical: 2.5,
@@ -1110,7 +1110,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 9,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: '#EFE7E2',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1365,7 +1365,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F3EEFF',
     borderRadius: 5,
     paddingHorizontal: 6,
     paddingVertical: 2,

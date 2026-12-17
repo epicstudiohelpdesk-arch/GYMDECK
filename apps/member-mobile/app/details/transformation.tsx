@@ -31,12 +31,14 @@ import {
   type TransformationMediaRecord,
 } from '../../src/services/media/TransformationMediaService';
 
-const BG = '#F4F5F7';
-const CARD = '#FFFFFF';
-const BORDER = '#E5E7EB';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS, M_RADII } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD = M_COLORS.surface;
+const BORDER = M_COLORS.border;
+const LIME = M_COLORS.lime;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 export default function TransformationScreen() {
   const insets = useSafeAreaInsets();
@@ -100,7 +102,7 @@ export default function TransformationScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.privacyBanner}>
-          <Lock size={15} color={LIME} />
+          <Lock size={15} color={M_COLORS.limeInk} />
           <Text style={styles.privacyText}>
             Stored privately inside app documents. Never uploaded or shared without explicit consent.
           </Text>
@@ -108,11 +110,11 @@ export default function TransformationScreen() {
 
         <View style={styles.actionRow}>
           <TouchableOpacity style={styles.primaryBtn} onPress={() => addPhoto(true)}>
-            <Camera size={17} color={BG} />
+            <Camera size={17} color={M_COLORS.darkInk} />
             <Text style={styles.primaryBtnText}>Capture</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.secondaryBtn} onPress={() => addPhoto(false)}>
-            <ImagePlus size={17} color={WHITE} />
+            <ImagePlus size={17} color={M_COLORS.darkInk} />
             <Text style={styles.secondaryBtnText}>Upload</Text>
           </TouchableOpacity>
         </View>
@@ -189,45 +191,43 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: BORDER,
   },
-  tag: { color: LIME, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
+  tag: { color: M_COLORS.limeInk, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
   headerTitle: { color: WHITE, fontSize: 16, fontWeight: '800' },
   scroll: { padding: 16, gap: 12 },
   privacyBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: CARD,
-    borderRadius: 12,
-    padding: 12,
+    backgroundColor: M_COLORS.bone,
+    borderRadius: 16,
+    padding: 13,
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: M_COLORS.boneBorder,
   },
-  privacyText: { flex: 1, color: MUTED, fontSize: 12 },
+  privacyText: { flex: 1, color: M_COLORS.boneInk, fontSize: 12, fontWeight: '600' },
   actionRow: { flexDirection: 'row', gap: 10 },
   primaryBtn: {
     flex: 1,
     backgroundColor: LIME,
-    borderRadius: 14,
+    borderRadius: M_RADII.pill,
     paddingVertical: 13,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
-  primaryBtnText: { color: BG, fontSize: 14, fontWeight: '800' },
+  primaryBtnText: { color: M_COLORS.darkInk, fontSize: 14, fontWeight: '800' },
   secondaryBtn: {
     flex: 1,
-    backgroundColor: CARD,
-    borderWidth: 1,
-    borderColor: BORDER,
-    borderRadius: 14,
+    backgroundColor: M_COLORS.lavender,
+    borderRadius: M_RADII.pill,
     paddingVertical: 13,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
-  secondaryBtnText: { color: WHITE, fontSize: 14, fontWeight: '700' },
+  secondaryBtnText: { color: M_COLORS.darkInk, fontSize: 14, fontWeight: '800' },
   card: {
     backgroundColor: CARD,
     borderRadius: 18,

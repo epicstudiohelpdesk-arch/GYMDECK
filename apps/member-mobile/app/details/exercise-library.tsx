@@ -39,11 +39,16 @@ import {
 } from '../../src/services/ai/exerciseTranslations';
 import { VoiceCoachService } from '../../src/services/ai/voiceCoachService';
 
-const BG = '#F4F5F7';
-const CARD_DARK = '#FFFFFF';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS, M_RADII } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD_DARK = M_COLORS.surface;
+const LIME = M_COLORS.lime;
+const LIME_INK = M_COLORS.limeInk;
+const INK = M_COLORS.darkInk;
+const LAV_INK = M_COLORS.lavenderInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 export default function ExerciseLibraryScreen() {
   const insets = useSafeAreaInsets();
@@ -105,7 +110,7 @@ export default function ExerciseLibraryScreen() {
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>ExerciseDB Catalog</Text>
           <View style={styles.offlinePill}>
-            <BookOpen size={11} color={LIME} />
+            <BookOpen size={11} color={LIME_INK} />
             <Text style={styles.offlineText}>
               {EXERCISE_DATABASE.length} Structured Movements
             </Text>
@@ -211,7 +216,7 @@ export default function ExerciseLibraryScreen() {
                   </View>
                 ) : (
                   <View style={styles.iconCircle}>
-                    <Dumbbell size={18} color={BG} />
+                    <Dumbbell size={18} color={INK} />
                   </View>
                 )}
                 <View style={{ flex: 1 }}>
@@ -317,11 +322,11 @@ export default function ExerciseLibraryScreen() {
                   </View>
 
                   <TouchableOpacity
-                    style={[styles.launchPoseBtn, { backgroundColor: '#E5E7EB', marginBottom: 8 }]}
+                    style={[styles.launchPoseBtn, { backgroundColor: M_COLORS.lavender, marginBottom: 8 }]}
                     onPress={() => router.push(`/details/exercise-detail?id=${ex.id}` as any)}
                   >
-                    <BookOpen size={15} color={LIME} />
-                    <Text style={[styles.launchPoseText, { color: WHITE }]}>
+                    <BookOpen size={15} color={INK} />
+                    <Text style={styles.launchPoseText}>
                       Open Full Exercise Guide & Start
                     </Text>
                   </TouchableOpacity>
@@ -335,7 +340,7 @@ export default function ExerciseLibraryScreen() {
                         )
                       }
                     >
-                      <Activity size={16} color={BG} />
+                      <Activity size={16} color={INK} />
                       <Text style={styles.launchPoseText}>
                         Train with AI Rep Coach
                       </Text>
@@ -361,13 +366,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E2024',
+    borderBottomColor: M_COLORS.border,
   },
   iconBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -375,13 +382,15 @@ const styles = StyleSheet.create({
   headerCenter: { alignItems: 'center' },
   headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
   offlinePill: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
-  offlineText: { color: LIME, fontSize: 11, fontWeight: '600' },
+  offlineText: { color: LIME_INK, fontSize: 11, fontWeight: '600' },
   scrollContent: { padding: 16, gap: 12 },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 11,
@@ -389,27 +398,31 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, color: WHITE, fontSize: 14 },
   filterPill: {
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 14,
   },
-  filterPillActive: { backgroundColor: LIME },
+  filterPillActive: { backgroundColor: LIME, borderColor: LIME },
   filterText: { color: MUTED, fontSize: 12, fontWeight: '700' },
-  filterTextActive: { color: BG },
+  filterTextActive: { color: INK },
   eqPill: {
-    backgroundColor: '#181A1D',
+    backgroundColor: M_COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#2A2D34',
+    borderColor: M_COLORS.border,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 12,
+    borderRadius: M_RADII.pill,
   },
-  eqPillActive: { backgroundColor: WHITE, borderColor: WHITE },
+  eqPillActive: { backgroundColor: M_COLORS.lavender, borderColor: M_COLORS.lavender },
   eqText: { color: MUTED, fontSize: 11, fontWeight: '700' },
-  eqTextActive: { color: BG },
+  eqTextActive: { color: INK, fontWeight: '800' },
   card: {
     backgroundColor: CARD_DARK,
-    borderRadius: 22,
+    borderRadius: M_RADII.lg,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     padding: 14,
     gap: 12,
   },
@@ -419,53 +432,53 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    backgroundColor: LIME,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: M_COLORS.bone,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardTitle: { color: WHITE, fontSize: 14, fontWeight: '800' },
+  cardTitle: { color: WHITE, fontSize: 14.5, fontWeight: '800' },
   cardSub: { color: MUTED, fontSize: 12, marginTop: 2 },
   saveIconBtn: { padding: 4 },
   cardBody: {
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
+    borderTopColor: M_COLORS.border,
     paddingTop: 12,
     gap: 8,
   },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   metaBadge: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 9,
+    borderRadius: M_RADII.pill,
   },
-  metaText: { color: LIME, fontSize: 11, fontWeight: '700' },
+  metaText: { color: LAV_INK, fontSize: 11, fontWeight: '700' },
   secLabel: { color: MUTED, fontSize: 12, fontWeight: '600' },
   subHeading: { color: WHITE, fontSize: 13, fontWeight: '700', marginTop: 2 },
   stepRow: { flexDirection: 'row', gap: 8, paddingVertical: 3, paddingHorizontal: 6, borderRadius: 8 },
-  stepRowActive: { backgroundColor: 'rgba(212, 247, 78, 0.12)', borderLeftWidth: 2, borderLeftColor: LIME },
-  stepNum: { color: LIME, fontSize: 13, fontWeight: '800' },
-  stepText: { flex: 1, color: '#D1D5DB', fontSize: 13, lineHeight: 18 },
+  stepRowActive: { backgroundColor: M_COLORS.limeSoft, borderLeftWidth: 2, borderLeftColor: LIME_INK },
+  stepNum: { color: LIME_INK, fontSize: 13, fontWeight: '800' },
+  stepText: { flex: 1, color: MUTED, fontSize: 13, lineHeight: 18 },
   stepTextActive: { color: WHITE, fontWeight: '600' },
   tipsBox: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     padding: 11,
     borderRadius: 12,
     marginTop: 2,
   },
-  tipsText: { color: '#D1D5DB', fontSize: 12, lineHeight: 17 },
+  tipsText: { color: WHITE, fontSize: 12, lineHeight: 17 },
   launchPoseBtn: {
     backgroundColor: LIME,
-    borderRadius: 14,
-    paddingVertical: 11,
+    borderRadius: M_RADII.pill,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
     marginTop: 4,
   },
-  launchPoseText: { color: BG, fontSize: 13, fontWeight: '800' },
+  launchPoseText: { color: INK, fontSize: 13, fontWeight: '900' },
 });

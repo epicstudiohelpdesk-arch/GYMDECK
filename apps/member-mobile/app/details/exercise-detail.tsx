@@ -30,12 +30,14 @@ import { ExerciseTutorialPlayer } from '../../src/components/ai/ExerciseTutorial
 import { VoiceCoachService } from '../../src/services/ai/voiceCoachService';
 import { OpenGymEngine } from '../../src/services/opengym/openGymEngine';
 
-const BG = '#F4F5F7';
-const CARD = '#FFFFFF';
-const BORDER = '#E5E7EB';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS, M_RADII } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD = M_COLORS.surface;
+const BORDER = M_COLORS.border;
+const LIME = M_COLORS.lime;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 export default function ExerciseDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -135,7 +137,7 @@ export default function ExerciseDetailScreen() {
           </Text>
         </View>
         <TouchableOpacity onPress={handleVoiceReadout} style={styles.iconBtn}>
-          <Volume2 size={18} color={isSpeaking ? LIME : WHITE} />
+          <Volume2 size={18} color={isSpeaking ? M_COLORS.limeInk : WHITE} />
         </TouchableOpacity>
       </View>
 
@@ -143,15 +145,17 @@ export default function ExerciseDetailScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 96 }]}
         showsVerticalScrollIndicator={false}
       >
-        <ExerciseTutorialPlayer
-          itemId={exercise.id}
-          label={exercise.name}
-          instructions={exercise.instructions}
-        />
+        <View style={styles.boneStageCard}>
+          <ExerciseTutorialPlayer
+            itemId={exercise.id}
+            label={exercise.name}
+            instructions={exercise.instructions}
+          />
+        </View>
 
         <View style={styles.metaRow}>
           <View style={styles.metaPill}>
-            <Dumbbell size={13} color={LIME} />
+            <Dumbbell size={13} color={M_COLORS.lavenderInk} />
             <Text style={styles.metaText}>{exercise.equipment}</Text>
           </View>
           <View style={styles.metaPill}>
@@ -186,7 +190,7 @@ export default function ExerciseDetailScreen() {
 
         <View style={styles.card}>
           <View style={styles.cueHeader}>
-            <CheckCircle2 size={16} color={LIME} />
+            <CheckCircle2 size={16} color={M_COLORS.limeInk} />
             <Text style={styles.cardTitle}>Posture Guidance</Text>
           </View>
           <Text style={styles.cueText}>
@@ -204,11 +208,11 @@ export default function ExerciseDetailScreen() {
 
       <View style={[styles.footer, { paddingBottom: Math.max(16, insets.bottom + 8) }]}>
         <TouchableOpacity style={styles.secondaryBtn} onPress={handleAddToWorkout}>
-          <Plus size={18} color={WHITE} />
+          <Plus size={18} color={M_COLORS.darkInk} />
           <Text style={styles.secondaryBtnText}>Add to Workout</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.primaryBtn} onPress={handleStartExercise}>
-          <Play size={18} color={BG} fill={BG} />
+          <Play size={18} color={M_COLORS.darkInk} fill={M_COLORS.darkInk} />
           <Text style={styles.primaryBtnText}>Start Exercise</Text>
         </TouchableOpacity>
       </View>
@@ -226,18 +230,26 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: CARD,
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    backgroundColor: M_COLORS.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: BORDER,
   },
-  tag: { color: LIME, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
-  headerTitle: { color: WHITE, fontSize: 16, fontWeight: '800' },
+  tag: { color: M_COLORS.coral, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 },
+  headerTitle: { color: WHITE, fontSize: 17, fontWeight: '800' },
   scroll: { padding: 16, gap: 12 },
+  boneStageCard: {
+    backgroundColor: M_COLORS.bone,
+    borderRadius: M_RADII.xl,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: M_COLORS.boneBorder,
+    overflow: 'hidden',
+  },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   metaPill: {
     flexDirection: 'row',
@@ -246,33 +258,33 @@ const styles = StyleSheet.create({
     backgroundColor: CARD,
     borderWidth: 1,
     borderColor: BORDER,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: M_RADII.pill,
   },
   metaText: { color: WHITE, fontSize: 12, fontWeight: '700' },
   card: {
     backgroundColor: CARD,
-    borderRadius: 18,
+    borderRadius: M_RADII.lg,
     padding: 16,
     borderWidth: 1,
     borderColor: BORDER,
     gap: 8,
   },
-  cardTitle: { color: WHITE, fontSize: 14.5, fontWeight: '800' },
-  primaryMuscle: { color: LIME, fontSize: 13, fontWeight: '700' },
+  cardTitle: { color: WHITE, fontSize: 15, fontWeight: '800' },
+  primaryMuscle: { color: M_COLORS.coral, fontSize: 13.5, fontWeight: '800' },
   secondaryMuscle: { color: MUTED, fontSize: 12.5 },
   stepRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   stepNum: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#E5E7EB',
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: LIME,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepNumText: { color: LIME, fontSize: 11, fontWeight: '800' },
-  stepText: { flex: 1, color: '#D4D4D8', fontSize: 13, lineHeight: 19 },
+  stepNumText: { color: M_COLORS.darkInk, fontSize: 11.5, fontWeight: '900' },
+  stepText: { flex: 1, color: M_COLORS.textSecondary, fontSize: 13.5, lineHeight: 19.5 },
   cueHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cueText: { color: MUTED, fontSize: 12.5, lineHeight: 18 },
   footer: {
@@ -284,32 +296,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#1E2024',
+    borderTopColor: BORDER,
     flexDirection: 'row',
     gap: 10,
   },
   secondaryBtn: {
     flex: 1,
-    backgroundColor: CARD,
-    borderWidth: 1,
-    borderColor: BORDER,
-    borderRadius: 14,
+    backgroundColor: M_COLORS.lavender,
+    borderRadius: M_RADII.pill,
     paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
-  secondaryBtnText: { color: WHITE, fontSize: 13.5, fontWeight: '700' },
+  secondaryBtnText: { color: M_COLORS.darkInk, fontSize: 13.5, fontWeight: '800' },
   primaryBtn: {
     flex: 1,
     backgroundColor: LIME,
-    borderRadius: 14,
+    borderRadius: M_RADII.pill,
     paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
-  primaryBtnText: { color: BG, fontSize: 14, fontWeight: '800' },
+  primaryBtnText: { color: M_COLORS.darkInk, fontSize: 14, fontWeight: '900' },
 });

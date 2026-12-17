@@ -55,11 +55,16 @@ import {
   TUTORIAL_LANGUAGE_META,
 } from '../../src/services/ai/exerciseTranslations';
 
-const BG = '#F4F5F7';
-const CARD_DARK = '#FFFFFF';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD_DARK = M_COLORS.surface;
+const LIME = M_COLORS.lime;
+const LIME_INK = M_COLORS.limeInk;
+const INK = M_COLORS.darkInk;
+const LAV_INK = M_COLORS.lavenderInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 const LANGUAGES: TutorialLanguage[] = ['en', 'hi', 'bn'];
 const TARGET_DISTANCES = [1, 3, 5, 10];
@@ -459,7 +464,7 @@ export default function RunTrackerScreen() {
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle}>RunnerUp GPS</Text>
           <View style={styles.gpsPill}>
-            <Navigation size={11} color={LIME} />
+            <Navigation size={11} color={LIME_INK} />
             <Text style={styles.gpsText}>
               {gpsStatus === 'denied'
                 ? 'Location Denied'
@@ -582,7 +587,7 @@ export default function RunTrackerScreen() {
             {/* 4-Metric Bento Grid */}
             <View style={styles.metricsGrid}>
               <View style={styles.metricCard}>
-                <Timer size={16} color={LIME} />
+                <Timer size={16} color={LIME_INK} />
                 <Text style={styles.metricValue}>
                   {formatPace(currentPaceSec)}
                 </Text>
@@ -611,7 +616,7 @@ export default function RunTrackerScreen() {
             <View style={styles.audioCard}>
               <View style={styles.audioHeader}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Volume2 size={16} color={LIME} />
+                  <Volume2 size={16} color={LAV_INK} />
                   <Text style={styles.audioTitle}>Voice Split Cues</Text>
                 </View>
                 <View style={styles.langRow}>
@@ -668,7 +673,7 @@ export default function RunTrackerScreen() {
                   onPress={handleStartRun}
                   activeOpacity={0.85}
                 >
-                  <Play size={20} color={BG} fill={BG} />
+                  <Play size={20} color={INK} fill={INK} />
                   <Text style={styles.startBtnText}>Start GPS Run</Text>
                 </TouchableOpacity>
               ) : (
@@ -680,7 +685,7 @@ export default function RunTrackerScreen() {
                     {status === 'running' ? (
                       <Pause size={18} color={WHITE} />
                     ) : (
-                      <Play size={18} color={LIME} />
+                      <Play size={18} color={LIME_INK} />
                     )}
                     <Text style={styles.secondaryBtnText}>
                       {status === 'running' ? 'Pause' : 'Resume'}
@@ -691,7 +696,7 @@ export default function RunTrackerScreen() {
                     style={styles.secondaryBtn}
                     onPress={handleManualLap}
                   >
-                    <Flag size={17} color={LIME} />
+                    <Flag size={17} color={LAV_INK} />
                     <Text style={styles.secondaryBtnText}>Lap</Text>
                   </TouchableOpacity>
 
@@ -699,7 +704,7 @@ export default function RunTrackerScreen() {
                     style={styles.finishBtn}
                     onPress={handleFinishRun}
                   >
-                    <Square size={16} color={BG} fill={BG} />
+                    <Square size={16} color={M_COLORS.white} fill={M_COLORS.white} />
                     <Text style={styles.finishBtnText}>Finish</Text>
                   </TouchableOpacity>
                 </>
@@ -853,7 +858,7 @@ export default function RunTrackerScreen() {
             {/* Personal Bests */}
             <View style={styles.pbCard}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Trophy size={18} color={LIME} />
+                <Trophy size={18} color={LIME_INK} />
                 <Text style={styles.sectionTitle}>Personal Bests</Text>
               </View>
               <View style={styles.pbGrid}>
@@ -898,7 +903,7 @@ export default function RunTrackerScreen() {
                       onPress={() => handleShareRun(run)}
                       style={styles.smallIconBtn}
                     >
-                      <Share2 size={16} color={LIME} />
+                      <Share2 size={16} color={LAV_INK} />
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() =>
@@ -942,14 +947,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E2024',
   },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: CARD_DARK,
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    backgroundColor: M_COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -957,7 +962,7 @@ const styles = StyleSheet.create({
   headerCenter: { alignItems: 'center' },
   headerTitle: { color: WHITE, fontSize: 17, fontWeight: '700' },
   gpsPill: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
-  gpsText: { color: LIME, fontSize: 11, fontWeight: '600' },
+  gpsText: { color: LIME_INK, fontSize: 11, fontWeight: '600' },
   tabRow: {
     flexDirection: 'row',
     gap: 8,
@@ -969,18 +974,20 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 12,
     backgroundColor: CARD_DARK,
+    borderWidth: 1,
+    borderColor: M_COLORS.border,
     alignItems: 'center',
   },
-  tabPillActive: { backgroundColor: LIME },
+  tabPillActive: { backgroundColor: LIME, borderColor: LIME },
   tabText: { color: MUTED, fontSize: 12, fontWeight: '700' },
-  tabTextActive: { color: BG, fontWeight: '800' },
+  tabTextActive: { color: INK, fontWeight: '800' },
   scrollContent: { padding: 16, gap: 12 },
   mapBox: {
     backgroundColor: CARD_DARK,
     borderRadius: 18,
     padding: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
   },
   mapPlaceholderText: {
     color: MUTED,
@@ -990,24 +997,24 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   intervalBanner: {
-    backgroundColor: '#1A2414',
+    backgroundColor: M_COLORS.lavenderSoft,
     borderWidth: 1,
-    borderColor: LIME,
+    borderColor: M_COLORS.lavender,
     borderRadius: 16,
     padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  intervalKicker: { color: LIME, fontSize: 11, fontWeight: '700' },
+  intervalKicker: { color: LAV_INK, fontSize: 11, fontWeight: '700' },
   intervalTitle: { color: WHITE, fontSize: 16, fontWeight: '800', marginTop: 2 },
-  intervalTimer: { color: LIME, fontSize: 24, fontWeight: '900' },
+  intervalTimer: { color: LAV_INK, fontSize: 24, fontWeight: '900' },
   heroCard: {
     backgroundColor: CARD_DARK,
     borderRadius: 20,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
     gap: 12,
   },
   heroRow: {
@@ -1021,11 +1028,11 @@ const styles = StyleSheet.create({
   targetBarTrack: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     overflow: 'hidden',
   },
   targetBarFill: { height: '100%', backgroundColor: LIME },
-  targetHint: { color: LIME, fontSize: 12, fontWeight: '600' },
+  targetHint: { color: LIME_INK, fontSize: 12, fontWeight: '600' },
   metricsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1037,7 +1044,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
     gap: 4,
   },
   metricValue: { color: WHITE, fontSize: 20, fontWeight: '800', marginTop: 4 },
@@ -1047,7 +1054,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
     gap: 10,
   },
   audioHeader: {
@@ -1059,25 +1066,25 @@ const styles = StyleSheet.create({
   langRow: {
     flexDirection: 'row',
     gap: 4,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     padding: 3,
     borderRadius: 10,
   },
   langPill: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8 },
   langPillActive: { backgroundColor: LIME },
   langPillText: { color: MUTED, fontSize: 11, fontWeight: '800' },
-  langPillTextActive: { color: BG },
+  langPillTextActive: { color: INK },
   cueFreqRow: { flexDirection: 'row', gap: 8 },
   freqPill: {
     flex: 1,
     paddingVertical: 7,
     borderRadius: 10,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     alignItems: 'center',
   },
-  freqPillActive: { backgroundColor: '#272B30', borderWidth: 1, borderColor: LIME },
+  freqPillActive: { backgroundColor: M_COLORS.lavenderSoft, borderWidth: 1, borderColor: LAV_INK },
   freqText: { color: MUTED, fontSize: 11.5, fontWeight: '700' },
-  freqTextActive: { color: LIME },
+  freqTextActive: { color: LAV_INK },
   controlsRow: { flexDirection: 'row', gap: 10 },
   startBtn: {
     flex: 1,
@@ -1089,7 +1096,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  startBtnText: { color: BG, fontSize: 15, fontWeight: '800' },
+  startBtnText: { color: INK, fontSize: 15, fontWeight: '800' },
   secondaryBtn: {
     flex: 1,
     backgroundColor: CARD_DARK,
@@ -1100,12 +1107,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     borderWidth: 1,
-    borderColor: '#2E3238',
+    borderColor: M_COLORS.border,
   },
   secondaryBtnText: { color: WHITE, fontSize: 14, fontWeight: '700' },
   finishBtn: {
     flex: 1,
-    backgroundColor: '#FF5E62',
+    backgroundColor: M_COLORS.coralHot,
     borderRadius: 16,
     paddingVertical: 14,
     flexDirection: 'row',
@@ -1113,7 +1120,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
-  finishBtnText: { color: BG, fontSize: 14, fontWeight: '800' },
+  finishBtnText: { color: M_COLORS.white, fontSize: 14, fontWeight: '800' },
   splitsCard: {
     backgroundColor: CARD_DARK,
     borderRadius: 16,
@@ -1126,10 +1133,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 6,
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
+    borderTopColor: M_COLORS.border,
   },
-  splitIdx: { color: LIME, fontSize: 12.5, fontWeight: '700', width: 52 },
-  splitMeta: { color: '#D1D5DB', fontSize: 12.5 },
+  splitIdx: { color: LAV_INK, fontSize: 12.5, fontWeight: '700', width: 52 },
+  splitMeta: { color: MUTED, fontSize: 12.5 },
   splitPace: { color: WHITE, fontSize: 12.5, fontWeight: '800' },
   modeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   modeCard: {
@@ -1138,12 +1145,12 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
     alignItems: 'center',
   },
   modeCardActive: { backgroundColor: LIME, borderColor: LIME },
   modeCardText: { color: WHITE, fontSize: 13.5, fontWeight: '700' },
-  modeCardTextActive: { color: BG, fontWeight: '800' },
+  modeCardTextActive: { color: INK, fontWeight: '800' },
   configCard: {
     backgroundColor: CARD_DARK,
     borderRadius: 16,
@@ -1153,22 +1160,22 @@ const styles = StyleSheet.create({
   configTitle: { color: WHITE, fontSize: 13.5, fontWeight: '700' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 12,
   },
   chipActive: { backgroundColor: LIME },
   chipText: { color: MUTED, fontSize: 12.5, fontWeight: '700' },
-  chipTextActive: { color: BG, fontWeight: '800' },
+  chipTextActive: { color: INK, fontWeight: '800' },
   presetCard: {
     backgroundColor: CARD_DARK,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
   },
-  presetCardActive: { borderColor: LIME, backgroundColor: '#1E2417' },
+  presetCardActive: { borderColor: LIME, backgroundColor: M_COLORS.limeSoft },
   presetTitle: { color: WHITE, fontSize: 14.5, fontWeight: '800' },
   presetSub: { color: MUTED, fontSize: 12, marginTop: 4 },
   pbCard: {
@@ -1179,7 +1186,7 @@ const styles = StyleSheet.create({
   },
   pbGrid: { flexDirection: 'row', justifyContent: 'space-between' },
   pbItem: { alignItems: 'center', flex: 1 },
-  pbVal: { color: LIME, fontSize: 17, fontWeight: '900' },
+  pbVal: { color: LAV_INK, fontSize: 17, fontWeight: '900' },
   pbLbl: { color: MUTED, fontSize: 11, marginTop: 2 },
   emptyCard: {
     backgroundColor: CARD_DARK,
@@ -1194,7 +1201,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: M_COLORS.border,
   },
   historyTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   historyTitle: { color: WHITE, fontSize: 14.5, fontWeight: '800' },
@@ -1203,7 +1210,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1211,8 +1218,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
+    borderTopColor: M_COLORS.border,
     paddingTop: 8,
   },
-  historyStat: { color: '#D1D5DB', fontSize: 12.5, fontWeight: '700' },
+  historyStat: { color: MUTED, fontSize: 12.5, fontWeight: '700' },
 });

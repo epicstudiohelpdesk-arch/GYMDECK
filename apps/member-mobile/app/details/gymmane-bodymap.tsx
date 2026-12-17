@@ -42,12 +42,16 @@ import { EXERCISE_DATABASE } from '../../src/services/ai/exerciseDbService';
 import type { ExerciseDbItem } from '../../src/services/ai/types';
 import { OpenGymEngine } from '../../src/services/opengym/openGymEngine';
 
-const BG = '#F4F5F7';
-const CARD_DARK = '#FFFFFF';
-const BORDER = '#E5E7EB';
-const LIME = '#D4F74E';
-const WHITE = '#111318';
-const MUTED = '#6B7280';
+import { M_COLORS, M_RADII } from '../../src/theme/memberTheme';
+
+const BG = M_COLORS.bg;
+const CARD_DARK = M_COLORS.surface;
+const BORDER = M_COLORS.border;
+const LIME = M_COLORS.lime;
+const LIME_INK = M_COLORS.limeInk;
+const INK = M_COLORS.darkInk;
+const WHITE = M_COLORS.text;
+const MUTED = M_COLORS.textSecondary;
 
 const FRONT_MUSCLES: BodyMapMuscle[] = [
   'Chest',
@@ -298,7 +302,7 @@ export default function GymManeBodyMapScreen() {
         activeOpacity={0.8}
       >
         <View style={[styles.checkbox, isChecked && styles.checkboxActive]}>
-          {isChecked && <Check size={14} color={BG} strokeWidth={3} />}
+          {isChecked && <Check size={14} color={INK} strokeWidth={3} />}
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.exName}>{ex.name}</Text>
@@ -422,7 +426,7 @@ export default function GymManeBodyMapScreen() {
                   onPress={() => toggleMuscle(m)}
                 >
                   <Text style={styles.selectedChipText}>{m}</Text>
-                  <X size={13} color={BG} strokeWidth={2.8} />
+                  <X size={13} color={INK} strokeWidth={2.8} />
                 </TouchableOpacity>
               ))}
             </View>
@@ -440,7 +444,7 @@ export default function GymManeBodyMapScreen() {
             onPress={handleGoToStep2}
             activeOpacity={0.88}
           >
-            <Sparkles size={18} color={BG} />
+            <Sparkles size={18} color={INK} />
             <Text style={styles.primaryBtnText}>
               Continue · Review Session ({matchingExercises.length} matches)
             </Text>
@@ -455,7 +459,7 @@ export default function GymManeBodyMapScreen() {
               activeOpacity={0.85}
             >
               <View style={styles.kindIcon}>
-                <Flame size={18} color={LIME} />
+                <Flame size={18} color={LIME_INK} />
               </View>
               <Text style={styles.kindTitle}>Warmup Flow</Text>
               <Text style={styles.kindHint}>
@@ -469,7 +473,7 @@ export default function GymManeBodyMapScreen() {
               activeOpacity={0.85}
             >
               <View style={styles.kindIcon}>
-                <HeartPulse size={18} color={LIME} />
+                <HeartPulse size={18} color={LIME_INK} />
               </View>
               <Text style={styles.kindTitle}>Cardio Engine</Text>
               <Text style={styles.kindHint}>
@@ -680,7 +684,7 @@ export default function GymManeBodyMapScreen() {
               disabled={pickedIds.length === 0}
               activeOpacity={0.88}
             >
-              <Play size={18} color={BG} fill={BG} />
+              <Play size={18} color={INK} fill={INK} />
               <Text style={styles.primaryBtnText}>
                 Start Session ({pickedIds.length}{' '}
                 {pickedIds.length === 1 ? 'Exercise' : 'Exercises'})
@@ -702,7 +706,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E2024',
+    borderBottomColor: BORDER,
   },
   iconBtn: {
     width: 40,
@@ -716,7 +720,7 @@ const styles = StyleSheet.create({
   },
   headerCenter: { alignItems: 'center' },
   stepLabel: {
-    color: LIME,
+    color: LIME_INK,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1.3,
@@ -746,7 +750,7 @@ const styles = StyleSheet.create({
   },
   segBtnActive: { backgroundColor: LIME },
   segText: { color: MUTED, fontSize: 11.5, fontWeight: '700' },
-  segTextActive: { color: BG, fontWeight: '800' },
+  segTextActive: { color: INK, fontWeight: '800' },
   physiqueGroup: {
     flexDirection: 'row',
     backgroundColor: CARD_DARK,
@@ -760,22 +764,22 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 9,
   },
-  physiqueBtnActive: { backgroundColor: '#2E333D' },
+  physiqueBtnActive: { backgroundColor: M_COLORS.lavender },
   physiqueText: { color: MUTED, fontSize: 11, fontWeight: '700' },
-  physiqueTextActive: { color: WHITE, fontWeight: '800' },
+  physiqueTextActive: { color: INK, fontWeight: '800' },
   svgCard: {
-    backgroundColor: CARD_DARK,
-    borderRadius: 22,
+    backgroundColor: M_COLORS.bone,
+    borderRadius: M_RADII.xl,
     paddingVertical: 14,
     paddingHorizontal: 12,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: BORDER,
+    borderColor: M_COLORS.boneBorder,
   },
   svgHint: {
-    color: MUTED,
+    color: M_COLORS.boneMuted,
     fontSize: 11.5,
-    fontWeight: '500',
+    fontWeight: '600',
     marginTop: 8,
   },
   selectedBar: {
@@ -793,7 +797,7 @@ const styles = StyleSheet.create({
     borderRadius: 99,
   },
   selectedChipText: {
-    color: BG,
+    color: INK,
     fontSize: 12.5,
     fontWeight: '800',
   },
@@ -818,7 +822,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  primaryBtnText: { color: BG, fontSize: 14.5, fontWeight: '800' },
+  primaryBtnText: { color: INK, fontSize: 14.5, fontWeight: '800' },
   microSection: {
     color: MUTED,
     fontSize: 10.5,
@@ -842,7 +846,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: 'rgba(212, 247, 78, 0.14)',
+    backgroundColor: M_COLORS.limeSoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
@@ -860,7 +864,7 @@ const styles = StyleSheet.create({
   },
   chipActive: { backgroundColor: LIME, borderColor: LIME },
   chipText: { color: MUTED, fontSize: 12, fontWeight: '700' },
-  chipTextActive: { color: BG, fontWeight: '800' },
+  chipTextActive: { color: INK, fontWeight: '800' },
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -892,7 +896,7 @@ const styles = StyleSheet.create({
   },
   filterChipActive: { backgroundColor: LIME, borderColor: LIME },
   filterChipText: { color: MUTED, fontSize: 12, fontWeight: '700' },
-  filterChipTextActive: { color: BG, fontWeight: '800' },
+  filterChipTextActive: { color: INK, fontWeight: '800' },
   pickRow: {
     backgroundColor: CARD_DARK,
     borderRadius: 15,
@@ -904,8 +908,8 @@ const styles = StyleSheet.create({
     borderColor: BORDER,
   },
   pickRowActive: {
-    borderColor: 'rgba(212, 247, 78, 0.5)',
-    backgroundColor: '#202421',
+    borderColor: LIME,
+    backgroundColor: M_COLORS.surfaceElevated,
   },
   checkbox: {
     width: 22,
@@ -923,13 +927,13 @@ const styles = StyleSheet.create({
   exName: { color: WHITE, fontSize: 13.5, fontWeight: '700' },
   exSub: { color: MUTED, fontSize: 11.5, marginTop: 2 },
   badgePill: {
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.limeSoft,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
   },
   exBadge: {
-    color: LIME,
+    color: LIME_INK,
     fontSize: 10.5,
     fontWeight: '800',
   },
@@ -938,10 +942,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: BG,
+    backgroundColor: M_COLORS.white,
     paddingHorizontal: 16,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#1E2024',
+    borderTopColor: BORDER,
   },
 });

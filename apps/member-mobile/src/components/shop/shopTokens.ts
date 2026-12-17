@@ -1,5 +1,5 @@
 /**
- * GymDeck Member Store — Production Storefront Design Tokens & Formatters
+ * GymDeck Member Store — Light Pearl + Lime/Lavender Storefront Tokens
  */
 
 import React from 'react';
@@ -7,27 +7,27 @@ import { Droplets, Dumbbell, LayoutGrid, Shirt, ShoppingBag, Zap } from 'lucide-
 import Config from '../../config';
 
 export const SHOP_COLORS = {
-  bg: '#FFFFFF',
-  canvasSubtle: '#F6F7F9',
+  bg: '#F6F7FA',
+  canvasSubtle: '#EFEFF5',
   card: '#FFFFFF',
-  subtle: '#F4F5F7',
-  border: '#EBECEE',
+  subtle: '#F1F3F7',
+  border: '#E5E8F0',
   ink: '#111318',
   inkSecondary: '#4B5563',
   inkMuted: '#6B7280',
-  orange: '#FA4616',
-  orangeSoft: '#FFF0EB',
-  blueRoyal: '#1B5EBA',
-  blueDeep: '#12438D',
-  blueTile: '#D8E8FC',
-  crimson: '#C81E28',
-  crimsonDeep: '#99151D',
+  orange: '#F4511E',
+  orangeSoft: '#FFEBE4',
+  blueRoyal: '#111318',
+  blueDeep: '#111318',
+  blueTile: '#EFEAFF',
+  crimson: '#E55338',
+  crimsonDeep: '#111318',
   greenAction: '#15803D',
   greenBright: '#16A34A',
   greenBg: '#ECFDF5',
-  yellowDeal: '#FACC15',
-  gold: '#F59E0B',
-  emerald: '#059669',
+  yellowDeal: '#D5EC60',
+  gold: '#D5EC60',
+  emerald: '#16A34A',
   emeraldBg: '#ECFDF5',
 };
 
