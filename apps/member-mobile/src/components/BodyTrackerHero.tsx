@@ -9,7 +9,7 @@
  *    and "All Results ->" link.
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -41,6 +41,7 @@ import {
   Dumbbell,
 } from 'lucide-react-native';
 import { Anatomy3DViewer } from './Anatomy3DViewer';
+import type { AnatomyMeshInfo } from '../assets/anatomyMeshMap';
 
 export type TrackerMuscleId = 'Torso' | 'Legs' | 'Back' | 'Chest' | 'Scapula';
 
@@ -136,6 +137,7 @@ interface BodyTrackerHeroProps {
   onToggleMode: (next: 'tracker' | 'focus') => void;
   onOpenSettings: () => void;
   onOpenAllResults: (muscle: TrackerMuscleId) => void;
+  onInteractionChange?: (active: boolean) => void;
   topPadding: number;
   width: number;
 }
@@ -148,10 +150,18 @@ export const BodyTrackerHero = React.memo(function BodyTrackerHero({
   onToggleMode,
   onOpenSettings,
   onOpenAllResults,
+  onInteractionChange,
   topPadding,
   width,
 }: BodyTrackerHeroProps) {
   const cardWidth = Math.min(width, 460);
+  const [tappedDetail, setTappedDetail] = useState<AnatomyMeshInfo | null>(null);
+
+  useEffect(() => {
+    if (mode === 'tracker') {
+      setTappedDetail(null);
+    }
+  }, [mode]);
   const activeItem =
     MUSCLE_RECOVERY_ITEMS.find((m) => m.id === selectedMuscle) ||
     MUSCLE_RECOVERY_ITEMS[3]; // Chest
@@ -189,7 +199,10 @@ export const BodyTrackerHero = React.memo(function BodyTrackerHero({
         <View style={styles.focusHeaderRow}>
           <TouchableOpacity
             style={styles.softSquareBtn}
-            onPress={() => onToggleMode('tracker')}
+            onPress={() => {
+              setTappedDetail(null);
+              onToggleMode('tracker');
+            }}
             activeOpacity={0.8}
             accessibilityLabel="Switch to Body Tracker overview"
           >
@@ -216,6 +229,8 @@ export const BodyTrackerHero = React.memo(function BodyTrackerHero({
             <Anatomy3DViewer
               mode="focus"
               selectedMuscle={selectedMuscle}
+              selectedGroup={tappedDetail?.group ?? null}
+              selectedBaseLabel={tappedDetail?.baseLabel ?? tappedDetail?.label ?? null}
               width={Math.round(cardWidth * 0.82)}
               height={390}
               fallbackImage={
@@ -223,7 +238,11 @@ export const BodyTrackerHero = React.memo(function BodyTrackerHero({
                   ? CHEST_FOCUS_IMAGE
                   : STONE_ANATOMY_IMAGE
               }
-              onSelectMuscle={(muscle) => onSelectMuscle(muscle)}
+              onSelectMuscle={(muscle, detail) => {
+                setTappedDetail(detail ?? null);
+                onSelectMuscle(muscle);
+              }}
+              onInteractionChange={onInteractionChange}
             />
           </View>
 
@@ -241,41 +260,102 @@ export const BodyTrackerHero = React.memo(function BodyTrackerHero({
             />
           )}
 
-          {/* Crisp Angled Leader Line + Target Dot */}
-          <Svg
-            width={cardWidth}
-            height={300}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-          >
-            <Polyline
-              points={`${Math.round(cardWidth * 0.36)},94 ${Math.round(
-                cardWidth * 0.56,
-              )},94 ${leaderTargetX},${leaderTargetY}`}
-              fill="none"
-              stroke="#2C2A29"
-              strokeWidth={1.3}
-            />
-            <Circle
-              cx={leaderTargetX}
-              cy={leaderTargetY}
-              r={10}
-              fill="rgba(255,255,255,0.65)"
-            />
-            <Circle
-              cx={leaderTargetX}
-              cy={leaderTargetY}
-              r={4.5}
-              fill="#1E2022"
-            />
-          </Svg>
+          {/* Crisp Angled Leader Line + Target Dot (default Chest card view) */}
+          {!tappedDetail && selectedMuscle === 'Chest' && (
+            <Svg
+              width={cardWidth}
+              height={300}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            >
+              <Polyline
+                points={`${Math.round(cardWidth * 0.36)},94 ${Math.round(
+                  cardWidth * 0.56,
+                )},94 ${leaderTargetX},${leaderTargetY}`}
+                fill="none"
+                stroke="#2C2A29"
+                strokeWidth={1.3}
+              />
+              <Circle
+                cx={leaderTargetX}
+                cy={leaderTargetY}
+                r={10}
+                fill="rgba(255,255,255,0.65)"
+              />
+              <Circle
+                cx={leaderTargetX}
+                cy={leaderTargetY}
+                r={4.5}
+                fill="#1E2022"
+              />
+            </Svg>
+          )}
 
           {/* Left Typography Overlay: Muscle Title, Goal %, All Results */}
-          <View style={styles.focusTextCol}>
-            <Text style={styles.focusMuscleTitle}>{activeItem.label}</Text>
+          <View style={styles.focusTextCol} pointerEvents="box-none">
+            <Text style={styles.focusMuscleTitle}>
+              {tappedDetail ? tappedDetail.group : activeItem.label}
+            </Text>
             <Text style={styles.focusGoalSub}>
+              {tappedDetail ? `${tappedDetail.label}\n` : ''}
               {activeItem.remainingPercent}% Remaining To Reach{'\n'}The Goal !
             </Text>
+            {activeItem.id === 'Torso' && (
+              <View style={styles.subGroupRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.subGroupPill,
+                    (tappedDetail?.group ?? 'Abdominals') === 'Abdominals' &&
+                      styles.subGroupPillActive,
+                  ]}
+                  onPress={() =>
+                    setTappedDetail({
+                      group: 'Abdominals',
+                      label: 'Rectus abdominis muscle',
+                      baseLabel: 'Rectus abdominis muscle',
+                      trackerId: 'Torso',
+                    })
+                  }
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.subGroupPillText,
+                      (tappedDetail?.group ?? 'Abdominals') === 'Abdominals' &&
+                        styles.subGroupPillTextActive,
+                    ]}
+                  >
+                    Abs
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.subGroupPill,
+                    tappedDetail?.group === 'Obliques' &&
+                      styles.subGroupPillActive,
+                  ]}
+                  onPress={() =>
+                    setTappedDetail({
+                      group: 'Obliques',
+                      label: 'External abdominal oblique muscle',
+                      baseLabel: 'External abdominal oblique muscle',
+                      trackerId: 'Torso',
+                    })
+                  }
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.subGroupPillText,
+                      tappedDetail?.group === 'Obliques' &&
+                        styles.subGroupPillTextActive,
+                    ]}
+                  >
+                    Obliques
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
             <TouchableOpacity
               style={styles.allResultsBtn}
               onPress={() => onOpenAllResults(activeItem.id)}
@@ -290,7 +370,10 @@ export const BodyTrackerHero = React.memo(function BodyTrackerHero({
         {/* Bottom Center Notch Chevron to Toggle Back to Body Tracker */}
         <TouchableOpacity
           style={styles.notchToggleBtn}
-          onPress={() => onToggleMode('tracker')}
+          onPress={() => {
+            setTappedDetail(null);
+            onToggleMode('tracker');
+          }}
           activeOpacity={0.8}
           accessibilityLabel="Expand Body Tracker view"
         >
@@ -321,6 +404,16 @@ export const BodyTrackerHero = React.memo(function BodyTrackerHero({
         key={item.id}
         activeOpacity={0.88}
         onPress={() => {
+          setTappedDetail(
+            item.id === 'Torso'
+              ? {
+                  group: 'Abdominals',
+                  label: 'Rectus abdominis muscle',
+                  baseLabel: 'Rectus abdominis muscle',
+                  trackerId: 'Torso',
+                }
+              : null,
+          );
           onSelectMuscle(item.id);
           onToggleMode('focus');
         }}
@@ -495,13 +588,17 @@ export const BodyTrackerHero = React.memo(function BodyTrackerHero({
           <Anatomy3DViewer
             mode="tracker"
             selectedMuscle={selectedMuscle}
+            selectedGroup={tappedDetail?.group ?? null}
+            selectedBaseLabel={tappedDetail?.baseLabel ?? tappedDetail?.label ?? null}
             width={Math.round(cardWidth * 0.92)}
             height={465}
             fallbackImage={BODY_TRACKER_IMAGE}
-            onSelectMuscle={(muscle) => {
+            onSelectMuscle={(muscle, detail) => {
+              setTappedDetail(detail ?? null);
               onSelectMuscle(muscle);
               onToggleMode('focus');
             }}
+            onInteractionChange={onInteractionChange}
           />
 
           {/* Target Hotspot Dots */}
@@ -510,6 +607,16 @@ export const BodyTrackerHero = React.memo(function BodyTrackerHero({
               key={`dot_${spot.id}`}
               activeOpacity={0.85}
               onPress={() => {
+                setTappedDetail(
+                  spot.id === 'Torso'
+                    ? {
+                        group: 'Abdominals',
+                        label: 'Rectus abdominis muscle',
+                        baseLabel: 'Rectus abdominis muscle',
+                        trackerId: 'Torso',
+                      }
+                    : null,
+                );
                 onSelectMuscle(spot.id);
                 onToggleMode('focus');
               }}
@@ -799,6 +906,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     marginTop: 14,
+  },
+  subGroupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  subGroupPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(30, 30, 29, 0.12)',
+  },
+  subGroupPillActive: {
+    backgroundColor: '#E86538',
+    borderColor: '#E86538',
+  },
+  subGroupPillText: {
+    color: '#2B2A29',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  subGroupPillTextActive: {
+    color: '#FFFFFF',
   },
   allResultsText: {
     color: '#5C5855',

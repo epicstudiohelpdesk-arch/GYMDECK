@@ -61,6 +61,7 @@ export default function MemberDashboardScreen() {
 
   const [heroMode, setHeroMode] = useState<'tracker' | 'focus'>('tracker');
   const [selectedMuscle, setSelectedMuscle] = useState<TrackerMuscleId>('Torso');
+  const [isInteractingWith3D, setIsInteractingWith3D] = useState(false);
   const [activeMonth, setActiveMonth] = useState<string>('Feb');
   const [mealCalories, setMealCalories] = useState(0);
   const [stepsCount, setStepsCount] = useState(() => StepsyService.getTodayEntry().steps);
@@ -125,6 +126,7 @@ export default function MemberDashboardScreen() {
       <StatusBar barStyle="dark-content" />
 
       <ScrollView
+        scrollEnabled={!isInteractingWith3D}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -146,6 +148,7 @@ export default function MemberDashboardScreen() {
           onToggleMode={(next) => setHeroMode(next)}
           onOpenSettings={() => router.push('/(main)/(tabs)/profile' as any)}
           onOpenAllResults={() => router.push('/details/progress' as any)}
+          onInteractionChange={setIsInteractingWith3D}
           topPadding={topPad}
           width={contentWidth}
         />
