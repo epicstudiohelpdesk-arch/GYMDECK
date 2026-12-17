@@ -13,7 +13,6 @@ import React from 'react';
 import {
   View,
   Text,
-  Image,
   TouchableOpacity,
   StyleSheet,
   Platform,
@@ -41,6 +40,7 @@ import {
   Activity,
   Dumbbell,
 } from 'lucide-react-native';
+import { Anatomy3DViewer } from './Anatomy3DViewer';
 
 export type TrackerMuscleId = 'Torso' | 'Legs' | 'Back' | 'Chest' | 'Scapula';
 
@@ -210,18 +210,22 @@ export const BodyTrackerHero = React.memo(function BodyTrackerHero({
           </TouchableOpacity>
         </View>
 
-        {/* Stone Monochrome + Highlighted Muscle Anatomy on Right */}
+        {/* 3D Stone Monochrome + Highlighted Muscle Anatomy on Right */}
         <View style={styles.focusBodyStage}>
-          <Image
-            source={
-              selectedMuscle === 'Chest' ? CHEST_FOCUS_IMAGE : STONE_ANATOMY_IMAGE
-            }
-            style={[
-              styles.focusAnatomyImg,
-              { width: cardWidth * 0.82, height: 390 },
-            ]}
-            resizeMode="contain"
-          />
+          <View style={styles.focusAnatomyImg}>
+            <Anatomy3DViewer
+              mode="focus"
+              selectedMuscle={selectedMuscle}
+              width={Math.round(cardWidth * 0.82)}
+              height={390}
+              fallbackImage={
+                selectedMuscle === 'Chest'
+                  ? CHEST_FOCUS_IMAGE
+                  : STONE_ANATOMY_IMAGE
+              }
+              onSelectMuscle={(muscle) => onSelectMuscle(muscle)}
+            />
+          </View>
 
           {/* Dynamic Coral Radial Glow for non-Chest muscles */}
           {selectedMuscle !== 'Chest' && (
@@ -486,12 +490,18 @@ export const BodyTrackerHero = React.memo(function BodyTrackerHero({
 
       {/* Main Muscle Anatomy Figure + Hotspot Dots + Staggered Floating Cards */}
       <View style={[styles.anatomyStage, { height: 430 }]}>
-        {/* Centered-Right Realistic Ecorche Anatomy */}
+        {/* Centered-Right Interactive 3D Biological Ecorche Anatomy */}
         <View style={styles.anatomyImageWrap}>
-          <Image
-            source={BODY_TRACKER_IMAGE}
-            style={{ width: cardWidth * 0.92, height: 465 }}
-            resizeMode="contain"
+          <Anatomy3DViewer
+            mode="tracker"
+            selectedMuscle={selectedMuscle}
+            width={Math.round(cardWidth * 0.92)}
+            height={465}
+            fallbackImage={BODY_TRACKER_IMAGE}
+            onSelectMuscle={(muscle) => {
+              onSelectMuscle(muscle);
+              onToggleMode('focus');
+            }}
           />
 
           {/* Target Hotspot Dots */}

@@ -3,6 +3,8 @@
  */
 
 import express, { Express, Request, Response, NextFunction } from 'express';
+import fs from 'fs';
+import path from 'path';
 import helmet from 'helmet';
 import cors from 'cors';
 import { config } from '../../shared/config';
@@ -71,6 +73,20 @@ export function createApp(): Express {
       }
     });
     next();
+  });
+
+  // 5b. Public 3D Anatomy GLB Asset Delivery (for member-mobile 3D viewer)
+  const anatomyGlbPath = path.resolve(__dirname, '../../assets/anatomy/male-mobile.glb');
+  app.get('/assets/anatomy/male.glb', (_req: Request, res: Response) => {
+    if (!fs.existsSync(anatomyGlbPath)) {
+      res.status(404).json({ error: 'Anatomy model not found' });
+      return;
+    }
+    res.setHeader('Content-Type', 'model/gltf-binary');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    res.sendFile(anatomyGlbPath);
   });
 
   // 6. Root Routing
