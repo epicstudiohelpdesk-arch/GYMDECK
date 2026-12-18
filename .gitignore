@@ -15,6 +15,8 @@ dist/
 coverage/
 *.log
 data/
+!GYMWEBSITE-main/src/data/
+!GYMWEBSITE-main/src/data/**
 logs/
 
 src-tauri/target/
