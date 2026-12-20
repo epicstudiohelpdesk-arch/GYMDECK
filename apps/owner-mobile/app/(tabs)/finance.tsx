@@ -61,7 +61,6 @@ import {
   DollarSign,
   UserCheck,
   UserMinus,
-  PauseCircle,
   Calendar,
   Award,
   UserCog,
@@ -100,12 +99,12 @@ import { Avatar, SearchBar, MemberSearchDropdown, AnimatedCategoryStage, Animate
 import { NotificationDrawerModal } from '../../src/components/NotificationDrawerModal';
 import { WhatsAppHubView } from '../../src/components/WhatsAppHubView';
 import EmailHubView from '../../src/components/EmailHubView';
+import { SmsHubView } from '../../src/components/SmsHubView';
 import { InPlaceMembersView } from '../../src/components/InPlaceMembersView';
 import { InPlacePlansView } from '../../src/components/InPlacePlansView';
 import { InPlacePastMembersView } from '../../src/components/InPlacePastMembersView';
 import { InPlaceDailyCheckinView } from '../../src/components/InPlaceDailyCheckinView';
 import { InPlaceExpiringMembersView } from '../../src/components/InPlaceExpiringMembersView';
-import { InPlaceFreezeView } from '../../src/components/InPlaceFreezeView';
 import { InPlaceTrainersView } from '../../src/components/InPlaceTrainersView';
 import { InPlaceStaffRolesView } from '../../src/components/InPlaceStaffRolesView';
 import { InPlacePTClientsView } from '../../src/components/InPlacePTClientsView';
@@ -254,7 +253,6 @@ const CATEGORIES = [
   { id: 'past-members', label: 'Past members', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(UserMinus, isDark, active) },
   { id: 'plans', label: 'Plans', renderIcon: renderPlansCategoryIcon },
   { id: 'expiring-memberships', label: 'Expiring', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(Clock, isDark, active) },
-  { id: 'freeze-pause', label: 'Freeze', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(PauseCircle, isDark, active) },
   { id: 'daily-checkin', label: 'Check-in', renderIcon: renderAttendanceCategoryIcon },
   { id: 'trainers', label: 'Trainers', renderIcon: renderTrainersCategoryIcon },
   { id: 'staff-roles', label: 'Staff Roles', renderIcon: (isDark: boolean, active: boolean) => renderCategoryLucideIcon(UserCog, isDark, active) },
@@ -714,10 +712,6 @@ export default function FinanceScreen() {
       pendingCategoryRafRef.current = null;
     }
 
-    if (catId === 'sms-hub') {
-      router.push('/notifications' as any);
-      return;
-    }
     if (catId === 'payments') {
       if (visualCategory === null) return;
       resetScrollToTop();
@@ -966,6 +960,7 @@ export default function FinanceScreen() {
           contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 184 }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          scrollEnabled={activeCategory !== 'sms-hub' && activeCategory !== 'cctv'}
           scrollEventThrottle={16}
           onScroll={handleScroll}
           refreshControl={
@@ -1024,6 +1019,12 @@ export default function FinanceScreen() {
                   <EmailHubView isDark={isDark} onClose={() => setActiveCategory(null)} />
                 </View>
               );
+            case 'sms-hub':
+              return (
+                <View key={catId} style={visibleStyle}>
+                  <SmsHubView isDark={isDark} onClose={() => setActiveCategory(null)} />
+                </View>
+              );
             case 'members':
               return (
                 <View key={catId} style={visibleStyle}>
@@ -1052,12 +1053,6 @@ export default function FinanceScreen() {
               return (
                 <View key={catId} style={visibleStyle}>
                   <InPlaceExpiringMembersView isDark={isDark} onClose={() => setActiveCategory(null)} />
-                </View>
-              );
-            case 'freeze-pause':
-              return (
-                <View key={catId} style={visibleStyle}>
-                  <InPlaceFreezeView isDark={isDark} onClose={() => setActiveCategory(null)} />
                 </View>
               );
             case 'trainers':

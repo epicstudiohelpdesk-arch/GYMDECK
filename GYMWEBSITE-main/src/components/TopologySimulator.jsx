@@ -1,26 +1,27 @@
 import { useState } from 'react';
+import * as Tabs from '@radix-ui/react-tabs';
+import { motion } from 'framer-motion';
 import { TOPOLOGY_SCENARIOS } from '../data/ecosystemData';
-import { useScrollReveal } from '../hooks/useKineticScroll';
-import { useTablistKeyboard } from '../hooks/useTablistKeyboard';
 import { ShieldSignalIcon } from './BrandIcons';
 
 export function TopologySimulator() {
-  const [ref, visible] = useScrollReveal({ threshold: 0.12 });
   const [scenarioId, setScenarioId] = useState(TOPOLOGY_SCENARIOS[0].id);
-  const { setTabRef, handleKeyDown } = useTablistKeyboard(TOPOLOGY_SCENARIOS, setScenarioId);
   const current = TOPOLOGY_SCENARIOS.find((s) => s.id === scenarioId) || TOPOLOGY_SCENARIOS[0];
 
   return (
-    <section
-      ref={ref}
-      className={`eco-section kinetic-reveal ${visible ? 'is-visible' : ''}`}
+    <motion.section
+      className="eco-section"
       id="topology"
       aria-labelledby="topology-title"
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
     >
       <div className="topology-shell">
         <div className="topology-head">
           <div>
-            <span className="eco-eyebrow">03 // LIVE SIGNAL PROPAGATION</span>
+            <span className="eco-eyebrow">04 // LIVE SIGNAL PROPAGATION</span>
             <h2 id="topology-title" className="eco-heading">
               Instant cross-app sync.
             </h2>
@@ -33,56 +34,38 @@ export function TopologySimulator() {
           </div>
         </div>
 
-        <div className="scenario-tabs" role="tablist" aria-label="Choose live ecosystem scenario">
-          {TOPOLOGY_SCENARIOS.map((s, index) => {
-            const active = s.id === scenarioId;
-            return (
-              <button
-                key={s.id}
-                ref={setTabRef(index)}
-                id={`topology-tab-${s.id}`}
-                type="button"
-                role="tab"
-                tabIndex={active ? 0 : -1}
-                aria-selected={active}
-                aria-controls="topology-tabpanel"
-                className={`scenario-pill ${active ? 'is-active' : ''}`}
-                onClick={() => setScenarioId(s.id)}
-                onKeyDown={handleKeyDown(index)}
-              >
+        <Tabs.Root value={scenarioId} onValueChange={setScenarioId}>
+          <Tabs.List className="radix-tabs-list" aria-label="Choose live ecosystem scenario">
+            {TOPOLOGY_SCENARIOS.map((s) => (
+              <Tabs.Trigger key={s.id} value={s.id} className="radix-tab-trigger">
                 {s.label}
-              </button>
-            );
-          })}
-        </div>
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
 
-        <div
-          id="topology-tabpanel"
-          role="tabpanel"
-          aria-labelledby={`topology-tab-${current.id}`}
-          className="topology-steps-grid"
-        >
-          {current.steps.map((step, idx) => (
-            <div
-              key={`${current.id}-${step.stage}`}
-              className="topology-step-card kinetic-stagger"
-              style={{ '--stagger': String(idx + 1) }}
-            >
-              <div className="step-meta">
-                <span>{step.stage}</span>
-                <b className="step-badge tabular">0{idx + 1}</b>
+          {TOPOLOGY_SCENARIOS.map((scenario) => (
+            <Tabs.Content key={scenario.id} value={scenario.id} className="radix-tab-panel" style={{ marginTop: 20 }}>
+              <div className="topology-steps-grid">
+                {scenario.steps.map((step, idx) => (
+                  <div key={`${scenario.id}-${step.stage}`} className="topology-step-card">
+                    <div className="step-meta">
+                      <span>{step.stage}</span>
+                      <b className="step-badge tabular">0{idx + 1}</b>
+                    </div>
+                    <h3>{step.node}</h3>
+                    <p>{step.action}</p>
+                    {idx < scenario.steps.length - 1 && (
+                      <span className="step-connector" aria-hidden="true">
+                        →
+                      </span>
+                    )}
+                  </div>
+                ))}
               </div>
-              <h3>{step.node}</h3>
-              <p>{step.action}</p>
-              {idx < current.steps.length - 1 && (
-                <span className="step-connector" aria-hidden="true">
-                  →
-                </span>
-              )}
-            </div>
+            </Tabs.Content>
           ))}
-        </div>
+        </Tabs.Root>
       </div>
-    </section>
+    </motion.section>
   );
 }

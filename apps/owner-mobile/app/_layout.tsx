@@ -221,7 +221,6 @@ function RootNavigation() {
         <Stack.Screen name="member-orders" options={{ headerShown: false }} />
         <Stack.Screen name="seller-marketplace" options={{ headerShown: false }} />
         <Stack.Screen name="plans" options={{ headerShown: false }} />
-        <Stack.Screen name="freeze" options={{ headerShown: false }} />
         <Stack.Screen name="reports" options={{ headerShown: false }} />
         <Stack.Screen name="sync" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ headerShown: false }} />

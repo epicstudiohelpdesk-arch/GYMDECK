@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 export function GymDeckMark({ className = '' }) {
   return (
     <svg className={className} viewBox="0 0 42 42" fill="none" aria-hidden="true">
@@ -76,15 +78,17 @@ export function MicrosoftStoreLogo({ className = '' }) {
  * Official Apple App Store rounded badge + "A" emblem
  */
 export function AppStoreLogo({ className = '' }) {
+  const uid = useId().replace(/:/g, '');
+  const gradId = `appstore-grad-${uid}`;
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <defs>
-        <linearGradient id="appstore-grad" x1="12" y1="1" x2="12" y2="23" gradientUnits="userSpaceOnUse">
+        <linearGradient id={gradId} x1="12" y1="1" x2="12" y2="23" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#19B5FE" />
           <stop offset="1" stopColor="#0D6EFD" />
         </linearGradient>
       </defs>
-      <rect x="1.5" y="1.5" width="21" height="21" rx="5.2" fill="url(#appstore-grad)" />
+      <rect x="1.5" y="1.5" width="21" height="21" rx="5.2" fill={`url(#${gradId})`} />
       <path
         d="M12 6.2 7.3 14.6M12 6.2l4.7 8.4M6.4 13.8h7.2M15.2 13.8h2.4M10.4 16.2l-.9 1.6M13.6 16.2l.9 1.6"
         stroke="#FFFFFF"

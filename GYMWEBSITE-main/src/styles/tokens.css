@@ -1,0 +1,61 @@
+@font-face {
+  font-family: 'Ethnocentric';
+  src: url('../assets/fonts/Ethnocentric-Regular.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Light Field-Simulator Palette (Medusa JF-4 inspired + WCAG 2.2 AA calibrated) */
+  --bg-field: #f1fbfa;
+  --bg-field-deep: #e3f4f3;
+  --bg-field-highlight: #fafefd;
+
+  --surface-card: rgba(255, 255, 255, 0.78);
+  --surface-card-strong: rgba(255, 255, 255, 0.92);
+  --surface-elevated: #ffffff;
+  --surface-subtle: #e8f6f5;
+  --surface-dark: #0e3a3d;
+
+  --ink-primary: #0e3a3d;
+  --ink-mid: #3d6062;
+  --ink-faint: #4b7072;
+  --ink-inverse: #ffffff;
+
+  --line: #d3e8e7;
+  --line-strong: #b4d4d2;
+
+  /* Coral & Teal Semantic Accents */
+  --coral: #ff5a3c;
+  --coral-fill: #c73217;
+  --coral-soft: rgba(255, 90, 60, 0.12);
+  --coral-text-on-light: #b92d14;
+
+  --teal: #0f9d8a;
+  --teal-fill: #0b7a6b;
+  --teal-soft: rgba(15, 157, 138, 0.12);
+
+  --aqua: #46c9bf;
+  --aqua-soft: rgba(70, 201, 191, 0.18);
+
+  --amber-fill: #faee22;
+  --emerald-fill: #09bd88;
+
+  /* Typography */
+  --font-display: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-brand: 'Ethnocentric', 'Inter', sans-serif;
+
+  /* Elevations, Borders & Radii */
+  --shadow-card: 0 8px 30px rgba(14, 58, 61, 0.07);
+  --shadow-card-hover: 0 16px 38px rgba(14, 58, 61, 0.12);
+  --shadow-device: 0 24px 52px rgba(14, 58, 61, 0.18);
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+
+  /* Motion */
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+}

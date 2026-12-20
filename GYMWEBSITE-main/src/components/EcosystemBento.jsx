@@ -1,5 +1,5 @@
+import { motion } from 'framer-motion';
 import { ECOSYSTEM_NODES } from '../data/ecosystemData';
-import { useScrollReveal } from '../hooks/useKineticScroll';
 import {
   CameraEyeIcon,
   DesktopIcon,
@@ -27,18 +27,19 @@ function getIcon(id) {
 }
 
 export function EcosystemBento() {
-  const [ref, visible] = useScrollReveal({ threshold: 0.08 });
-
   return (
-    <section
-      ref={ref}
-      className={`eco-section kinetic-reveal ${visible ? 'is-visible' : ''}`}
+    <motion.section
+      className="eco-section"
       id="apps"
       aria-labelledby="apps-title"
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.1 }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
     >
       <div className="eco-section-head">
         <div>
-          <span className="eco-eyebrow">02 // COMPLETE 7-APP ARCHITECTURE</span>
+          <span className="eco-eyebrow">03 // COMPLETE 7-APP ARCHITECTURE</span>
           <h2 id="apps-title" className="eco-heading">
             Every surface connected.
           </h2>
@@ -51,16 +52,19 @@ export function EcosystemBento() {
 
       <div className="eco-bento-grid">
         {ECOSYSTEM_NODES.map((node, index) => (
-          <article
+          <motion.article
             key={node.id}
             className={`eco-bento-card accent-${node.accent} ${
               index === 0 || index === 4 || index === 6 || index === 7 ? 'span-2' : ''
-            } kinetic-stagger`}
-            style={{ '--stagger': String(index + 1) }}
+            }`}
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.32, delay: Math.min(index * 0.04, 0.24) }}
           >
-            <div className="eco-card-top">
+            <div>
               <div className="eco-card-meta">
-                <span className="eco-index">{node.index}</span>
+                <span className="eco-index tabular">{node.index}</span>
                 <span className="eco-target">{node.target}</span>
                 {getIcon(node.id)}
               </div>
@@ -70,9 +74,9 @@ export function EcosystemBento() {
             <div className="eco-card-foot">
               <code>{node.stack}</code>
             </div>
-          </article>
+          </motion.article>
         ))}
       </div>
-    </section>
+    </motion.section>
   );
 }

@@ -7,7 +7,7 @@ import {
   MicrosoftStoreLogo,
 } from './BrandIcons';
 
-export function StickyNavbar({ onOpenPolicy }) {
+export function StickyNavbar({ onOpenDialog }) {
   const pinned = useSectionPinnedNav('mockups');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -38,7 +38,7 @@ export function StickyNavbar({ onOpenPolicy }) {
           aria-label="Sticky ecosystem navigation"
         >
           <a href="#mockups" onClick={() => setMobileMenuOpen(false)}>
-            Mockups
+            Mobile &amp; POS
           </a>
           <a href="#playbook" onClick={() => setMobileMenuOpen(false)}>
             Features
@@ -56,7 +56,7 @@ export function StickyNavbar({ onOpenPolicy }) {
             type="button"
             onClick={() => {
               setMobileMenuOpen(false);
-              onOpenPolicy('privacy');
+              onOpenDialog('privacy');
             }}
           >
             Privacy
@@ -81,9 +81,13 @@ export function StickyNavbar({ onOpenPolicy }) {
             Menu
           </button>
 
-          <a href="#home" className="sticky-cta">
+          <button
+            type="button"
+            className="sticky-cta"
+            onClick={() => onOpenDialog('early-access')}
+          >
             Launch
-          </a>
+          </button>
         </div>
       </div>
     </header>

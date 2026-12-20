@@ -1,5 +1,5 @@
+import { motion } from 'framer-motion';
 import { STORE_CHANNELS } from '../data/ecosystemData';
-import { useScrollReveal } from '../hooks/useKineticScroll';
 import {
   AppStoreLogo,
   ArrowUpRightIcon,
@@ -9,57 +9,57 @@ import {
   StorePillBadge,
 } from './BrandIcons';
 
-export function PlatformFooter({ onOpenPolicy }) {
-  const [ref, visible] = useScrollReveal({ threshold: 0.1 });
-
+export function PlatformFooter({ onOpenDialog }) {
   return (
-    <section
-      ref={ref}
-      className={`eco-section stores-section kinetic-reveal ${visible ? 'is-visible' : ''}`}
+    <motion.section
+      className="eco-section"
       id="stores"
       aria-labelledby="stores-title"
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.1 }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
     >
       <div className="eco-section-head">
         <div>
-          <span className="eco-eyebrow">04 // STORE &amp; INFRASTRUCTURE DISTRIBUTION</span>
+          <span className="eco-eyebrow">05 // STORE &amp; INFRASTRUCTURE DISTRIBUTION</span>
           <h2 id="stores-title" className="eco-heading">
             Ready for Play Store &amp; MS Store.
           </h2>
         </div>
         <p className="eco-subcopy">
-          Single ARM64/x86 Docker stack on Oracle Free Tier or Cloud VPS paired with Cloudflare R2
-          and HTTPS email delivery.
+          Single ARM64/x86 Docker stack paired with Cloudflare R2 media delivery and HTTPS email
+          automation—deployable from 1,000+ early members onward.
         </p>
       </div>
 
       <div className="stores-grid">
-        {STORE_CHANNELS.map((ch, idx) => (
-          <article
-            key={ch.index}
-            className="store-card kinetic-stagger"
-            style={{ '--stagger': String(idx + 1) }}
-          >
-            <div className="store-head">
-              {ch.index === 'A' ? (
-                <div className="store-logo-cluster">
-                  <GooglePlayLogo className="icon-24" />
-                  <AppStoreLogo className="icon-24" />
-                </div>
-              ) : ch.index === 'B' ? (
-                <div className="store-logo-cluster">
-                  <MicrosoftStoreLogo className="icon-24" />
-                </div>
-              ) : (
-                <span className="store-letter">{ch.index}</span>
-              )}
-              <code>{ch.packages}</code>
+        {STORE_CHANNELS.map((ch) => (
+          <article key={ch.index} className="store-card">
+            <div>
+              <div className="store-head">
+                {ch.index === 'A' ? (
+                  <div className="store-logo-cluster">
+                    <GooglePlayLogo className="icon-24" />
+                    <AppStoreLogo className="icon-24" />
+                  </div>
+                ) : ch.index === 'B' ? (
+                  <div className="store-logo-cluster">
+                    <MicrosoftStoreLogo className="icon-24" />
+                  </div>
+                ) : (
+                  <span className="store-letter">{ch.index}</span>
+                )}
+                <code>{ch.packages}</code>
+              </div>
+              <h3 style={{ marginTop: 14 }}>{ch.platform}</h3>
+              <ul style={{ marginTop: 12 }}>
+                {ch.highlights.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
             </div>
-            <h3>{ch.platform}</h3>
-            <ul>
-              {ch.highlights.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
+
             <div className="store-card-badges">
               {ch.index === 'A' && (
                 <>
@@ -78,10 +78,10 @@ export function PlatformFooter({ onOpenPolicy }) {
         ))}
       </div>
 
-      {/* Unified Brand Signature + Footer Bar */}
+      {/* Unified Brand Signature + Footer */}
       <footer className="eco-footer-shell">
         <div className="signature-brand-row">
-          <div className="signature-brand-block">
+          <div>
             <div className="signature-kicker-row">
               <span role="img" aria-label="India">🇮🇳</span>
               <span>ENGINEERED IN INDIA</span>
@@ -93,12 +93,12 @@ export function PlatformFooter({ onOpenPolicy }) {
           </div>
 
           <div className="signature-right-brand">
-            <div className="signature-wordmark-group">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span className="signature-wordmark ethnocentric-word">GYMDECK</span>
               <span className="signature-descriptor">FITNESS MANAGEMENT PLATFORM</span>
             </div>
             <a className="eco-footer-cta" href="#home">
-              <span>Back to Top</span>
+              <span>Back to Simulator</span>
               <ArrowUpRightIcon className="icon-16" />
             </a>
           </div>
@@ -111,19 +111,19 @@ export function PlatformFooter({ onOpenPolicy }) {
           </div>
 
           <nav className="eco-footer-nav" aria-label="Footer navigation">
-            <a href="#mockups">Mockups</a>
+            <a href="#mockups">Mobile &amp; POS</a>
             <a href="#playbook">Features</a>
             <a href="#apps">Ecosystem</a>
             <a href="#topology">Sync</a>
-            <button type="button" onClick={() => onOpenPolicy('privacy')}>
+            <button type="button" onClick={() => onOpenDialog('privacy')}>
               Privacy Policy
             </button>
-            <button type="button" onClick={() => onOpenPolicy('support')}>
+            <button type="button" onClick={() => onOpenDialog('support')}>
               Store Support
             </button>
           </nav>
         </div>
       </footer>
-    </section>
+    </motion.section>
   );
 }

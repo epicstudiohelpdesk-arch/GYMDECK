@@ -60,11 +60,11 @@ import { runMobileConvergenceAudit } from '../../src/utils/auditConvergence';
 import Svg, { Path, Rect, Circle, Line, G, Defs, LinearGradient, RadialGradient, Stop, Pattern } from 'react-native-svg';
 import { WhatsAppHubView } from '../../src/components/WhatsAppHubView';
 import EmailHubView from '../../src/components/EmailHubView';
+import { SmsHubView } from '../../src/components/SmsHubView';
 import { InPlaceMembersView } from '../../src/components/InPlaceMembersView';
 import { InPlacePlansView } from '../../src/components/InPlacePlansView';
 import { InPlacePastMembersView } from '../../src/components/InPlacePastMembersView';
 import { InPlaceExpiringMembersView } from '../../src/components/InPlaceExpiringMembersView';
-import { InPlaceFreezeView } from '../../src/components/InPlaceFreezeView';
 import { InPlaceTrainersView } from '../../src/components/InPlaceTrainersView';
 import { InPlaceStaffRolesView } from '../../src/components/InPlaceStaffRolesView';
 import { InPlacePTClientsView } from '../../src/components/InPlacePTClientsView';
@@ -216,25 +216,7 @@ const renderExpiringCategoryIcon = (_isDark: boolean, active: boolean) => {
   );
 };
 
-// 5. Freeze Icon (Pause Badge: Solid White Circle + Dark Pause Bars when Active)
-const renderFreezeCategoryIcon = (_isDark: boolean, active: boolean) => {
-  if (active) {
-    return (
-      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-        <Circle cx="12" cy="12" r="9.2" fill="#FFFFFF" />
-        <Path d="M9.8 8.6v6.8M14.2 8.6v6.8" stroke="#14100D" strokeWidth={2.1} strokeLinecap="round" />
-      </Svg>
-    );
-  }
-  return (
-    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="9" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.7} />
-      <Path d="M9.8 8.8v6.4M14.2 8.8v6.4" stroke={INACTIVE_CAT_STROKE} strokeWidth={1.85} strokeLinecap="round" />
-    </Svg>
-  );
-};
-
-// 6. Check-in Icon (Calendar card: Solid White + Dark Divider & Checkmark when Active)
+// 5. Check-in Icon (Calendar card: Solid White + Dark Divider & Checkmark when Active)
 const renderAttendanceCategoryIcon = (_isDark: boolean, active: boolean) => {
   if (active) {
     return (
@@ -1236,7 +1218,6 @@ const CATEGORIES = [
   { id: 'past-members', label: 'Past members', renderIcon: renderPastMembersCategoryIcon },
   { id: 'plans', label: 'Plans', renderIcon: renderPlansCategoryIcon },
   { id: 'expiring-memberships', label: 'Expiring', renderIcon: renderExpiringCategoryIcon },
-  { id: 'freeze-pause', label: 'Freeze', renderIcon: renderFreezeCategoryIcon },
   { id: 'daily-checkin', label: 'Check-in', renderIcon: renderAttendanceCategoryIcon },
   { id: 'trainers', label: 'Trainers', renderIcon: renderTrainersCategoryIcon },
   { id: 'staff-roles', label: 'Staff Roles', renderIcon: renderStaffRolesCategoryIcon },
@@ -1548,9 +1529,6 @@ export default function OwnerHomeScreen() {
       case 'payment-history':
         router.navigate('/(tabs)/finance' as any);
         return;
-      case 'sms-hub':
-        navigateTo('/notifications');
-        return;
       case 'gym-profile':
         navigateTo('/settings');
         return;
@@ -1842,6 +1820,7 @@ export default function OwnerHomeScreen() {
           contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 184 }]}
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
+          scrollEnabled={activeCategory !== 'sms-hub' && activeCategory !== 'cctv'}
           keyboardShouldPersistTaps="handled"
           onScroll={handleScroll}
           scrollEventThrottle={16}
@@ -1885,6 +1864,12 @@ export default function OwnerHomeScreen() {
                     <EmailHubView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
                   </View>
                 );
+              case 'sms-hub':
+                return (
+                  <View key={catId} style={visibleStyle}>
+                    <SmsHubView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
+                  </View>
+                );
               case 'members':
                 return (
                   <View key={catId} style={visibleStyle}>
@@ -1913,12 +1898,6 @@ export default function OwnerHomeScreen() {
                 return (
                   <View key={catId} style={visibleStyle}>
                     <InPlaceExpiringMembersView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
-                  </View>
-                );
-              case 'freeze-pause':
-                return (
-                  <View key={catId} style={visibleStyle}>
-                    <InPlaceFreezeView isDark={isDark} onClose={() => openInPlaceCategory(null)} />
                   </View>
                 );
               case 'trainers':
@@ -2429,7 +2408,7 @@ export default function OwnerHomeScreen() {
                       styles.commProductCard,
                       { backgroundColor: '#FFFFFF', borderColor: '#E5E7EB' },
                     ]}
-                    onPress={() => navigateTo('/notifications')}
+                    onPress={() => openInPlaceCategory('sms-hub')}
                     delayPressIn={0}
                     activeOpacity={0.86}
                   >
